@@ -246,6 +246,60 @@ async page => {
   assert(await page.locator('.epic-bars li').count() === data.epics.length, 'The bar chart must show each epic.');
   await page.screenshot({path: 'artifacts/story-explorer/charts.png'});
 
+  await views.getByRole('link', {name: 'File bridges'}).click();
+  await waitForHeading('File bridges');
+  const bridgePath = await page.getByRole('combobox', {name: 'Inspect file'}).inputValue();
+  const productionPaths = new Set(data.matrixFiles);
+  const footprints = data.epics.flatMap(epic => epic.stories.map(story => ({id: story.id, epic: epic.id,
+    paths: new Set(story.implements.map(file => file.path).filter(path => productionPaths.has(path)))})));
+  const members = footprints.filter(item => item.paths.has(bridgePath));
+  let totalPairs = 0;
+  let onlyBridge = 0;
+  for (const [index, item] of members.entries()) {
+    for (const other of members.slice(index + 1).filter(other => other.epic !== item.epic)) {
+      totalPairs++;
+      if (![...item.paths].some(path => path !== bridgePath && other.paths.has(path))) onlyBridge++;
+    }
+  }
+  assert((await page.locator('.bridge-total').textContent()).startsWith(totalPairs + ' ') &&
+    (await page.locator('.lost-key').textContent()).startsWith(onlyBridge + ' '), 'File loss must count distinct cross-epic pairs.');
+  await page.screenshot({path: 'artifacts/story-explorer/file-bridges.png'});
+  await page.locator('.boundary-row').nth(1).click();
+  await page.waitForFunction(() => document.querySelector('.boundary-row[aria-current]')?.hash === location.hash);
+  const boundaryUrl = page.url();
+  const comparison = page.locator('.bridge-examples a').first();
+  const comparedIds = await comparison.textContent();
+  await comparison.click();
+  await waitForHeading('Story overlap');
+  assert(await page.locator('.relation-title').textContent() === comparedIds, 'A bridge example must open that pair.');
+  await page.goBack();
+  await waitForHeading('File bridges');
+  assert(page.url() === boundaryUrl && await page.locator('.boundary-row[aria-current]').evaluate(a => a.hash === location.hash),
+    'Going back must restore the selected epic pair.');
+  await views.getByRole('link', {name: 'Story overlap'}).click();
+  await waitForHeading('Story overlap');
+  const compared = await page.locator('.overlap-track > a').allTextContents();
+  const [left, right] = compared.map(id => footprints.find(story => story.id === id).paths);
+  const shared = [...left].filter(path => right.has(path));
+  const sharedPaths = () => page.locator('.relation-files').first().locator('a[target="_blank"]').evaluateAll(links =>
+    links.map(a => new URL(a.href).searchParams.get('path')).sort());
+  assert(JSON.stringify(await sharedPaths()) === JSON.stringify(shared.sort()), 'Each shared square needs a matching source file.');
+  const sourceCell = page.locator('.track-strip a.cell-both').first();
+  assert(shared.includes(new URL(await sourceCell.getAttribute('href'), base).searchParams.get('path')),
+    'A filled cell must link to its source.');
+  await page.screenshot({path: 'artifacts/story-explorer/story-overlap.png'});
+  await page.getByRole('link', {name: /^Up to 5 stories per file/}).click();
+  await page.waitForFunction(() => document.querySelector('.reach-choice[aria-current]')?.hash === location.hash);
+  const specific = shared.filter(path => footprints.filter(story => story.paths.has(path)).length <= 5);
+  assert(JSON.stringify(await sharedPaths()) === JSON.stringify(specific), 'The reach filter must count only production implementation tags.');
+  await page.setViewportSize({width: 390, height: 844});
+  for (const title of ['Story overlap', 'File bridges']) {
+    await views.getByRole('link', {name: title, exact: true}).click();
+    await waitForHeading(title);
+    assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), title + ' must fit a narrow screen.');
+  }
+  await page.setViewportSize({width: 1280, height: 900});
+
   await views.getByRole('link', {name: 'Matrix', exact: true}).click();
   await waitForHeading('Implementation matrix');
   const matrix = page.getByRole('img', {name: `Implementation matrix, ${data.matrixFiles.length} files by ${data.counts.stories} stories`});
@@ -415,5 +469,5 @@ async page => {
   const unexpected = errors.filter(message => !message.includes('422'));
   assert(!unexpected.length, 'Unexpected browser errors: ' + unexpected.join('; '));
   return {epics: data.counts.epics, stories: data.counts.stories, mappedFiles: data.counts.files,
-    checks: 'catalogue, reload, source, all four rankings, file details, treemap, charts, matrix, keyboard, narrow layout'};
+    checks: 'catalogue, reload, source, all four rankings, file details, treemap, charts, story overlap, file bridges, matrix, keyboard, narrow layout'};
 }

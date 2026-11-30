@@ -4,6 +4,7 @@ import {buildReportData, renderFile, renderFileRankings, renderStoryRankings} fr
 import {renderTreemap} from './treemap.js';
 import {renderCharts} from './charts.js';
 import {renderMatrix} from './matrix.js';
+import {renderBridges, renderOverlap} from './relationship-views.js';
 
 let catalogue;
 let stories = [];
@@ -15,6 +16,8 @@ const reports = new Map([
   ['treemap', ['Treemap', renderTreemap]],
   ['charts', ['Charts', renderCharts]],
   ['matrix', ['Implementation matrix', renderMatrix]],
+  ['overlap', ['Story overlap', renderOverlap]],
+  ['bridges', ['File bridges', renderBridges]],
 ]);
 
 function route() {
@@ -112,6 +115,7 @@ function renderStory(story, epic) {
   metrics.append(metric(story.implements.length, 'Implementation files', 'implementation'),
     metric(story.tests.length, 'Test files', 'tests'), metric(uniqueFiles, 'Distinct files'));
   main.append(metrics);
+  main.append(link('Compare this story with others →', '#report=overlap&scope=all&focus=' + encodeURIComponent(story.id)));
   const extra = story.body.split(/\n\s*\n/).slice(1).join('\n\n').trim();
   if (extra) {
     const notes = element('details', '', 'notes');
