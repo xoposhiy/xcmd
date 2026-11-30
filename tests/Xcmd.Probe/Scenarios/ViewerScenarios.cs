@@ -196,12 +196,16 @@ public static class ViewerScenarios
             Check(viewer.Reader.Error != null && !viewer.Reader.IsLoading, "A read failure completes with a visible error");
             Check(viewer.Reader.ReadingStatus.StartsWith("Could not load file", StringComparison.Ordinal) && viewer.Reader.Progress.Text != "…", "A read failure does not leave a loading status");
             CheckTextActions(viewer, false);
+            var readError = viewer.Reader.Error;
             await c.KeyAsync(Key.F4, target: viewer);
+            await WorkspaceProbe.WaitAsync(() => viewer.Reader.Error != readError);
             Check(viewer.Reader.Error!.Contains("no longer exists", StringComparison.Ordinal), "F4 remains available and explains the missing file");
             await File.WriteAllTextAsync(missing, "Restored file");
             await c.KeyAsync(Key.F4, target: viewer);
+            await WorkspaceProbe.WaitAsync(() => c.Launcher.Requests.Count > 0);
             Equal(CommandLine.FormatArgument(missing), c.Launcher.Requests.Single().Arguments, "F4 works before the view is reloaded");
             await c.KeyAsync(Key.Enter, RawInputModifiers.Control, viewer);
+            await WorkspaceProbe.WaitAsync(() => c.Launcher.Requests.Count > 1);
             Equal(2, c.Launcher.Requests.Count, "Open externally works before the view is reloaded");
             await c.KeyAsync(Key.Left, RawInputModifiers.Alt, viewer);
             Equal("First file", viewer.Reader.TextContent.Text, "Alt+Left returns to the readable file");
