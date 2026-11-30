@@ -1,4 +1,4 @@
-// @implements DiscoverShortcuts, ReportControl, KeepFeedback, TryLocalRelease, ViewRecentAgentSessions, ResumeAgentSession, InspectAgentSession
+// @implements DiscoverShortcuts, ReportControl, KeepFeedback, TryLocalRelease
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -6,8 +6,8 @@ using Avalonia.Controls.Chrome;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Xcmd.Core;
 using Xcmd.Desktop.Features.Feedback;
+using Xcmd.Desktop.Shared.Platform;
 
 namespace Xcmd.Desktop.Workspace;
 
@@ -20,6 +20,9 @@ internal sealed class CommanderFrame
 
     public CommanderFrame(CommanderWindow window, Menu menu, TextBlock status, TextBlock update)
     {
+        window.Icon = ApplicationIcon.Load();
+        window.Width = 1280; window.Height = 760; window.MinWidth = 840; window.MinHeight = 400;
+        window.Background = UiPalette.Canvas;
         WindowHeader.Configure(window);
         WindowDecorationProperties.SetElementRole(TitleBar, WindowDecorationsElementRole.TitleBar);
         WindowDecorationProperties.SetElementRole(menu, WindowDecorationsElementRole.User);
@@ -59,19 +62,18 @@ internal sealed class CommanderFrame
         Grid.SetColumn(notes, 2); StatusBar.Children.Add(notes);
     }
 
-    internal Grid BuildLayout(CommanderWindow window, Control quickView)
+    internal Grid BuildLayout(CommanderWindow window, Control quickView, Control help)
     {
-        var layout = new Grid { RowDefinitions = new RowDefinitions("*,Auto,Auto,Auto,20"), Margin = new Thickness(12, 0, 12, 6) }.WithFeedbackId("CommanderWindow.layout");
+        var layout = new Grid { RowDefinitions = new RowDefinitions("*,Auto,Auto,20"), Margin = new Thickness(12, 0, 12, 6) }.WithFeedbackId("CommanderWindow.layout");
         var panels = new Grid { ColumnDefinitions = new ColumnDefinitions("*,8,*") }.WithFeedbackId("CommanderWindow.panels");
         panels.Children.Add(window.Left);
         Grid.SetColumn(window.Right, 2); panels.Children.Add(window.Right);
         panels.Children.Add(quickView);
+        panels.Children.Add(help);
         layout.Children.Add(panels);
-        var help = BuildKeyboardHelp(window);
         Grid.SetRow(window.OperationsView, 1); layout.Children.Add(window.OperationsView);
         Grid.SetRow(window.CommandLine, 2); layout.Children.Add(window.CommandLine);
-        Grid.SetRow(help, 3); layout.Children.Add(help);
-        Grid.SetRow(StatusBar, 4); layout.Children.Add(StatusBar);
+        Grid.SetRow(StatusBar, 3); layout.Children.Add(StatusBar);
         var applicationLayout = new Grid { RowDefinitions = new RowDefinitions("32,*") }.WithFeedbackId("CommanderWindow.applicationLayout");
         applicationLayout.Children.Add(TitleBar);
         Grid.SetRow(layout, 1); applicationLayout.Children.Add(layout);
@@ -108,40 +110,4 @@ internal sealed class CommanderFrame
         AutomationProperties.SetAutomationId(button, id);
         return button;
     }
-    public static Control BuildKeyboardHelp(CommanderWindow? window = null)
-    {
-        var help = new WrapPanel { Name = "KeyboardHelp" }.WithFeedbackId("CommanderFrame.help");
-        void Update()
-        {
-            string[] hints = window?.ActivePanel.ShowsAgentSessions == true
-                ? ["F3  Inspect session", "Enter  Resume session", "Ctrl+←/→  Open project in other panel", "Alt+F1 / F2  Choose panel source"]
-                : window?.ActivePanel.HasHistory == true
-                ? GitPath.IsLog(window.ActivePanel.Session.DirectoryPath)
-                    ? ["Enter  Full repository snapshot", "F3  Commit details", "Ctrl+R  Refresh", "Backspace  Back", "Esc  Return", "Tab  Other panel"]
-                    : ["F3  View / changed files on ..", "Ctrl+Alt+D  Diff", "Ctrl+R  Refresh", "Backspace  Back", "Esc  Return", "Tab  Other panel"]
-                :
-                [
-                    "Alt+F1 / F2  Choose panel source", "Alt+F7  Find files", "F3  View", "F4  Edit", "Ctrl+Shift+C  Compare",
-                    .. CommanderWindow.TransferCommands.Select(command => command.Hint),
-                    "F7  New folder", "Ctrl+L  Command line", "Alt+↑ ↓  Commands", "Ctrl+Enter  Name", "Ctrl+Shift+Enter  Path"
-                ];
-            help.Children.Clear();
-            foreach (var hint in hints) help.Children.Add(new Border
-            {
-                BorderThickness = new Thickness(help.Children.Count == 0 ? 0 : 1, 0, 0, 0),
-                BorderBrush = UiPalette.Divider,
-                Padding = new Thickness(help.Children.Count == 0 ? 0 : 8, 0, 8, 0),
-                Margin = new Thickness(0, 3),
-                Child = new TextBlock { Text = hint, FontSize = UiPalette.MetaSize, Foreground = UiPalette.Secondary }.WithFeedbackId("CommanderFrame.BuildKeyboardHelp")
-            }.WithFeedbackId("CommanderFrame.BuildKeyboardHelp.2"));
-        }
-        if (window != null)
-            foreach (var panel in new[] { window.Left, window.Right })
-            {
-                panel.Activated += _ => Update(); panel.LocationVisited += _ => Update();
-            }
-        Update();
-        return help;
-    }
-
 }

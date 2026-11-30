@@ -88,11 +88,15 @@ public sealed partial class CommanderWindow
                     Changes(),
                     Item("Diff selected file", GitHistory.DiffCurrent, new(Key.D, KeyModifiers.Control | KeyModifiers.Alt), historyAllowed: true)
                 } }.WithFeedbackId("CommanderWindow.Menu.git"),
-                new MenuItem() { Header = "Help", IsVisible = !Feedback.Connected, ItemsSource = new MenuItem[]
-                {
-                    Item("Comment on an element", () => Feedback.Begin(), new(Key.F12), historyAllowed: true, sessionsAllowed: true),
-                    Item("Refinement list", () => Feedback.ShowNotes(), historyAllowed: true, sessionsAllowed: true)
-                } }.WithFeedbackId("CommanderWindow.Menu.BuildMenu.5")
+                new MenuItem() { Header = "Help", ItemsSource = (MenuItem[])
+                [
+                    Item("Keyboard help", () => keyboardHelp.Toggle(), new(Key.H, KeyModifiers.Control), historyAllowed: true, sessionsAllowed: true),
+                    .. Feedback.Connected ? Array.Empty<MenuItem>() : new[]
+                    {
+                        Item("Comment on an element", () => Feedback.Begin(), new(Key.F12), historyAllowed: true, sessionsAllowed: true),
+                        Item("Refinement list", () => Feedback.ShowNotes(), historyAllowed: true, sessionsAllowed: true)
+                    }
+                ] }.WithFeedbackId("CommanderWindow.Menu.BuildMenu.5")
             }
         }.WithFeedbackId("CommanderWindow.Menu.BuildMenu.6");
     }

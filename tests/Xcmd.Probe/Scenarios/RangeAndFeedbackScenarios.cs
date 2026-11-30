@@ -75,7 +75,10 @@ public static class RangeAndFeedbackScenarios
         new("feedback-main-and-folder-labels", "UC39; Pick static text and validation messages without actions", async c =>
         {
             await CommentAsync(c, c.Window, Text(c.Window, "Ready"), "Ready");
-            await CommentAsync(c, c.Window, Text(c.Window, "Shift+F5  Copy here"), "Shift+F5  Copy here");
+            await KeyboardHelpProbe.OpenAsync(c);
+            await c.TextAsync("Compare files");
+            await CommentAsync(c, c.Window, Text(c.Window, "Compare files in VS Code"), "Compare files in VS Code");
+            await c.KeyAsync(Key.Escape);
             await c.KeyAsync(Key.F7); var folder = c.Window.ActiveDialog!;
             await CommentAsync(c, folder, Text(folder, "Folder name"), "New folder: Folder name");
             await c.TextAsync("folder1", folder); await c.KeyAsync(Key.Enter, target: folder);

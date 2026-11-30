@@ -56,17 +56,7 @@ public static class CommandLineScenarios
                     Equal(char.ToLowerInvariant(path[0]) + path[1..], ToolTip.GetTip(label), "Hover help keeps the full directory path with a lowercase drive letter");
                     Check(c.Window.CommandLine.Editor.Bounds.Width >= 300, "The editor remains usable beside a long path.");
                     Check(width != 1280 || label.Bounds.Width is >= 490 and <= 510, "The directory can use the wider 510-pixel limit.");
-                    var help = c.Window.GetVisualDescendants().OfType<WrapPanel>().Single(panel => panel.Name == "KeyboardHelp");
-                    var hints = help.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text).ToArray();
-                    Check(!hints.Any(hint => hint?.EndsWith("  Delete", StringComparison.Ordinal) == true), "Keyboard help leaves out deletion shortcuts");
-                    Check(hints.Contains("Alt+F7  Find files"), "File search is discoverable in keyboard help");
-                    Check(hints.Contains("Ctrl+Shift+C  Compare"), "File comparison is discoverable in keyboard help");
-                    Check(hints.Contains("F3  View") && hints.Contains("F4  Edit"), "File viewing and editing shortcuts remain discoverable");
-                    Check(help.Children.OfType<Border>().Skip(1).All(border => border.BorderThickness.Left == 1), "Shortcut groups have visible separators.");
-                    Check(help.Children.All(group => group.Bounds.Right <= help.Bounds.Width && group.Bounds.Bottom <= help.Bounds.Height), "All shortcut groups fit without clipping.");
-                    Check(help.GetVisualDescendants().OfType<TextBlock>().All(text => text.TextLayout.TextLines.Count == 1), "Each shortcut stays on the same line as its action.");
-                    var helpBottom = help.TranslatePoint(new Avalonia.Point(0, help.Bounds.Height), c.Window)!.Value.Y;
-                    Check(helpBottom < c.Window.Bounds.Height, "Wrapped help fits inside the window.");
+                    Check(!KeyboardHelpProbe.Pane(c).IsVisible, "The command line has no permanent shortcut strip");
                 }
             }
         }),

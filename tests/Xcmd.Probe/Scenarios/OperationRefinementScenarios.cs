@@ -17,9 +17,7 @@ public static class OperationRefinementScenarios
     [
         new("operations-review-shortcuts-and-action-verbs", "UC04; UC05; Concise action prompts", async c =>
         {
-            var help = c.Window.GetVisualDescendants().OfType<WrapPanel>().Single(panel => panel.Name == "KeyboardHelp");
-            var hints = help.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text ?? "").ToArray();
-            Check(!hints.Any(text => new[] { "Tab ", "Enter ", "Esc ", "↑ ↓" }.Any(value => text.StartsWith(value, StringComparison.Ordinal))), "Obvious navigation hints are removed.");
+            Check(!KeyboardHelpProbe.Pane(c).IsVisible, "File operations start with help closed");
             await c.SelectAsync("alpha.txt"); await c.KeyAsync(Key.F5);
             var dialog = (FileTransferDialog)c.Window.OperationDialog!;
             Check(dialog.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text == "Copy alpha.txt to:"), "The copy action appears in the dialog body.");
@@ -32,16 +30,15 @@ public static class OperationRefinementScenarios
         {
             var commands = new[]
             {
-                (Key.F5, RawInputModifiers.None, KeyModifiers.None, "Copy to other panel", "F5  Copy", "Copy", c.RightPath),
-                (Key.F5, RawInputModifiers.Shift, KeyModifiers.Shift, "Copy in this panel", "Shift+F5  Copy here", "Copy", Path.Combine(c.LeftPath, "alpha (copy).txt")),
-                (Key.F6, RawInputModifiers.None, KeyModifiers.None, "Move to other panel", "F6  Move", "Move", c.RightPath),
+                (Key.F5, RawInputModifiers.None, KeyModifiers.None, "Copy to other panel", "Copy", c.RightPath),
+                (Key.F5, RawInputModifiers.Shift, KeyModifiers.Shift, "Copy in this panel", "Copy", Path.Combine(c.LeftPath, "alpha (copy).txt")),
+                (Key.F6, RawInputModifiers.None, KeyModifiers.None, "Move to other panel", "Move", c.RightPath),
             };
-            var help = c.Window.GetVisualDescendants().OfType<WrapPanel>().Single(panel => panel.Name == "KeyboardHelp");
-            var hints = help.GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text).ToArray();
+            var hints = await KeyboardHelpProbe.ReadAsync(c, "Copy, move and delete");
             await c.SelectAsync("alpha.txt");
-            foreach (var (key, modifiers, menuModifiers, label, hint, action, path) in commands)
+            foreach (var (key, modifiers, menuModifiers, label, action, path) in commands)
             {
-                Check(hints.Contains(hint), $"Keyboard help shows {hint}");
+                Equal(new KeyGesture(key, menuModifiers).ToString(), hints[label], $"Keyboard help shows the shortcut for {label}");
                 Equal(new KeyGesture(key, menuModifiers), MainMenuProbe.FileCommand(c, label).InputGesture, $"{label} shows its shortcut");
                 await c.KeyAsync(key, modifiers);
                 await CheckTransferAsync(action, path);
@@ -50,12 +47,12 @@ public static class OperationRefinementScenarios
             }
 
             await c.KeyAsync(Key.F6, RawInputModifiers.Shift);
-            foreach (var (key, modifiers, _, _, _, _, _) in commands) await c.KeyAsync(key, modifiers);
+            foreach (var (key, modifiers, _, _, _, _) in commands) await c.KeyAsync(key, modifiers);
             Check(c.Window.Left.EditingRow != null && c.Window.OperationDialog == null, "Transfer shortcuts stay out of inline rename");
             await c.KeyAsync(Key.Escape);
 
             await c.KeyAsync(Key.L, RawInputModifiers.Control);
-            foreach (var (key, modifiers, _, _, _, _, _) in commands) await c.KeyAsync(key, modifiers);
+            foreach (var (key, modifiers, _, _, _, _) in commands) await c.KeyAsync(key, modifiers);
             Check(c.Window.CommandLine.HasKeyboardFocus && c.Window.OperationDialog == null, "Transfer shortcuts stay out of the command editor");
 
             async Task CheckTransferAsync(string action, string path)

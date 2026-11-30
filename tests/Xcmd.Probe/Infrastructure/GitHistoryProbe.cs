@@ -35,9 +35,6 @@ public static class GitHistoryProbe
     public static string Summary(PanelView panel) => panel.GetVisualDescendants().OfType<TextBlock>()
         .Single(text => Avalonia.Automation.AutomationProperties.GetAutomationId(text) == panel.Id + ".summary").Text ?? "";
 
-    public static string KeyboardHelp(ProbeContext context) => string.Join(" · ", context.Window.GetVisualDescendants()
-        .OfType<WrapPanel>().Single(control => control.Name == "KeyboardHelp").GetVisualDescendants().OfType<TextBlock>().Select(text => text.Text));
-
     public static MenuItem ViewerCommand(FileViewerWindow viewer, string name) => viewer.Reader.Commands.ItemsSource!.OfType<MenuItem>()
         .SelectMany(menu => menu.ItemsSource?.OfType<MenuItem>() ?? []).Single(item => item.Name == name);
 

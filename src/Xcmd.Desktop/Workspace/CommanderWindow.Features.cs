@@ -50,7 +50,11 @@ public sealed partial class CommanderWindow
         else if (!HasOpenDialog) viewing.ViewCurrent(ActivePanel);
     }
 
-    private void ToggleQuickView() => viewing.ToggleQuickView(ActivePanel, OppositePanel);
+    private void ToggleQuickView()
+    {
+        keyboardHelp.HideHelp();
+        viewing.ToggleQuickView(ActivePanel, OppositePanel);
+    }
     private Task EditCurrentAsync() => viewing.EditCurrentAsync(ActivePanel);
     private Task CompareCurrentFilesAsync() => viewing.CompareCurrentFilesAsync(Left.Current?.Entry, Right.Current?.Entry);
 

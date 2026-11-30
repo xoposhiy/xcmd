@@ -1,0 +1,148 @@
+// @implements DiscoverShortcuts
+using Xcmd.Desktop.Features.Feedback;
+
+namespace Xcmd.Desktop.Workspace;
+
+internal sealed record ShortcutTopic(string Title, params (string Keys, string Action)[] Entries);
+
+internal static class ShortcutTopics
+{
+    public const string Files = "File actions";
+    public const string Git = "Git history and changes";
+    public const string Sessions = "Agent sessions";
+    public const string Search = "Find files and search results";
+    public const string Command = "Command line";
+    public const string Reader = "File viewer and Quick View";
+    public const string Archives = "Archives";
+
+    public static ShortcutTopic[] Create(FeedbackController feedback) =>
+    [
+        new(Files,
+            ("F3 / Ctrl+Q", "View the file in a window or preview it in the other panel"),
+            ("F4 / Shift+F4", "Edit the file in Notepad++ or create a new file to edit"),
+            ("F7", "Create a folder"),
+            ("Shift+F6", "Rename the selected file or folder"),
+            ("Ctrl+Shift+C", "Compare files in VS Code"),
+            ("Shift+F10 / Ctrl+↓", "Open the Windows context menu. Shift+right-click shows extended actions"),
+            ("Alt+Enter", "Show Windows file properties")),
+        new("Panels and folders",
+            ("Alt+F1 / Alt+F2", "Choose a drive or agent sessions for the left or right panel"),
+            ("Tab / Shift+Tab", "Switch panels. If keyboard help is open, close it and focus the panel it covered"),
+            ("Ctrl+← / Ctrl+→", "Open the selected location in the left or right panel"),
+            ("Backspace / Ctrl+PgUp", "Open the parent folder"),
+            ("Ctrl+` / Ctrl+ё", "Go to the home folder"),
+            (@"Ctrl+\", "Go to the drive root"),
+            ("Alt, then type", "Find a name in the panel. Use ↑ or ↓ to visit other matches"),
+            ("Ctrl+R", "Refresh the active panel")),
+        new("File selection, sorting and sizes",
+            ("Shift+↑ / Shift+↓", "Toggle the mark on the current entry and move up or down"),
+            ("Shift+PgUp / Shift+PgDn", "Mark a range by page. Repeat on a marked range to clear it"),
+            ("Shift+Home / Shift+End", "Mark a range to the first or last entry"),
+            ("Ctrl+click", "Toggle a file mark"),
+            ("Esc", "Clear file marks and the command draft"),
+            ("Ctrl+F3 / Ctrl+F4", "Sort by name or extension"),
+            ("Ctrl+F5 / Ctrl+F6", "Sort by date or size"),
+            ("Space / Alt+Shift+Enter", "Measure the selected folder or all folders in the panel")),
+        new("Copy, move and delete", [
+            .. CommanderWindow.TransferCommands.Select(command => (command.Gesture.ToString(), command.MenuLabel)),
+            ("Ctrl+C / Ctrl+X", "Copy or cut the selected files to the clipboard"),
+            ("Ctrl+V", "Paste files into the current folder"),
+            ("F8 / Delete", "Move files to the Recycle Bin"),
+            ("Shift+F8 / Shift+Delete", "Delete files permanently")
+        ]),
+        new("History and favorites",
+            ("Alt+↓ / Ctrl+D", "Open recent folders or favorites"),
+            ("← / →", "Switch lists in the location chooser"),
+            ("Type a name", "Find a location. Use ↑ or ↓ to visit other matches"),
+            ("Insert / Delete", "Add the current folder to favorites or remove the selected favorite"),
+            ("F2", "Rename the selected favorite"),
+            ("Esc", "Clear the name search or close the chooser")),
+        new(Command,
+            ("Ctrl+L / ← / →", "Focus the command line from the file list. Typing starts a command"),
+            ("Ctrl+Enter / Ctrl+Shift+Enter", "Insert the current file name or its full path"),
+            ("Alt+↑ / Alt+↓", "Recall the previous or next command"),
+            ("Ctrl+Space", "Complete a name or path. Choose a suggestion with ↑ or ↓ and accept it with Enter"),
+            ("Ctrl+C", "Copy the selected text, or the entire command when nothing is selected"),
+            ("Enter", "Run the command or change folders with cd"),
+            ("↑ / ↓", "Return to the file panel and keep the command draft"),
+            ("Esc", "Dismiss completions or clear the command")),
+        new(Search,
+            ("Alt+F7", "Find files by name, contents or both"),
+            ("Alt+F", "Focus the file name or wildcard mask"),
+            ("Alt+T / Ctrl+F", "Focus the text to find"),
+            ("Alt+↓", "Open the current field’s search history"),
+            ("Enter / F3", "Locate the selected result or view the file at the match"),
+            ("Alt+I", "Include skipped files and folders"),
+            ("Alt+P", "Send the results found so far to the panel"),
+            ("Ctrl+← / Ctrl+→", "Locate a panel result in the other panel"),
+            ("Ctrl+R", "Refresh the results panel"),
+            ("Esc", "Stop the search, close the window or leave the results panel")),
+        new(Reader,
+            ("Ctrl+Tab", "Switch focus between Quick View and the file list"),
+            ("1 / 2 / 3 / 4", "Switch to text, binary, hex or the specialized view"),
+            ("W / Ctrl+R", "Toggle word wrap"),
+            ("Ctrl+I", "Show file information"),
+            ("Ctrl+Shift+F", "Follow the end of a growing file"),
+            ("Alt+← / Alt+→", "Open the previous or next file in a separate viewer"),
+            ("Alt+PgUp / Alt+PgDn", "Read the previous or next block of file data"),
+            ("Ctrl+Home / Ctrl+End", "Jump to the beginning or end of a large file"),
+            ("F4 / Ctrl+Enter", "Edit the file or open it with Windows"),
+            ("Esc / Ctrl+W", "Close the viewer. Esc clears an active search first")),
+        new("Search inside the viewer",
+            ("Ctrl+F / Alt+letter", "Find text in the file"),
+            ("F3 / Shift+F3", "Find the next or previous match. Tab and Shift+Tab also move between matches"),
+            ("Enter / Shift+Enter", "Find the next or previous match from the search field")),
+        new("Structured JSON",
+            ("4", "Open the structured view for a JSON file"),
+            ("Space", "Fold or unfold the current item"),
+            ("Alt+↑ / Alt+↓", "Move to the previous or next sibling"),
+            ("Alt+← / Alt+→", "Move to the parent or first child"),
+            ("Ctrl+Alt+↑ / Ctrl+Alt+↓", "Move between matching items"),
+            ("Ctrl+Alt+← / Ctrl+Alt+→", "Fold or unfold matching items"),
+            ("Ctrl+Space", "Apply this fold layout to matching items"),
+            ("Ctrl+C / Ctrl+Insert", "Copy the selection")),
+        new(Archives,
+            ("Enter", "Browse a recognized archive or nested archive"),
+            ("Ctrl+PgDn", "Try opening a file as an archive, including installers and Office files"),
+            ("F3", "Read the archive contents report or view a member"),
+            ("F5", "Extract the selected members to the other panel"),
+            ("Backspace / Ctrl+PgUp", "Go up one level or leave the archive")),
+        new(Git,
+            ("Ctrl+Alt+L", "Open the Git log for the selected file or folder"),
+            ("Ctrl+Alt+D", "Show the diff for the selected file"),
+            ("Enter", "Open a commit’s full repository snapshot or the working tree"),
+            ("F3", "Read commit details, view a file, or list changes from the snapshot’s parent row"),
+            ("Ctrl+← / Ctrl+→", "Locate the entry on disk in the other panel"),
+            ("Ctrl+R", "Refresh the log or snapshot"),
+            ("Ctrl+D", "In the viewer, switch between the working file and its Git diff"),
+            ("Ctrl+PgUp / Ctrl+PgDn", "In the diff viewer, jump to the previous or next change"),
+            ("Backspace / Esc", "Go back one level or return to the original folder")),
+        new(Sessions,
+            ("Enter", "Resume the selected session"),
+            ("F3", "Open the session inspector"),
+            ("Ctrl+← / Ctrl+→", "Open the session’s project in the other panel"),
+            ("Enter", "Inspect the selected entry on the session timeline"),
+            ("Shift+← / → / ↑ / ↓", "Move a timeline range handle in larger steps. Shift+PgUp and Shift+PgDn take larger page steps"),
+            ("Double-click / right-click", "Zoom to a task or work phase, or reset the zoom"),
+            ("Esc", "Go back or close the inspector")),
+        new("File operation dialogs",
+            ("Enter / Tab", "Finish an inline rename. Tab also switches panels"),
+            ("Alt+C / Alt+M", "Confirm a copy or move in its destination dialog"),
+            ("Alt+C", "Create a ZIP in the archive name dialog"),
+            ("Alt+R / Alt+P", "Choose the Recycle Bin or permanent deletion"),
+            ("Alt+Y", "Confirm the selected deletion mode"),
+            ("Alt+R / Alt+S / Alt+M", "On a name conflict, replace, skip or use a new name"),
+            ("Alt+A", "Apply the conflict choice to all remaining items"),
+            ("Alt+R / Alt+S / Alt+E", "After a file error, retry, skip or skip all"),
+            ("Esc / Alt+N", "Cancel the operation dialog")),
+        new("Help and feedback", [
+            ("Ctrl+H / Esc", "Search keyboard shortcuts in the other panel or close help"),
+            (feedback.ReportShortcut, "Report a problem with a control"),
+            ("Ctrl+click / Alt+click", "Use a control while choosing a feedback target"),
+            .. feedback.Connected ? Array.Empty<(string, string)>() : [
+                ("Ctrl+Enter / Esc", "Save or cancel a feedback comment"),
+                ("Ctrl+Shift+F12", "Report a highlighting problem in the file viewer")
+            ]
+        ])
+    ];
+}

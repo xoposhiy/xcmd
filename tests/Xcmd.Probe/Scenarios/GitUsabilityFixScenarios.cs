@@ -22,8 +22,8 @@ public static class GitUsabilityFixScenarios
             Equal(sort, panel.Session.SortOrder, "Log sort shortcuts cannot change the next file sort");
             Check(!GitHistoryProbe.Summary(panel).Contains("bytes", StringComparison.Ordinal), "Commit counts do not show filesystem sizes");
             Check(!GitHistoryProbe.Summary(panel).Contains("selected", StringComparison.Ordinal), "The current commit alone has no selection count");
-            var hints = GitHistoryProbe.KeyboardHelp(c);
-            Check(!hints.Contains("F5  Copy", StringComparison.Ordinal) && !hints.Contains("F6  Move", StringComparison.Ordinal), "Git help omits the transfer shortcuts");
+            var hints = await KeyboardHelpProbe.ReadAsync(c, "Git history and changes");
+            Check(!hints.Values.Contains("F5") && !hints.Values.Contains("F6"), "The Git topic omits the transfer shortcuts");
             foreach (var (key, modifiers, label) in new[]
             {
                 (Key.F5, RawInputModifiers.None, "Copy to other panel"),
@@ -57,9 +57,10 @@ public static class GitUsabilityFixScenarios
             await c.SelectAsync("folder1"); await c.KeyAsync(Key.Left, RawInputModifiers.Control);
             await c.KeyAsync(Key.Tab); await c.KeyAsync(Key.Escape);
             Equal(Path.Combine(c.LeftPath, "folder1"), c.Window.Left.Session.DirectoryPath, "Escape keeps the working folder located on disk");
+            await KeyboardHelpProbe.ReadAsync(c, "File actions");
             c.Window.Activate(panel); panel.FocusCurrent(); await c.KeyAsync(Key.Escape);
             Equal(c.RightPath, panel.Session.DirectoryPath, "The original log panel also restores its physical location");
-            Check(GitHistoryProbe.KeyboardHelp(c).Contains("F5  Copy", StringComparison.Ordinal), "Normal folder help returns outside Git");
+            Equal("F5", (await KeyboardHelpProbe.ReadAsync(c, "Copy, move and delete"))["Copy to other panel"], "File transfer shortcuts are available in help");
         }),
         new("git-usability-empty-and-refresh", "Empty history explains its state; Working tree refreshes coherently and logs show new local commits", async c =>
         {

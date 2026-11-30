@@ -13,15 +13,23 @@ public sealed partial class CommanderWindow
     private bool favoritesKeyHeld;
     private bool HasGitActionsFocus => Left.Git.HasActionFocus || Right.Git.HasActionFocus;
 
+    internal static bool IsPanelSwitch(KeyEventArgs e) =>
+        e.Key == Key.Tab && e.KeyModifiers is KeyModifiers.None or KeyModifiers.Shift;
+
     private bool HandlePanelSwitch(KeyEventArgs e)
     {
-        if (e.Key != Key.Tab || e.KeyModifiers is not (KeyModifiers.None or KeyModifiers.Shift) || ActivePanel.EditingRow != null) return false;
+        if (!IsPanelSwitch(e) || ActivePanel.EditingRow != null) return false;
+        SwitchPanel();
+        e.Handled = true;
+        return true;
+    }
+
+    internal void SwitchPanel()
+    {
         ResetQuickJump();
         CommandLine.Completions.Close();
         Activate(OppositePanel);
         ActivePanel.FocusCurrent();
-        e.Handled = true;
-        return true;
     }
 
     private bool HandleFavoritesShortcut(KeyEventArgs e)
@@ -40,7 +48,7 @@ public sealed partial class CommanderWindow
         favoritesKeyHeld = false;
         // Windows can deliver just the release if another shortcut consumes the press.
         return !sawPress && !restarting && !Feedback.IsActive && !IsMenuOpen && !HasOpenDialog
-            && !ActivePanel.ShowsAgentSessions && !viewing.IsQuickViewFocused && HandleFavoritesShortcut(e);
+            && !ActivePanel.ShowsAgentSessions && !viewing.IsQuickViewFocused && !keyboardHelp.IsKeyboardFocusWithin && HandleFavoritesShortcut(e);
     }
 
     private static bool IsFavoritesKey(KeyEventArgs e) => e.Key == Key.D || e.PhysicalKey == PhysicalKey.D;

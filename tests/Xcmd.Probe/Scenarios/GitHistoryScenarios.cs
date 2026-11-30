@@ -85,9 +85,11 @@ public static class GitHistoryScenarios
             }
             var commitName = panel.Current!.Name;
             await c.KeyAsync(Key.Tab);
-            Check(c.Window.ActivePanel == c.Window.Left && GitHistoryProbe.KeyboardHelp(c).Contains("Ctrl+Shift+C", StringComparison.Ordinal), "The physical panel shows the file comparison shortcut");
+            Equal(c.Window.Left, c.Window.ActivePanel, "Tab activates the file panel");
+            Equal("Ctrl+Shift+C", (await KeyboardHelpProbe.ReadAsync(c, "File actions"))["Compare files in VS Code"], "File help shows the comparison shortcut");
             await c.ClickAsync(panel.CommitMessage);
-            Check(c.Window.ActivePanel == panel && GitHistoryProbe.KeyboardHelp(c).Contains("Full repository snapshot", StringComparison.Ordinal), "Focusing the opposite commit message updates the active panel before its shortcut hints");
+            Equal(panel, c.Window.ActivePanel, "Clicking the commit message activates its panel");
+            Check((await KeyboardHelpProbe.ReadAsync(c, "Git history and changes")).Keys.Any(action => action.Contains("full repository snapshot", StringComparison.Ordinal)), "Help from the commit message explains how to open the snapshot");
             await c.KeyAsync(Key.A, RawInputModifiers.Control);
             Equal(expected, panel.CommitMessage.SelectedText, "The full message can be selected for copying");
             await c.KeyAsync(Key.Down);

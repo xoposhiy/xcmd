@@ -36,6 +36,7 @@ public sealed partial class CommanderWindow : Window
     private bool pointerHeld;
     private Menu? mainMenu;
     private readonly CommanderFrame frame;
+    private readonly KeyboardHelpPane keyboardHelp;
     private readonly CommandLineController commandLineController;
     public CommandLineView CommandLine { get; } = new CommandLineView().WithFeedbackId("CommanderWindow.Launching.CommandLine");
     public Grid TitleBar => frame.TitleBar;
@@ -71,7 +72,7 @@ public sealed partial class CommanderWindow : Window
     public DirectoryUsageBook DirectoryUsage { get; } = new();
     private bool restoringVisits;
     public RestartReadiness Readiness => new(IsBusy, nameJump.Active || pointerHeld || IsActive && CommandLine.HasFocusedDraft || Left.EditingRow != null || Right.EditingRow != null,
-        HasOpenDialog || FileSearch.IsOpen || IsMenuOpen, Feedback.IsActive, Stopwatch.GetElapsedTime(lastInput),
+        HasOpenDialog || FileSearch.IsOpen || IsMenuOpen || keyboardHelp.IsVisible, Feedback.IsActive, Stopwatch.GetElapsedTime(lastInput),
         MainWindowActive: IsActive, ViewerActive: viewing.HasActiveViewer || SessionInspectors.Any(w => w.IsActive));
 
     private string updateText = "";
@@ -142,9 +143,6 @@ public sealed partial class CommanderWindow : Window
         OperationsView = new FileOperationsView(Operations).WithFeedbackId("CommanderWindow.content");
         AttachOperationEvents();
         Title = "Xcmd";
-        Icon = ApplicationIcon.Load();
-        Width = 1280; Height = 760; MinWidth = 840; MinHeight = 400;
-        Background = UiPalette.Canvas;
         var fileTypes = FileTypeSettings.Bundled();
         Left = new PanelView("left", fileSystem, fileTypes).WithFeedbackId("CommanderWindow.content.2");
         Right = new PanelView("right", fileSystem, fileTypes).WithFeedbackId("CommanderWindow.content.3");
@@ -152,8 +150,9 @@ public sealed partial class CommanderWindow : Window
         panelClipboard = new PanelClipboardController(this, operationStore, Operations, [Left, Right], ui);
         AttachPanelEvents();
         frame = new CommanderFrame(this, mainMenu = BuildMenu(), status, updateMessage);
+        keyboardHelp = new KeyboardHelpPane(this, viewing.QuickViewControl).WithFeedbackId("CommanderFrame.help");
         CommandLine.Focused += () => { Left.SetActive(false); Right.SetActive(false); };
-        root.Children.Add(frame.BuildLayout(this, viewing.QuickViewControl));
+        root.Children.Add(frame.BuildLayout(this, viewing.QuickViewControl, keyboardHelp));
         Content = root;
         WorkspaceGitActions.Attach(this, operationDialogs, ui, RestoreFocusAfterGitAction, LaunchExternalAsync, tools.Claude);
         var shellContext = new ShellInteractionContext(this, [Left, Right], Activate, ui, RecordActivity);
@@ -204,7 +203,7 @@ public sealed partial class CommanderWindow : Window
 
     public void Activate(PanelView panel)
     {
-        if (ActivePanel != panel) { viewing.CloseQuickView(); ActivePanel.CancelRename(); ResetQuickJump(); }
+        if (ActivePanel != panel) { keyboardHelp.HideHelp(); viewing.CloseQuickView(); ActivePanel.CancelRename(); ResetQuickJump(); }
         ActivePanel = panel;
         CommandLine.IsEnabled = !panel.ShowsAgentSessions;
         Left.SetActive(panel == Left);
@@ -268,7 +267,7 @@ public sealed partial class CommanderWindow : Window
     }
 
     private bool RouteWorkspaceInput(KeyEventArgs e) =>
-        IsMenuOpen || HasOpenDialog || panelSources.RouteKey(e) || RouteQuickViewInput(e) || HandlePanelSwitch(e);
+        IsMenuOpen || HasOpenDialog || keyboardHelp.RouteKey(e) || panelSources.RouteKey(e) || RouteQuickViewInput(e) || HandlePanelSwitch(e);
 
     internal bool BeginLaunchKey(Key key) => launchKeysHeld.Add(key);
 
@@ -322,7 +321,7 @@ public sealed partial class CommanderWindow : Window
 
     private void OnTextInput(object? sender, TextInputEventArgs e)
     {
-        if (restarting || Feedback.IsActive) return;
+        if (restarting || Feedback.IsActive || keyboardHelp.IsKeyboardFocusWithin) return;
         if (ActivePanel.ShowsAgentSessions || ActivePanel.EditingRow != null || HasOpenDialog || IsMenuOpen || viewing.IsQuickViewFocused || CommandLine.HasKeyboardFocus || string.IsNullOrEmpty(e.Text)) return;
         if (!nameJump.Active)
         { CommandLine.InsertText(e.Text); e.Handled = true; return; }
