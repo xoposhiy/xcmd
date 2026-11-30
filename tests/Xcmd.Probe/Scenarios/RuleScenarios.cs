@@ -65,6 +65,16 @@ public static class RuleScenarios
             Rejects<ArgumentException>(() => CommandLine.Parse("tool\targument"), "The command is too long or contains control characters.");
             Rejects<ArgumentException>(() => CommandLine.Parse("cd \"unfinished"), "Use one pair of quotes around the directory path.");
         }),
+        new("rules-command-directory-paths", "cd resolves drive, network, and relative paths", () =>
+        {
+            (string Target, string Expected)[] paths =
+            [
+                (@"\D:\folder", @"D:\folder"), ("/d:/", @"d:\"), ("//server/share/folder", @"\\server\share\folder"),
+                ("/folder", @"C:\folder"), ("~/docs", @"C:\home\docs"), ("../sibling/", @"C:\sibling")
+            ];
+            foreach (var (target, expected) in paths)
+                Equal(expected, CommandLine.DirectoryPath(target, @"C:\work", @"C:\home"), "cd resolves " + target);
+        }),
         new("rules-workspace-panel-validation", "UC38; saved navigation and layout constraints", c =>
         {
             var state = c.Window.CaptureWorkspace();

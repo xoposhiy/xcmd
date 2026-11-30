@@ -72,16 +72,17 @@ internal sealed class CommandLineController(CommandLineView view, IArchiveConten
         {
             var command = Core.CommandLine.Parse(text);
             ui.SetStatus(command.ChangesDirectory ? "Opening directory: " + command.Target : "Opening: " + text.Trim());
+            string status;
             if (command.ChangesDirectory)
             {
-                var path = Core.CommandLine.DirectoryPath(command.Target, directory, PanelView.HomeDirectory);
-                if (!await panel.LoadAsync(path)) throw new IOException(panel.Session.Error ?? "The directory could not be opened.");
+                status = await ChangeDirectoryAsync(panel, command.Target, directory);
             }
             else
             {
                 var launched = await CommandLayoutRecovery.LaunchAsync(LaunchPlans.RunCommand(command, directory), launch);
                 if (launched.Target != command.Target)
                     text = Core.CommandLine.FormatArgument(launched.Target) + (launched.Arguments.Length == 0 ? "" : " " + launched.Arguments);
+                status = "Opened: " + text.Trim();
             }
             view.AddHistory(text.Trim());
             if (view.Editor.Text == original)
@@ -90,9 +91,26 @@ internal sealed class CommandLineController(CommandLineView view, IArchiveConten
                 if (view.HasKeyboardFocus && canReturnFocus(panel)) panel.FocusCurrent(scrollIntoView: false);
             }
             ui.SetError(null);
-            ui.SetStatus(command.ChangesDirectory ? "Directory: " + panel.DisplayPath : "Opened: " + text.Trim());
+            ui.SetStatus(status);
         }
         finally { running = false; }
+    }
+
+    private static async Task<string> ChangeDirectoryAsync(PanelView panel, string target, string workingDirectory)
+    {
+        var requested = Core.CommandLine.DirectoryPath(target, workingDirectory, PanelView.HomeDirectory);
+        var previous = panel.Session.DirectoryPath;
+        if (!await panel.LoadAsync(requested, nearestExistingParent: true))
+            throw new IOException(panel.Session.Error ?? "The directory could not be opened.");
+
+        var opened = panel.Session.DirectoryPath;
+        if (opened.Equals(requested, StringComparison.OrdinalIgnoreCase) || panel.TryRevealFile(requested))
+            return "Directory: " + panel.DisplayPath;
+
+        var missing = Path.GetRelativePath(opened, requested);
+        var status = $"Path not found: {missing}. Current directory: {panel.DisplayPath}";
+        if (opened.Equals(previous, StringComparison.OrdinalIgnoreCase)) throw new DirectoryNotFoundException(status);
+        return status;
     }
 
     private void InsertCurrentArgument(bool fullPath)

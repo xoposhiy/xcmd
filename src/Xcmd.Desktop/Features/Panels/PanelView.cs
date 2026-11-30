@@ -227,6 +227,16 @@ public sealed class PanelView : Border
     }
     internal bool HandleCursorKey(KeyEventArgs e) => (ShowsAgentSessions ? sessions!.Table : fileTable.Table).HandleCursorKey(e);
     public void SelectRow(FileRow row) => Selection.SelectRow(row);
+    internal bool TryRevealFile(string path)
+    {
+        var file = Rows.Find(row => !row.Entry.IsDirectory && row.Entry.FullPath.Equals(path, StringComparison.OrdinalIgnoreCase));
+        if (file == null) return false;
+        Selection.ApplyRows([], file.Name);
+        UpdateSummary();
+        Table.ScrollIntoView(file);
+        return true;
+    }
+
     public void ClearMarks() => Selection.ClearMarks();
 
     public TextBox? RenameEditor => rename.Editor;

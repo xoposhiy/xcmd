@@ -124,6 +124,30 @@ public static class CommandLineScenarios
             await c.KeyAsync(Key.Escape); await c.TextAsync("cd"); await c.KeyAsync(Key.Enter);
             Equal(target, c.Window.Left.Session.DirectoryPath, "Bare cd keeps the current directory");
         }),
+        new("command-line-cd-file-and-missing-path", "cd reveals a file or opens the deepest existing folder", async c =>
+        {
+            const string file = "отчёт 日本語.txt";
+            var requested = "/" + Path.Combine(c.LeftPath, file).Replace('\\', '/');
+            await c.KeyAsync(Key.Tab);
+            await c.TextAsync($"cd /d \"{requested}\""); await c.KeyAsync(Key.Enter);
+            var panel = c.Window.Right;
+            Equal(c.LeftPath, panel.Session.DirectoryPath, "A slash before the drive letter still opens the containing folder");
+            Equal(file, panel.Current?.Name, "The cursor lands on the requested file");
+            Check(panel.SelectedNames().SequenceEqual([file]), "The requested file is selected");
+            Check(panel.Table.IsKeyboardFocusWithin, "File navigation returns focus to the active panel");
+
+            await c.TextAsync(@"cd folder1/missing\leaf"); await c.KeyAsync(Key.Enter);
+            Equal(Path.Combine(c.LeftPath, "folder1"), panel.Session.DirectoryPath, "Mixed separators lead to the deepest existing folder");
+            Check(c.Window.StatusMessage.Contains(@"missing\leaf", StringComparison.Ordinal), "The status bar shows the missing part");
+            Check(c.Window.StatusMessage.Contains(panel.DisplayPath, StringComparison.Ordinal), "The status bar identifies the folder that opened");
+            Equal(c.LeftPath, c.Window.Left.Session.DirectoryPath, "Only the active panel navigates");
+            Equal(0, c.Launcher.Requests.Count, "File and partial paths stay inside Xcmd");
+
+            c.FileSystem.DenyRead(c.RightPath);
+            await c.TextAsync($"cd \"{c.RightPath}\""); await c.KeyAsync(Key.Enter);
+            Equal(Path.Combine(c.LeftPath, "folder1"), panel.Session.DirectoryPath, "Access denied keeps the previous folder");
+            Check(c.Window.LastError != null && c.Window.CommandLine.HasKeyboardFocus, "Access denied keeps the command available for correction");
+        }),
         new("command-line-history-and-draft", "UC02; command history", async c =>
         {
             foreach (var text in new[] { "tool first", "tool second", "tool first" })

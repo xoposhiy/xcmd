@@ -48,9 +48,11 @@ public static class CommandLine
 
     public static string DirectoryPath(string target, string currentDirectory, string homeDirectory)
     {
+        if (target is ['/' or '\\', var drive, ':', ..] && char.IsAsciiLetter(drive))
+            target = target[1..];
         if (target == "~" || target.StartsWith("~/", StringComparison.Ordinal) || target.StartsWith("~\\", StringComparison.Ordinal))
             target = homeDirectory + target[1..];
-        return target.Length == 0 ? currentDirectory : Path.GetFullPath(target, currentDirectory);
+        return Path.TrimEndingDirectorySeparator(target.Length == 0 ? currentDirectory : Path.GetFullPath(target, currentDirectory));
     }
 
     public static string FormatArgument(string value)
