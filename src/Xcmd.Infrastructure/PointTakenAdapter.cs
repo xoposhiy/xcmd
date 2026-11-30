@@ -24,6 +24,8 @@ public sealed class PointTakenAdapter : IDisposable
     private readonly Func<string> build;
     private readonly Action<string> trace;
     private uint tracker;
+    public Task Completion { get; }
+
     public PointTakenAdapter(Func<PointTakenPick, Task<ChannelReader<object?>?>> begin,
         Func<long, int, int, bool, Task<PointTakenTarget[]>> preview, Func<Task> finish, Func<string> build, Action<string> trace)
     {
@@ -32,8 +34,7 @@ public sealed class PointTakenAdapter : IDisposable
         this.finish = finish;
         this.build = build;
         this.trace = trace;
-        _ = ListenAsync(false);
-        _ = ListenAsync(true);
+        Completion = Task.WhenAll(ListenAsync(false), ListenAsync(true));
     }
 
     private static string ConfigFile => Path.Combine(Environment.GetEnvironmentVariable("POINT_TAKEN_DATA_DIR")

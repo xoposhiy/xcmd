@@ -19,6 +19,7 @@ public sealed partial class FeedbackController
     private bool repeatTargets;
     private bool hasTarget;
     public bool Connected => adapter != null;
+    public Task TrackerStopped => adapter?.Completion ?? Task.CompletedTask;
     internal Shortcut ReportKey => Connected ? shortcut : LocalReportKey;
     internal static readonly Shortcut LocalReportKey = new("F12");
 

@@ -67,6 +67,12 @@ public static class FeedbackProbe
         finally { Environment.SetEnvironmentVariable("POINT_TAKEN_DATA_DIR", previousDirectory); }
     }
 
+    public static async Task CloseConnectedWindowAsync(CommanderWindow window)
+    {
+        window.Close();
+        await window.Feedback.TrackerStopped.WaitAsync(TimeSpan.FromSeconds(10));
+    }
+
     public static bool HasHighlight(Window window) =>
         window.GetVisualDescendants().OfType<Border>().Any(border =>
             border.GetValue(Xcmd.Desktop.Shared.Ui.FeedbackTarget.IdProperty) == "FeedbackSurface.highlight" && border.IsEffectivelyVisible);

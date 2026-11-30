@@ -92,7 +92,7 @@ public static class FeedbackInteractionScenarios
                 await NavigationFeedbackFixture.HoverAsync(c, command, window);
                 Check(!HasHighlight(window), "Xcmd leaves the menu command outline to Point Taken");
             }
-            finally { window.Close(); }
+            finally { await CloseConnectedWindowAsync(window); }
         }),
         new("feedback-connected-git-target-path", "Point Taken receives the control path and the current Git view for a panel target", async c =>
         {
@@ -123,7 +123,7 @@ public static class FeedbackInteractionScenarios
                 Equal("git", context.GetProperty("panelMode").GetString(), "The report identifies the panel as a Git view");
                 Equal("working", context.GetProperty("gitView").GetString(), "The report identifies the Working tree view");
             }
-            finally { window.Close(); }
+            finally { await CloseConnectedWindowAsync(window); }
         }),
         new("feedback-connected-parent-selection", "Choose the same panel header from the tray or with the wheel and arrows in Xcmd", async c =>
         {
@@ -176,7 +176,7 @@ public static class FeedbackInteractionScenarios
                 Equal(parentId, target.GetProperty("sourceId").GetString(), "Click captures the highlighted parent");
                 Equal("left", target.GetProperty("scope").GetString(), "The captured parent belongs to the new panel");
             }
-            finally { window.Close(); }
+            finally { await CloseConnectedWindowAsync(window); }
         }),
         new("feedback-connected-right-click", "Use a right click from the tray to open the reader menu and report a command", async c =>
         {
@@ -198,7 +198,7 @@ public static class FeedbackInteractionScenarios
                 Equal("Copy selection", snapshot.GetProperty("target").GetProperty("name").GetString(), "The menu command is captured");
                 Equal(FeedbackTarget.Id(text), snapshot.GetProperty("actionPath")[0].GetProperty("sourceId").GetString(), "The report records the right-clicked control");
             }
-            finally { window.Close(); }
+            finally { await CloseConnectedWindowAsync(window); }
         }),
         new("feedback-menu-hover-outline", "Feedback outlines menu items while they are visible and clears the outline when they disappear", async c =>
         {
