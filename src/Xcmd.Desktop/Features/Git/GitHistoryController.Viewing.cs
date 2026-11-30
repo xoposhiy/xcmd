@@ -1,4 +1,4 @@
-// @implements BrowseSnapshot, InspectCommitChanges, InspectWorkingChanges, ReadDiff
+// @implements BrowseSnapshot, InspectCommitChanges, InspectWorkingChanges, ReadDiff, ReadWorkingFileDiff
 using Xcmd.Core;
 using Xcmd.Desktop.Features.Panels;
 
@@ -55,7 +55,8 @@ public sealed partial class GitHistoryController
         }
         else { ui.SetError("Select a commit, a file, or the parent row inside a commit."); return; }
         token.ThrowIfCancellationRequested();
-        viewFile(new(report, caption, IsTemporary: documents.Owns(report)));
+        var temporary = documents.Owns(report);
+        viewFile(new(report, caption, IsTemporary: temporary) { IsWorkingFile = !temporary });
     }
 
     public void DiffCurrent()

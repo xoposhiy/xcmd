@@ -239,7 +239,7 @@ public sealed partial class CommanderWindow
     private void OpenInPanel(PanelView destination)
     {
         var source = ActivePanel;
-        if (source == destination) return;
+        if (source == destination || GitHistory.TryLocateWorkingEntry(source, destination)) return;
         Execute(async () =>
         {
             var entry = source.Current?.Entry;

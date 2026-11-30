@@ -1,4 +1,4 @@
-// @tests SortEntries, ReadablePanels, DiscoverShortcuts, RunCommand, ShellActions, ComparePanelFiles, BrowseHistory, ReadCommitMessage, BrowseSnapshot, InspectCommitChanges, InspectWorkingChanges, ReadDiff, RepositoryLocations, RepositoryDocuments, PanelReturnState
+// @tests SortEntries, ReadablePanels, DiscoverShortcuts, RunCommand, ShellActions, ComparePanelFiles, BrowseHistory, ReadCommitMessage, BrowseSnapshot, InspectCommitChanges, InspectWorkingChanges, ReadDiff, ReadWorkingFileDiff, RepositoryLocations, RepositoryDocuments, PanelReturnState, OpenOtherPanel
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
@@ -13,6 +13,57 @@ public static class GitHistoryScenarios
 {
     public static IReadOnlyList<Scenario> All { get; } =
     [
+        new("git-history-locate-working-file", "Ctrl+Left and Ctrl+Right locate Git files and folders on disk in the other panel", async c =>
+        {
+            for (var i = 0; i < 48; i++) c.AddFile($"folder1/earlier-{i}.txt", "Earlier file");
+            using var fixture = await GitHistoryFixture.CreateAsync(c.LeftPath);
+            var folder = Path.Combine(c.LeftPath, "folder1");
+            var file = Path.Combine(folder, "inside.txt");
+            File.AppendAllText(file, "Working change\n");
+            File.Delete(Path.Combine(folder, "new 日本語.txt"));
+            await c.SelectAsync("folder1");
+            await c.KeyAsync(Key.L, RawInputModifiers.Control | RawInputModifiers.Alt);
+            var left = c.Window.Left;
+            var right = c.Window.Right;
+            await c.KeyAsync(Key.Enter);
+            await c.SelectAsync("folder1/inside.txt");
+            await c.KeyAsync(Key.Left, RawInputModifiers.Control);
+            Equal(folder, left.Session.DirectoryPath, "Working tree opens the file's physical folder on the left");
+            Equal(file, left.Current?.Entry.FullPath, "The left panel selects the actual file");
+            Check(left.Table.ContainerFromIndex(left.Table.SelectedIndex) != null, "The selected file scrolls into view");
+            Check(right.HasHistory && right.Table.IsKeyboardFocusWithin && right.Current?.Name == "folder1/inside.txt",
+                "The Git panel keeps its view, focus and cursor");
+
+            await c.SelectAsync("folder1/new 日本語.txt");
+            await c.KeyAsync(Key.Left, RawInputModifiers.Control);
+            Equal(folder, left.Session.DirectoryPath, "A deleted file still opens the containing folder");
+            Check(left.Rows.All(row => row.Name != "new 日本語.txt"), "The working directory shows only files on disk");
+            Equal("The file is missing from the working directory.", c.Window.StatusMessage, "The status explains a missing working file");
+
+            await c.KeyAsync(Key.Escape);
+            await right.LoadAsync(c.LeftPath);
+            await c.SelectAsync("folder1", right);
+            await c.KeyAsync(Key.L, RawInputModifiers.Control | RawInputModifiers.Alt);
+            await GitHistoryProbe.SelectCommitAsync(c, left, "Update nested files");
+            await c.KeyAsync(Key.Enter);
+            await right.LoadAsync(c.RightPath);
+            await c.SelectAsync("folder1");
+            await c.KeyAsync(Key.Right, RawInputModifiers.Control);
+            Equal(folder, right.Session.DirectoryPath, "The right panel opens the selected folder on disk");
+            Check(!right.HasHistory && right.Rows.Any(row => row.Name == "inside.txt") && right.Rows.All(row => row.Name != "new 日本語.txt"),
+                "The right panel lists the folder's current contents");
+            Check(left.Table.IsKeyboardFocusWithin && left.Current?.Name == "folder1", "Opening a folder keeps the Git view and cursor");
+            await c.KeyAsync(Key.Enter);
+            await right.LoadAsync(c.RightPath);
+            await c.SelectAsync("inside.txt"); await c.KeyAsync(Key.Right, RawInputModifiers.Control);
+            Equal(file, right.Current?.Entry.FullPath, "A snapshot file locates the real file on the right");
+            Check(left.HasHistory && left.Table.IsKeyboardFocusWithin && !right.HasHistory, "The snapshot remains active");
+
+            await c.SelectAsync(".."); await c.KeyAsync(Key.F3);
+            await c.SelectAsync("folder1/inside.txt");
+            await c.KeyAsync(Key.Right, RawInputModifiers.Control);
+            Equal(file, right.Current?.Entry.FullPath, "A changed-file row locates the same file on disk");
+        }),
         new("git-history-commit-message", "Commit columns show the full selected message, and snapshots keep that message across navigation", async c =>
         {
             using var fixture = await GitHistoryFixture.CreateAsync(c.LeftPath);
@@ -234,8 +285,20 @@ public static class GitHistoryScenarios
             await c.KeyAsync(Key.D, RawInputModifiers.Control | RawInputModifiers.Alt);
             Check(c.Window.Viewer!.Reader.TextContent.Text!.Contains("+Working version", StringComparison.Ordinal), "Working file diff includes unstaged changes");
             c.Window.Viewer.Close(); await c.SettleAsync(); panel.FocusCurrent();
+            await c.KeyAsync(Key.F3);
+            var viewer = c.Window.Viewer!;
+            Equal("Staged version\nWorking version\n", ViewerDiffProbe.Text(viewer), "F3 opens the working file as text");
+            ViewerDiffProbe.CheckGitState(viewer, "Partially staged");
+            Check(!ViewerProbe.Command(viewer, "viewer.edit").IsEnabled, "The Working tree viewer stays read-only");
+            await ViewerDiffProbe.ToggleAsync(c, viewer);
+            Equal("Nested committed version\nStaged version\nWorking version\n", ViewerDiffProbe.Text(viewer),
+                "Ctrl+D shows the committed, staged, and working changes together");
+            await c.ClickAsync(ViewerDiffProbe.GitStatus(viewer), target: viewer);
+            Equal("Staged version\nWorking version\n", ViewerDiffProbe.Text(viewer), "Clicking the Git status returns to working text");
+            viewer.Close(); await c.SettleAsync(); panel.FocusCurrent();
             await c.SelectAsync("folder1/new 日本語.txt"); await c.KeyAsync(Key.F3);
             Equal("Added content\n", c.Window.Viewer!.Reader.TextContent.Text, "A deleted working file opens its HEAD version");
+            ViewerDiffProbe.CheckGitState(c.Window.Viewer, "Snapshot");
             c.Window.Viewer.Close(); await c.SettleAsync(); panel.FocusCurrent();
             await c.KeyAsync(Key.Back);
             Equal("Working tree", panel.Current?.Name, "Back restores the working-tree cursor");

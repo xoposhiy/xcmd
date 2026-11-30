@@ -6,7 +6,10 @@ public enum FileViewMode { Text, Binary, Hex, Image, Structured }
 public sealed record FileTextQuery(string Path, string Text, int CodePage, long Start, bool Backward);
 public sealed record FileTextMatch(long Offset, int Length, bool Wrapped = false);
 public sealed record ViewerSource(string Path, bool IsArchiveReport = false);
-public sealed record ViewerDocument(string Path, string Caption, bool IsReadOnly = true, bool IsTemporary = false);
+public sealed record ViewerDocument(string Path, string Caption, bool IsReadOnly = true, bool IsTemporary = false)
+{
+    public bool IsWorkingFile { get; init; }
+}
 public sealed record ViewerFileVersion(long Length, DateTime LastWrite, DateTime Created);
 
 public sealed record FileSlice(long Offset, long Length, byte[] Bytes)

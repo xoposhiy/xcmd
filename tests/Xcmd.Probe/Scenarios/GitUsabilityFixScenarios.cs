@@ -56,7 +56,7 @@ public static class GitUsabilityFixScenarios
             Check(c.Window.LastError!.Contains("Git history", StringComparison.Ordinal) && !c.Window.LastError.Contains("archive", StringComparison.OrdinalIgnoreCase), "Copy feedback names the actual source and does not recommend an unavailable command");
             await c.SelectAsync("folder1"); await c.KeyAsync(Key.Left, RawInputModifiers.Control);
             await c.KeyAsync(Key.Tab); await c.KeyAsync(Key.Escape);
-            Equal(c.LeftPath, c.Window.Left.Session.DirectoryPath, "Escape restores a panel entered through Ctrl+Left");
+            Equal(Path.Combine(c.LeftPath, "folder1"), c.Window.Left.Session.DirectoryPath, "Escape keeps the working folder located on disk");
             c.Window.Activate(panel); panel.FocusCurrent(); await c.KeyAsync(Key.Escape);
             Equal(c.RightPath, panel.Session.DirectoryPath, "The original log panel also restores its physical location");
             Check(GitHistoryProbe.KeyboardHelp(c).Contains("F5  Copy", StringComparison.Ordinal), "Normal folder help returns outside Git");

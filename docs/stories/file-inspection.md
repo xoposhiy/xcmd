@@ -159,6 +159,9 @@ my work and see what is ready to commit.
   tip with its change and stage state.
   Codex session ID 01a1ebfd-4ca2-75a2-b740-45c3c26055f6.
 
+- F3 on a tracked text file in Git history's Working tree opens the working
+  file read-only and offers the same diff toggle. Point Taken #113.
+
 - Use a stronger red or green background for changed text within paired
   deleted and added lines that share enough text.
   Feedback ff4d53b. Codex session ID 01a1ef14-4083-7e53-915f-46aed5aab6cd.

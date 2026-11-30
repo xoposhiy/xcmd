@@ -133,6 +133,11 @@ that I can inspect current work as a focused read-only view.
 
 ### Implementation decisions
 
+- Use Ctrl+Left or Ctrl+Right on a folder in a Git view to open that folder
+  on disk in the other panel. For a file, open its parent folder and select
+  the file. Keep focus in the Git panel. Point Taken #114.
+  Codex session ID 01a214c8-6de9-7aa3-9350-5e9cd9dd2bd6.
+
 - Show an uncommitted Working tree entry in history when local changes exist. F3 on that
   entry lists changes within the directory or file scope from which history was opened,
   not the whole repository by default.

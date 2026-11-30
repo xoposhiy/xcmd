@@ -24,7 +24,7 @@ public sealed partial class FileViewer
     private MenuItem diffItem = null!;
     private MenuItem nextChange = null!;
     private MenuItem previousChange = null!;
-    private bool CanReadGitStatus => HasFile && document == null && !ArchivePath.IsEntry(CurrentPath);
+    private bool CanReadGitStatus => HasFile && (document is null or { IsWorkingFile: true }) && !ArchivePath.IsEntry(CurrentPath);
     private bool DiffAvailable => CanShowDiff(gitFile);
 
     private bool CanShowDiff(ViewerGitFile? file) =>
@@ -65,7 +65,7 @@ public sealed partial class FileViewer
         ClearDiff();
         gitFile = null;
         pendingDiffKey = false;
-        ShowGitStatus(!HasFile ? null : document != null ? "Snapshot" : ArchivePath.IsEntry(CurrentPath) ? "Archive entry" : "Checking status…");
+        ShowGitStatus(!HasFile ? null : CanReadGitStatus ? "Checking status…" : document != null ? "Snapshot" : "Archive entry");
     }
 
     private void ShowGitStatus(string? status)

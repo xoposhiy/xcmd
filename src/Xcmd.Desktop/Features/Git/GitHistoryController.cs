@@ -1,4 +1,4 @@
-// @implements BrowseHistory, BrowseSnapshot, InspectCommitChanges, InspectWorkingChanges, ReadDiff
+// @implements BrowseHistory, BrowseSnapshot, InspectCommitChanges, InspectWorkingChanges, ReadDiff, OpenOtherPanel
 using Avalonia.Controls;
 using Avalonia.Input;
 using Xcmd.Core;
@@ -79,6 +79,39 @@ public sealed partial class GitHistoryController
     {
         var entry = panel.Current?.Entry;
         return entry == null ? Task.CompletedTask : actions.RunAsync("Opening Git location", token => NavigateAsync(panel, entry, token), opensViewer: !entry.IsDirectory);
+    }
+
+    internal bool TryLocateWorkingEntry(PanelView source, PanelView destination)
+    {
+        if (source.Current is not { Entry: { IsParent: false } entry } || !GitPath.IsEntry(entry.FullPath)) return false;
+        var location = GitPath.Parse(entry.FullPath);
+        if (location.RelativePath.Length == 0) return false;
+        ui.Execute(() => LocateWorkingEntryAsync(destination, location, entry.IsDirectory));
+        return true;
+    }
+
+    private async Task LocateWorkingEntryAsync(PanelView destination, GitLocation location, bool isDirectory)
+    {
+        var path = Path.Join(location.Repository, location.RelativePath.Replace('/', Path.DirectorySeparatorChar));
+        var directory = isDirectory ? path : Path.GetDirectoryName(path)!;
+        var fileName = isDirectory ? null : Path.GetFileName(path);
+        if (!await destination.LoadAsync(directory, selectName: fileName))
+        {
+            ui.SetError(destination.Session.Error);
+            return;
+        }
+        destination.LeaveAgentSessions();
+        if (fileName != null)
+        {
+            if (!string.Equals(destination.Current?.Entry.FullPath, path, StringComparison.OrdinalIgnoreCase))
+            {
+                ui.SetStatus("The file is missing from the working directory.");
+                return;
+            }
+            destination.Table.UpdateLayout();
+            destination.Table.ScrollIntoView(destination.Table.SelectedIndex);
+        }
+        ui.SetStatus("Ready");
     }
 
     private async Task NavigateAsync(PanelView panel, FileEntry entry, CancellationToken token)
