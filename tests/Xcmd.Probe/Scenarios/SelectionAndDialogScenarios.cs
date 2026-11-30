@@ -54,15 +54,16 @@ public static class SelectionAndDialogScenarios
             await c.Window.Left.LoadAsync(c.LeftPath);
             c.Window.Width = 840; c.Window.Height = 400;
             c.Window.Left.Table.Columns[0].Width = new GridLength(600);
-            foreach (var scale in new[] { 1d, 1.5d })
+            foreach (var scale in new[] { 1d, 1.25d, 1.5d, 1.75d, 2d })
             {
                 c.Window.SetScaleForTest(scale); await c.KeyAsync(Key.End, RawInputModifiers.Control);
                 await c.ScreenshotAsync($"table-footer-{scale * 100}");
                 var table = c.Window.Left.Table;
                 var footer = c.Window.Left.GetVisualDescendants().OfType<Border>().Single(border => border.Name == "leftFooter");
-                var tableBottom = table.TranslatePoint(new Point(0, table.Bounds.Height), c.Window)!.Value.Y;
-                var footerTop = footer.TranslatePoint(default, c.Window)!.Value.Y;
-                Check(table.ClipToBounds && tableBottom <= footerTop, "Table content is clipped above the footer.");
+                var tableBottom = Math.Round(table.TranslatePoint(new Point(0, table.Bounds.Height), c.Window)!.Value.Y * scale);
+                var footerTop = Math.Round(footer.TranslatePoint(default, c.Window)!.Value.Y * scale);
+                Check(table.ClipToBounds && tableBottom <= footerTop,
+                    $"At {scale:P0} scale, the table must end above the footer (table bottom {tableBottom}px, footer top {footerTop}px).");
                 Check(footer.Background != null && footer.ClipToBounds, "The footer has its own opaque surface and boundary.");
                 var viewports = table.GetVisualDescendants().OfType<ScrollContentPresenter>().ToArray();
                 Check(viewports.All(view => view.ClipToBounds), "Virtual rows remain inside their viewport.");

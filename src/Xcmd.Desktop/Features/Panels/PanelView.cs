@@ -88,7 +88,7 @@ public sealed class PanelView : Border
         ClipToBounds = true;
         DetachedFromVisualTree += (_, _) => Icons.Dispose();
 
-        var content = new Grid { RowDefinitions = new RowDefinitions("34,*,0,29") }.WithFeedbackId("PanelView.content");
+        var content = new Grid { RowDefinitions = new RowDefinitions("34,*,0,Auto") }.WithFeedbackId("PanelView.content");
         content.Children.Add(header.Border);
         Grid.SetRow(Table, 1);
         content.Children.Add(Table);
@@ -102,6 +102,7 @@ public sealed class PanelView : Border
         var summaryContainer = new Border
         {
             Name = id + "Footer",
+            MinHeight = 29,
             Padding = new Thickness(8, 0),
             Child = summary,
             Background = Brushes.Transparent,
