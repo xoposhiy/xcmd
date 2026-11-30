@@ -21,7 +21,7 @@ public sealed partial class GitHistoryController
     private GitFileSystem files = null!;
     private readonly List<(MenuItem Item, bool HistoryAllowed, bool SessionsAllowed)> menuItems = [];
     private readonly HashSet<MenuItem> sortItems = [];
-    private readonly HashSet<MenuItem> changesItems = [];
+    private readonly Dictionary<MenuItem, (string Kind, string Hint)> commitViewItems = [];
 
     internal GitHistoryController(Window window, Func<PanelView> activePanel, Func<PanelView> oppositePanel,
         Action<PanelView> activate, UiActions ui, Func<bool> hasError, Action cancelPanelLoads, Action<ViewerDocument> viewFile)
@@ -40,20 +40,21 @@ public sealed partial class GitHistoryController
 
     public void RegisterMenuItem(MenuItem item, bool historyAllowed, bool sessionsAllowed = false) { menuItems.Add((item, historyAllowed, sessionsAllowed)); UpdateCommands(); }
     public void MarkSort(MenuItem item) { sortItems.Add(item); UpdateCommands(); }
-    public void MarkChanges(MenuItem item) { changesItems.Add(item); UpdateCommands(); }
+    public void RequireGitView(MenuItem item, string kind, string hint) { commitViewItems[item] = (kind, hint); UpdateCommands(); }
 
     public void UpdateCommands()
     {
         var panel = activePanel();
+        var kind = panel.HasHistory ? GitPath.Parse(panel.Session.DirectoryPath).Kind : null;
         foreach (var (item, allowed, sessionsAllowed) in menuItems)
         {
             var enabled = !panel.HasHistory || allowed;
-            if (sortItems.Contains(item) && GitPath.IsLog(panel.Session.DirectoryPath)) enabled = false;
-            if (changesItems.Contains(item)) enabled = panel.HasHistory && GitPath.Parse(panel.Session.DirectoryPath).Kind == "tree";
+            if (sortItems.Contains(item) && kind == "log") enabled = false;
+            if (commitViewItems.TryGetValue(item, out var view)) enabled = kind == view.Kind;
             if (panel.ShowsAgentSessions) enabled = sessionsAllowed;
             item.IsEnabled = enabled;
             ToolTip.SetTip(item, enabled ? null : panel.ShowsAgentSessions ? "Choose a file panel to use this command." : sortItems.Contains(item) ? "Git history is ordered newest first. File sorting is unchanged."
-                : changesItems.Contains(item) ? "Open a commit snapshot first." : "Unavailable in Git history. Choose a regular folder.");
+                : view.Hint ?? "Unavailable in Git history. Choose a regular folder.");
         }
     }
 
@@ -125,7 +126,10 @@ public sealed partial class GitHistoryController
         }
         else if (entry.IsDirectory)
         {
-            if (!await panel.LoadAsync(entry.FullPath, selectName: "..", cancellationToken: token)) ui.SetError(panel.Session.Error);
+            var opened = location.Kind == "commit"
+                ? await panel.OpenHistoryAsync(entry.FullPath, token)
+                : await panel.LoadAsync(entry.FullPath, selectName: "..", cancellationToken: token);
+            if (!opened && !token.IsCancellationRequested) ui.SetError(panel.Session.Error);
         }
         else { await ViewAsync(panel, panel.Session.DirectoryPath, entry, token); return; }
         if (!token.IsCancellationRequested) panel.FocusCurrent();
@@ -138,10 +142,23 @@ public sealed partial class GitHistoryController
         actions.Start("Opening changed files", token => OpenChangesAsync(panel, path, token));
     }
 
-    private async Task OpenChangesAsync(PanelView panel, string path, CancellationToken token)
+    public void ShowSnapshot()
+    {
+        var panel = activePanel();
+        var location = GitPath.Parse(panel.Session.DirectoryPath);
+        var target = GitPath.Tree(location.Repository, location.Context, location.Revision);
+        actions.Start("Opening commit snapshot", token => OpenFolderAsync(panel, target, token));
+    }
+
+    private Task OpenChangesAsync(PanelView panel, string path, CancellationToken token)
     {
         var location = GitPath.Parse(path);
         var target = GitPath.Changes(location.Repository, location.Context, location.Revision, location.RelativePath);
+        return OpenFolderAsync(panel, target, token);
+    }
+
+    private async Task OpenFolderAsync(PanelView panel, string target, CancellationToken token)
+    {
         if (!await panel.LoadAsync(target, selectName: "..", cancellationToken: token)) ui.SetError(panel.Session.Error);
         if (!token.IsCancellationRequested) panel.FocusCurrent();
     }

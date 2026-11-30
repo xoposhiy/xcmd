@@ -112,7 +112,7 @@ version while current files stay unchanged.
 
 ### Implementation decisions
 
-- Enter on a commit opens its full repository tree, including unchanged files. Retain a
+- Keep the full repository tree available, including unchanged files. Retain a
   Git column showing what changed, and use the same row, cursor, hover and header
   behavior as ordinary folders.
   Source: [2026-11-13T18-38-26-01a1d5fd-3f8e-7402-b55a-278d32e7a21a.md → Turn 4](../codex-sessions/2026-11-13T18-38-26-01a1d5fd-3f8e-7402-b55a-278d32e7a21a.md#turn-4).
@@ -129,6 +129,9 @@ As a user, I want to open the changed-file list and read deleted content so that
 inspect what a commit actually changed.
 
 ### Implementation decisions
+
+- Enter on a commit lists only the files that changed in that commit.
+  Point Taken #131. Codex session ID 01a22e8e-511f-7d02-9786-3d44887d7f32.
 
 - F3 on the `..` entry inside a snapshot opens the changed-file list. Keep deleted
   entries accessible for comparison, not only mentioned in a text report.
@@ -162,6 +165,10 @@ As a user, I want to view a text diff against HEAD or a commit parent so that I 
 understand how content changed.
 
 ### Implementation decisions
+
+- F3 on a changed text file in a commit opens the diff. The viewer can switch
+  between the diff and the file text. For a deletion, show the parent version
+  in text mode. Point Taken #131. Codex session ID 01a22e8e-511f-7d02-9786-3d44887d7f32.
 
 - Compare a changed working file against HEAD, and a file in a commit against that
   commit's parent. For merge commits, use the first parent. Start with a simple text

@@ -1,7 +1,7 @@
 // @implements ReadWorkingFileDiff
 namespace Xcmd.Core;
 
-public enum ViewerGitStatus { OutsideRepository, NotTracked, Ignored, Unchanged, Changed, Staged, PartiallyStaged, Conflicted, Unavailable }
+public enum ViewerGitStatus { OutsideRepository, NotTracked, Ignored, Unchanged, Changed, Staged, PartiallyStaged, Conflicted, Unavailable, Snapshot }
 
 public enum ViewerDiffKind { Context, StagedAddition, StagedDeletion, UnstagedAddition, UnstagedDeletion, Addition, Deletion }
 
@@ -18,7 +18,7 @@ public static class ViewerDiff
     }
 
     public static IReadOnlyList<ViewerDiffRow> Merge(string[] head, string[] index, string[] working,
-        IReadOnlyList<ViewerDiffRange> staged, IReadOnlyList<ViewerDiffRange> unstaged, bool conflicted)
+        IReadOnlyList<ViewerDiffRange> staged, IReadOnlyList<ViewerDiffRange> unstaged, bool twoWay)
     {
         var stagedRemovals = staged.Where(range => range.BeforeCount > 0).ToDictionary(range => range.AfterStart);
         var workingAdditions = unstaged.Where(range => range.AfterCount > 0).ToDictionary(range => range.BeforeStart + range.BeforeCount);
@@ -26,8 +26,8 @@ public static class ViewerDiff
         var workingRemovals = MarkLines(index.Length, unstaged.Select(range => (range.BeforeStart, range.BeforeCount)));
         var result = new List<ViewerDiffRow>(working.Length);
         var workingLine = 0;
-        var addition = conflicted ? ViewerDiffKind.Addition : ViewerDiffKind.UnstagedAddition;
-        var deletion = conflicted ? ViewerDiffKind.Deletion : ViewerDiffKind.UnstagedDeletion;
+        var addition = twoWay ? ViewerDiffKind.Addition : ViewerDiffKind.UnstagedAddition;
+        var deletion = twoWay ? ViewerDiffKind.Deletion : ViewerDiffKind.UnstagedDeletion;
 
         // The index is the shared coordinate system for both comparisons.
         for (var position = 0; position <= index.Length; position++)

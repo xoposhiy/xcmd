@@ -1,4 +1,4 @@
-// @tests NavigatePanels, ReadablePanels, BrowseHistory, ReadCommitMessage, BrowseSnapshot
+// @tests NavigatePanels, ReadablePanels, BrowseHistory, ReadCommitMessage, BrowseSnapshot, ReadDiff
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -11,7 +11,39 @@ namespace Xcmd.Probe.Infrastructure;
 
 public static class GitHistoryProbe
 {
-    public static FileRow[] Commits(PanelView panel) => panel.Rows.Where(row => !row.Entry.IsParent && GitPath.Parse(row.Entry.FullPath).Kind == "tree").ToArray();
+    public static FileRow[] Commits(PanelView panel) => panel.Rows.Where(row => !row.Entry.IsParent && GitPath.Parse(row.Entry.FullPath).Kind == "commit").ToArray();
+
+    public static async Task OpenSnapshotAsync(ProbeContext context)
+    {
+        var menu = context.Window.GetVisualDescendants().OfType<Menu>().Single(control => control.Name == "MainMenu");
+        var git = menu.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Git"));
+        await context.ClickAsync(git);
+        await context.ClickAsync(git.Items.OfType<MenuItem>().Single(item => Equals(item.Header, "Full snapshot of current commit")));
+    }
+
+    public static async Task CheckCommitDiffAsync(ProbeContext context, string file, string diffText, string plainText, string? lineHint = null)
+    {
+        await context.SelectAsync(file);
+        await context.KeyAsync(Key.F3);
+        var viewer = context.Window.Viewer!;
+        var toggle = ViewerProbe.Command(viewer, "viewer.diff");
+        ProbeContext.Equal("Show Text", toggle.Header, "F3 starts in Diff");
+        ProbeContext.Equal(diffText, ViewerDiffProbe.Text(viewer), "Diff contains the commit and parent lines");
+        if (lineHint != null)
+        {
+            await ViewerDiffProbe.HoverLineAsync(context, viewer, diffText.TrimEnd('\n'));
+            ProbeContext.Equal(lineHint, ToolTip.GetTip(viewer.Reader.TextContent), "The line marker identifies the commit change");
+        }
+        await ViewerDiffProbe.ToggleAsync(context, viewer);
+        ProbeContext.Equal("Show Diff", toggle.Header, "Ctrl+D switches to text");
+        ProbeContext.Equal(plainText, ViewerDiffProbe.Text(viewer), "Text contains the historical file");
+        await ViewerDiffProbe.ShowFromMenuAsync(context, viewer);
+        ProbeContext.Equal("Show Text", toggle.Header, "The View menu switches back to Diff");
+        ProbeContext.Equal(diffText, ViewerDiffProbe.Text(viewer), "Switching back restores the commit comparison");
+        viewer.Close();
+        await context.SettleAsync();
+        context.Window.ActivePanel.FocusCurrent();
+    }
 
     public static Task SelectCommitAsync(ProbeContext context, PanelView panel, string subject) =>
         context.SelectAsync(Commits(panel).Single(row => row.Name.EndsWith(" " + subject, StringComparison.Ordinal)).Name, panel);

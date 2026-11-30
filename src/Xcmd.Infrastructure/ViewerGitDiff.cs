@@ -1,4 +1,4 @@
-// @implements ReadWorkingFileDiff
+// @implements ReadWorkingFileDiff, ReadDiff
 using System.Globalization;
 using System.Text;
 using Xcmd.Core;
@@ -75,6 +75,30 @@ public sealed class ViewerGitDiff
         var rows = ViewerDiff.Merge(ViewerDiff.Lines(head.Text), ViewerDiff.Lines(index.Text),
             ViewerDiff.Lines(working.Text), staged, unstaged, conflict);
         return new(rows, working.LineOffsets, bytes.LongLength, working.Text.EndsWith('\n'), head.Text, index.Text, working.Text);
+    }
+
+    public async Task<ViewerGitComparison> CompareCommitAsync(ViewerCommitComparison comparison, string snapshotPath, int codePage, CancellationToken token)
+    {
+        var bytes = await ReadWorkingAsync(snapshotPath, token).ConfigureAwait(false);
+        var snapshot = DiffText.Decode(bytes, codePage, mapOffsets: true);
+        var lines = ViewerDiff.Lines(snapshot.Text);
+        IReadOnlyList<ViewerDiffRow> rows;
+        var before = "";
+        if (comparison.Change.Status[0] == 'D')
+            rows = lines.Select((line, index) => new ViewerDiffRow(line, ViewerDiffKind.Deletion, index, OnDisk: true)).ToArray();
+        else
+        {
+            if (comparison.ParentRevision is { } parent)
+            {
+                var path = comparison.Change.PreviousPath ?? comparison.Change.Path;
+                var original = await ReadBlobAsync(comparison.Repository, parent + ":" + path, token).ConfigureAwait(false);
+                before = DiffText.Decode(original, codePage).Text;
+            }
+            var (_, ranges) = await CompareTextAsync(before, before, snapshot.Text, token).ConfigureAwait(false);
+            var previous = ViewerDiff.Lines(before);
+            rows = ViewerDiff.Merge(previous, previous, lines, [], ranges, twoWay: true);
+        }
+        return new(rows, snapshot.LineOffsets, bytes.LongLength, snapshot.Text.EndsWith('\n'), before, before, snapshot.Text);
     }
 
     private static async Task<byte[]> ReadHeadAsync(ViewerGitFile file, CancellationToken token)

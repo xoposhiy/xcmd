@@ -11,10 +11,10 @@ public sealed partial class GitHistoryController
         var panel = activePanel();
         if (!panel.HasHistory || panel.Current is not { } row) return;
         var directory = panel.Session.DirectoryPath;
-        actions.Start("Opening Git view", token => ViewAsync(panel, directory, row.Entry, token), opensViewer: true);
+        actions.Start("Opening Git view", token => ViewAsync(panel, directory, row.Entry, token, openInDiff: true), opensViewer: true);
     }
 
-    private async Task ViewAsync(PanelView panel, string directory, FileEntry entry, CancellationToken token)
+    private async Task ViewAsync(PanelView panel, string directory, FileEntry entry, CancellationToken token, bool openInDiff = false)
     {
         var current = GitPath.Parse(directory);
         if (entry.IsParent && current.Kind == "tree") { await OpenChangesAsync(panel, directory, token); return; }
@@ -47,11 +47,11 @@ public sealed partial class GitHistoryController
         else if (!entry.IsDirectory && target.Revision.Length > 0)
         {
             if (entry.IsLink) { ui.SetError("Submodule contents belong to a separate repository."); return; }
-            var revision = target.Revision;
-            var deleted = (await files.ChangesAsync(directory, token)).Any(change => change.Path == target.RelativePath && change.Status[0] == 'D');
-            if (deleted) revision = await reader.ParentAsync(target.Repository, revision, token) ?? throw new IOException("This deleted file has no parent version.");
-            report = await documents.FileAsync(target.Repository, revision, target.RelativePath, token);
-            caption = target.RelativePath + " · " + ShortId(target.Revision) + (deleted ? " · deleted, parent version" : "") + " · read-only";
+            var change = (await files.ChangesAsync(directory, token)).FirstOrDefault(change => change.Path == target.RelativePath);
+            var document = await documents.CommitFileAsync(target, change, token);
+            token.ThrowIfCancellationRequested();
+            viewFile(document with { OpenInDiff = openInDiff && change != null });
+            return;
         }
         else { ui.SetError("Select a commit, a file, or the parent row inside a commit."); return; }
         token.ThrowIfCancellationRequested();

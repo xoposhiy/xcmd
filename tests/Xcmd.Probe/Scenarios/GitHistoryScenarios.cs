@@ -46,6 +46,7 @@ public static class GitHistoryScenarios
             await c.KeyAsync(Key.L, RawInputModifiers.Control | RawInputModifiers.Alt);
             await GitHistoryProbe.SelectCommitAsync(c, left, "Update nested files");
             await c.KeyAsync(Key.Enter);
+            await GitHistoryProbe.OpenSnapshotAsync(c);
             await right.LoadAsync(c.RightPath);
             await c.SelectAsync("folder1");
             await c.KeyAsync(Key.Right, RawInputModifiers.Control);
@@ -89,7 +90,7 @@ public static class GitHistoryScenarios
             Equal("Ctrl+Shift+C", (await KeyboardHelpProbe.ReadAsync(c, "File actions"))["Compare files in VS Code"], "File help shows the comparison shortcut");
             await c.ClickAsync(panel.CommitMessage);
             Equal(panel, c.Window.ActivePanel, "Clicking the commit message activates its panel");
-            Check((await KeyboardHelpProbe.ReadAsync(c, "Git history and changes")).Keys.Any(action => action.Contains("full repository snapshot", StringComparison.Ordinal)), "Help from the commit message explains how to open the snapshot");
+            Check((await KeyboardHelpProbe.ReadAsync(c, "Git history and changes")).Keys.Any(action => action.Contains("List changed files", StringComparison.Ordinal)), "Help from the commit message explains how to list changes");
             await c.KeyAsync(Key.A, RawInputModifiers.Control);
             Equal(expected, panel.CommitMessage.SelectedText, "The full message can be selected for copying");
             await c.KeyAsync(Key.Down);
@@ -117,11 +118,17 @@ public static class GitHistoryScenarios
             await c.KeyAsync(Key.Enter);
             Check(panel.IsCommitMessageVisible && panel.Table.Bounds.Height < c.Window.Left.Table.Bounds.Height, "Snapshot browsing keeps space for the current commit message");
             Equal(expected, panel.CommitMessage.Text, "Entering a commit keeps its full message visible");
+            Equal("alpha.txt", panel.Current?.Name, "Entering the commit selects its changed file");
+            await c.KeyAsync(Key.F3);
+            Equal("Show Text", ViewerProbe.Command(c.Window.Viewer!, "viewer.diff").Header, "Enter followed by F3 opens the file diff");
+            c.Window.Viewer!.Close(); await c.SettleAsync(); panel.FocusCurrent();
             Check(panel.Table.Columns[3].IsVisible && panel.Table.Columns[0].Header is not string, "Snapshots restore normal file columns including Git");
+            await GitHistoryProbe.OpenSnapshotAsync(c);
             await c.SelectAsync("folder1"); await c.KeyAsync(Key.Enter);
             await c.SelectAsync("inside.txt");
             Equal(expected, panel.CommitMessage.Text, "The commit message remains visible across folders and file selections");
             await c.ScreenshotAsync("git-snapshot-commit-message");
+            await c.KeyAsync(Key.Back);
             await c.KeyAsync(Key.Back);
             await c.KeyAsync(Key.Back);
             Equal(expected, panel.CommitMessage.Text, "Returning to the log restores the selected commit message");
@@ -151,7 +158,11 @@ public static class GitHistoryScenarios
             Check(c.Window.Viewer!.Reader.TextContent.Text!.Contains("Full nested commit message.", StringComparison.Ordinal), "F3 shows the full commit message");
             c.Window.Viewer.Close(); await c.SettleAsync(); panel.FocusCurrent();
             await c.KeyAsync(Key.Enter);
-            Equal("tree", GitPath.Parse(panel.Session.DirectoryPath).Kind, "Enter opens the complete commit tree");
+            Check(panel.Rows.Where(row => !row.Entry.IsParent).Select(row => row.Name).ToHashSet().SetEquals(
+                ["folder1/inside.txt", "folder1/new 日本語.txt"]), "Enter lists only the changed paths in the commit");
+            await GitHistoryProbe.CheckCommitDiffAsync(c, "folder1/new 日本語.txt", "Added content\n", "Added content\n", "Added in commit");
+            await GitHistoryProbe.OpenSnapshotAsync(c);
+            Equal("tree", GitPath.Parse(panel.Session.DirectoryPath).Kind, "The Git menu opens the full snapshot");
             Equal(historyBackground, panel.Background, "Commit snapshots keep the history background");
             c.Window.Width = 1480;
             await c.SettleAsync();
@@ -174,9 +185,7 @@ public static class GitHistoryScenarios
             await c.KeyAsync(Key.D, RawInputModifiers.Control | RawInputModifiers.Alt);
             Check(c.Window.Viewer!.Reader.TextContent.Text!.Contains("+Nested committed version", StringComparison.Ordinal), "Snapshot diff compares with the parent commit");
             c.Window.Viewer.Close(); await c.SettleAsync(); panel.FocusCurrent();
-            await c.KeyAsync(Key.F3);
-            Equal("Nested committed version\n", c.Window.Viewer!.Reader.TextContent.Text, "The viewer reads the committed blob");
-            c.Window.Viewer.Close(); await c.SettleAsync(); panel.FocusCurrent();
+            await GitHistoryProbe.CheckCommitDiffAsync(c, "inside.txt", "Nested file\nNested committed version\n", "Nested committed version\n");
             await GitHistoryProbe.CheckFileInteractionAsync(c, panel, "inside.txt", "new 日本語.txt");
             foreach (var scale in new[] { 1d, 1.5d })
             {
@@ -185,6 +194,7 @@ public static class GitHistoryScenarios
             }
             await c.KeyAsync(Key.Back);
             Equal("folder1", panel.Current?.Name, "Back selects the exited folder");
+            await c.KeyAsync(Key.Back);
             await c.KeyAsync(Key.Back);
             Check(GitPath.IsLog(panel.Session.DirectoryPath) && panel.Current!.Name.EndsWith(" Update nested files", StringComparison.Ordinal), "Back returns to the same commit");
             await c.KeyAsync(Key.Escape);
@@ -222,18 +232,17 @@ public static class GitHistoryScenarios
             c.Window.Viewer.Close(); await c.SettleAsync(); panel.FocusCurrent();
             await GitHistoryProbe.SelectCommitAsync(c, panel, "Update root files");
             await c.KeyAsync(Key.Enter);
-            Check(panel.Rows.Any(row => row.Name == "renamed file.log" && row.Git.Unstaged == GitChange.Renamed), "The full tree marks the renamed file");
-            Check(panel.Rows.All(row => row.Name != "zeta.md"), "Deleted files are absent from the snapshot tree");
-            await c.KeyAsync(Key.F3);
-            Equal("changes", GitPath.Parse(panel.Session.DirectoryPath).Kind, "F3 on the parent row includes deleted files in an actionable list");
+            Check(panel.Rows.Any(row => row.Name == "renamed file.log" && row.Git.Unstaged == GitChange.Renamed), "The commit marks the renamed file");
+            Check(panel.Rows.Any(row => row.Name == "zeta.md" && row.Git.Unstaged == GitChange.Deleted), "Enter includes the deleted file");
+            Check(panel.Rows.All(row => row.Name != "file10.bin"), "An unrelated working change stays out of the commit");
             await c.SelectAsync("zeta.md");
             await c.KeyAsync(Key.D, RawInputModifiers.Control | RawInputModifiers.Alt);
             Check(c.Window.Viewer!.Reader.TextContent.Text!.Contains("-notes", StringComparison.Ordinal), "Deleted commit files have a usable diff");
             c.Window.Viewer.Close(); await c.SettleAsync(); panel.FocusCurrent();
-            await c.KeyAsync(Key.F3);
-            Equal("notes", c.Window.Viewer!.Reader.TextContent.Text, "Deleted commit files open the parent version");
-            c.Window.Viewer.Close(); await c.SettleAsync(); panel.FocusCurrent();
-            await c.KeyAsync(Key.Back);
+            await GitHistoryProbe.CheckCommitDiffAsync(c, "zeta.md", "notes", "notes", "Deleted in commit");
+            await GitHistoryProbe.CheckCommitDiffAsync(c, "alpha.txt", "abc\nCommitted root version\n", "Committed root version\n");
+            var renamedText = new string('b', 20);
+            await GitHistoryProbe.CheckCommitDiffAsync(c, "renamed file.log", renamedText, renamedText);
             await c.SelectAsync("alpha.txt"); await c.KeyAsync(Key.Enter);
             Equal("Committed root version\n", c.Window.Viewer!.Reader.TextContent.Text, "Snapshot content ignores working changes");
             c.Window.Viewer.Close(); await c.SettleAsync(); panel.FocusCurrent();

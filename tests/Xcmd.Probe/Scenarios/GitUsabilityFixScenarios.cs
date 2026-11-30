@@ -36,6 +36,7 @@ public static class GitUsabilityFixScenarios
                 Check(c.Window.OperationDialog == null && c.Window.LastError == ArchivePath.GitReadOnly, "Git history blocks the transfer shortcut");
             }
             await c.KeyAsync(Key.Enter);
+            await GitHistoryProbe.OpenSnapshotAsync(c);
             Check(panel.Rows.All(row => row.DisplayDate.Length == 0), "Snapshot files have unknown modification dates");
             Check(ToolTip.GetTip((Control)panel.Table.Columns[3].Header!)!.ToString()!.Contains("first parent", StringComparison.Ordinal), "The Git legend describes commit comparisons");
             await c.SelectAsync("alpha.txt");
@@ -108,6 +109,7 @@ public static class GitUsabilityFixScenarios
             Check(!c.Window.Right.HasHistory && c.Window.StatusMessage.Contains("canceled", StringComparison.Ordinal), "Canceled log reads cannot steal focus with a late result");
             c.Window.Activate(c.Window.Left); c.Window.Left.FocusCurrent();
             c.Window.GitHistory.Open(selectedItem: false); await c.SettleAsync(); await c.KeyAsync(Key.Enter);
+            await GitHistoryProbe.OpenSnapshotAsync(c);
             await c.SelectAsync("alpha.txt"); await c.KeyAsync(Key.D, RawInputModifiers.Control | RawInputModifiers.Alt);
             Check(c.Window.LastError!.Contains("did not change", StringComparison.Ordinal) && c.Window.StatusMessage == c.Window.LastError, "Expected Git errors are not replaced with Ready");
             await c.KeyAsync(Key.Escape); c.Window.Activate(c.Window.Left); c.Window.Left.FocusCurrent();

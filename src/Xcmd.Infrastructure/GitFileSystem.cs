@@ -99,7 +99,7 @@ public sealed class GitFileSystem(IFileSystem fileSystem, GitHistoryReader reade
         var location = GitPath.Parse(path);
         if (location.Kind == "log") return await LogEntriesAsync(path, cancellationToken).ConfigureAwait(false);
         if (location.Kind == "working") return await WorkingEntriesAsync(path, cancellationToken).ConfigureAwait(false);
-        if (location.Kind == "changes") return await ChangedEntriesAsync(path, cancellationToken).ConfigureAwait(false);
+        if (location.Kind is "commit" or "changes") return await ChangedEntriesAsync(path, cancellationToken).ConfigureAwait(false);
         if (location.Kind != "tree") throw new IOException("This Git location cannot be opened as a folder.");
         var changes = await ChangesAsync(path, cancellationToken).ConfigureAwait(false);
         var tree = await reader.TreeAsync(location.Repository, location.Revision, location.RelativePath, cancellationToken).ConfigureAwait(false);
@@ -112,7 +112,7 @@ public sealed class GitFileSystem(IFileSystem fileSystem, GitHistoryReader reade
     {
         var context = Get(path); var location = GitPath.Parse(path);
         await RefreshHeadAsync(context, token).ConfigureAwait(false);
-        var entries = context.Commits.Select(commit => new FileEntry(GitPath.Tree(location.Repository, location.Context, commit.Id),
+        var entries = context.Commits.Select(commit => new FileEntry(GitPath.Commit(location.Repository, location.Context, commit.Id),
             commit.ShortId + " " + commit.Subject, true, 0, commit.Date.UtcDateTime)).ToList();
         var working = await WorkingChangesAsync(path, token).ConfigureAwait(false);
         if (working.Length > 0) entries.Insert(0, new(GitPath.Working(location.Repository, location.Context), "Working tree", true, 0, DateTime.MinValue)

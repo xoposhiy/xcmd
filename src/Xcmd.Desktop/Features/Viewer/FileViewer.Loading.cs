@@ -58,7 +58,7 @@ public sealed partial class FileViewer
         if (!IsEmbedded) FocusReader();
         await ReadFileAsync(token);
         if (!IsEmbedded || IsKeyboardFocusWithin) FocusReader();
-        await RefreshGitAsync(wantDiff: false, reloadText: false, token);
+        await RefreshGitAsync(wantDiff: document?.OpenInDiff == true, reloadText: false, token);
     }
 
     private void BeginFileLoad()

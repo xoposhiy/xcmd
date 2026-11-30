@@ -97,8 +97,8 @@ public static class MainKeyboardScenarios
             var selection = KeyboardHelpProbe.Entries(KeyboardHelpProbe.Sections(c).Single(s => KeyboardHelpProbe.Title(s) == "File selection, sorting and sizes")).Single();
             Check(KeyboardHelpProbe.Sections(c).Any(s => KeyboardHelpProbe.Title(s) == "Agent sessions"), "The same arrow shortcut also finds the timeline range handles");
             Equal("Shift+↑ / Shift+↓", selection.Keys, "The arrow keys can be found by name");
-            await KeyboardHelpProbe.ReplaceQueryAsync(c, "git snapshot");
-            Check(KeyboardHelpProbe.Sections(c).SelectMany(KeyboardHelpProbe.Entries).Any(e => e.Action.Contains("full repository snapshot", StringComparison.Ordinal)),
+            await KeyboardHelpProbe.ReplaceQueryAsync(c, "git changed files");
+            Check(KeyboardHelpProbe.Sections(c).SelectMany(KeyboardHelpProbe.Entries).Any(e => e.Action.Contains("List changed files", StringComparison.Ordinal)),
                 "A phrase can match both the topic and the action");
             await c.ScreenshotAsync("keyboard-help-search");
             await KeyboardHelpProbe.ReplaceQueryAsync(c, "absent-shortcut-123");

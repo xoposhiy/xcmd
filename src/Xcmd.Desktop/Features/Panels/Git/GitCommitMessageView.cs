@@ -97,7 +97,7 @@ internal sealed class GitCommitMessageView : Border
             return;
         }
         var location = GitPath.Parse(path);
-        if (location.Kind != "tree")
+        if (location.Revision.Length == 0)
         {
             title.Text = entry?.Name ?? "Commit message";
             Editor.Text = location.Kind == "working" ? $"Uncommitted changes in this history scope. Press {PanelShortcuts.ViewKey.Keys} to view the changed files."
@@ -125,7 +125,7 @@ internal sealed class GitCommitMessageView : Border
 
     private static string? MessagePath(string path, GitLocation? directory, FileEntry? entry, bool snapshot, bool visible)
     {
-        if (snapshot) return GitPath.Tree(directory!.Repository, directory.Context, directory.Revision);
+        if (snapshot) return GitPath.Commit(directory!.Repository, directory.Context, directory.Revision);
         if (!visible) return null;
         return entry?.IsParent == true ? path : entry?.FullPath;
     }

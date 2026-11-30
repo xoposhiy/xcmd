@@ -1,4 +1,4 @@
-// @implements ReadWorkingFileDiff
+// @implements ReadWorkingFileDiff, ReadDiff
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -28,7 +28,7 @@ public sealed partial class FileViewer
     private bool DiffAvailable => CanShowDiff(gitFile);
 
     private bool CanShowDiff(ViewerGitFile? file) =>
-        file?.IsTracked == true && slice != null && Mode == FileViewMode.Text && !IsArchiveReport && !binaryFile;
+        (file?.IsTracked == true || file?.Status == ViewerGitStatus.Snapshot) && slice != null && Mode == FileViewMode.Text && !IsArchiveReport && !binaryFile;
 
     private Grid BuildStatusBar()
     {
@@ -93,9 +93,9 @@ public sealed partial class FileViewer
 
     private async Task RefreshGitAsync(bool wantDiff, bool reloadText, CancellationToken token)
     {
-        if (!CanReadGitStatus) return;
+        if (!CanReadGitStatus && document?.CommitComparison == null) return;
         var anchor = FirstVisibleByte;
-        var status = await ReadGitStatusAsync(token);
+        var status = document?.CommitComparison == null ? await ReadGitStatusAsync(token) : new ViewerGitFile(ViewerGitStatus.Snapshot);
         token.ThrowIfCancellationRequested();
         wantDiff |= pendingDiffKey;
         pendingDiffKey = false;
@@ -109,7 +109,7 @@ public sealed partial class FileViewer
     private void SetGitState(ViewerGitFile status)
     {
         gitFile = status;
-        ShowGitStatus(StatusText(status.Status));
+        ShowGitStatus(document?.CommitComparison is { } comparison ? comparison.Change.Description + " in commit" : StatusText(status.Status));
     }
 
     private async Task<ViewerGitFile> ReadGitStatusAsync(CancellationToken token)
@@ -124,7 +124,9 @@ public sealed partial class FileViewer
         ViewerDiffDisplay display;
         try
         {
-            var comparison = await gitDiff.CompareAsync(status, CurrentPath, selectedEncoding.CodePage, token);
+            var comparison = document?.CommitComparison is { } commit
+                ? await gitDiff.CompareCommitAsync(commit, CurrentPath, selectedEncoding.CodePage, token)
+                : await gitDiff.CompareAsync(status, CurrentPath, selectedEncoding.CodePage, token);
             display = await Task.Run(() => new ViewerDiffDisplay(comparison, token), token);
             await display.HighlightAsync(highlighter, CurrentPath, syntaxLanguage, token);
         }
@@ -253,7 +255,7 @@ public sealed partial class FileViewer
         PlaceDiff(changes[index]);
     }
 
-    private void UpdateDiffHint(object? sender, PointerEventArgs e) => diffOverlay.UpdateHint(TextContent, e);
+    private void UpdateDiffHint(object? sender, PointerEventArgs e) => diffOverlay.UpdateHint(TextContent, e, document?.CommitComparison != null);
 
     private void ClearDiffHint() => diffOverlay.ClearHint(TextContent);
 }

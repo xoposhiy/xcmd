@@ -63,11 +63,24 @@ public sealed class GitHistoryDocuments : IDisposable
         return await ReportAsync("diff.txt", heading + (diff.Length == 0 ? "No differences from the committed version." : diff), token).ConfigureAwait(false);
     }
 
+    public async Task<ViewerDocument> CommitFileAsync(GitLocation target, GitCommitChange? change, CancellationToken token)
+    {
+        var parent = change == null || change.Status[0] == 'A' ? null : await reader.ParentAsync(target.Repository, target.Revision, token).ConfigureAwait(false);
+        var deleted = change?.Status[0] == 'D';
+        var revision = deleted ? parent ?? throw new IOException("This deleted file has no parent version.") : target.Revision;
+        var path = await FileAsync(target.Repository, revision, target.RelativePath, token).ConfigureAwait(false);
+        var caption = target.RelativePath + " · " + target.Revision[..Math.Min(10, target.Revision.Length)] + (deleted ? " · deleted, parent version" : "") + " · read-only";
+        return new(path, caption, IsTemporary: true)
+        {
+            CommitComparison = change == null ? null : new(target.Repository, parent, change)
+        };
+    }
+
     public async Task<string> FileAsync(string root, string commit, string path, CancellationToken token)
     {
         var destination = NewPath(Path.GetFileName(path));
         await using var file = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None, 65536, useAsync: true);
-        await GitHistoryProcess.RunAsync(root, ["show", commit + ":" + path], file, token).ConfigureAwait(false);
+        await GitHistoryProcess.RunAsync(root, ["cat-file", "blob", commit + ":" + path], file, token).ConfigureAwait(false);
         return destination;
     }
 

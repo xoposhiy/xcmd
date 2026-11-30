@@ -81,7 +81,7 @@ internal sealed class GitLogPresentation(TableView table)
         if (row.Entry.IsParent) return index == 1 ? ".." : "";
         if (!GitPath.IsEntry(row.Entry.FullPath)) return index == 1 ? row.Name : "";
         var location = GitPath.Parse(row.Entry.FullPath);
-        if (location.Kind != "tree") return index == 1 ? row.Name : index == 2 && location.Kind == "working" ? "Uncommitted" : "";
+        if (location.Kind != "commit") return index == 1 ? row.Name : index == 2 && location.Kind == "working" ? "Uncommitted" : "";
         var commit = files!.Commit(row.Entry.FullPath);
         return index switch
         {
@@ -121,6 +121,6 @@ internal sealed class GitLogPresentation(TableView table)
             return (commits == 0 ? files!.EmptyLogMessage(directory) : $"{commits:N0} commits loaded{selection} · newest first")!;
         }
         if (location.Kind == "working") return $"{count:N0} changed files · Refreshed {files!.RefreshedAt(directory):HH:mm:ss} · {PanelShortcuts.RefreshKey.Keys} refresh";
-        return (location.Kind == "changes" ? "Changes · /" + location.RelativePath : "Snapshot") + $" · {count:N0} items{selection} · vs first parent";
+        return (location.Kind is "commit" or "changes" ? "Changes · /" + location.RelativePath : "Snapshot") + $" · {count:N0} items{selection} · vs first parent";
     }
 }

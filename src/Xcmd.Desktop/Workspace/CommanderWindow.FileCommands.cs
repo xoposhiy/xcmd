@@ -22,8 +22,8 @@ public sealed partial class CommanderWindow
             commands.Bind(new("F7"), ShortcutCategory.Files, "Create a folder", window.OpenCreateDirectoryDialog, new("File", 7, "New folder", KeyPolicy: HistoryKey.ReadOnly), KeyScope.PanelWithModifiers);
             commands.Bind(new("Shift+F6"), ShortcutCategory.Files, "Rename the selected file or folder", window.RenameCurrent, new("File", 8, "Rename", KeyPolicy: HistoryKey.ReadOnly), KeyScope.PanelWithModifiers);
             commands.Help.Add(new(ShortcutCategory.Archives, PanelShortcuts.ViewKey.Keys, "Read the archive contents report or view a member"));
-            commands.Help.Add(new(ShortcutCategory.Git, PanelShortcuts.ViewKey.Keys, "Read commit details, view a file, or list changes from the snapshot’s parent row"));
-            commands.Help.Add(new(ShortcutCategory.Git, OpenKey.Keys, "Open a commit’s full repository snapshot or the working tree"));
+            commands.Help.Add(new(ShortcutCategory.Git, PanelShortcuts.ViewKey.Keys, "Read commit details or view the selected file’s changes"));
+            commands.Help.Add(new(ShortcutCategory.Git, OpenKey.Keys, "List changed files in the selected commit or working tree"));
             commands.Help.Add(new(ShortcutCategory.Sessions, PanelShortcuts.ViewKey.Keys, "Open the session inspector"));
             commands.Help.Add(new(ShortcutCategory.Sessions, OpenKey.Keys, "Resume the selected session"));
             RegisterClipboardCommands();

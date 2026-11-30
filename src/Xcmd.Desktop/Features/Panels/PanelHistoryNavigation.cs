@@ -12,7 +12,8 @@ internal sealed class PanelHistoryNavigation(PanelSession session, PanelContentL
     {
         var historyReturn = returnLocations.History ?? state.CaptureReturnPoint();
         if (!await loader.LoadAsync(location, cancellationToken: cancellationToken, historyReturn: historyReturn)) return false;
-        if (table.Rows.FirstOrDefault(row => !row.Entry.IsParent) is { } first) table.Selection.SelectRow(first);
+        if (session.RememberedCursor == null && table.Rows.FirstOrDefault(row => !row.Entry.IsParent) is { } first)
+            table.Selection.SelectRow(first);
         return true;
     }
 

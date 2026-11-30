@@ -135,7 +135,7 @@ internal sealed class ViewerDiffOverlay : Control
     private static bool IsAddition(ViewerDiffKind kind) =>
         kind is ViewerDiffKind.StagedAddition or ViewerDiffKind.UnstagedAddition or ViewerDiffKind.Addition;
 
-    public void UpdateHint(Control target, PointerEventArgs e)
+    public void UpdateHint(Control target, PointerEventArgs e, bool commit)
     {
         if (!IsVisible || display == null || presenter == null) return;
         var point = e.GetPosition(presenter);
@@ -152,8 +152,8 @@ internal sealed class ViewerDiffOverlay : Control
             ViewerDiffKind.StagedDeletion => "Staged deletion",
             ViewerDiffKind.UnstagedAddition => "Unstaged addition",
             ViewerDiffKind.UnstagedDeletion => "Unstaged deletion",
-            ViewerDiffKind.Addition => "Working copy addition",
-            ViewerDiffKind.Deletion => "Working copy deletion",
+            ViewerDiffKind.Addition => commit ? "Added in commit" : "Working copy addition",
+            ViewerDiffKind.Deletion => commit ? "Deleted in commit" : "Working copy deletion",
             _ => null
         };
         if (hint == null) return;

@@ -50,7 +50,7 @@ public sealed partial class FileViewer
             new(new("Escape / Ctrl+W"), "Close", "close", "File", ViewerScope.Close, v => v.close(), Description: "Close the viewer"),
             .. ModeCommands(),
             new(DiffKey, "Show Diff", "diff", "View", ViewerScope.External, v => v.ToggleDiff(), ShortcutCategory.Git,
-                "In the viewer, switch between the working file and its Git diff", Attach: (v, i) => v.diffItem = i),
+                "In the viewer, switch between file text and its Git diff", Attach: (v, i) => v.diffItem = i),
             new(new("W / Ctrl+R"), "Word wrap", "wrap", "View", ViewerScope.Reading, v => v.ToggleWrapping(),
                 Description: "Toggle word wrap", Attach: (v, i) => v.wrapItem = CheckItem(i)),
             new(new("Ctrl+I"), "File information", "information", "View", ViewerScope.Reading, v => v.ToggleInformation(),
