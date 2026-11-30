@@ -19,6 +19,11 @@ can give the development agent feedback with a stable target.
 
 ### Implementation decisions
 
+- Include the control's source ID path from the window to the selected control
+  in Point Taken reports. Include the Git view type when the target is in a
+  Git panel. Point Taken #114.
+  Codex session ID 01a214c8-6de9-7aa3-9350-5e9cd9dd2bd6.
+
 - When Point Taken is installed, use its tray or configured shortcut to start a
   report. Xcmd supplies the selected control and its context. The viewer includes
   the selected text and syntax. Start a new pick in an open modal dialog to

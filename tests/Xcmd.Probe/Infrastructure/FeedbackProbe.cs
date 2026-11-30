@@ -7,6 +7,9 @@ using Avalonia.Headless;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using SkiaSharp;
+using System.IO.Pipes;
+using System.Security.Principal;
+using System.Text.Json;
 using Xcmd.Core;
 using Xcmd.Desktop.Workspace;
 using static Xcmd.Probe.Infrastructure.ProbeContext;
@@ -70,6 +73,43 @@ public static class FeedbackProbe
     public static bool HasHighlight(Window window) =>
         window.GetVisualDescendants().OfType<Border>().Any(border =>
             border.GetValue(Xcmd.Desktop.Shared.Ui.FeedbackTarget.IdProperty) == "FeedbackSurface.highlight" && border.IsEffectivelyVisible);
+
+    public static async Task<JsonElement> PickTrackerTargetAsync(Window window, Control control)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var token = timeout.Token;
+        using var pipe = new NamedPipeClientStream(".", "feedback." + Environment.ProcessId, PipeDirection.InOut,
+            PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly, TokenImpersonationLevel.Identification);
+        await pipe.ConnectAsync(token);
+        var sessionId = Guid.NewGuid().ToString("N");
+        await SendAsync(new { type = "Hello", sessionId, version = 1 });
+        await ReadAsync("HelloAck");
+        var point = control.PointToScreen(new(control.Bounds.Width / 2, control.Bounds.Height / 2));
+        await SendAsync(new { type = "BeginPick", sessionId, hwnd = (long)window.TryGetPlatformHandle()!.Handle, screenPoint = new { x = point.X, y = point.Y } });
+        await ReadAsync("Ready");
+        var response = await ReadAsync("TargetSelected");
+        await SendAsync(new { type = "DraftFinished", sessionId, saved = false });
+        return response.GetProperty("snapshot");
+
+        async Task SendAsync(object message)
+        {
+            var body = JsonSerializer.SerializeToUtf8Bytes(message);
+            await pipe.WriteAsync(BitConverter.GetBytes(body.Length), token);
+            await pipe.WriteAsync(body, token);
+        }
+
+        async Task<JsonElement> ReadAsync(string type)
+        {
+            var header = new byte[sizeof(int)];
+            await pipe.ReadExactlyAsync(header, token);
+            var body = new byte[BitConverter.ToInt32(header)];
+            await pipe.ReadExactlyAsync(body, token);
+            using var message = JsonDocument.Parse(body);
+            Equal(type, message.RootElement.GetProperty("type").GetString(), "Point Taken response type");
+            Equal(sessionId, message.RootElement.GetProperty("sessionId").GetString(), "Point Taken response session");
+            return message.RootElement.Clone();
+        }
+    }
 
     public static IDisposable WithAgentTools(string directory)
     {

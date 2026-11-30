@@ -1,4 +1,4 @@
-// @tests ReportControl, KeepFeedback, FeedbackIdentity, FeedbackQueue
+// @tests ReportControl, KeepFeedback, FeedbackIdentity, FeedbackQueue, InspectWorkingChanges
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
@@ -91,6 +91,35 @@ public static class FeedbackInteractionScenarios
                 var command = file.Items.OfType<MenuItem>().First();
                 await NavigationFeedbackFixture.HoverAsync(c, command, window);
                 Check(!HasHighlight(window), "Xcmd leaves the menu command outline to Point Taken");
+            }
+            finally { window.Close(); }
+        }),
+        new("feedback-connected-git-target-path", "Point Taken receives the control path and the current Git view for a panel target", async c =>
+        {
+            using var fixture = await GitHistoryFixture.CreateAsync(c.LeftPath);
+            File.AppendAllText(Path.Combine(c.LeftPath, "alpha.txt"), "Working change\n");
+            var window = OpenConnectedWindow(c);
+            try
+            {
+                await window.InitializeAsync(c.LeftPath, c.RightPath);
+                await c.KeyAsync(Key.L, RawInputModifiers.Control | RawInputModifiers.Alt, window);
+                await WorkspaceProbe.WaitAsync(() => !window.IsBusy);
+                await c.KeyAsync(Key.Enter, target: window);
+                await WorkspaceProbe.WaitAsync(() => !window.IsBusy);
+                var panel = window.Right;
+                Equal("working", GitPath.Parse(panel.Session.DirectoryPath).Kind, "The right panel shows Working tree");
+                window.UpdateLayout();
+                var header = panel.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == panel.DisplayPath);
+                var snapshot = await PickTrackerTargetAsync(window, header);
+                var target = snapshot.GetProperty("target");
+                Equal("PanelView.path", target.GetProperty("sourceId").GetString(), "The target retains its stable source ID");
+                Equal("right", target.GetProperty("scope").GetString(), "The target identifies the right panel");
+                var sourcePath = target.GetProperty("sourcePath").EnumerateArray().Select(id => id.GetString()).ToArray();
+                Check(sourcePath.TakeLast(6).SequenceEqual(new[] { "CommanderWindow.content.3", "PanelView.views", "PanelView.content", "PanelView.pathContainer", "PanelView.pathHeader", "PanelView.path" }),
+                    "The source path runs from the panel through the header to the selected control");
+                var context = snapshot.GetProperty("context");
+                Equal("git", context.GetProperty("panelMode").GetString(), "The report identifies the panel as a Git view");
+                Equal("working", context.GetProperty("gitView").GetString(), "The report identifies the Working tree view");
             }
             finally { window.Close(); }
         }),

@@ -1,4 +1,4 @@
-// @implements ReadablePanels, NavigatePanels, SortEntries, RenameEntry, QuickViewFile, ViewRecentAgentSessions, ResumeAgentSession
+// @implements ReadablePanels, NavigatePanels, SortEntries, RenameEntry, QuickViewFile, ViewRecentAgentSessions, ResumeAgentSession, ReportControl
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -63,6 +63,7 @@ public sealed class PanelView : Border
     {
         Id = id;
         FeedbackTarget.SetScope(this, id);
+        FeedbackTarget.SetContext(this, ReadFeedbackContext);
         Name = id;
         Session = new PanelSession(fileSystem);
         Icons = new FileIconCache(this);
@@ -136,6 +137,10 @@ public sealed class PanelView : Border
     }
 
     private void Activate() => Activated?.Invoke(this);
+
+    private object? ReadFeedbackContext() => !ShowsAgentSessions && HasHistory
+        ? new { panelMode = "git", gitView = GitPath.Parse(Session.DirectoryPath).Kind }
+        : null;
 
     public PanelState CaptureState() => stateRestore.CaptureState();
     private PanelReturnPoint CaptureReturnPoint() => stateRestore.CaptureReturnPoint();

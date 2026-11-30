@@ -38,6 +38,9 @@ public static class FeedbackTarget
         .Select(item => item.GetValue(IdProperty)).FirstOrDefault(id => id != null)
         ?? throw new InvalidOperationException("Feedback target has no application identity: " + control.GetType().Name);
 
+    internal static string[] SourcePath(Control control) => Ancestors(control)
+        .Select(item => item.GetValue(IdProperty)).OfType<string>().Reverse().ToArray();
+
     internal static IEnumerable<Control> Ancestors(Control control)
     {
         for (Visual? visual = control; visual != null; visual = visual.GetVisualParent())

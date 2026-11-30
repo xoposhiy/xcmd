@@ -19,6 +19,7 @@ public sealed partial class FeedbackController
     private bool repeatTargets;
     private bool hasTarget;
     public bool Connected => adapter != null;
+    internal string ReportShortcut => Connected ? shortcut.ToString() : "F12";
 
     private void ConnectTracker()
     {
@@ -95,6 +96,7 @@ public sealed partial class FeedbackController
                 target = new
                 {
                     sourceId = target.ElementId,
+                    sourcePath = FeedbackTarget.SourcePath(control),
                     name = repeatTargets && target.ElementName == target.ElementId ? null : target.ElementName,
                     kind = control.GetType().Name,
                     scope = FeedbackTarget.Scope(control),
