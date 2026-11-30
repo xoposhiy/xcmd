@@ -110,7 +110,9 @@ public static class FeedbackInteractionScenarios
                 Equal("working", GitPath.Parse(panel.Session.DirectoryPath).Kind, "The right panel shows Working tree");
                 window.UpdateLayout();
                 var header = panel.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == panel.DisplayPath);
-                var snapshot = await PickTrackerTargetAsync(window, header);
+                using var pick = new PointTakenProbe();
+                await pick.BeginAsync(window, header);
+                var snapshot = await pick.FinishAsync();
                 var target = snapshot.GetProperty("target");
                 Equal("PanelView.path", target.GetProperty("sourceId").GetString(), "The target retains its stable source ID");
                 Equal("right", target.GetProperty("scope").GetString(), "The target identifies the right panel");
@@ -120,6 +122,81 @@ public static class FeedbackInteractionScenarios
                 var context = snapshot.GetProperty("context");
                 Equal("git", context.GetProperty("panelMode").GetString(), "The report identifies the panel as a Git view");
                 Equal("working", context.GetProperty("gitView").GetString(), "The report identifies the Working tree view");
+            }
+            finally { window.Close(); }
+        }),
+        new("feedback-connected-parent-selection", "Choose the same panel header from the tray or with the wheel and arrows in Xcmd", async c =>
+        {
+            var window = OpenConnectedWindow(c);
+            try
+            {
+                await window.InitializeAsync(c.LeftPath, c.RightPath);
+                window.SetScaleForTest(1.5);
+                window.UpdateLayout();
+                var left = window.Left.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == window.Left.DisplayPath);
+                var right = window.Right.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == window.Right.DisplayPath);
+                const string childId = "PanelView.path", parentId = "PanelView.pathHeader";
+                var preview = await PointTakenProbe.PreviewAsync(window, right, includeAncestors: true);
+                Equal(childId, preview.GetProperty("sourceId").GetString(), "Preview starts at the child");
+                PointTakenProbe.CheckBounds(right, preview);
+                var parents = preview.GetProperty("ancestors").EnumerateArray().ToArray();
+                var ids = parents.Select(item => item.GetProperty("sourceId").GetString()).ToArray();
+                Equal(parentId, ids[0], "The nearest parent comes first");
+                Equal("CommanderWindow.root", ids[^1], "The path reaches the outermost identified control");
+                Equal(ids.Length + 1, ids.Append(childId).Distinct().Count(), "Each level has a distinct ID");
+                PointTakenProbe.CheckBounds((Control)right.Parent!, parents[0]);
+
+                using var direct = new PointTakenProbe();
+                await direct.BeginAsync(window, right, parentId);
+                var target = (await direct.FinishAsync()).GetProperty("target");
+                Equal(parentId, target.GetProperty("sourceId").GetString(), "The tray can capture a parent over its child");
+                Equal("right", target.GetProperty("scope").GetString(), "The selected parent belongs to the panel under the pointer");
+
+                using var keyboard = new PointTakenProbe();
+                await keyboard.BeginAsync(window, right, ancestorId: "Missing.Parent");
+                Check(window.Feedback.IsPicking, "A missing parent leaves the picker ready for input");
+                var focus = window.FocusManager!.GetFocusedElement();
+                for (var level = 0; level <= parents.Length; level++) PointTakenProbe.Wheel(window, right, 1);
+                Equal(ids[^1], (await PointTakenProbe.PreviewAsync(window, right)).GetProperty("sourceId").GetString(), "Wheel up stops at the root");
+                for (var level = 0; level <= parents.Length; level++) await c.KeyAsync(Key.Down, target: window);
+                Equal(childId, (await PointTakenProbe.PreviewAsync(window, right)).GetProperty("sourceId").GetString(), "Down stops at the child");
+                await c.KeyAsync(Key.Up, target: window);
+                var highlighted = await PointTakenProbe.PreviewAsync(window, right);
+                Equal(parentId, highlighted.GetProperty("sourceId").GetString(), "Up highlights the parent");
+                PointTakenProbe.CheckBounds((Control)right.Parent!, highlighted);
+                PointTakenProbe.Wheel(window, right, -1);
+                Equal(childId, (await PointTakenProbe.PreviewAsync(window, right)).GetProperty("sourceId").GetString(), "Wheel down returns to the child");
+                PointTakenProbe.Wheel(window, right, 1);
+                await NavigationFeedbackFixture.HoverAsync(c, left, window);
+                Equal(childId, (await PointTakenProbe.PreviewAsync(window, left)).GetProperty("sourceId").GetString(), "Moving to another instance resets the level");
+                Equal(focus, window.FocusManager.GetFocusedElement(), "Choosing a level preserves focus");
+                await c.KeyAsync(Key.Up, target: window);
+                await c.ClickAsync(left, target: window);
+                target = (await keyboard.FinishAsync()).GetProperty("target");
+                Equal(parentId, target.GetProperty("sourceId").GetString(), "Click captures the highlighted parent");
+                Equal("left", target.GetProperty("scope").GetString(), "The captured parent belongs to the new panel");
+            }
+            finally { window.Close(); }
+        }),
+        new("feedback-connected-right-click", "Use a right click from the tray to open the reader menu and report a command", async c =>
+        {
+            var window = OpenConnectedWindow(c);
+            try
+            {
+                await window.InitializeAsync(c.LeftPath, c.RightPath);
+                window.Left.SelectRow(window.Left.Rows.Single(row => row.Name == "alpha.txt"));
+                await c.KeyAsync(Key.Q, RawInputModifiers.Control, window);
+                var text = window.GetVisualDescendants().OfType<FileViewer>().Single().TextContent;
+                using var pick = new PointTakenProbe();
+                await pick.BeginAsync(window, text, useRightButton: true);
+                await c.SettleAsync();
+                var menu = text.ContextMenu!;
+                Check(menu.IsOpen && window.Feedback.IsPicking, "A direct right click opens the context menu and keeps picking");
+                var copy = menu.Items.OfType<MenuItem>().Single(item => item.Name == "viewer.context-copy");
+                await c.ClickAsync(copy, target: window);
+                var snapshot = await pick.FinishAsync();
+                Equal("Copy selection", snapshot.GetProperty("target").GetProperty("name").GetString(), "The menu command is captured");
+                Equal(FeedbackTarget.Id(text), snapshot.GetProperty("actionPath")[0].GetProperty("sourceId").GetString(), "The report records the right-clicked control");
             }
             finally { window.Close(); }
         }),

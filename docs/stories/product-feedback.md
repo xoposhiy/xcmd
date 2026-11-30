@@ -19,6 +19,11 @@ can give the development agent feedback with a stable target.
 
 ### Implementation decisions
 
+- In Point Taken, use the wheel or the Up and Down arrow keys to move from
+  the control under the pointer to its parents and back. Show the bounds of
+  the selected control and save that control when the user clicks. Point Taken #125.
+  Codex session ID 01a22beb-0bf2-7ec1-a07a-b727f691f7a4.
+
 - Include the control's source ID path from the window to the selected control
   in Point Taken reports. Include the Git view type when the target is in a
   Git panel. Point Taken #114.

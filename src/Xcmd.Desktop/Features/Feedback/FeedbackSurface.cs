@@ -7,6 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Xcmd.Core;
+using Xcmd.Infrastructure;
 
 namespace Xcmd.Desktop.Features.Feedback;
 
@@ -20,6 +21,8 @@ internal sealed class FeedbackSurface
     private readonly FeedbackController controller;
     private readonly Window window;
     private readonly Control root;
+    private readonly FeedbackPickPath path;
+    private Point? pointerPosition;
     private readonly Action<string> setHint;
     public Action<Control?> RestoreFocus { get; }
     private Control? hovered;
@@ -34,6 +37,7 @@ internal sealed class FeedbackSurface
     static FeedbackSurface()
     {
         RegisterPointerHandlers(InputElement.PointerMovedEvent);
+        RegisterPointerHandlers(InputElement.PointerWheelChangedEvent);
         RegisterPointerHandlers(InputElement.PointerPressedEvent);
         RegisterPointerHandlers(InputElement.PointerReleasedEvent);
         InputElement.KeyDownEvent.AddClassHandler<Window>((window, e) => window.GetValue(SurfaceProperty)?.OnKeyDown(e), RoutingStrategies.Tunnel);
@@ -50,10 +54,11 @@ internal sealed class FeedbackSurface
     public FeedbackSurface(FeedbackController controller, Window window, Control root, Action<string> setHint, Action<Control?> restoreFocus)
     {
         this.controller = controller; this.window = window; this.root = root;
+        path = new(window, root, overlay);
         this.setHint = setHint; RestoreFocus = restoreFocus;
         overlay.Children.Add(highlight);
         window.SetValue(SurfaceProperty, this);
-        window.PointerExited += (_, _) => Highlight(null);
+        window.PointerExited += (_, _) => { pointerPosition = null; path.Clear(); Highlight(null); };
         window.Closed += (_, _) => Cancel();
     }
 
@@ -79,6 +84,8 @@ internal sealed class FeedbackSurface
         {
             e.Handled = true;
             if (e.Key == Key.Escape) Cancel();
+            else if (e.Key is Key.Up or Key.Down && pointerPosition is { } point)
+                UpdateTarget(point, e.Key == Key.Up ? 1 : -1);
         }
     }
 
@@ -90,20 +97,26 @@ internal sealed class FeedbackSurface
             swallowRelease = false;
             return;
         }
-        if (!IsPicking || forwarding || lastPointerEvent == e) return;
+        if (forwarding || lastPointerEvent == e) return;
+        pointerPosition = e.GetPosition(window);
+        if (!IsPicking) return;
         lastPointerEvent = e;
         switch (e)
         {
             case PointerPressedEventArgs pressed: OnPointerPressed(pressed); break;
             case PointerReleasedEventArgs released: OnPointerReleased(released); break;
-            case PointerEventArgs when !controller.Connected: Highlight(Pick(e.GetPosition(window))); break;
+            case PointerWheelEventArgs wheel:
+                UpdateTarget(pointerPosition.Value, Math.Sign(wheel.Delta.Y));
+                e.Handled = true;
+                break;
+            default: UpdateTarget(pointerPosition.Value); break;
         }
     }
 
     private void OnPointerPressed(PointerPressedEventArgs e)
     {
         var position = e.GetPosition(window);
-        var target = Pick(position);
+        var target = path.HitTest(position);
         var properties = e.GetCurrentPoint(window).Properties;
         if ((e.KeyModifiers & PassModifiers) != 0 && target?.IsEffectivelyEnabled == true && e.Source is InputElement source &&
             properties.PointerUpdateKind is PointerUpdateKind.LeftButtonPressed or PointerUpdateKind.RightButtonPressed)
@@ -113,7 +126,7 @@ internal sealed class FeedbackSurface
             passingClick = true;
             Forward(source, new PointerPressedEventArgs(source, e.Pointer, window, position, e.Timestamp, properties, e.KeyModifiers & ~PassModifiers, 1));
         }
-        else { pointed = target; swallowRelease = true; }
+        else { pointed = path.At(position); swallowRelease = true; }
         e.Handled = true;
     }
 
@@ -135,7 +148,7 @@ internal sealed class FeedbackSurface
         var selected = pointed;
         pointed = null;
         if (selected == null) return;
-        if (!window.IsVisible || Pick(e.GetPosition(window)) != selected) return;
+        if (!window.IsVisible || path.At(e.GetPosition(window)) != selected) return;
         StopPicking();
         if (controller.Connected) controller.SelectTarget(window, selected, interactions);
         else controller.OpenComment(window, selected, this, interactions.ToArray());
@@ -148,40 +161,39 @@ internal sealed class FeedbackSurface
         finally { forwarding = false; }
     }
 
-    private Control? Pick(Point point)
+    private void UpdateTarget(Point point, int direction = 0)
     {
-        var hit = window.GetVisualsAt(point, visual => visual.IsVisible && visual != overlay)
-            .OfType<Control>().FirstOrDefault(control => control == root || root.IsVisualAncestorOf(control) ||
-                control.FindAncestorOfType<OverlayPopupHost>() != null);
-        return FeedbackController.Target(hit);
+        var target = path.At(point, direction);
+        if (!controller.Connected) Highlight(target);
     }
 
-    public (PixelRect Bounds, string SourceId)? PreviewAt(PixelPoint point)
-    {
-        if (Pick(window.PointToClient(point)) is not { } target) return null;
-        var start = target.PointToScreen(default);
-        var end = target.PointToScreen(new Point(target.Bounds.Width, target.Bounds.Height));
-        return (new PixelRect(start.X, start.Y, end.X - start.X, end.Y - start.Y), FeedbackTarget.Id(target));
-    }
-
-    public void UseAtScreenPoint(PixelPoint point)
+    public PointTakenTarget[] PreviewAt(PixelPoint point, bool includeAncestors)
     {
         var local = window.PointToClient(point);
-        if (!IsPicking || Pick(local) is not { IsEffectivelyEnabled: true } target ||
+        if (IsPicking && !includeAncestors) pointerPosition ??= local;
+        return path.Preview(local, includeAncestors, IsPicking);
+    }
+
+    public void UseAtScreenPoint(PixelPoint point, bool rightButton)
+    {
+        var local = window.PointToClient(point);
+        if (!IsPicking || path.HitTest(local) is not { IsEffectivelyEnabled: true } target ||
             window.InputHitTest(local) is not InputElement input) return;
         interactions.Add(FeedbackController.DescribeInteraction(target, "Click"));
         using var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
         var time = (ulong)Environment.TickCount64;
         Forward(input, new PointerPressedEventArgs(input, pointer, window, local, time,
-            new PointerPointProperties(RawInputModifiers.LeftMouseButton, PointerUpdateKind.LeftButtonPressed), KeyModifiers.None, 1));
+            new PointerPointProperties(rightButton ? RawInputModifiers.RightMouseButton : RawInputModifiers.LeftMouseButton,
+                rightButton ? PointerUpdateKind.RightButtonPressed : PointerUpdateKind.LeftButtonPressed), KeyModifiers.None, 1));
         var release = pointer.Captured as InputElement ?? input;
         Forward(release, new PointerReleasedEventArgs(release, pointer, window, local, time,
-            new PointerPointProperties(RawInputModifiers.None, PointerUpdateKind.LeftButtonReleased), KeyModifiers.None, MouseButton.Left));
+            new PointerPointProperties(RawInputModifiers.None, rightButton ? PointerUpdateKind.RightButtonReleased : PointerUpdateKind.LeftButtonReleased),
+            KeyModifiers.None, rightButton ? MouseButton.Right : MouseButton.Left));
     }
 
-    public void SelectAtScreenPoint(PixelPoint point)
+    public void SelectAtScreenPoint(PixelPoint point, string? ancestorId)
     {
-        if (Pick(window.PointToClient(point)) is not { } target) return;
+        if (path.RequestedAt(window.PointToClient(point), ancestorId) is not { } target) return;
         StopPicking();
         controller.SelectTarget(window, target, interactions);
     }
@@ -191,7 +203,7 @@ internal sealed class FeedbackSurface
         controller.StopNameSearch();
         interactions.Clear();
         IsPicking = true;
-        setHint("Click to comment · Ctrl+click or Alt+click to use · Esc cancels");
+        setHint("Click to comment · Wheel or ↑/↓ to choose a parent · Ctrl+click or Alt+click to use · Esc cancels");
     }
 
     public void Cancel()
@@ -213,6 +225,7 @@ internal sealed class FeedbackSurface
     private void StopPicking()
     {
         IsPicking = false;
+        path.Clear();
         lastPointerEvent = null;
         Highlight(null);
     }

@@ -11,17 +11,21 @@ using Microsoft.Win32.SafeHandles;
 
 namespace Xcmd.Infrastructure;
 
+public sealed record PointTakenPick(long Hwnd, bool Repeat, (int X, int Y)? Point, bool UseControl, bool RightButton, string? AncestorSourceId);
+public sealed record PointTakenBounds(int X, int Y, int Width, int Height);
+public sealed record PointTakenTarget(string SourceId, PointTakenBounds Bounds);
+
 public sealed class PointTakenAdapter : IDisposable
 {
     private readonly CancellationTokenSource lifetime = new();
-    private readonly Func<long, bool, (int X, int Y)?, bool, Task<ChannelReader<object?>?>> begin;
-    private readonly Func<long, int, int, Task<(int X, int Y, int Width, int Height, string SourceId)?>> preview;
+    private readonly Func<PointTakenPick, Task<ChannelReader<object?>?>> begin;
+    private readonly Func<long, int, int, bool, Task<PointTakenTarget[]>> preview;
     private readonly Func<Task> finish;
     private readonly Func<string> build;
     private readonly Action<string> trace;
     private uint tracker;
-    public PointTakenAdapter(Func<long, bool, (int X, int Y)?, bool, Task<ChannelReader<object?>?>> begin,
-        Func<long, int, int, Task<(int X, int Y, int Width, int Height, string SourceId)?>> preview, Func<Task> finish, Func<string> build, Action<string> trace)
+    public PointTakenAdapter(Func<PointTakenPick, Task<ChannelReader<object?>?>> begin,
+        Func<long, int, int, bool, Task<PointTakenTarget[]>> preview, Func<Task> finish, Func<string> build, Action<string> trace)
     {
         this.begin = begin;
         this.preview = preview;
@@ -88,13 +92,16 @@ public sealed class PointTakenAdapter : IDisposable
         var (request, session) = await ReadFirstMessage(pipe, "PreviewTarget", timeout.Token);
         if (request.GetProperty("version").GetInt32() != 1) return;
         var point = request.GetProperty("screenPoint");
-        var target = await preview(request.GetProperty("hwnd").GetInt64(), point.GetProperty("x").GetInt32(), point.GetProperty("y").GetInt32());
+        var includeAncestors = Flag(request, "includeAncestors");
+        var targets = await preview(request.GetProperty("hwnd").GetInt64(), point.GetProperty("x").GetInt32(), point.GetProperty("y").GetInt32(), includeAncestors);
+        var target = targets.FirstOrDefault();
         await Send(pipe, new
         {
             type = "TargetBounds",
             sessionId = session,
-            bounds = target is { } r ? new { x = r.X, y = r.Y, width = r.Width, height = r.Height } : null,
-            sourceId = target?.SourceId
+            bounds = JsonSerializer.SerializeToElement(target?.Bounds, WireJson),
+            sourceId = target?.SourceId,
+            ancestors = includeAncestors ? targets.Skip(1).ToArray() : null
         }, timeout.Token);
     }
 
@@ -104,8 +111,8 @@ public sealed class PointTakenAdapter : IDisposable
         handshake.CancelAfter(TimeSpan.FromSeconds(3));
         var (hello, session) = await ReadFirstMessage(pipe, "Hello", handshake.Token);
         if (hello.GetProperty("version").GetInt32() != 1) throw new InvalidDataException("Unsupported Point Taken version.");
-        var repeat = hello.TryGetProperty("repeatTargets", out var flag) && flag.ValueKind == JsonValueKind.True;
-        await Send(pipe, new { type = "HelloAck", sessionId = session, version = 1, appId = "xcmd", projectId = "xcmd", build = build(), repeatTargets = repeat, pickAtPoint = true, useAtPoint = true }, handshake.Token);
+        var repeat = Flag(hello, "repeatTargets");
+        await Send(pipe, new { type = "HelloAck", sessionId = session, version = 1, appId = "xcmd", projectId = "xcmd", build = build(), repeatTargets = repeat, pickAtPoint = true, pickAncestorAtPoint = true, useAtPoint = true, useRightButtonAtPoint = true }, handshake.Token);
         var request = await Read(pipe, handshake.Token);
         Expect(request, "BeginPick", session);
         if (!GetNamedPipeClientProcessId(pipe.SafePipeHandle, out tracker)) throw new IOException("Could not identify Point Taken.");
@@ -113,8 +120,8 @@ public sealed class PointTakenAdapter : IDisposable
         {
             (int X, int Y)? point = request.TryGetProperty("screenPoint", out var p)
                 ? (p.GetProperty("x").GetInt32(), p.GetProperty("y").GetInt32()) : null;
-            var selection = await begin(request.GetProperty("hwnd").GetInt64(), repeat, point,
-                request.TryGetProperty("useControl", out var use) && use.ValueKind == JsonValueKind.True);
+            var selection = await begin(new(request.GetProperty("hwnd").GetInt64(), repeat, point,
+                Flag(request, "useControl"), Flag(request, "rightButton"), request.TryGetProperty("ancestorSourceId", out var ancestor) ? ancestor.GetString() : null));
             if (selection == null) throw new InvalidOperationException("The selected Xcmd window is no longer active.");
             await Send(pipe, new { type = "Ready", sessionId = session }, handshake.Token);
             using var watch = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
@@ -181,7 +188,9 @@ public sealed class PointTakenAdapter : IDisposable
         await pipe.WriteAsync(BitConverter.GetBytes(bytes.Length), token);
         await pipe.WriteAsync(bytes, token);
     }
-    private static readonly JsonSerializerOptions WireJson = new() { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull };
+    private static bool Flag(JsonElement message, string name) =>
+        message.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
+    private static readonly JsonSerializerOptions WireJson = new() { DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull, PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
     [DllImport("user32")] private static extern bool AllowSetForegroundWindow(uint pid);
     [DllImport("kernel32")] private static extern bool GetNamedPipeClientProcessId(SafePipeHandle pipe, out uint pid);
     public void Dispose() => lifetime.Cancel();

@@ -26,8 +26,8 @@ public sealed partial class FeedbackController
         try { shortcut = KeyGesture.Parse(PointTakenAdapter.Shortcut()); }
         catch (Exception error) { actions.Trace("Could not read the Point Taken shortcut: " + error.Message); }
         adapter = new PointTakenAdapter(
-            async (hwnd, repeat, point, useControl) => await Dispatcher.UIThread.InvokeAsync(() => StartSelection(hwnd, repeat, point, useControl), DispatcherPriority.Background),
-            async (hwnd, x, y) => await Dispatcher.UIThread.InvokeAsync(() => PreviewTarget(hwnd, x, y)),
+            async pick => await Dispatcher.UIThread.InvokeAsync(() => StartSelection(pick), DispatcherPriority.Background),
+            async (hwnd, x, y, includeAncestors) => await Dispatcher.UIThread.InvokeAsync(() => PreviewTarget(hwnd, x, y, includeAncestors)),
             async () => await Dispatcher.UIThread.InvokeAsync(FinishSelection),
             () => ReleaseId, actions.Trace);
         var opened = Window.WindowOpenedEvent.AddClassHandler<Window>((window, _) =>
@@ -55,30 +55,28 @@ public sealed partial class FeedbackController
             catch (Exception error) { actions.SetHint("Start Point Taken to report an issue."); actions.Trace(error.Message); }
         });
     }
-    private (int X, int Y, int Width, int Height, string SourceId)? PreviewTarget(long hwnd, int x, int y)
+    private PointTakenTarget[] PreviewTarget(long hwnd, int x, int y, bool includeAncestors)
     {
         var source = surfaces.Keys.FirstOrDefault(w => w.IsVisible && w.TryGetPlatformHandle()?.Handle == (nint)hwnd);
-        if (source == null || surfaces[source].PreviewAt(new(x, y)) is not { } target) return null;
-        var rect = target.Bounds;
-        return (rect.X, rect.Y, rect.Width, rect.Height, target.SourceId);
+        return source == null ? [] : surfaces[source].PreviewAt(new(x, y), includeAncestors);
     }
 
-    private ChannelReader<object?>? StartSelection(long hwnd, bool repeat, (int X, int Y)? point, bool useControl)
+    private ChannelReader<object?>? StartSelection(PointTakenPick pick)
     {
         if (IsActive) return null;
         var source = surfaces.Keys.FirstOrDefault(window => window.IsVisible && window.IsActive && window.IsEnabled &&
-            window.TryGetPlatformHandle()?.Handle == (nint)hwnd);
+            window.TryGetPlatformHandle()?.Handle == (nint)pick.Hwnd);
         if (source == null) return null;
         origin = source;
         previousFocus = source.FocusManager?.GetFocusedElement() as Control;
         selection = Channel.CreateUnbounded<object?>();
-        repeatTargets = repeat;
+        repeatTargets = pick.Repeat;
         hasTarget = false;
         surfaces[source].Begin();
-        if (point is { } location)
+        if (pick.Point is { } location)
         {
-            if (useControl) surfaces[source].UseAtScreenPoint(new(location.X, location.Y));
-            else surfaces[source].SelectAtScreenPoint(new(location.X, location.Y));
+            if (pick.UseControl) surfaces[source].UseAtScreenPoint(new(location.X, location.Y), pick.RightButton);
+            else surfaces[source].SelectAtScreenPoint(new(location.X, location.Y), pick.AncestorSourceId);
         }
         return selection.Reader;
     }
