@@ -43,8 +43,8 @@ public sealed partial class FileViewer
         {
             ItemsSource = new[]
             {
-                MenuCommand("Copy selection", "viewer.context-copy", structuredReader.Copy, new(Key.C, KeyModifiers.Control)),
-                MenuCommand("Select all", "viewer.context-select-all", structuredReader.SelectAll, new(Key.A, KeyModifiers.Control)),
+                MenuCommand("Copy selection", "viewer.context-copy", structuredReader.Copy, StructuredJsonReader.CopyKey.Gesture),
+                MenuCommand("Select all", "viewer.context-select-all", structuredReader.SelectAll, StructuredJsonReader.SelectAllKey.Gesture),
                 reportSyntaxContext
             }
         }.WithFeedbackId("FileViewerWindow.Syntax.context");

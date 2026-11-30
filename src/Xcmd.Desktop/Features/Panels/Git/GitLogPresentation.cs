@@ -120,7 +120,7 @@ internal sealed class GitLogPresentation(TableView table)
             var commits = rows.Count(row => !row.Entry.IsParent && GitPath.HasRevision(row.Entry.FullPath));
             return (commits == 0 ? files!.EmptyLogMessage(directory) : $"{commits:N0} commits loaded{selection} · newest first")!;
         }
-        if (location.Kind == "working") return $"{count:N0} changed files · Refreshed {files!.RefreshedAt(directory):HH:mm:ss} · Ctrl+R refresh";
+        if (location.Kind == "working") return $"{count:N0} changed files · Refreshed {files!.RefreshedAt(directory):HH:mm:ss} · {PanelShortcuts.RefreshKey.Keys} refresh";
         return (location.Kind == "changes" ? "Changes · /" + location.RelativePath : "Snapshot") + $" · {count:N0} items{selection} · vs first parent";
     }
 }

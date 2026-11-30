@@ -180,3 +180,14 @@ handling.
   corresponding command in the correct layout. The user requested automatic correction
   and execution rather than a manual retyping step.
   Source: [2026-11-16T09-54-18-01a1e390-7589-7560-87d3-1720ccec7f13.md → Turn 11](../codex-sessions/2026-11-16T09-54-18-01a1e390-7589-7560-87d3-1720ccec7f13.md#turn-11).
+
+## RegisterShortcuts
+
+As a developer, I want to define a shortcut once in the feature that owns it so
+that its key binding, keyboard help and optional menu item stay in sync.
+
+### Implementation decisions
+
+- Register each shortcut with its action, help category and description. Include
+  menu placement when the command belongs in a menu. Point Taken #124.
+  Codex session ID 01a22cee-5e30-7471-b997-57d296ce9a4d.

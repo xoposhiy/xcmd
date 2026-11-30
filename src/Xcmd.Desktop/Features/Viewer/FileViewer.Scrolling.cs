@@ -183,10 +183,9 @@ public sealed partial class FileViewer
 
     private bool HandleReadingKey(KeyEventArgs e)
     {
-        if (e.Key == Key.W && e.KeyModifiers == KeyModifiers.None) { ToggleWrapping(); return true; }
         var textHasFocus = Mode is FileViewMode.Text or FileViewMode.Structured && TextContent.IsKeyboardFocusWithin;
         if (e.Key is Key.Home or Key.End &&
-            (e.KeyModifiers == KeyModifiers.Control || !textHasFocus && e.KeyModifiers == KeyModifiers.None))
+            !textHasFocus && e.KeyModifiers == KeyModifiers.None)
         { Run(token => SeekBoundaryAsync(e.Key == Key.End, token)); return true; }
         if (e.KeyModifiers != KeyModifiers.None) return false;
         if (textHasFocus && e.Key is Key.Up or Key.Down)
@@ -198,8 +197,6 @@ public sealed partial class FileViewer
         {
             Key.Down => 20,
             Key.Up => -20,
-            Key.PageDown or Key.Space => Math.Max(20, (textScroll?.Viewport.Height ?? 500) - 20),
-            Key.PageUp => -Math.Max(20, (textScroll?.Viewport.Height ?? 500) - 20),
             _ => 0
         };
         if (delta == 0) return false;

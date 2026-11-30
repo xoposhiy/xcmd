@@ -48,6 +48,9 @@ internal sealed partial class SessionTimeline
         InvalidateVisual();
     }
 
+    internal static readonly ShortcutGroup RangeKeys = new(ShortcutCategory.Sessions);
+    private static readonly Shortcut LargeStep = RangeKeys.Define("Shift+Left / Shift+Right / Shift+Up / Shift+Down / Shift+PageUp / Shift+PageDown", "Move a timeline range handle in larger steps");
+
     private void StepRangeHandle(bool start, KeyEventArgs e)
     {
         var min = start ? ZoomStart : Range.From;
@@ -56,7 +59,7 @@ internal sealed partial class SessionTimeline
         var step = e.Key switch { Key.Left or Key.Down => -1, Key.Right or Key.Up => 1, Key.PageUp => page, Key.PageDown => -page, _ => 0 };
         if (step == 0 && e.Key is not (Key.Home or Key.End)) return;
         var at = start ? Range.From : Range.To;
-        if (e.KeyModifiers == KeyModifiers.Shift) step *= 5;
+        if (LargeStep.Matches(e)) step *= 5;
         var next = e.Key switch
         {
             Key.Home => min,

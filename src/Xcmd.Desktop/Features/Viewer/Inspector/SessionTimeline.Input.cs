@@ -12,6 +12,10 @@ using static InspectorStyle;
 
 internal sealed partial class SessionTimeline
 {
+    internal static readonly ShortcutGroup TimelineKeys = new(ShortcutCategory.Sessions);
+    internal static readonly Shortcut InspectKey = TimelineKeys.Define("Enter", "Inspect the selected entry on the session timeline");
+    internal static readonly ShortcutHelp ZoomHelp = new(ShortcutCategory.Sessions, "Double-click / right-click", "Zoom to a task or work phase, or reset the zoom");
+
     private enum Grip { None, New, Start, End }
     private Grip grip;
     private Point pressed;
@@ -207,7 +211,7 @@ internal sealed partial class SessionTimeline
     {
         base.OnKeyDown(e);
         if (e.KeyModifiers != KeyModifiers.None || bars.Count == 0) return;
-        if (e.Key == Key.Enter && keyboardBar is { } selected && VisibleBar(selected)) Choose(selected);
+        if (InspectKey.Matches(e) && keyboardBar is { } selected && VisibleBar(selected)) Choose(selected);
         else if (e.Key is Key.Left or Key.Right or Key.Up or Key.Down or Key.Home or Key.End)
         {
             var lanes = bars.Where(VisibleBar)

@@ -34,7 +34,7 @@ internal sealed class PanelLocationHeader
         }.WithFeedbackId("PanelView.historyButton");
         historyButton.Classes.Add("quiet");
         AutomationProperties.SetAutomationId(historyButton, id + ".history");
-        ToolTip.SetTip(historyButton, "Directory history (Alt+Down)");
+        ToolTip.SetTip(historyButton, $"Directory history ({LocationShortcuts.History.Gesture})");
         historyButton.Click += (_, _) => HistoryRequested?.Invoke();
         var pathHeader = new Grid { Name = id + "LocationHeader", ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*,Auto"), ColumnSpacing = 8 }.WithFeedbackId("PanelView.pathHeader");
         pathHeader.Children.Add(path);
@@ -67,6 +67,6 @@ internal sealed class PanelLocationHeader
     {
         path.Text = "Search results · " + PathText.Display(root);
         git.SetDirectory("");
-        ToolTip.SetTip(path, path.Text + "\nEscape returns to the previous folder. Ctrl+Left/Right locates the current item.");
+        ToolTip.SetTip(path, path.Text + $"\n{PanelShortcuts.EscapeKey.Keys} returns to the previous folder. {PanelShortcuts.LocateLeft.Keys} / {PanelShortcuts.LocateRight.Keys} locates the current item.");
     }
 }

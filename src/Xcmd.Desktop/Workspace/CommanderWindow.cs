@@ -149,7 +149,8 @@ public sealed partial class CommanderWindow : Window
         ActivePanel = Left;
         panelClipboard = new PanelClipboardController(this, operationStore, Operations, [Left, Right], ui);
         AttachPanelEvents();
-        frame = new CommanderFrame(this, mainMenu = BuildMenu(), status, updateMessage);
+        shortcuts = new WindowShortcuts(this);
+        frame = new CommanderFrame(this, mainMenu = shortcuts.BuildMenu(), status, updateMessage);
         keyboardHelp = new KeyboardHelpPane(this, viewing.QuickViewControl).WithFeedbackId("CommanderFrame.help");
         CommandLine.Focused += () => { Left.SetActive(false); Right.SetActive(false); };
         root.Children.Add(frame.BuildLayout(this, viewing.QuickViewControl, keyboardHelp));
@@ -238,7 +239,7 @@ public sealed partial class CommanderWindow : Window
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
-        if (IsFavoritesKey(e)) favoritesKeyHeld = true;
+        if (LocationShortcuts.Favorites.IsKey(e)) favoritesKeyHeld = true;
         if (restarting) { e.Handled = true; return; }
         if (Feedback.IsPicking) { if (e.Key == Key.Escape) Feedback.Cancel(); e.Handled = true; return; }
         if (Feedback.ActiveComment != null || Feedback.ActiveNotes != null) return;
@@ -250,24 +251,31 @@ public sealed partial class CommanderWindow : Window
             return;
         }
         if (GitHistory.CancelPending(e)) { e.Handled = true; return; }
-        if (e.Key == Key.F7 && e.KeyModifiers == KeyModifiers.Alt)
-        { ResetQuickJump(); FileSearch.Open(); e.Handled = true; return; }
+        if (Route(KeyScope.Find, e))
+        { ResetQuickJump(); e.Handled = true; return; }
         if (HandleFocusedInput(e)) return;
-        if (GitHistory.HandleKey(e)) { ResetQuickJump(); e.Handled = true; return; }
+        if (shortcuts.HandleGitKey(e)) { ResetQuickJump(); e.Handled = true; return; }
         altInput = e.KeyModifiers.HasFlag(KeyModifiers.Alt) || e.Key is Key.LeftAlt or Key.RightAlt;
         if (ActivePanel.EditingRow != null) { HandleRenameKey(e); return; }
         if (HandleQuickViewKey(e)) { e.Handled = true; return; }
         if (HandlePanelShortcut(e)) { e.Handled = true; return; }
         var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
-        var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
         if (HandleNameSearchKey(e, ctrl)) return;
-        if (!HandlePanelCommand(e, ctrl, shift) && !HandlePanelNavigation(e, ctrl)) return;
+        if (!HandlePanelKey(e)) return;
         Trace.Add($"key: {e.KeyModifiers}+{e.Key}; panel: {ActivePanel.Id}");
         e.Handled = true;
     }
 
     private bool RouteWorkspaceInput(KeyEventArgs e) =>
-        IsMenuOpen || HasOpenDialog || keyboardHelp.RouteKey(e) || panelSources.RouteKey(e) || RouteQuickViewInput(e) || HandlePanelSwitch(e);
+        IsMenuOpen || HasOpenDialog || HandleWorkspaceShortcut(KeyScope.Help, e) || keyboardHelp.RouteKey(e) || HandleWorkspaceShortcut(KeyScope.Source, e) ||
+        panelSources.RouteKey(e) || RouteQuickViewInput(e) || HandleWorkspaceShortcut(KeyScope.PanelSwitch, e);
+
+    internal bool HandleWorkspaceShortcut(KeyScope scope, KeyEventArgs e)
+    {
+        if (!Route(scope, e)) return false;
+        e.Handled = true;
+        return true;
+    }
 
     internal bool BeginLaunchKey(Key key) => launchKeysHeld.Add(key);
 
@@ -298,7 +306,7 @@ public sealed partial class CommanderWindow : Window
         }
         if (CommandLine.HasKeyboardFocus)
         {
-            if (HandleDirectoryDestinationKey(e) || commandLineController.HandleEditorKey(e)) e.Handled = true;
+            if (Route(KeyScope.Directory, e) || commandLineController.HandleEditorKey(e)) e.Handled = true;
             return true;
         }
         if (ActivePanel.HasCommitMessageFocus) { ActivePanel.HandleCommitMessageKey(e); return true; }

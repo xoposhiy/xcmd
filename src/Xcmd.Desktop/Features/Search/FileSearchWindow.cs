@@ -38,10 +38,10 @@ public sealed partial class FileSearchWindow : Window
     private readonly TextBlock pendingQuery = new TextBlock() { Name = "SearchPendingQuery", Foreground = Brushes.LightSkyBlue, IsVisible = false, TextWrapping = TextWrapping.Wrap }.WithFeedbackId("FileSearchWindow.pendingQuery");
     private readonly Button start = new Button() { Content = "Search", Name = "SearchStart" }.WithFeedbackId("FileSearchWindow.start");
     private readonly Button stop = new Button() { Content = "Stop", Name = "SearchStop", IsEnabled = false }.WithFeedbackId("FileSearchWindow.stop");
-    private readonly Button expand = new Button() { Content = new AccessText { Text = "Search skipped f_iles", ShowAccessKey = true }.WithFeedbackId("FileSearchWindow.expand"), Name = "SearchExpand", IsVisible = false }.WithFeedbackId("FileSearchWindow.expand.2");
-    private readonly Button view = new Button() { Content = "View · F3", Name = "SearchView", IsEnabled = false }.WithFeedbackId("FileSearchWindow.view");
+    private readonly Button expand = new Button() { Content = new AccessText { Text = "Search skipped " + ExpandKey.AccessLabel("files"), ShowAccessKey = true }.WithFeedbackId("FileSearchWindow.expand"), Name = "SearchExpand", IsVisible = false }.WithFeedbackId("FileSearchWindow.expand.2");
+    private readonly Button view = new Button() { Content = $"View · {ViewKey.Keys}", Name = "SearchView", IsEnabled = false }.WithFeedbackId("FileSearchWindow.view");
     private readonly Button go = new Button() { Content = "Go to file", Name = "SearchGo", IsEnabled = false }.WithFeedbackId("FileSearchWindow.go");
-    private readonly Button toPanel = new Button() { Content = new AccessText { Text = "To _panel", ShowAccessKey = true }.WithFeedbackId("FileSearchWindow.toPanel"), Name = "SearchToPanel", IsEnabled = false }.WithFeedbackId("FileSearchWindow.toPanel.2");
+    private readonly Button toPanel = new Button() { Content = new AccessText { Text = "To " + SendKey.AccessLabel("panel"), ShowAccessKey = true }.WithFeedbackId("FileSearchWindow.toPanel"), Name = "SearchToPanel", IsEnabled = false }.WithFeedbackId("FileSearchWindow.toPanel.2");
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(60) };
     private CancellationTokenSource? cancellation;
     private FileSearchSource? source;
@@ -78,10 +78,10 @@ public sealed partial class FileSearchWindow : Window
         foreach (var control in new Control[] { NameEditor, TextEditor, Results, start, stop, expand, view, go, status, details, matchCase, regex, literalName, nameMode })
             AutomationProperties.SetAutomationId(control, "search." + control.Name);
         var fields = new Grid { ColumnDefinitions = new("Auto,*,Auto"), RowDefinitions = new("Auto,Auto"), ColumnSpacing = 10, RowSpacing = 8 }.WithFeedbackId("FileSearchWindow.fields");
-        fields.Children.Add(new AccessText { Text = "_File name", ShowAccessKey = true, VerticalAlignment = VerticalAlignment.Center }.WithFeedbackId("FileSearchWindow.content"));
+        fields.Children.Add(new AccessText { Text = FileNameKey.AccessLabel("File name"), ShowAccessKey = true, VerticalAlignment = VerticalAlignment.Center }.WithFeedbackId("FileSearchWindow.content"));
         Grid.SetColumn(NameEditor, 1); fields.Children.Add(NameEditor);
         Grid.SetColumn(nameMode, 2); fields.Children.Add(nameMode);
-        var textLabel = new AccessText { Text = "Containing _text", ShowAccessKey = true, VerticalAlignment = VerticalAlignment.Center }.WithFeedbackId("FileSearchWindow.textLabel");
+        var textLabel = new AccessText { Text = "Containing " + TextKey.AccessLabel("text"), ShowAccessKey = true, VerticalAlignment = VerticalAlignment.Center }.WithFeedbackId("FileSearchWindow.textLabel");
         Grid.SetRow(textLabel, 1); fields.Children.Add(textLabel);
         Grid.SetRow(TextEditor, 1); Grid.SetColumn(TextEditor, 1); Grid.SetColumnSpan(TextEditor, 2); fields.Children.Add(TextEditor);
         var options = new WrapPanel { Orientation = Orientation.Horizontal, Children = { matchCase, regex, literalName } }.WithFeedbackId("FileSearchWindow.options");
@@ -90,7 +90,7 @@ public sealed partial class FileSearchWindow : Window
         ToolTip.SetTip(regex, "Use a regular expression, like grep -E. The search uses .NET regular expressions, one line at a time.");
         ToolTip.SetTip(literalName, "Search for the characters * and ? instead of using them as wildcards. Whole name controls whether the entire name must match.");
         ToolTip.SetTip(nameMode, "Contains: match any part of the name. Whole name: match the complete name. Wildcard masks such as *.cs always match the complete name.");
-        ToolTip.SetTip(expand, "Include Git-ignored files, dependency folders, environments, caches and version-control data. Keep current results. Alt+I.");
+        ToolTip.SetTip(expand, $"Include Git-ignored files, dependency folders, environments, caches and version-control data. Keep current results. {ExpandKey.Keys}.");
         Results.ItemsSource = results;
         ConfigureResults();
         Results.SelectionChanged += (_, _) => { view.IsEnabled = Results.SelectedItem is FileSearchResult { Entry.IsDirectory: false }; go.IsEnabled = Results.SelectedItem != null; UpdatePrimaryAction(); };
@@ -104,7 +104,7 @@ public sealed partial class FileSearchWindow : Window
         var actions = new DockPanel { LastChildFill = false }.WithFeedbackId("FileSearchWindow.actions");
         DockPanel.SetDock(expand, Dock.Left); actions.Children.Add(expand);
         var feedbackButton = new Button { Content = "Feedback", Name = "SearchFeedback" }.WithFeedbackId("FileSearchWindow.feedbackButton");
-        AutomationProperties.SetAutomationId(feedbackButton, "feedback.start"); ToolTip.SetTip(feedbackButton, "Comment on an element · F12");
+        AutomationProperties.SetAutomationId(feedbackButton, "feedback.start"); ToolTip.SetTip(feedbackButton, $"Comment on an element · {feedback.ReportKey.Keys}");
         feedbackButton.Click += (_, _) => feedback.Begin(this);
         feedbackButton.Classes.Add("quiet");
         feedbackButton.IsVisible = !feedback.Connected;
@@ -273,14 +273,24 @@ public sealed partial class FileSearchWindow : Window
         if (feedback.IsPickingIn(this)) return;
         if (nameHistory.HandleKey(e) || textHistory.HandleKey(e)) { e.Handled = true; return; }
         if (HandleQueryFocusKey(e)) { e.Handled = true; return; }
-        if (e.Key == Key.Escape) { if (IsSearching) Stop(); else Close(); }
-        else if (e.Key == Key.Enter && QueryControlHasFocus) StartSearch();
-        else if (e.Key == Key.Enter && Results.IsKeyboardFocusWithin) Go();
-        else if (e.Key == Key.P && e.KeyModifiers == KeyModifiers.Alt) SendToPanel();
-        else if (e.Key == Key.F3) View();
-        else if (e.Key == Key.I && e.KeyModifiers == KeyModifiers.Alt && expand.IsEnabled && expand.IsVisible) Expand();
-        else return;
-        e.Handled = true;
+        e.Handled = Keys.Route(this, e);
+    }
+
+    private static readonly Shortcut ViewKey = new("F3"), ExpandKey = new("Alt+I");
+    private static readonly Shortcut FileNameKey = new("Alt+F"), TextKey = new("Alt+T / Ctrl+F"), SendKey = new("Alt+P");
+    internal static readonly ShortcutActions<FileSearchWindow> Keys = CreateShortcuts();
+    private static ShortcutActions<FileSearchWindow> CreateShortcuts()
+    {
+        var keys = new ShortcutActions<FileSearchWindow>(ShortcutCategory.Search);
+        keys.Bind("Escape", "Stop the search or close the window", w => { if (w.IsSearching) w.Stop(); else w.Close(); });
+        keys.Bind("Enter", "Start the search", w => w.StartSearch(), w => w.QueryControlHasFocus);
+        keys.Bind("Enter", "Locate the selected result", w => w.Go(), w => w.Results.IsKeyboardFocusWithin);
+        keys.Bind(SendKey, "Send the results found so far to the panel", w => w.SendToPanel());
+        keys.Bind(ViewKey, "View the file at the match", w => w.View());
+        keys.Bind(ExpandKey, "Include skipped files and folders", w => w.Expand(), w => w.expand.IsEnabled && w.expand.IsVisible);
+        keys.Bind(FileNameKey, "Focus the file name or wildcard mask", w => { w.NameEditor.Focus(); w.NameEditor.SelectAll(); });
+        keys.Bind(TextKey, "Focus the text to find", w => { w.TextEditor.Focus(); w.TextEditor.SelectAll(); });
+        return keys;
     }
 
     private bool QueryControlHasFocus => NameEditor.IsKeyboardFocusWithin || TextEditor.IsKeyboardFocusWithin || matchCase.IsKeyboardFocusWithin ||
@@ -288,9 +298,7 @@ public sealed partial class FileSearchWindow : Window
 
     private bool HandleQueryFocusKey(KeyEventArgs e)
     {
-        if (e.Key == Key.F && e.KeyModifiers == KeyModifiers.Alt) { NameEditor.Focus(); NameEditor.SelectAll(); }
-        else if (e.Key == Key.T && e.KeyModifiers == KeyModifiers.Alt || e.Key == Key.F && e.KeyModifiers == KeyModifiers.Control) { TextEditor.Focus(); TextEditor.SelectAll(); }
-        else if (e.Key == Key.Up && e.KeyModifiers == KeyModifiers.None && Results.IsKeyboardFocusWithin && Results.SelectedIndex <= 0) TextEditor.Focus();
+        if (e.Key == Key.Up && e.KeyModifiers == KeyModifiers.None && Results.IsKeyboardFocusWithin && Results.SelectedIndex <= 0) TextEditor.Focus();
         else if (e.Key == Key.Down && e.KeyModifiers == KeyModifiers.None && TextEditor.IsKeyboardFocusWithin) Results.Focus();
         else if (e.Key is Key.Up or Key.Down && e.KeyModifiers == KeyModifiers.None && (NameEditor.IsKeyboardFocusWithin || TextEditor.IsKeyboardFocusWithin))
             (NameEditor.IsKeyboardFocusWithin ? TextEditor : NameEditor).Focus();

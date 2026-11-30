@@ -13,9 +13,7 @@ namespace Xcmd.Desktop.Features.Viewer;
 
 internal sealed partial class StructuredJsonReader
 {
-    internal const string ShortcutHelp = "Alt+arrow keys: move between JSON elements.\nSpace: fold or unfold the current container.\n" +
-        "Ctrl+Alt+Up/Down: visit the same field in another record.\nCtrl+Alt+Left/Right: fold or unfold matching array fields.\n" +
-        "Ctrl+Space: copy the current container's layout to matching array fields.";
+    internal static string ShortcutHelp => string.Join("\n", Keys.Entries.Select(e => $"{e.Keys}: {e.Description}"));
 
     private readonly SyntaxTextBox textContent;
     private readonly IViewerFiles files;

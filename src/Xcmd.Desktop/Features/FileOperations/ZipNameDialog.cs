@@ -22,8 +22,8 @@ public sealed class ZipNameDialog : Window
         AutomationProperties.SetAutomationId(Editor, "zip.name");
         var destination = new TextBlock { Text = directory, TextTrimming = TextTrimming.LeadingCharacterEllipsis }.WithFeedbackId("ZipNameDialog.destination");
         ToolTip.SetTip(destination, directory);
-        var create = new Button { Content = new AccessText { Text = "_Create ZIP", ShowAccessKey = true }.WithFeedbackId("ZipNameDialog.create"), Name = "CreateZip", IsDefault = true }.WithFeedbackId("ZipNameDialog.create.2");
-        var cancel = new Button { Content = new AccessText { Text = "Ca_ncel", ShowAccessKey = true }.WithFeedbackId("ZipNameDialog.cancel"), Name = "CancelZip" }.WithFeedbackId("ZipNameDialog.cancel.2");
+        var create = new Button { Content = new AccessText { Text = OperationShortcuts.Zip.AccessLabel("Create ZIP"), ShowAccessKey = true }.WithFeedbackId("ZipNameDialog.create"), Name = "CreateZip", IsDefault = true }.WithFeedbackId("ZipNameDialog.create.2");
+        var cancel = new Button { Content = new AccessText { Text = OperationShortcuts.Cancel.AccessLabel("Cancel"), ShowAccessKey = true }.WithFeedbackId("ZipNameDialog.cancel"), Name = "CancelZip" }.WithFeedbackId("ZipNameDialog.cancel.2");
         AutomationProperties.SetAutomationId(create, "zip.create");
         AutomationProperties.SetAutomationId(cancel, "zip.cancel");
         create.Click += (_, _) => Submitted?.Invoke(Editor.Text ?? "");
@@ -40,9 +40,8 @@ public sealed class ZipNameDialog : Window
         AddHandler(KeyDownEvent, (_, e) =>
         {
             if (feedback.IsPickingIn(this) || feedback.ActiveComment != null) return;
-            if (e.Key == Key.Escape) { Close(); e.Handled = true; }
-            else if (e.KeyModifiers == KeyModifiers.Alt && e.Key == Key.N) { Close(); e.Handled = true; }
-            else if (e.KeyModifiers == KeyModifiers.Alt && e.Key == Key.C) { Submitted?.Invoke(Editor.Text ?? ""); e.Handled = true; }
+            if (OperationShortcuts.Cancel.Matches(e)) { Close(); e.Handled = true; }
+            else if (OperationShortcuts.Zip.Matches(e)) { Submitted?.Invoke(Editor.Text ?? ""); e.Handled = true; }
             else if (e.Key == Key.Enter && Editor.IsKeyboardFocusWithin) { Submitted?.Invoke(Editor.Text ?? ""); e.Handled = true; }
         }, RoutingStrategies.Tunnel);
     }

@@ -118,11 +118,16 @@ public sealed partial class DirectoryNavigationDialog : Window
         AddHandler(TextInputEvent, (_, e) => HandleSearchText(e, comments), RoutingStrategies.Tunnel);
     }
 
+    internal static readonly ShortcutGroup Keys = new(ShortcutCategory.History);
+    private static readonly Shortcut Dismiss = Keys.Define("Escape", "Clear the name search or close the chooser");
+    private static readonly Shortcut PreviousList = Keys.Define("Left", "Switch to the previous location list");
+    private static readonly Shortcut NextList = Keys.Define("Right", "Switch to the next location list");
+
     private void HandleKey(KeyEventArgs e, FeedbackController comments, ListBox[] lists)
     {
         if (comments.IsPickingIn(this)) return;
         var inList = lists.Any(list => list.IsKeyboardFocusWithin);
-        if (e.Key == Key.Escape)
+        if (Dismiss.Matches(e))
         {
             if (NameSearchPrefix.Length > 0) ResetNameSearch(); else Close();
             e.Handled = true;
@@ -135,24 +140,24 @@ public sealed partial class DirectoryNavigationDialog : Window
             return;
         }
         if (IsOpening) return;
-        if (inList && e.Key is Key.Left or Key.Right)
+        if (inList && (PreviousList.Matches(e) || NextList.Matches(e)))
         {
             ResetNameSearch();
-            ActivateList(lists[Math.Clamp(Array.IndexOf(lists, activeList) + (e.Key == Key.Left ? -1 : 1), 0, lists.Length - 1)]);
+            ActivateList(lists[Math.Clamp(Array.IndexOf(lists, activeList) + (PreviousList.Matches(e) ? -1 : 1), 0, lists.Length - 1)]);
             FocusSelection();
             e.Handled = true;
             return;
         }
         if (inList && HandleListMovement(e)) { e.Handled = true; return; }
         if (inList && HandleSearchKey(e)) { e.Handled = true; return; }
-        if (Favorites.IsKeyboardFocusWithin) HandleFavoriteKey(e);
+        if (Favorites.IsKeyboardFocusWithin) e.Handled = FavoriteKeys.Route(this, e);
     }
 
     private bool HandleNavigationShortcut(KeyEventArgs e)
     {
         if (IsOpening) return false;
-        if ((e.Key == Key.D || e.PhysicalKey == PhysicalKey.D) && e.KeyModifiers.HasFlag(KeyModifiers.Control)) SelectList(DirectoryList.Favorites);
-        else if (e.Key == Key.Down && e.KeyModifiers.HasFlag(KeyModifiers.Alt)) SelectList(DirectoryList.History);
+        if (LocationShortcuts.Favorites.Matches(e, allowExtraModifiers: true)) SelectList(DirectoryList.Favorites);
+        else if (LocationShortcuts.History.Matches(e, allowExtraModifiers: true)) SelectList(DirectoryList.History);
         else return false;
         return true;
     }
@@ -165,11 +170,14 @@ public sealed partial class DirectoryNavigationDialog : Window
         return true;
     }
 
-    private void HandleFavoriteKey(KeyEventArgs e)
+    internal static readonly ShortcutActions<DirectoryNavigationDialog> FavoriteKeys = CreateFavoriteKeys();
+    private static ShortcutActions<DirectoryNavigationDialog> CreateFavoriteKeys()
     {
-        if (e.Key == Key.F2 && Favorites.SelectedItem is FavoriteDirectory) { NameEditor.Focus(); NameEditor.SelectAll(); e.Handled = true; }
-        else if (e.Key == Key.Insert) { AddCurrent(); e.Handled = true; }
-        else if (e.Key == Key.Delete) { RemoveSelection(); e.Handled = true; }
+        var keys = new ShortcutActions<DirectoryNavigationDialog>(ShortcutCategory.History);
+        keys.Bind("F2", "Rename the selected favorite", d => { d.NameEditor.Focus(); d.NameEditor.SelectAll(); }, d => d.Favorites.SelectedItem is FavoriteDirectory);
+        keys.Bind("Insert", "Add the current folder to favorites", d => d.AddCurrent());
+        keys.Bind("Delete", "Remove the selected favorite", d => d.RemoveSelection());
+        return keys;
     }
 
     private Control LocationLabel(object? item, bool reserveStar = false)

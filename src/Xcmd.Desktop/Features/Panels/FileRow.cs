@@ -76,7 +76,7 @@ public sealed class FileRow(FileEntry entry, string? resultName = null) : INotif
     public string DisplaySize => Measurement is { } measurement ? (measurement.Size.Incomplete ? "≥ " : "") + measurement.Size.Bytes.ToString("N0") : EntrySize;
     public string SizeDescription => Measurement is { } measurement
         ? $"Measured {measurement.MeasuredAt.ToLocalTime():yyyy-MM-dd HH:mm:ss} · Files: {measurement.Size.Files:N0} · Links skipped: {measurement.Size.SkippedLinks:N0} · Unreadable directories: {measurement.Size.Errors:N0}"
-        : Entry.IsDirectory ? "Space calculates this folder. Alt+Shift+Enter calculates all folders." : EntrySize + " bytes";
+        : Entry.IsDirectory ? $"{PanelShortcuts.MeasureFolder.Keys} calculates this folder. {PanelShortcuts.MeasureAll.Keys} calculates all folders." : EntrySize + " bytes";
     public void SetMeasurement(DirectoryMeasurement? measurement) { Measurement = measurement; Changed(nameof(DisplaySize)); Changed(nameof(SizeDescription)); }
     public string DisplayDate => Entry.IsParent || Entry.ModifiedUtc == DateTime.MinValue ? "" : Entry.ModifiedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
     public bool IsEditing

@@ -65,8 +65,28 @@ internal sealed class PanelTable : TableView
     internal static string SortCaption(string title, bool active, bool descending) =>
         active ? title + (descending ? "  ↓" : "  ↑") : title;
 
+    internal static readonly ShortcutActions<PanelTable> MarkKeys = CreateMarkKeys();
+
+    private static ShortcutActions<PanelTable> CreateMarkKeys()
+    {
+        var keys = new ShortcutActions<PanelTable>(ShortcutCategory.Selection);
+        Mark(Key.Up, Key.Down, "Toggle the mark on the current entry and move up or down");
+        Mark(Key.PageUp, Key.PageDown, "Mark a range by page. Repeat on a marked range to clear it");
+        Mark(Key.Home, Key.End, "Mark a range to the first or last entry");
+        keys.Hint("Ctrl+click", "Toggle a file mark");
+        return keys;
+
+        void Mark(Key first, Key second, string description)
+        {
+            keys.Bind("Shift+" + first, description, t => t.MoveCursor(first, true));
+            keys.Bind("Shift+" + second, description, t => t.MoveCursor(second, true));
+        }
+    }
+
     internal bool HandleCursorKey(KeyEventArgs e)
     {
+        if (MarkKeys.Route(this, e)) return true;
+        if (e.KeyModifiers == KeyModifiers.Shift) return false;
         var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
         if (e.Key is not (Key.Home or Key.End) && (ctrl || e.Key is not (Key.Up or Key.Down or Key.PageUp or Key.PageDown))) return false;
         MoveCursor(e.Key, e.KeyModifiers.HasFlag(KeyModifiers.Shift));

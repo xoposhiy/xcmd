@@ -35,7 +35,8 @@ public static class StructuredJsonScenarios
             CheckPath(viewer, "$.name");
             Check(viewer.Reader.ReadingStatus.Contains("utf-8", StringComparison.Ordinal), "Structured reading status shows the source encoding");
             Check(ToolTip.GetTip(specialized) is string help &&
-                help.Contains("Ctrl+Alt+Up/Down", StringComparison.Ordinal), "The menu explains JSON peer navigation for this file");
+                help.Contains("Ctrl+Alt+↑: Move to the previous matching item", StringComparison.Ordinal) &&
+                help.Contains("Ctrl+Alt+↓: Move to the next matching item", StringComparison.Ordinal), "The menu explains JSON peer navigation for this file");
             await c.KeyAsync(Key.C, RawInputModifiers.Control, viewer);
             Equal("日本語 😀", await viewer.Clipboard!.TryGetTextAsync(), "Copy preserves Unicode source text");
             await c.KeyAsync(Key.D1, target: viewer);

@@ -115,7 +115,7 @@ public sealed partial class FileViewer : UserControl
         structuredReader.IndexFailed += ShowError;
         Focusable = true;
         Background = UiPalette.Canvas;
-        BuildMenu();
+        ReaderShortcuts.BuildMenu(this);
         ConfigureFollowing();
         PreserveSelectionInMenus();
         ConfigureReaderAppearance();

@@ -1,4 +1,4 @@
-// @tests DiscoverShortcuts, NavigatePanels, RunCommand
+// @tests RegisterShortcuts, DiscoverShortcuts, NavigatePanels, RunCommand
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
@@ -40,6 +40,7 @@ public static class MainKeyboardScenarios
                 Check(sections.Length > 1, "All topics share one scrollable list");
                 var entries = sections.SelectMany(KeyboardHelpProbe.Entries).ToArray();
                 Check(entries.Any(entry => entry.Keys == @"Ctrl+\"), "The drive root shortcut shows the key printed on the keyboard");
+                Check(entries.Any(entry => entry.Keys == "Enter") && entries.Any(entry => entry.Keys.Contains("Ctrl+ё", StringComparison.Ordinal)), "Help shows Enter and the localized home shortcut");
                 Equal(1, entries.Count(entry => entry.Keys.Contains("Alt+F1", StringComparison.Ordinal) || entry.Keys.Contains("Alt+F2", StringComparison.Ordinal)), "Both panel source shortcuts share one row");
                 Check(entries.All(entry => entry.Keys != "View menu" && entry.Action != "Move one row" && entry.Action != "Move one page"), "Help omits menu-only entries and basic row and page movement");
                 foreach (var scale in new[] { 1d, 1.5d })
@@ -65,6 +66,23 @@ public static class MainKeyboardScenarios
                 await c.KeyAsync(Key.Tab);
             }
         }),
+        new("main-keyboard-registered-sort", "Keyboard help and the Sort menu describe the shortcut that sorts the panel", async c =>
+        {
+            var help = await KeyboardHelpProbe.ReadAsync(c, "File selection, sorting and sizes");
+            var gesture = KeyGesture.Parse(help["Sort by size"]);
+            var menu = c.Window.GetVisualDescendants().OfType<Menu>().Single(m => m.Name == "MainMenu");
+            var sort = menu.Items.OfType<MenuItem>().Single(i => Equals(i.Header, "Sort"));
+            await c.ClickAsync(sort);
+            var size = sort.Items.OfType<MenuItem>().Single(i => Equals(i.Header, "Size"));
+            Equal(gesture, size.InputGesture, "The menu advertises the binding shown in help");
+            await c.ClickAsync(size);
+            var first = c.Window.ActivePanel.Session.SortOrder;
+            Equal(Xcmd.Core.SortField.Size, first.Field, "The menu sorts by size");
+            Equal(KeyModifiers.Control, gesture.KeyModifiers, "The shortcut uses Control");
+            await c.KeyAsync(gesture.Key, RawInputModifiers.Control);
+            var second = c.Window.ActivePanel.Session.SortOrder;
+            Check(second.Field == first.Field && second != first, "The advertised shortcut reverses the same sort");
+        }),
         new("main-keyboard-help-search", "Typing filters shortcuts across sections by key, action and topic", async c =>
         {
             await KeyboardHelpProbe.OpenAsync(c);
@@ -76,7 +94,8 @@ public static class MainKeyboardScenarios
             Check(matches.All(s => KeyboardHelpProbe.Entries(s).Any()) && matches.SelectMany(KeyboardHelpProbe.Entries)
                 .All(e => e.Keys.Contains("F3", StringComparison.OrdinalIgnoreCase)), "Only matching rows and their headings remain");
             await KeyboardHelpProbe.ReplaceQueryAsync(c, "sHiFt+dOwN");
-            var selection = KeyboardHelpProbe.Entries(KeyboardHelpProbe.Sections(c).Single()).Single();
+            var selection = KeyboardHelpProbe.Entries(KeyboardHelpProbe.Sections(c).Single(s => KeyboardHelpProbe.Title(s) == "File selection, sorting and sizes")).Single();
+            Check(KeyboardHelpProbe.Sections(c).Any(s => KeyboardHelpProbe.Title(s) == "Agent sessions"), "The same arrow shortcut also finds the timeline range handles");
             Equal("Shift+↑ / Shift+↓", selection.Keys, "The arrow keys can be found by name");
             await KeyboardHelpProbe.ReplaceQueryAsync(c, "git snapshot");
             Check(KeyboardHelpProbe.Sections(c).SelectMany(KeyboardHelpProbe.Entries).Any(e => e.Action.Contains("full repository snapshot", StringComparison.Ordinal)),

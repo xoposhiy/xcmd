@@ -48,7 +48,7 @@ public sealed partial class FileViewer
         ShowError(message);
         information.Text = "Could not load this view. Choose another mode or file.";
         if (slice != null) return;
-        readingStatus.Text = IsEmbedded ? "Could not load file" : "Could not load file · Alt+Left/Right changes file";
+        readingStatus.Text = IsEmbedded ? "Could not load file" : $"Could not load file · {ReaderShortcuts.PreviousFileKey.Gesture} / {ReaderShortcuts.NextFileKey.Gesture} changes file";
         Progress.Text = "—";
     }
 

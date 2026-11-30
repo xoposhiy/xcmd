@@ -10,53 +10,57 @@ internal sealed class CommandLineController(CommandLineView view, IArchiveConten
     Func<PanelView> activePanel, Action focusActivePanel, Func<PanelView, bool> canReturnFocus, Action stopNameSearch,
     Func<ExternalLaunch, Task> launch, Func<bool> holdEnter, Action escapeEditor)
 {
+    internal static readonly Shortcut FocusKey = new("Ctrl+L");
+    internal static readonly ShortcutActions<CommandLineController> SharedKeys = CreateSharedKeys();
+    internal static readonly ShortcutActions<CommandLineController> EditorKeys = CreateEditorKeys();
+    internal static readonly ShortcutActions<CommandLineController> PanelKeys = CreatePanelKeys();
+    internal static string EditorHelp => string.Join("\n", EditorKeys.Entries.Concat(SharedKeys.Entries).Select(e => $"{e.Keys}: {e.Description}"));
     private bool running;
 
-    public bool HandleEditorKey(KeyEventArgs e)
+    private static ShortcutActions<CommandLineController> CreateSharedKeys()
     {
-        if (view.Completions.HandleKey(e)) return true;
-        switch (e.Key, e.KeyModifiers)
-        {
-            case (Key.Space, KeyModifiers.Control):
-                ui.Execute(view.CompleteAsync);
-                break;
-            case (Key.Escape, KeyModifiers.None):
-                escapeEditor();
-                break;
-            case (Key.C, KeyModifiers.Control) when view.Editor.SelectionStart == view.Editor.SelectionEnd:
-                ui.Execute(view.CopyAllAsync);
-                break;
-            case (Key.Up or Key.Down, KeyModifiers.Alt):
-                view.BrowseHistory(e.Key == Key.Up);
-                break;
-            case (Key.Up or Key.Down, KeyModifiers.None):
-                focusActivePanel();
-                break;
-            case (Key.Enter, var modifiers) when modifiers.HasFlag(KeyModifiers.Control):
-                InsertCurrentArgument(modifiers.HasFlag(KeyModifiers.Shift));
-                break;
-            case (Key.Enter, KeyModifiers.None):
-                if (holdEnter()) ui.Execute(RunAsync);
-                break;
-            default:
-                return false;
-        }
-        return true;
+        var keys = new ShortcutActions<CommandLineController>(ShortcutCategory.Command);
+        keys.Bind("Alt+Up", "Recall the previous command", c => c.BrowseHistory(true));
+        keys.Bind("Ctrl+Enter", "Insert the current file name", c => c.InsertCurrentArgument(false));
+        keys.Bind("Ctrl+Shift+Enter", "Insert the full path", c => c.InsertCurrentArgument(true));
+        return keys;
     }
+
+    private static ShortcutActions<CommandLineController> CreateEditorKeys()
+    {
+        var keys = new ShortcutActions<CommandLineController>(ShortcutCategory.Command);
+        keys.Bind("Ctrl+Space", "Complete a name or path. Choose a suggestion with ↑ or ↓ and accept it with Enter", c => c.Complete());
+        keys.Bind("Escape", "Dismiss completions or clear the command", c => c.Escape());
+        keys.Bind("Ctrl+C", "Copy the selected text, or the entire command when nothing is selected", c => c.CopyAll(), c => c.NoSelection);
+        keys.Bind("Alt+Down", "Recall the next command", c => c.BrowseHistory(false));
+        keys.Bind("Up / Down", "Return to the file panel and keep the command draft", c => c.ReturnToPanel());
+        keys.Bind("Enter", "Run the command or change folders with cd", c => c.RunCommand());
+        return keys;
+    }
+
+    private static ShortcutActions<CommandLineController> CreatePanelKeys()
+    {
+        var keys = new ShortcutActions<CommandLineController>(ShortcutCategory.Command);
+        keys.Bind("Left / Right", "Focus the command line from the file list", c => c.FocusCommand(), c => c.FileListFocused);
+        return keys;
+    }
+
+    private bool FileListFocused => activePanel().Table.IsKeyboardFocusWithin;
+    private bool NoSelection => view.Editor.SelectionStart == view.Editor.SelectionEnd;
+    private void FocusCommand() => view.FocusCommand();
+    private void BrowseHistory(bool previous) => view.BrowseHistory(previous);
+    private void CopyAll() => ui.Execute(view.CopyAllAsync);
+    private void Complete() => ui.Execute(view.CompleteAsync);
+    private void ReturnToPanel() => focusActivePanel();
+    private void Escape() => escapeEditor();
+    private void RunCommand() { if (holdEnter()) ui.Execute(RunAsync); }
+
+    public bool HandleEditorKey(KeyEventArgs e) => view.Completions.HandleKey(e) || SharedKeys.Route(this, e) || EditorKeys.Route(this, e);
 
     public bool HandlePanelShortcut(KeyEventArgs e)
     {
-        Action? action = (e.Key, e.KeyModifiers) switch
-        {
-            (Key.Left or Key.Right, KeyModifiers.None) when activePanel().Table.IsKeyboardFocusWithin => view.FocusCommand,
-            (Key.Enter, var modifiers) when modifiers.HasFlag(KeyModifiers.Control) => () => InsertCurrentArgument(modifiers.HasFlag(KeyModifiers.Shift)),
-            (Key.L, KeyModifiers.Control) => view.FocusCommand,
-            (Key.Up, KeyModifiers.Alt) => () => view.BrowseHistory(true),
-            _ => null
-        };
-        if (action == null) return false;
+        if (!SharedKeys.Route(this, e) && !PanelKeys.Route(this, e)) return false;
         stopNameSearch();
-        action();
         return true;
     }
 

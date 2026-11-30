@@ -31,16 +31,19 @@ internal sealed class QueryHistoryPopup
         }.WithFeedbackId("QueryHistoryPopup.content.2");
         list.AddHandler(InputElement.PointerReleasedEvent, (_, e) =>
         { if (e.Source is Control control && control.GetSelfAndVisualAncestors().OfType<ListBoxItem>().Any()) Accept(); }, RoutingStrategies.Bubble);
-        ToolTip.SetTip(editor, "Alt+Down: query history · Up/Down: switch query fields");
+        ToolTip.SetTip(editor, $"{ShowHistory.Gesture}: query history · Up/Down: switch query fields");
     }
 
     public void Add(string text) { if (!string.IsNullOrWhiteSpace(text)) history.Add(text); }
     public string[] Capture() => history.Capture();
     public void Close() => Popup.IsOpen = false;
 
+    internal static readonly ShortcutGroup Keys = new(ShortcutCategory.Search);
+    private static readonly Shortcut ShowHistory = Keys.Define("Alt+Down", "Open the current field’s search history");
+
     public bool HandleKey(KeyEventArgs e)
     {
-        if (e.Key == Key.Down && e.KeyModifiers == KeyModifiers.Alt && editor.IsKeyboardFocusWithin)
+        if (ShowHistory.Matches(e) && editor.IsKeyboardFocusWithin)
         {
             var entries = history.Capture().Reverse().ToArray();
             list.ItemsSource = entries; list.SelectedIndex = entries.Length > 0 ? 0 : -1;

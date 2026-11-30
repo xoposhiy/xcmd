@@ -9,6 +9,7 @@ namespace Xcmd.Desktop.Features.Navigation;
 
 public sealed partial class DirectoryNavigationDialog
 {
+    internal static readonly ShortcutHelp NameSearchHelp = new(ShortcutCategory.History, "Type a name", "Find a location. Use ↑ or ↓ to visit other matches");
     private readonly NameJump nameSearch = new();
     private readonly List<KeyboardLayouts.Stroke> searchStrokes = [];
     private readonly TextBlock searchHint = new TextBlock() { Text = "Type to find · ←/→ columns", FontSize = UiPalette.MetaSize, Foreground = UiPalette.Secondary }.WithFeedbackId("DirectoryNavigationDialog.Search.searchHint");

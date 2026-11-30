@@ -25,12 +25,12 @@ public sealed partial class FileViewer
         if (previousFile != null)
         {
             previousFile.IsEnabled = index > 0;
-            previousFile.InputGesture = !structuredReader.IsActive ? new(Key.Left, KeyModifiers.Alt) : null;
+            previousFile.InputGesture = !structuredReader.IsActive ? ReaderShortcuts.PreviousFileKey.Gesture : null;
         }
         if (nextFile != null)
         {
             nextFile.IsEnabled = index + 1 < paths.Length;
-            nextFile.InputGesture = !structuredReader.IsActive ? new(Key.Right, KeyModifiers.Alt) : null;
+            nextFile.InputGesture = !structuredReader.IsActive ? ReaderShortcuts.NextFileKey.Gesture : null;
         }
         UpdateWrapping();
     }

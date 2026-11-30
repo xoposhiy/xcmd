@@ -49,7 +49,7 @@ public sealed partial class FileViewer
         }.WithFeedbackId("QuickViewPane.close");
         closeButton.Classes.Add("quiet");
         AutomationProperties.SetName(closeButton, "Close quick view");
-        ToolTip.SetTip(closeButton, "Close quick view (Ctrl+Q)");
+        ToolTip.SetTip(closeButton, $"Close quick view ({QuickViewToggle.Keys})");
         closeButton.Click += (_, _) => close();
         Grid.SetColumn(closeButton, 1);
         menuRow.Children.Add(closeButton);

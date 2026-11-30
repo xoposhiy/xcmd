@@ -12,17 +12,18 @@ public sealed partial class CommanderWindow
     public bool IsCalculatingDirectorySizes => directorySizes != null;
     private void CancelDirectorySizes() => directorySizes?.Cancel();
 
-    private bool HandleDirectorySizeShortcut(KeyEventArgs e, bool shift)
+    internal sealed partial class WindowShortcuts
     {
-        if (e.Key == Key.Escape && directorySizes != null) CancelDirectorySizes();
-        else if (e.Key == Key.Space && e.KeyModifiers == KeyModifiers.None && ActivePanel.Current is { Entry: { IsDirectory: true, IsParent: false } } row)
+        private void RegisterSizeCommands()
         {
-            var panel = ActivePanel;
-            if (launchKeysHeld.Add(e.Key) && directorySizes == null) Execute(() => MeasureDirectoriesAsync(panel, [row.Entry]));
+            commands.Bind(PanelShortcuts.MeasureAll, ShortcutCategory.Selection, "Measure all folders in the panel", () => window.Execute(window.CalculateDirectorySizesAsync),
+                new("View", 3, "Calculate folder sizes"));
+            commands.Bind(PanelShortcuts.MeasureFolder, ShortcutCategory.Selection, "Measure the selected folder", () =>
+            {
+                var panel = window.ActivePanel;
+                if (window.directorySizes == null && panel.Current is { } row) window.Execute(() => window.MeasureDirectoriesAsync(panel, [row.Entry]));
+            }, once: true, when: () => window.ActivePanel.Current is { Entry: { IsDirectory: true, IsParent: false } });
         }
-        else if (e.Key == Key.Enter && altInput && shift) Execute(CalculateDirectorySizesAsync);
-        else return false;
-        return true;
     }
 
     private async Task CalculateDirectorySizesAsync()

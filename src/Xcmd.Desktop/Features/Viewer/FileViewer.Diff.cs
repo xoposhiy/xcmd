@@ -42,14 +42,6 @@ public sealed partial class FileViewer
         return status;
     }
 
-    private void AddDiffCommands(List<MenuItem> view)
-    {
-        diffItem = MenuCommand("Show Diff", "viewer.diff", ToggleDiff, new(Key.D, KeyModifiers.Control));
-        nextChange = MenuCommand("Next Change", "viewer.next-change", () => MoveToChange(false), new(Key.PageDown, KeyModifiers.Control));
-        previousChange = MenuCommand("Previous Change", "viewer.previous-change", () => MoveToChange(true), new(Key.PageUp, KeyModifiers.Control));
-        view.Add(diffItem);
-    }
-
     private void UpdateDiffCommands()
     {
         diffItem.IsVisible = DiffAvailable || diff != null;
@@ -190,26 +182,26 @@ public sealed partial class FileViewer
 
     internal void HandleDiffKey(object? sender, KeyEventArgs e)
     {
-        if (IsDiffKey(e))
+        if (ReaderShortcuts.DiffKey.IsKey(e))
         {
             var repeat = diffKeyHeld;
             diffKeyHeld = true;
-            if (e.KeyModifiers == KeyModifiers.Control && TryToggleDiffFromKey(repeat)) e.Handled = true;
+            if (ReaderShortcuts.DiffKey.Matches(e) && TryToggleDiffFromKey(repeat)) e.Handled = true;
             return;
         }
-        if (e.KeyModifiers != KeyModifiers.Control || feedback.IsActive || Commands.IsOpen || diff == null
-            || e.Key is not (Key.PageUp or Key.PageDown)) return;
-        MoveToChange(e.Key == Key.PageUp);
+        if (feedback.IsActive || Commands.IsOpen || diff == null
+            || !ReaderShortcuts.PreviousChangeKey.Matches(e) && !ReaderShortcuts.NextChangeKey.Matches(e)) return;
+        MoveToChange(ReaderShortcuts.PreviousChangeKey.Matches(e));
         e.Handled = true;
     }
 
     internal void ReleaseDiffKey(object? sender, KeyEventArgs e)
     {
-        if (!IsDiffKey(e)) return;
+        if (!ReaderShortcuts.DiffKey.IsKey(e)) return;
         var sawPress = diffKeyHeld;
         diffKeyHeld = false;
         // A system shortcut can consume the press while Windows still sends the release.
-        if (!sawPress && e.KeyModifiers == KeyModifiers.Control && TryToggleDiffFromKey(repeat: false)) e.Handled = true;
+        if (!sawPress && ReaderShortcuts.DiffKey.Matches(e) && TryToggleDiffFromKey(repeat: false)) e.Handled = true;
     }
 
     private bool TryToggleDiffFromKey(bool repeat)
@@ -224,8 +216,6 @@ public sealed partial class FileViewer
         }
         return true;
     }
-
-    private static bool IsDiffKey(KeyEventArgs e) => e.Key == Key.D || e.PhysicalKey == PhysicalKey.D;
 
     private void ClearDiff()
     {

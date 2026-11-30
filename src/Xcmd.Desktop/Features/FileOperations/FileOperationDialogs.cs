@@ -13,7 +13,7 @@ namespace Xcmd.Desktop.Features.FileOperations;
 
 public sealed class FileConflictDialog : Window
 {
-    public CheckBox ApplyToAll { get; } = new CheckBox() { Content = new AccessText { Text = "_Apply to all", ShowAccessKey = true }.WithFeedbackId("FileOperationDialogs.applyLabel"), Name = "ConflictApplyToAll" }.WithFeedbackId("FileOperationDialogs.ApplyToAll");
+    public CheckBox ApplyToAll { get; } = new CheckBox() { Content = new AccessText { Text = OperationShortcuts.Apply.AccessLabel("Apply to all"), ShowAccessKey = true }.WithFeedbackId("FileOperationDialogs.applyLabel"), Name = "ConflictApplyToAll" }.WithFeedbackId("FileOperationDialogs.ApplyToAll");
     public TextBox NewName { get; } = new TextBox() { Name = "ConflictNewName" }.WithFeedbackId("FileOperationDialogs.NewName");
     public TextBlock Error { get; } = UiLayout.Error();
     public event Action<ConflictDecision>? Decided;
@@ -33,14 +33,14 @@ public sealed class FileConflictDialog : Window
         var nameRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") }.WithFeedbackId("FileOperationDialogs.nameRow");
         nameRow.Children.Add(new TextBlock { Text = "New name", Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center }.WithFeedbackId("FileOperationDialogs.content"));
         Grid.SetColumn(NewName, 1); nameRow.Children.Add(NewName);
-        var skip = Choice("_Skip", "ConflictSkip", ConflictAction.Skip);
-        var replace = Choice("_Replace", "ConflictReplace", ConflictAction.Replace); replace.IsEnabled = replaceAllowed;
-        var rename = Choice("Rena_me", "ConflictRename", ConflictAction.Rename);
-        var cancel = Choice("Ca_ncel operation", "ConflictCancel", ConflictAction.Cancel);
+        var skip = Choice(OperationShortcuts.Skip.AccessLabel("Skip"), "ConflictSkip", ConflictAction.Skip);
+        var replace = Choice(OperationShortcuts.Replace.AccessLabel("Replace"), "ConflictReplace", ConflictAction.Replace); replace.IsEnabled = replaceAllowed;
+        var rename = Choice(OperationShortcuts.Rename.AccessLabel("Rename"), "ConflictRename", ConflictAction.Rename);
+        var cancel = Choice(OperationShortcuts.Cancel.AccessLabel("Cancel operation"), "ConflictCancel", ConflictAction.Cancel);
         ApplyToAll.IsCheckedChanged += (_, _) =>
         {
-            ((AccessText)skip.Content!).Text = ApplyToAll.IsChecked == true ? "_Skip all" : "_Skip";
-            ((AccessText)replace.Content!).Text = ApplyToAll.IsChecked == true ? "_Replace all" : "_Replace";
+            ((AccessText)skip.Content!).Text = ApplyToAll.IsChecked == true ? OperationShortcuts.Skip.AccessLabel("Skip all") : OperationShortcuts.Skip.AccessLabel("Skip");
+            ((AccessText)replace.Content!).Text = ApplyToAll.IsChecked == true ? OperationShortcuts.Replace.AccessLabel("Replace all") : OperationShortcuts.Replace.AccessLabel("Replace");
         };
         Content = new StackPanel
         {
@@ -62,9 +62,9 @@ public sealed class FileConflictDialog : Window
         AddHandler(KeyDownEvent, (_, e) =>
         {
             if (feedback.IsPickingIn(this) || feedback.ActiveComment != null) return;
-            if (e.Key == Key.Escape) { Decided?.Invoke(new(ConflictAction.Cancel)); e.Handled = true; }
+            if (OperationShortcuts.Cancel.Matches(e)) { Decided?.Invoke(new(ConflictAction.Cancel)); e.Handled = true; }
             else if (e.Key == Key.Enter && NewName.IsFocused) { Decide(ConflictAction.Rename); e.Handled = true; }
-            else if (e.KeyModifiers == KeyModifiers.Alt) e.Handled = HandleAccessKey(e.Key, replaceAllowed);
+            else e.Handled = HandleAccessKey(e, replaceAllowed);
         }, RoutingStrategies.Tunnel);
 
         Button Choice(string label, string name, ConflictAction action)
@@ -76,15 +76,14 @@ public sealed class FileConflictDialog : Window
         }
     }
 
-    private bool HandleAccessKey(Key key, bool replaceAllowed)
+    private bool HandleAccessKey(KeyEventArgs e, bool replaceAllowed)
     {
-        if (key == Key.A) { ApplyToAll.IsChecked = ApplyToAll.IsChecked != true; ApplyToAll.Focus(); return true; }
-        ConflictAction? action = key switch
+        if (OperationShortcuts.Apply.Matches(e)) { ApplyToAll.IsChecked = ApplyToAll.IsChecked != true; ApplyToAll.Focus(); return true; }
+        ConflictAction? action = e switch
         {
-            Key.R when replaceAllowed => ConflictAction.Replace,
-            Key.S => ConflictAction.Skip,
-            Key.M => ConflictAction.Rename,
-            Key.N => ConflictAction.Cancel,
+            _ when replaceAllowed && OperationShortcuts.Replace.Matches(e) => ConflictAction.Replace,
+            _ when OperationShortcuts.Skip.Matches(e) => ConflictAction.Skip,
+            _ when OperationShortcuts.Rename.Matches(e) => ConflictAction.Rename,
             _ => null
         };
         if (action is not { } choice) return false;
@@ -117,8 +116,8 @@ public sealed class FileConflictDialog : Window
 
 public sealed class FileDeleteDialog : Window
 {
-    public RadioButton Recycle { get; } = new RadioButton() { Content = new AccessText { Text = "_Recycle Bin", ShowAccessKey = true }.WithFeedbackId("FileOperationDialogs.Recycle"), Name = "DeleteToRecycleBin", GroupName = "DeleteMode" }.WithFeedbackId("FileOperationDialogs.Recycle.2");
-    public RadioButton Permanently { get; } = new RadioButton() { Content = new AccessText { Text = "_Permanently", ShowAccessKey = true }.WithFeedbackId("FileOperationDialogs.Permanently"), Name = "DeletePermanently", GroupName = "DeleteMode", Margin = new Thickness(16, 0, 0, 0) }.WithFeedbackId("FileOperationDialogs.Permanently.2");
+    public RadioButton Recycle { get; } = new RadioButton() { Content = new AccessText { Text = OperationShortcuts.Recycle.AccessLabel("Recycle Bin"), ShowAccessKey = true }.WithFeedbackId("FileOperationDialogs.Recycle"), Name = "DeleteToRecycleBin", GroupName = "DeleteMode" }.WithFeedbackId("FileOperationDialogs.Recycle.2");
+    public RadioButton Permanently { get; } = new RadioButton() { Content = new AccessText { Text = OperationShortcuts.Permanent.AccessLabel("Permanently"), ShowAccessKey = true }.WithFeedbackId("FileOperationDialogs.Permanently"), Name = "DeletePermanently", GroupName = "DeleteMode", Margin = new Thickness(16, 0, 0, 0) }.WithFeedbackId("FileOperationDialogs.Permanently.2");
     private readonly TextBlock question = new TextBlock() { FontWeight = FontWeight.SemiBold }.WithFeedbackId("FileOperationDialogs.question");
     public FileOperationKind SelectedKind => Permanently.IsChecked == true ? FileOperationKind.Delete : FileOperationKind.Recycle;
     public event Action<FileOperationKind>? Confirmed;
@@ -135,12 +134,12 @@ public sealed class FileDeleteDialog : Window
         Permanently.PropertyChanged += (_, e) => { if (e.Property == RadioButton.IsCheckedProperty) UpdateQuestion(); };
         var confirm = new Button
         {
-            Content = new AccessText { Text = "_Yes", ShowAccessKey = true }.WithFeedbackId("FileOperationDialogs.confirmLabel"),
+            Content = new AccessText { Text = OperationShortcuts.ConfirmDelete.AccessLabel("Yes"), ShowAccessKey = true }.WithFeedbackId("FileOperationDialogs.confirmLabel"),
             Name = "ConfirmFileDelete",
             IsDefault = true,
             Margin = new Thickness(0, 0, 8, 0)
         }.WithFeedbackId("FileOperationDialogs.confirm");
-        var cancel = new Button { Content = new AccessText { Text = "Ca_ncel", ShowAccessKey = true }.WithFeedbackId("FileOperationDialogs.cancelLabel"), Name = "CancelFileDelete" }.WithFeedbackId("FileOperationDialogs.cancel");
+        var cancel = new Button { Content = new AccessText { Text = OperationShortcuts.Cancel.AccessLabel("Cancel"), ShowAccessKey = true }.WithFeedbackId("FileOperationDialogs.cancelLabel"), Name = "CancelFileDelete" }.WithFeedbackId("FileOperationDialogs.cancel");
         DialogActions.FollowFocus(this, confirm, cancel);
         AutomationProperties.SetAutomationId(confirm, "file-delete.confirm");
         confirm.Click += (_, _) => Confirmed?.Invoke(SelectedKind);
@@ -162,14 +161,13 @@ public sealed class FileDeleteDialog : Window
         AddHandler(KeyDownEvent, (_, e) =>
         {
             if (feedback.IsPickingIn(this) || feedback.ActiveComment != null) return;
-            if (e.KeyModifiers == KeyModifiers.Alt && e.Key is Key.R or Key.P)
+            if (OperationShortcuts.Recycle.Matches(e) || OperationShortcuts.Permanent.Matches(e))
             {
-                var option = e.Key == Key.R ? Recycle : Permanently;
+                var option = OperationShortcuts.Recycle.Matches(e) ? Recycle : Permanently;
                 option.IsChecked = true; option.Focus(); e.Handled = true;
             }
-            else if (e.Key == Key.Escape) { Close(); e.Handled = true; }
-            else if (e.KeyModifiers == KeyModifiers.Alt && e.Key == Key.Y) { Confirmed?.Invoke(SelectedKind); e.Handled = true; }
-            else if (e.KeyModifiers == KeyModifiers.Alt && e.Key == Key.N) { Close(); e.Handled = true; }
+            else if (OperationShortcuts.ConfirmDelete.Matches(e)) { Confirmed?.Invoke(SelectedKind); e.Handled = true; }
+            else if (OperationShortcuts.Cancel.Matches(e)) { Close(); e.Handled = true; }
             else if (e.Key == Key.Enter && FocusManager?.GetFocusedElement() is RadioButton) { Confirmed?.Invoke(SelectedKind); e.Handled = true; }
         }, RoutingStrategies.Tunnel);
     }

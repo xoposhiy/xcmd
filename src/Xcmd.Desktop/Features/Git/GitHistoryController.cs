@@ -146,33 +146,8 @@ public sealed partial class GitHistoryController
         if (!token.IsCancellationRequested) panel.FocusCurrent();
     }
 
-    public bool HandleKey(KeyEventArgs e)
-    {
-        if (CancelPending(e)) return true;
-        if (BlocksViewerNavigation(e.Key)) return true;
-        if (e.KeyModifiers == (KeyModifiers.Control | KeyModifiers.Alt))
-        {
-            if (e.Key == Key.L) { Open(selectedItem: true); return true; }
-            if (e.Key == Key.D) { DiffCurrent(); return true; }
-        }
-        var panel = activePanel();
-        if (!panel.HasHistory) return false;
-        if (e.KeyModifiers == KeyModifiers.Control && e.Key is Key.F3 or Key.F4 or Key.F5 or Key.F6)
-        {
-            if (!GitPath.IsLog(panel.Session.DirectoryPath)) return false;
-            ui.SetStatus("Git history is ordered newest first. File sorting is unchanged."); return true;
-        }
-        if (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None) ui.Execute(panel.ExitHistoryAsync);
-        else if (e.Key == Key.F3 && e.KeyModifiers == KeyModifiers.None) ViewCurrent();
-        else if (e.Key == Key.C && e.KeyModifiers == KeyModifiers.Control) ui.SetError("Copying files from Git history is not available. F3 views the selected file.");
-        else if (e.Key is Key.F4 or Key.F5 or Key.F6 or Key.F7 or Key.F8 or Key.Delete || e.KeyModifiers == KeyModifiers.Control && e.Key is Key.X or Key.V)
-            ui.SetError(ArchivePath.GitReadOnly);
-        else return false;
-        return true;
-    }
-
     public bool CancelPending(KeyEventArgs e) => e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None && actions.Cancel();
 
-    private bool BlocksViewerNavigation(Key key) => actions.IsOpeningViewer &&
+    internal bool BlocksViewerNavigation(Key key) => actions.IsOpeningViewer &&
         key is Key.Up or Key.Down or Key.PageUp or Key.PageDown or Key.Home or Key.End or Key.Enter or Key.Back;
 }

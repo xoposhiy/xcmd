@@ -21,7 +21,7 @@ public sealed partial class FileViewer
         titlePath.Text = !HasFile ? "Quick view" : document?.Caption ?? Path.GetFileName(CurrentPath);
         if (IsArchiveReport) titlePath.Text += " · Archive contents";
         CaptionChanged?.Invoke(DocumentCaption + (IsArchiveReport ? " — Archive contents" : ""));
-        var tip = IsEmbedded ? "Ctrl+Tab switches focus between the viewer and the file list." : "";
+        var tip = IsEmbedded ? $"{QuickViewFocus.Keys} switches focus between the viewer and the file list." : "";
         Avalonia.Controls.ToolTip.SetTip(titlePath, HasFile ? (IsEmbedded ? DocumentCaption + "\n" + tip : DocumentCaption) : tip);
     }
 }

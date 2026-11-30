@@ -12,18 +12,19 @@ namespace Xcmd.Desktop.Features.Feedback;
 public sealed partial class FeedbackController
 {
     private PointTakenAdapter? adapter;
-    private KeyGesture shortcut = new(Key.F12, KeyModifiers.Control);
+    private Shortcut shortcut = new("Ctrl+F12");
     private Window? origin;
     private Control? previousFocus;
     private Channel<object?>? selection;
     private bool repeatTargets;
     private bool hasTarget;
     public bool Connected => adapter != null;
-    internal string ReportShortcut => Connected ? shortcut.ToString() : "F12";
+    internal Shortcut ReportKey => Connected ? shortcut : LocalReportKey;
+    internal static readonly Shortcut LocalReportKey = new("F12");
 
     private void ConnectTracker()
     {
-        try { shortcut = KeyGesture.Parse(PointTakenAdapter.Shortcut()); }
+        try { shortcut = new(PointTakenAdapter.Shortcut()); }
         catch (Exception error) { actions.Trace("Could not read the Point Taken shortcut: " + error.Message); }
         adapter = new PointTakenAdapter(
             async pick => await Dispatcher.UIThread.InvokeAsync(() => StartSelection(pick), DispatcherPriority.Background),
@@ -45,7 +46,7 @@ public sealed partial class FeedbackController
             previous => { if (window.IsActive && previous?.Focus() != true) fallback?.Invoke(); });
         window.Closed += (_, _) => surfaces.Remove(window);
     }
-    internal bool ShortcutMatches(KeyEventArgs e) => e.Key == shortcut.Key && e.KeyModifiers == shortcut.KeyModifiers;
+    internal bool ShortcutMatches(KeyEventArgs e) => shortcut.Matches(e);
     internal void RequestPick(Window window)
     {
         if (IsActive || window.TryGetPlatformHandle() is not { } handle) return;

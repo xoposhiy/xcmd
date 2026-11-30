@@ -31,27 +31,38 @@ public sealed partial class FileViewer
     private bool suppressSearchText;
     private string altSearchText = "";
 
-    private bool HandleSearchStart(KeyEventArgs e)
+    internal static partial class ReaderShortcuts
     {
-        if (e.Key is Key.LeftAlt or Key.RightAlt) { altSearchArmed = true; return true; }
-        suppressSearchText = false;
-        if ((!altSearchArmed && !e.KeyModifiers.HasFlag(KeyModifiers.Alt)) || e.KeyModifiers.HasFlag(KeyModifiers.Control) || Mode == FileViewMode.Image || slice == null) return false;
-        var stroke = KeyboardLayouts.FromPhysicalSymbol(e.PhysicalKey.ToQwertyKeySymbol(false), e.KeyModifiers.HasFlag(KeyModifiers.Shift));
-        var text = !string.IsNullOrEmpty(e.KeySymbol) ? e.KeySymbol : stroke?.Fallback ?? e.Key.ToString().ToLowerInvariant();
-        if (text.Length != 1 || !char.IsLetter(text[0])) return false;
-        if (!IsSearchVisible) FocusSearch();
-        Search.Focus(); Search.SelectedText = text;
-        altSearchText = text; suppressSearchText = true;
-        return true;
+        private static bool HandleSearchStart(FileViewer reader, KeyEventArgs e)
+        {
+            if (e.Key is Key.LeftAlt or Key.RightAlt) { reader.altSearchArmed = true; return true; }
+            reader.suppressSearchText = false;
+            if ((!reader.altSearchArmed && !e.KeyModifiers.HasFlag(KeyModifiers.Alt)) || e.KeyModifiers.HasFlag(KeyModifiers.Control) || reader.Mode == FileViewMode.Image || reader.slice == null) return false;
+            var stroke = KeyboardLayouts.FromPhysicalSymbol(e.PhysicalKey.ToQwertyKeySymbol(false), e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+            var text = !string.IsNullOrEmpty(e.KeySymbol) ? e.KeySymbol : stroke?.Fallback ?? e.Key.ToString().ToLowerInvariant();
+            if (text.Length != 1 || !char.IsLetter(text[0])) return false;
+            if (!reader.IsSearchVisible) reader.FocusSearch();
+            reader.Search.Focus(); reader.Search.SelectedText = text;
+            reader.altSearchText = text; reader.suppressSearchText = true;
+            return true;
+        }
+
+        private static ViewerCommand[] SearchCommands() =>
+        [
+            new(new("Ctrl+F"), "Find", "find", "Search", ViewerScope.Search, v => v.FocusSearch(), ShortcutCategory.FindText, TextOnly: true),
+            new(new("F3"), "Next match", "find-next", "Search", ViewerScope.Search, v => v.FindMatch(1), ShortcutCategory.FindText, TextOnly: true),
+            new(new("Shift+F3"), "Previous match", "find-previous", "Search", ViewerScope.Search, v => v.FindMatch(-1), ShortcutCategory.FindText, TextOnly: true),
+            new(new("Tab"), "Next match while searching", "tab-next", null, ViewerScope.Search, v => v.FindMatch(1), ShortcutCategory.FindText, When: v => !string.IsNullOrEmpty(v.Search.Text)),
+            new(new("Shift+Tab"), "Previous match while searching", "tab-previous", null, ViewerScope.Search, v => v.FindMatch(-1), ShortcutCategory.FindText, When: v => !string.IsNullOrEmpty(v.Search.Text)),
+            new(new("Enter"), "Find the next match from the search field", "enter-next", null, ViewerScope.Search, v => v.FindMatch(1), ShortcutCategory.FindText, When: v => v.Search.IsKeyboardFocusWithin),
+            new(new("Shift+Enter"), "Find the previous match from the search field", "enter-previous", null, ViewerScope.Search, v => v.FindMatch(-1), ShortcutCategory.FindText, When: v => v.Search.IsKeyboardFocusWithin)
+        ];
     }
 
-    private bool HandleSearchKey(KeyEventArgs e)
+    private void FindMatch(int direction)
     {
-        if (e.Key == Key.F && e.KeyModifiers == KeyModifiers.Control) { FocusSearch(); return true; }
-        if (e.Key == Key.F3 || (e.Key == Key.Enter && Search.IsKeyboardFocusWithin)
-            || (e.Key == Key.Tab && !string.IsNullOrEmpty(Search.Text) && e.KeyModifiers is KeyModifiers.None or KeyModifiers.Shift))
-        { if (string.IsNullOrEmpty(Search.Text)) FocusSearch(); _ = SearchAsync(e.KeyModifiers.HasFlag(KeyModifiers.Shift) ? -1 : 1); return true; }
-        return false;
+        if (string.IsNullOrEmpty(Search.Text)) FocusSearch();
+        RunExternal(() => SearchAsync(direction));
     }
 
     private void SearchChanged()

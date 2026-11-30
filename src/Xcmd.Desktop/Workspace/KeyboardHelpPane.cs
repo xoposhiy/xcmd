@@ -30,7 +30,7 @@ internal sealed class KeyboardHelpPane : Border
     {
         this.window = window;
         this.quickView = quickView;
-        catalogue = ShortcutTopics.Create(window.Feedback);
+        catalogue = ShortcutTopics.Create(window);
         Name = "KeyboardHelp";
         IsVisible = false;
         Background = UiPalette.Surface;
@@ -80,12 +80,12 @@ internal sealed class KeyboardHelpPane : Border
     private string CurrentTopic()
     {
         var panel = window.ActivePanel;
-        if (quickView.IsKeyboardFocusWithin) return ShortcutTopics.Reader;
-        if (window.CommandLine.HasKeyboardFocus) return ShortcutTopics.Command;
-        if (panel.ShowsAgentSessions) return ShortcutTopics.Sessions;
-        if (panel.HasHistory) return ShortcutTopics.Git;
-        if (panel.IsSearchResults) return ShortcutTopics.Search;
-        return ArchivePath.IsEntry(panel.Session.DirectoryPath) ? ShortcutTopics.Archives : ShortcutTopics.Files;
+        if (quickView.IsKeyboardFocusWithin) return ShortcutCategory.Reader;
+        if (window.CommandLine.HasKeyboardFocus) return ShortcutCategory.Command;
+        if (panel.ShowsAgentSessions) return ShortcutCategory.Sessions;
+        if (panel.HasHistory) return ShortcutCategory.Git;
+        if (panel.IsSearchResults) return ShortcutCategory.Search;
+        return ArchivePath.IsEntry(panel.Session.DirectoryPath) ? ShortcutCategory.Archives : ShortcutCategory.Files;
     }
 
     private void Close()
@@ -102,14 +102,12 @@ internal sealed class KeyboardHelpPane : Border
         IsVisible = false;
     }
 
+    internal static readonly Shortcut Dismiss = new("Escape");
+
     internal bool RouteKey(KeyEventArgs e)
     {
-        if (e.KeyModifiers == KeyModifiers.Control && (e.Key == Key.H || e.PhysicalKey == PhysicalKey.H))
-        {
-            if (window.BeginLaunchKey(e.Key)) Toggle();
-        }
-        else if (IsVisible && e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None) Close();
-        else if (IsKeyboardFocusWithin && CommanderWindow.IsPanelSwitch(e)) window.SwitchPanel();
+        if (IsVisible && Dismiss.Matches(e)) Close();
+        else if (IsKeyboardFocusWithin && CommanderWindow.SwitchKey.Matches(e)) window.SwitchPanel();
         else if (IsKeyboardFocusWithin)
         {
             e.Handled = Page(e);

@@ -12,30 +12,34 @@ internal sealed partial class StructuredJsonReader
     private bool processingPeers;
     private sealed record PeerCommand(Func<StructuredJsonFolds, StructuredJsonTree, int, CancellationToken, JsonPeerResult> Run, bool Move);
 
+    internal static readonly Shortcut CopyKey = new("Ctrl+C / Ctrl+Insert"), SelectAllKey = new("Ctrl+A");
+    internal static readonly ShortcutActions<StructuredJsonReader> Keys = CreateShortcuts();
+
+    private static ShortcutActions<StructuredJsonReader> CreateShortcuts()
+    {
+        var keys = new ShortcutActions<StructuredJsonReader>(ShortcutCategory.Json);
+        keys.Bind(CopyKey, "Copy the selection", r => r.Copy());
+        keys.Bind(SelectAllKey, "Select all", r => r.SelectAll());
+        keys.Bind("Space", "Fold or unfold the current item", r => r.ToggleStructured(r.CaptureStructuredCursor().Element));
+        keys.Bind("Ctrl+Space", "Apply this fold layout to matching items", r => r.StartStructuredPeerCommand(JsonPeerAction.ApplyLayout));
+        keys.Bind("Alt+Up", "Move to the previous sibling", r => r.MoveStructuredElement(Key.Up));
+        keys.Bind("Alt+Down", "Move to the next sibling", r => r.MoveStructuredElement(Key.Down));
+        keys.Bind("Alt+Left", "Move to the parent", r => r.MoveStructuredElement(Key.Left));
+        keys.Bind("Alt+Right", "Move to the first child", r => r.MoveStructuredElement(Key.Right));
+        keys.Bind("Ctrl+Alt+Up", "Move to the previous matching item", r => r.MoveStructuredPeer(Key.Up));
+        keys.Bind("Ctrl+Alt+Down", "Move to the next matching item", r => r.MoveStructuredPeer(Key.Down));
+        keys.Bind("Ctrl+Alt+Left", "Fold matching items", r => r.MoveStructuredPeer(Key.Left));
+        keys.Bind("Ctrl+Alt+Right", "Unfold matching items", r => r.MoveStructuredPeer(Key.Right));
+        return keys;
+    }
+
     public bool HandleKey(KeyEventArgs e)
     {
         if (!IsActive || !textContent.IsKeyboardFocusWithin || textContent.ContextMenu?.IsOpen == true) return false;
-        var modifiers = e.KeyModifiers;
-        if (modifiers == KeyModifiers.Control)
-        {
-            if (e.Key is Key.C or Key.Insert) { Copy(); return true; }
-            if (e.Key == Key.A) { SelectAll(); return true; }
-        }
-        if (e.Key == Key.Space && modifiers is KeyModifiers.None or KeyModifiers.Control)
-        {
-            if (modifiers == KeyModifiers.Control) StartStructuredPeerCommand(JsonPeerAction.ApplyLayout);
-            else ToggleStructured(CaptureStructuredCursor().Element);
-            return true;
-        }
-        if (e.Key is not (Key.Up or Key.Down or Key.Left or Key.Right)) return false;
-        if (modifiers == KeyModifiers.Alt) MoveStructuredElement(e.Key);
-        else if (modifiers == (KeyModifiers.Control | KeyModifiers.Alt)) MoveStructuredPeer(e.Key);
-        else
-        {
-            if (modifiers is KeyModifiers.None or KeyModifiers.Shift) ContinueStructuredCaret(e.Key);
-            return false;
-        }
-        return true;
+        if (Keys.Route(this, e)) return true;
+        if (e.KeyModifiers is KeyModifiers.None or KeyModifiers.Shift && e.Key is Key.Up or Key.Down or Key.Left or Key.Right)
+            ContinueStructuredCaret(e.Key);
+        return false;
     }
 
     private void MoveStructuredElement(Key key)

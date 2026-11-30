@@ -39,6 +39,6 @@ internal sealed class ViewerGitStatusLabel : TextBlock
         canToggle = action != null;
         Cursor = canToggle ? LinkCursor : null;
         TextDecorations = canToggle ? Avalonia.Media.TextDecorations.Underline : null;
-        ToolTip.SetTip(this, canToggle ? $"{Text} · {action} (Ctrl+D)" : Text);
+        ToolTip.SetTip(this, canToggle ? $"{Text} · {action} ({FileViewer.ReaderShortcuts.DiffKey.Keys})" : Text);
     }
 }

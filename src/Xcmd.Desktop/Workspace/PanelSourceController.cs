@@ -102,32 +102,26 @@ internal sealed class PanelSourceController
 
     internal bool RouteKey(KeyEventArgs e)
     {
-        if (e.KeyModifiers == KeyModifiers.Alt && e.Key is Key.F1 or Key.F2)
-        {
-            ChoosePanelSource(e.Key == Key.F1 ? window.Left : window.Right);
-            e.Handled = true;
-            return true;
-        }
         var panel = window.ActivePanel;
-        if (!panel.ShowsAgentSessions || !panel.IsKeyboardFocusWithin || e.Key == Key.Tab) return false;
-        if (e.KeyModifiers == KeyModifiers.Control && e.Key is Key.Left or Key.Right)
+        if (!panel.ShowsAgentSessions || !panel.IsKeyboardFocusWithin || CommanderWindow.SwitchKey.IsKey(e)) return false;
+        if (PanelShortcuts.LocateLeft.Matches(e) || PanelShortcuts.LocateRight.Matches(e))
         {
-            var target = e.Key == Key.Left ? window.Left : window.Right;
+            var target = PanelShortcuts.LocateLeft.Matches(e) ? window.Left : window.Right;
             if (target != panel && panel.SelectedSession is { } session) window.Execute(() => OpenProjectAsync(target, session));
             e.Handled = true;
             return true;
         }
-        if (e.KeyModifiers == KeyModifiers.None && e.Key == Key.F3)
+        if (PanelShortcuts.ViewKey.Matches(e))
         {
             Inspect(panel);
             e.Handled = true;
         }
-        else if (e.KeyModifiers == KeyModifiers.None && e.Key == Key.Enter)
+        else if (CommanderWindow.OpenKey.Matches(e))
         {
             if (window.BeginLaunchKey(e.Key)) window.Execute(() => ResumeAsync(panel));
             e.Handled = true;
         }
-        else e.Handled = window.HandleFavoritesShortcut(e) || window.HandleHistoryShortcut(e) ||
+        else e.Handled = window.HandleFavoritesShortcut(e) || window.HandleWorkspaceShortcut(KeyScope.History, e) ||
             (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None) || panel.HandleCursorKey(e);
         return true;
     }

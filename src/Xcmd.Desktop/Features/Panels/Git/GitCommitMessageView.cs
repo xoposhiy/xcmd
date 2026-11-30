@@ -100,7 +100,7 @@ internal sealed class GitCommitMessageView : Border
         if (location.Kind != "tree")
         {
             title.Text = entry?.Name ?? "Commit message";
-            Editor.Text = location.Kind == "working" ? "Uncommitted changes in this history scope. Press F3 to view the changed files."
+            Editor.Text = location.Kind == "working" ? $"Uncommitted changes in this history scope. Press {PanelShortcuts.ViewKey.Keys} to view the changed files."
                 : "Press Enter to load more commits.";
             return;
         }

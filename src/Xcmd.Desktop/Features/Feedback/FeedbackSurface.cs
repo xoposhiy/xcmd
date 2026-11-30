@@ -13,6 +13,8 @@ namespace Xcmd.Desktop.Features.Feedback;
 
 internal sealed class FeedbackSurface
 {
+    internal static readonly ShortcutHelp UseControlHelp = new(ShortcutCategory.Help, "Ctrl+click / Alt+click", "Use a control while choosing a feedback target");
+
     private const KeyModifiers PassModifiers = KeyModifiers.Alt | KeyModifiers.Control;
     private static readonly AttachedProperty<FeedbackSurface?> SurfaceProperty =
         AvaloniaProperty.RegisterAttached<Window, FeedbackSurface?>("FeedbackSurface", typeof(FeedbackSurface));
@@ -74,7 +76,7 @@ internal sealed class FeedbackSurface
             if (IsPicking) Cancel();
             else controller.RequestPick(window);
         }
-        else if (!controller.Connected && e.Key == Key.F12 && e.KeyModifiers == KeyModifiers.None)
+        else if (!controller.Connected && FeedbackController.LocalReportKey.Matches(e))
         {
             e.Handled = true;
             if (IsPicking) Cancel();

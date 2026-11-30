@@ -16,6 +16,9 @@ using static InspectorStyle;
 
 internal sealed class SessionInspectorWindow : Window
 {
+    internal static readonly ShortcutGroup Keys = new(ShortcutCategory.Sessions);
+    internal static readonly Shortcut BackKey = Keys.Define("Escape", "Go back or close the inspector");
+
     private readonly AgentSession session;
     private readonly IAgentSessions source;
     private readonly FeedbackController feedback;
@@ -65,7 +68,7 @@ internal sealed class SessionInspectorWindow : Window
         Closed += (_, _) => { lifetime.Cancel(); lifetime.Dispose(); };
         AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (e.Key == Key.Escape && !e.Handled) { e.Handled = true; Back(); }
+            if (BackKey.Matches(e) && !e.Handled) { e.Handled = true; Back(); }
         }, RoutingStrategies.Bubble);
     }
 

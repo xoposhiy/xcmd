@@ -285,6 +285,9 @@ internal sealed record FeedbackActions(
 
 public sealed class CommentDialog : Window
 {
+    internal static readonly ShortcutGroup Keys = new(ShortcutCategory.Help);
+    private static readonly Shortcut Cancel = Keys.Define("Escape", "Cancel a feedback comment");
+    private static readonly Shortcut Save = Keys.Define("Ctrl+Enter", "Save a feedback comment");
     public TextBlock SaveError { get; } = UiLayout.Error().WithFeedbackId("CommentDialog.SaveError");
     public TextBox Editor { get; } = new TextBox() { AcceptsReturn = true, TextWrapping = TextWrapping.Wrap, MinHeight = 100, MaxHeight = 180, PlaceholderText = "What should change?" }.WithFeedbackId("FeedbackController.Editor");
     public event Action<string>? Submitted;
@@ -319,8 +322,8 @@ public sealed class CommentDialog : Window
         AddHandler(KeyDownEvent, (_, e) =>
         {
             if (feedback?.IsPickingIn(this) == true) return;
-            if (e.Key == Key.Escape) { Close(); e.Handled = true; }
-            else if (e.Key == Key.Enter && e.KeyModifiers.HasFlag(KeyModifiers.Control)) { Submit(); e.Handled = true; }
+            if (Cancel.Matches(e)) { Close(); e.Handled = true; }
+            else if (Save.Matches(e)) { Submit(); e.Handled = true; }
         }, RoutingStrategies.Tunnel);
     }
 }

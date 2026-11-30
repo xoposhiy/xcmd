@@ -43,7 +43,7 @@ public sealed class CommandLineView : Border
         layout.Children.Add(directory); Grid.SetColumn(Editor, 1); layout.Children.Add(Editor);
         layout.Children.Add(Completions.Popup);
         Child = layout;
-        ToolTip.SetTip(Editor, "Enter: run through Windows Shell in this directory · cd <path>: change directory · Esc: clear and return to files · Ctrl+C: copy selection or the whole command · Up/Down: files · Alt+Up/Down: command history · Ctrl+Enter: name · Ctrl+Shift+Enter: full path");
+        ToolTip.SetTip(Editor, CommandLineController.EditorHelp);
         SizeChanged += (_, _) => directory.MaxWidth = Math.Min(510, Math.Max(0, Bounds.Width - 328));
         Editor.GotFocus += (_, _) => Focused?.Invoke();
         Editor.TextChanging += (_, _) => { if (!browsing) history.Reset(); };

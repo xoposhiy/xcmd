@@ -36,10 +36,10 @@ public sealed class FileErrorDialog : Window
         Title = rename ? "Rename failed" : "File operation failed"; Width = 620; MinWidth = 440;
         SizeToContent = SizeToContent.Height; CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        retry = Choice("_Retry", FileErrorAction.Retry);
-        var skip = Choice("_Skip", FileErrorAction.Skip);
-        var skipAll = Choice("Skip similar _errors", FileErrorAction.SkipAll);
-        cancel = Choice(rename ? "Ca_ncel" : "Ca_ncel operation", FileErrorAction.Cancel);
+        retry = Choice(OperationShortcuts.Retry.AccessLabel("Retry"), FileErrorAction.Retry);
+        var skip = Choice(OperationShortcuts.SkipError.AccessLabel("Skip"), FileErrorAction.Skip);
+        var skipAll = Choice(OperationShortcuts.SkipAll.AccessLabel("Skip similar errors"), FileErrorAction.SkipAll);
+        cancel = Choice(rename ? OperationShortcuts.Cancel.AccessLabel("Cancel") : OperationShortcuts.Cancel.AccessLabel("Cancel operation"), FileErrorAction.Cancel);
         var hasUsers = failure.Users.Length > 0;
         skip.IsVisible = !rename;
         skipAll.IsVisible = !rename && !hasUsers;
@@ -115,14 +115,13 @@ public sealed class FileErrorDialog : Window
         AddHandler(KeyDownEvent, (_, e) =>
         {
             if (feedback.IsPickingIn(this) || feedback.ActiveComment != null) return;
-            FileErrorAction? action = e.Key == Key.Escape ? FileErrorAction.Cancel : null;
-            if (e.KeyModifiers == KeyModifiers.Alt) action = e.Key switch
+            FileErrorAction? action = e switch
             {
-                Key.R => FileErrorAction.Retry,
-                Key.S when canSkip => FileErrorAction.Skip,
-                Key.E when canSkipAll => FileErrorAction.SkipAll,
-                Key.N => FileErrorAction.Cancel,
-                _ => action
+                _ when OperationShortcuts.Cancel.Matches(e) => FileErrorAction.Cancel,
+                _ when OperationShortcuts.Retry.Matches(e) => FileErrorAction.Retry,
+                _ when canSkip && OperationShortcuts.SkipError.Matches(e) => FileErrorAction.Skip,
+                _ when canSkipAll && OperationShortcuts.SkipAll.Matches(e) => FileErrorAction.SkipAll,
+                _ => null
             };
             if (action is not { } choice) return;
             Decide(choice); e.Handled = true;
