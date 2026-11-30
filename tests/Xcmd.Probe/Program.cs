@@ -1,4 +1,5 @@
 // @implements HeadlessVerification, IntegrationVerification
+// @tests InspectCiStatus
 using System.Diagnostics;
 using System.Text.Json;
 using Avalonia;

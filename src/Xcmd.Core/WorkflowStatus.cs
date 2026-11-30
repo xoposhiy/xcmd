@@ -1,4 +1,4 @@
-// @implements SeeRepositoryState
+// @implements InspectCiStatus
 namespace Xcmd.Core;
 
 public sealed record WorkflowTarget(string Repository, string Ref, bool IsCommit, string? TrackingCommit = null);

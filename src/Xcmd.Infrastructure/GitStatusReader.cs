@@ -1,4 +1,4 @@
-// @implements RepositoryStatus
+// @implements RepositoryStatus, InspectCiStatus
 using System.ComponentModel;
 using System.Diagnostics;
 using Xcmd.Core;

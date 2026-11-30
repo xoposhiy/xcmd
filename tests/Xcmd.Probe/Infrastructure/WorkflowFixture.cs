@@ -1,4 +1,4 @@
-// @tests SeeRepositoryState
+// @tests InspectCiStatus
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Media;

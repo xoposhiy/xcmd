@@ -1,4 +1,4 @@
-// @implements SeeRepositoryState, RepositoryStatus
+// @implements InspectCiStatus
 using System.Text.Json;
 using Xcmd.Core;
 

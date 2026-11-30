@@ -1,4 +1,4 @@
-// @implements SeeRepositoryState, BrowseHistory, DelegateCommit, SyncRepository
+// @implements SeeRepositoryState, InspectCiStatus, BrowseHistory, DelegateCommit, SyncRepository
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;

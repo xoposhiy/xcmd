@@ -14,8 +14,8 @@ so that I can understand and finish repository work.
 
 ## SeeRepositoryState
 
-As a user, I want to see branch, repository status, and entry-level change markers so
-that I can understand how my files relate to current repository work.
+As a user, I want to see the current branch or commit, the local Git status, and
+change markers for files and folders so that I can understand the state of my checkout.
 
 ### Implementation decisions
 
@@ -39,8 +39,16 @@ that I can understand how my files relate to current repository work.
 - Show up to four recent local branches above **Other branches…** in the repository actions menu.
   Point Taken #119. Codex session ID 01a21cbf-e56b-7f11-b11a-9104419c700a.
 
-- Show CI status beside the repository actions button. Keep the branch and
-  change counts inside the button. Point Taken #47 and #63.
+- Keep the branch and change counts inside the repository actions button.
+  Point Taken #47 and #63. Codex session ID 01a207d0-dfad-7c01-89a6-e6ae815ea892.
+
+## InspectCiStatus
+
+As a user, I want to see the CI status so that I know whether the checks have passed.
+
+### Implementation decisions
+
+- Show CI status beside the repository actions button. Point Taken #47 and #63.
   Codex session ID 01a207d0-dfad-7c01-89a6-e6ae815ea892.
 
 - Open the GitHub Actions run in the browser when the user clicks a CI status

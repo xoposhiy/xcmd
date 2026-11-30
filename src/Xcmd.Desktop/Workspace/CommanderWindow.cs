@@ -1,4 +1,4 @@
-// @implements NavigatePanels, JumpToName, RecentLocations, FavoriteLocations, RecognizeFileTypes, CreateFolder, CreateFile, QueueOperations, FindFiles, QuickViewFile, BrowseArchives, OpenExternalTool, RunCommand, TryLocalRelease, ViewRecentAgentSessions, ResumeAgentSession
+// @implements NavigatePanels, JumpToName, RecentLocations, FavoriteLocations, RecognizeFileTypes, CreateFolder, CreateFile, QueueOperations, FindFiles, QuickViewFile, BrowseArchives, OpenExternalTool, RunCommand, TryLocalRelease, ViewRecentAgentSessions, ResumeAgentSession, InspectCiStatus
 using System.Diagnostics;
 using Avalonia;
 using Avalonia.Automation;
