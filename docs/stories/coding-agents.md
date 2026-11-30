@@ -19,6 +19,10 @@ folder so that I can find the work I am looking for.
 
 ### Implementation decisions
 
+- Keep Ctrl+D and Alt+Down available in the session list. Show All Agent Sessions
+  in the Alt+Down list. Show the panel's current directory there while the
+  session list is open, so the user can return to files. Point Taken #115.
+  Codex session ID 01a214c8-6de9-7aa3-9350-5e9cd9dd2bd6.
 - Open the selected session's project folder in the other panel. Keep the session
   selected so the user can continue browsing the list.
   Codex session ID 01a20024-3466-7680-b829-784bc0a74a0a.

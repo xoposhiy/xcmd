@@ -1,4 +1,4 @@
-// @implements NavigatePanels, ViewRecentAgentSessions, ResumeAgentSession, InspectAgentSession
+// @implements NavigatePanels, ViewRecentAgentSessions, ResumeAgentSession, InspectAgentSession, RecentLocations, FavoriteLocations
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -78,12 +78,7 @@ internal sealed class PanelSourceController
         current?.Focus(NavigationMethod.Directional);
 
         MenuItem AddSessions(string title, SessionAgent? filter) =>
-            AddItem(title, panel.ShowsAgentSessions && panel.AgentFilter == filter, () =>
-            {
-                window.Execute(() => panel.ShowAgentSessionsAsync(agentSessions, filter));
-                window.Activate(panel);
-                panel.FocusCurrent();
-            });
+            AddItem(title, panel.ShowsAgentSessions && panel.AgentFilter == filter, () => ShowSessions(panel, filter));
 
         MenuItem AddItem(string title, bool isCurrent, Action action)
         {
@@ -96,6 +91,13 @@ internal sealed class PanelSourceController
             if (isCurrent) current = item;
             return item;
         }
+    }
+
+    internal void ShowSessions(PanelView panel, SessionAgent? filter)
+    {
+        window.Execute(() => panel.ShowAgentSessionsAsync(agentSessions, filter));
+        window.Activate(panel);
+        panel.FocusCurrent();
     }
 
     internal bool RouteKey(KeyEventArgs e)
@@ -125,7 +127,8 @@ internal sealed class PanelSourceController
             if (window.BeginLaunchKey(e.Key)) window.Execute(() => ResumeAsync(panel));
             e.Handled = true;
         }
-        else e.Handled = (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None) || panel.HandleCursorKey(e);
+        else e.Handled = window.HandleFavoritesShortcut(e) || window.HandleHistoryShortcut(e) ||
+            (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None) || panel.HandleCursorKey(e);
         return true;
     }
 

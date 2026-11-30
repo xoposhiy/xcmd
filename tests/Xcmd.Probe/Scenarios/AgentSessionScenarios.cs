@@ -1,9 +1,10 @@
-// @tests SharedControls, NavigatePanels, ViewRecentAgentSessions, ResumeAgentSession
+// @tests SharedControls, NavigatePanels, ViewRecentAgentSessions, ResumeAgentSession, RecentLocations, FavoriteLocations
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Xcmd.Core;
+using Xcmd.Desktop.Features.Navigation;
 using Xcmd.Desktop.Features.Panels;
 using Xcmd.Infrastructure;
 using Xcmd.Probe.Infrastructure;
@@ -16,6 +17,48 @@ public static class AgentSessionScenarios
 {
     public static IReadOnlyList<Scenario> All { get; } =
     [
+        new("agent-session-location-shortcuts", "Switch between files and all agent sessions through the location chooser", async c =>
+        {
+            var panel = c.Window.Right;
+            var favorite = Path.Combine(c.LeftPath, "folder1");
+            c.Window.Favorites.Add(favorite);
+            await ChooseAsync(c, Key.F2, "All Agent Sessions");
+            await c.KeyAsync(Key.Down);
+            var sessions = Table(panel);
+            var selected = sessions.SelectedItem;
+
+            Equal("F3", (await KeyboardHelpProbe.ReadAsync(c, "Agent sessions"))["Open the session inspector"], "Session help explains the inspector shortcut");
+            Equal(selected, sessions.SelectedItem, "Reading help preserves the session cursor");
+            await c.KeyAsync(Key.D, RawInputModifiers.Control);
+            var dialog = c.Window.ActiveNavigationDialog!;
+            Equal(DirectoryList.Favorites, dialog.ActiveList, "Ctrl+D opens Favorites from the session list");
+            await c.KeyAsync(Key.Escape, target: dialog);
+            Equal(selected, sessions.SelectedItem, "Cancel keeps the selected session");
+            Check(sessions.IsKeyboardFocusWithin, "Cancel restores focus to the session list");
+
+            await c.KeyAsync(Key.Down, RawInputModifiers.Alt);
+            dialog = c.Window.ActiveNavigationDialog!;
+            Equal(DirectoryList.History, dialog.ActiveList, "Alt+Down opens History from the session list");
+            Equal(c.RightPath, dialog.Directories.SelectedItem, "History offers the directory under the session list");
+            await c.KeyAsync(Key.Enter, target: dialog);
+            Check(!panel.ShowsAgentSessions && panel.Table.IsKeyboardFocusWithin, "Opening the directory returns focus to files");
+            Check(c.Window.CommandLine.IsEnabled, "The file panel can use the command line again");
+
+            await c.KeyAsync(Key.Down, RawInputModifiers.Alt);
+            dialog = c.Window.ActiveNavigationDialog!;
+            await c.TextAsync("All Agent", dialog);
+            Equal("All Agent", dialog.NameSearchPrefix, "The session location appears in fast search");
+            await c.KeyAsync(Key.Enter, target: dialog);
+            Check(panel.ShowsAgentSessions && sessions.IsKeyboardFocusWithin,
+                "Opening the session location shows all sessions in the same panel");
+            Equal(2, sessions.ItemCount, "All Agent Sessions includes both agents");
+
+            await c.KeyAsync(Key.D, RawInputModifiers.Control);
+            await c.KeyAsync(Key.Enter, target: c.Window.ActiveNavigationDialog);
+            Equal(favorite, panel.Session.DirectoryPath, "A favorite opens in the panel that showed sessions");
+            Check(!panel.ShowsAgentSessions && panel.Table.IsKeyboardFocusWithin, "Opening a favorite returns focus to files");
+            Equal(c.LeftPath, c.Window.Left.Session.DirectoryPath, "The other panel keeps its directory");
+        }),
         new("agent-session-statistics", "The session list footer shows selected session tool calls, with exact token counts in the tooltip", async c =>
         {
             var codex = SessionStatisticsFixture.CodexTranscript(c.FixturePath, c.AgentSessions.Codex);

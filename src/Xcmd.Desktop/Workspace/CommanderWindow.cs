@@ -364,10 +364,19 @@ public sealed partial class CommanderWindow : Window
         ResetQuickJump();
         altInput = false;
         var suggestions = DirectoryUsage.Suggest(panel.Session.DirectoryPath, DateTimeOffset.UtcNow);
-        var dialog = new DirectoryNavigationDialog(panel.Session.PreviousDirectories, suggestions, Favorites, panel.Session.DirectoryPath, initial, Feedback) { Background = Background }.WithFeedbackId("CommanderWindow.dialog.2");
+        var history = panel.Session.PreviousDirectories;
+        if (panel.ShowsAgentSessions) history = history.Prepend(panel.Session.DirectoryPath).ToArray();
+        var dialog = new DirectoryNavigationDialog(history, suggestions, Favorites, panel.Session.DirectoryPath, initial, Feedback) { Background = Background }.WithFeedbackId("CommanderWindow.dialog.2");
         Feedback.Attach(dialog);
         ActiveNavigationDialog = dialog;
         dialog.Changed += () => Execute(async () => { if (FavoritesChanged != null) await FavoritesChanged(); });
+        dialog.OpenAgentSessionsRequested += () =>
+        {
+            dialog.Close();
+            if (panel.ShowsAgentSessions && panel.AgentFilter == null) return;
+            PreparePanelSource(panel);
+            panelSources.ShowSessions(panel, null);
+        };
         dialog.OpenRequested += directory => Execute(async () =>
         {
             if (dialog.IsOpening) return;
@@ -377,6 +386,11 @@ public sealed partial class CommanderWindow : Window
             if (!dialog.IsVisible) return;
             if (loaded)
             {
+                if (panel.ShowsAgentSessions)
+                {
+                    panel.LeaveAgentSessions();
+                    Activate(panel);
+                }
                 SetError(null); dialog.Close();
                 SetStatusMessage(DirectoryNavigationDialog.OpenedMessage(directory, panel.Session.DirectoryPath));
             }

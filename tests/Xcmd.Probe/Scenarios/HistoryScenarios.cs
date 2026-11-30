@@ -108,19 +108,20 @@ public static class HistoryScenarios
             Check(c.Window.ActiveNavigationDialog == null, "Enter on Cancel closes history.");
             Equal(Path.Combine(c.LeftPath, "folder1"), c.Window.Left.Session.DirectoryPath, "Cancel never opens the selected history directory");
         }),
-        new("history-empty-and-refresh", "UC15", async c =>
+        new("history-empty-and-refresh", "UC15; All Agent Sessions is available when directory history is empty", async c =>
         {
             await c.KeyAsync(Key.R, RawInputModifiers.Control);
             await c.KeyAsync(Key.F5, RawInputModifiers.Control);
             Equal(0, c.Window.Left.Session.PreviousDirectories.Count, "Refresh and sorting do not create previous directories");
             await c.KeyAsync(Key.Down, RawInputModifiers.Alt);
             var dialog = c.Window.ActiveNavigationDialog!;
-            Equal(0, dialog.Directories.ItemCount, "The initial history is empty");
+            Equal(1, dialog.Directories.ItemCount, "All Agent Sessions is available before visiting another directory");
+            Check(dialog.Directories.GetVisualDescendants().OfType<TextBlock>().Any(label => label.Text == "All Agent Sessions"),
+                "History displays the session location by name");
+            await c.ScreenshotAsync("initial-history", dialog);
             await c.KeyAsync(Key.Enter, target: dialog);
-            Check(c.Window.ActiveNavigationDialog == dialog, "Enter on empty history is harmless.");
-            await c.ScreenshotAsync("empty-history", dialog);
-            await c.KeyAsync(Key.Escape, target: dialog);
-            Check(c.Window.Left.Table.IsKeyboardFocusWithin, "Empty history can be dismissed.");
+            Check(c.Window.ActiveNavigationDialog == null && c.Window.Left.ShowsAgentSessions,
+                "Enter opens All Agent Sessions when there are no previous directories");
         }),
         new("history-mouse-uses-source-panel", "UC15; UC20", async c =>
         {

@@ -1,4 +1,4 @@
-// @implements RecentLocations, FavoriteLocations, FindSavedLocation
+// @implements RecentLocations, FavoriteLocations, FindSavedLocation, ViewRecentAgentSessions
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -18,6 +18,8 @@ public enum DirectoryList { History, Favorites }
 
 public sealed partial class DirectoryNavigationDialog : Window
 {
+    private enum PanelLocation { AllAgentSessions }
+    private const string AllAgentSessionsTitle = "All Agent Sessions";
     private readonly FavoriteDirectories favorites;
     private readonly string[] suggestions;
     private readonly string currentDirectory;
@@ -37,6 +39,7 @@ public sealed partial class DirectoryNavigationDialog : Window
     public bool IsOpening { get; private set; }
     public string? Error { get; private set; }
     public event Action<string>? OpenRequested;
+    internal event Action? OpenAgentSessionsRequested;
     public event Action? Changed;
 
     public DirectoryNavigationDialog(IReadOnlyList<string> history, IReadOnlyList<DirectorySuggestion> suggestions,
@@ -46,7 +49,7 @@ public sealed partial class DirectoryNavigationDialog : Window
         this.suggestions = suggestions.Select(item => item.Path).ToArray();
         activeList = initial == DirectoryList.Favorites ? Favorites : Directories;
         Title = "Go to directory"; Width = 960; MinWidth = 840; MinHeight = 300;
-        Height = Math.Clamp(200 + Math.Max(history.Count, favorites.Items.Count + suggestions.Count) * 30, 320, 600);
+        Height = Math.Clamp(200 + Math.Max(history.Count + 1, favorites.Items.Count + suggestions.Count) * 30, 320, 600);
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         AutomationProperties.SetAutomationId(this, "navigation.dialog");
         AutomationProperties.SetAutomationId(Directories, "history.directories");
@@ -80,10 +83,10 @@ public sealed partial class DirectoryNavigationDialog : Window
             column.Children.Add(heading); Grid.SetRow(list, 1); column.Children.Add(list);
             Grid.SetColumn(column, i); columns.Children.Add(column);
         }
-        Directories.ItemTemplate = new FuncDataTemplate<string>((path, _) => PathLabel(path));
+        Directories.ItemTemplate = new FuncDataTemplate<object>((item, _) => LocationLabel(item));
         Favorites.ItemTemplate = new FuncDataTemplate<object>((item, _) =>
         {
-            if (item is not FavoriteDirectory favorite) return PathLabel(item as string, reserveStar: true);
+            if (item is not FavoriteDirectory favorite) return LocationLabel(item, reserveStar: true);
             var row = new Grid { ColumnDefinitions = new ColumnDefinitions("20,*,2*"), ColumnSpacing = 8 }.WithFeedbackId("DirectoryNavigationDialog.row");
             row.Children.Add(new TextBlock { Text = "★", Foreground = UiPalette.Mark, VerticalAlignment = VerticalAlignment.Center }.WithFeedbackId("DirectoryNavigationDialog.empty"));
             var name = new TextBlock { Text = favorite.Name, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center }.WithFeedbackId("DirectoryNavigationDialog.name");
@@ -93,7 +96,7 @@ public sealed partial class DirectoryNavigationDialog : Window
             Grid.SetColumn(path, 2); row.Children.Add(path); ToolTip.SetTip(row, favorite.Name + "\n" + favorite.Path);
             return row;
         });
-        Directories.ItemsSource = history;
+        Directories.ItemsSource = history.Cast<object>().Append(PanelLocation.AllAgentSessions).ToArray();
         Favorites.ItemsSource = FavoriteLocations();
         NameEditor.TextChanged += (_, _) => UpdateActions();
         ToolTip.SetTip(add, currentDirectory);
@@ -169,10 +172,10 @@ public sealed partial class DirectoryNavigationDialog : Window
         else if (e.Key == Key.Delete) { RemoveSelection(); e.Handled = true; }
     }
 
-    private Control PathLabel(string? path, bool reserveStar = false)
+    private Control LocationLabel(object? item, bool reserveStar = false)
     {
-        var label = new TextBlock { Text = path == null ? "" : PathText.Display(path), VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.PrefixCharacterEllipsis, MinHeight = 22, Margin = new Thickness(reserveStar ? 28 : 0, 0, 0, 0) }.WithFeedbackId("DirectoryNavigationDialog.label");
-        if (path != null) TrackLocation(label, path);
+        var label = new TextBlock { Text = item is PanelLocation.AllAgentSessions ? AllAgentSessionsTitle : "", VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.PrefixCharacterEllipsis, MinHeight = 22, Margin = new Thickness(reserveStar ? 28 : 0, 0, 0, 0) }.WithFeedbackId("DirectoryNavigationDialog.label");
+        if (item is string path) TrackLocation(label, path);
         return label;
     }
 
@@ -235,7 +238,12 @@ public sealed partial class DirectoryNavigationDialog : Window
     private void ShowMessage(string text, bool error = false) { Error = error ? text : null; message.Text = text; message.IsVisible = text.Length > 0; message.Foreground = error ? UiPalette.Error : UiPalette.Secondary; }
     private void OpenSelection()
     {
-        var path = activeList.SelectedItem is FavoriteDirectory favorite ? favorite.Path : activeList.SelectedItem as string;
-        if (!IsOpening && path != null) OpenRequested?.Invoke(path);
+        if (IsOpening) return;
+        switch (activeList.SelectedItem)
+        {
+            case FavoriteDirectory favorite: OpenRequested?.Invoke(favorite.Path); break;
+            case string path: OpenRequested?.Invoke(path); break;
+            case PanelLocation.AllAgentSessions: OpenAgentSessionsRequested?.Invoke(); break;
+        }
     }
 }

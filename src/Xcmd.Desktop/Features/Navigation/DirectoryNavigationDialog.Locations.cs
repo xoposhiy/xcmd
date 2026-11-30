@@ -17,7 +17,7 @@ public sealed partial class DirectoryNavigationDialog
 
     public async Task RefreshAvailabilityAsync()
     {
-        var paths = Directories.Items.Cast<string>().Concat(FavoriteLocations().Select(item => item is Xcmd.Core.FavoriteDirectory favorite ? favorite.Path : (string)item)).ToArray();
+        var paths = Directories.Items.OfType<string>().Concat(FavoriteLocations().Select(item => item is Xcmd.Core.FavoriteDirectory favorite ? favorite.Path : (string)item)).ToArray();
         missingLocations = await DirectoryAvailability.MissingAsync(paths);
         foreach (var (label, path) in locationLabels) ApplyAvailability(label, path);
     }

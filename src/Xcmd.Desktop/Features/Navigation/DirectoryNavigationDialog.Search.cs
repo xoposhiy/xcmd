@@ -69,7 +69,12 @@ public sealed partial class DirectoryNavigationDialog
         return true;
     }
 
-    private static string SearchText(object item) => item is FavoriteDirectory favorite ? favorite.Name + "\n" + favorite.Path : (string)item;
+    private static string SearchText(object item) => item switch
+    {
+        FavoriteDirectory favorite => favorite.Name + "\n" + favorite.Path,
+        PanelLocation.AllAgentSessions => AllAgentSessionsTitle,
+        _ => (string)item
+    };
     private bool MatchesSearch(object item) => nameSearch.Match(SearchText(item)) != null;
     private void SelectSearchResult(object item)
     {

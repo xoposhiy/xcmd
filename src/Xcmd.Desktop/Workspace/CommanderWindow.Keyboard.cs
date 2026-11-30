@@ -32,7 +32,7 @@ public sealed partial class CommanderWindow
         ActivePanel.FocusCurrent();
     }
 
-    private bool HandleFavoritesShortcut(KeyEventArgs e)
+    internal bool HandleFavoritesShortcut(KeyEventArgs e)
     {
         if (!IsFavoritesKey(e) || e.KeyModifiers != KeyModifiers.Control) return false;
         // The dialog can receive the release after it takes focus.
@@ -48,7 +48,7 @@ public sealed partial class CommanderWindow
         favoritesKeyHeld = false;
         // Windows can deliver just the release if another shortcut consumes the press.
         return !sawPress && !restarting && !Feedback.IsActive && !IsMenuOpen && !HasOpenDialog
-            && !ActivePanel.ShowsAgentSessions && !viewing.IsQuickViewFocused && !keyboardHelp.IsKeyboardFocusWithin && HandleFavoritesShortcut(e);
+            && !viewing.IsQuickViewFocused && !keyboardHelp.IsKeyboardFocusWithin && HandleFavoritesShortcut(e);
     }
 
     private static bool IsFavoritesKey(KeyEventArgs e) => e.Key == Key.D || e.PhysicalKey == PhysicalKey.D;
@@ -135,17 +135,20 @@ public sealed partial class CommanderWindow
             ActivePanel.FocusCurrent();
             return true;
         }
-        if (e.KeyModifiers == KeyModifiers.Alt && e.Key == Key.Down)
-        {
-            OpenNavigation(ActivePanel, DirectoryList.History);
-            return true;
-        }
+        if (HandleHistoryShortcut(e)) return true;
         if (shift && e.Key == Key.F6)
         {
             RenameCurrent();
             return true;
         }
         return ctrl && HandleControlPanelCommand(e.Key);
+    }
+
+    internal bool HandleHistoryShortcut(KeyEventArgs e)
+    {
+        if (e.KeyModifiers != KeyModifiers.Alt || e.Key != Key.Down) return false;
+        OpenNavigation(ActivePanel, DirectoryList.History);
+        return true;
     }
 
     private bool HandleShellKey(KeyEventArgs e)
