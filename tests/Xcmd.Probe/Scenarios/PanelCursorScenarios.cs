@@ -54,7 +54,16 @@ public static class PanelCursorScenarios
             Equal(color, NameColor(panel, "alpha.txt"), "The cursor preserves rendered marked text color");
             await c.ScreenshotAsync("cursor-on-marked-file");
             await c.KeyAsync(Key.Tab); Check(Background(panel, "alpha.txt") != cursor, "An inactive panel has a faint cursor.");
+            var inactive = Background(panel, "alpha.txt");
             await c.KeyAsync(Key.Tab); Equal(cursor, Background(panel, "alpha.txt"), "Returning restores the same cursor style");
+            InputDriver.Deactivate(c.Window);
+            await c.UpdateLayoutAsync();
+            Equal(inactive, Background(panel, "alpha.txt"), "An inactive window uses the faint panel cursor");
+            Equal(color, NameColor(panel, "alpha.txt"), "The marked file keeps its color while the window is inactive");
+            ((Window)c.Window).Activate();
+            await c.UpdateLayoutAsync();
+            Equal(cursor, Background(panel, "alpha.txt"), "Window activation restores the active panel cursor");
+            Equal(inactive, Background(c.Window.Right, c.Window.Right.Current!.Name), "The other panel keeps its faint cursor");
             await c.KeyAsync(Key.Escape);
             Equal(cursor, Background(panel, "alpha.txt"), "Clearing marks keeps the cursor background");
             await c.ClickAsync(c.Row("alpha.txt"));

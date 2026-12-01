@@ -219,10 +219,7 @@ public sealed class PanelView : Border
         return sessions.LoadAsync(source, filter, panelActive && (TopLevel.GetTopLevel(this) as Window)?.IsActive == true);
     }
 
-    internal void SessionWindowActivation(bool active)
-    {
-        if (ShowsAgentSessions) sessions!.SetRefreshFocus(active && panelActive, windowReturned: active);
-    }
+    internal void WindowActivationChanged(bool active) => UpdateFocus(active, windowReturned: active);
 
     internal void LeaveAgentSessions()
     {
@@ -271,9 +268,15 @@ public sealed class PanelView : Border
     public void SetActive(bool active)
     {
         panelActive = active;
+        UpdateFocus((TopLevel.GetTopLevel(this) as Window)?.IsActive == true);
+    }
+
+    private void UpdateFocus(bool windowActive, bool windowReturned = false)
+    {
+        var active = panelActive && windowActive;
         Selection.SetActive(active);
         sessions?.Table.Classes.Set("active-panel", active);
-        if (ShowsAgentSessions) sessions!.SetRefreshFocus(active && (TopLevel.GetTopLevel(this) as Window)?.IsActive == true);
+        if (ShowsAgentSessions) sessions!.SetRefreshFocus(active, windowReturned);
         BorderBrush = active ? UiPalette.Focus : Brushes.Transparent;
     }
 

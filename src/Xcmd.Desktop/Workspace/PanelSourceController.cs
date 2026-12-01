@@ -38,8 +38,8 @@ internal sealed class PanelSourceController
 
     private void SetWindowActive(bool active)
     {
-        window.Left.SessionWindowActivation(active);
-        window.Right.SessionWindowActivation(active);
+        window.Left.WindowActivationChanged(active);
+        window.Right.WindowActivationChanged(active);
     }
 
     internal bool IsOpen => sourceMenu?.IsOpen == true;
