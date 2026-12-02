@@ -21,6 +21,15 @@ internal static class Program
 {
     public static int Main(string[] args)
     {
+        if (args.FirstOrDefault() == "--file-actions")
+        {
+            try { return FileActionCommand.Run(args); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
+            {
+                Console.Error.WriteLine(error.Message);
+                return 1;
+            }
+        }
         if (args.FirstOrDefault() is "--evaluate-tool-classification-live" or "--read-classification-fixture")
         {
             if (args.Length != 4) { Console.Error.WriteLine("Expected a transcript path, project and cache directory."); return 2; }
@@ -63,6 +72,7 @@ internal static class Program
         scenarios = scenarios.Concat(MainKeyboardScenarios.All).ToArray();
         scenarios = scenarios.Concat(AgentSessionScenarios.All).ToArray();
         scenarios = scenarios.Concat(SessionInspectorScenarios.All).ToArray();
+        scenarios = scenarios.Concat(FileActionScenarios.All).ToArray();
         scenarios = scenarios.Concat(GitCommitScenarios.All).ToArray();
         scenarios = scenarios.Concat(GitHistoryScenarios.All).ToArray();
         scenarios = scenarios.Concat(GitUsabilityFixScenarios.All).ToArray();
