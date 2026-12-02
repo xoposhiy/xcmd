@@ -13,7 +13,8 @@ public sealed partial class CommanderWindow
 
     public WorkspaceState CaptureWorkspace() => new(1, Left.CaptureState(), Right.CaptureState(), ActivePanel.Id,
         Placement.Capture(), null, DirectoryUsage.Capture(), Favorites.Items.ToArray(), UsageVersion: 2,
-        CommandLine.Capture(), ViewerThemeId, FileSearch.Capture(), Feedback.Agent);
+        CommandLine.Capture(), ViewerThemeId, FileSearch.Capture(), Feedback.Agent)
+    { DirectoryHistory = DirectoryUsage.CaptureHistory() };
 
     public void TrackPlacement() => Placement.Track();
 
@@ -33,8 +34,7 @@ public sealed partial class CommanderWindow
         restoringVisits = true;
         try { await Task.WhenAll(Left.RestoreStateAsync(state.Left), Right.RestoreStateAsync(state.Right)); }
         finally { restoringVisits = false; }
-        DirectoryUsage.Restore(state.UsageVersion >= 2 ? state.Usage ?? [] : []);
-        DirectoryUsage.Seed(state.Left.History.Concat(state.Right.History).Append(state.Left.DirectoryPath).Append(state.Right.DirectoryPath));
+        DirectoryUsage.RestoreWorkspace(state, Left.Session.DirectoryPath, Right.Session.DirectoryPath);
         Favorites.Restore(state.Favorites ?? []);
         CommandLine.Restore(state.CommandLine);
         RestoreViewerTheme(state.ViewerThemeId);

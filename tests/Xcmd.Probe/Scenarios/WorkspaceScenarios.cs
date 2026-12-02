@@ -41,6 +41,11 @@ public static class WorkspaceScenarios
             Equal(1120d, c.Window.Width, "Window width is restored");
             Check(c.Window.Right.Table.IsKeyboardFocusWithin, "The restored active panel receives keyboard focus.");
             Check(c.Window.Left.Session.PreviousDirectories.Contains(Path.Combine(c.LeftPath, "folder1")), "Directory history is restored.");
+            await c.KeyAsync(Key.Down, RawInputModifiers.Alt);
+            var history = c.Window.ActiveNavigationDialog!;
+            Check(history.Directories.Items.OfType<string>().SequenceEqual([c.LeftPath, Path.Combine(c.LeftPath, "folder1")]),
+                "The right panel restores the shared visit order from disk");
+            await c.KeyAsync(Key.Escape, target: history);
             await c.KeyAsync(Key.Tab); await c.KeyAsync(Key.Down, RawInputModifiers.Alt);
             await c.KeyAsync(Key.Enter, target: c.Window.ActiveNavigationDialog);
             Equal("inside.txt", c.Window.Left.Current?.Name, "Historical directories retain their own cursors");

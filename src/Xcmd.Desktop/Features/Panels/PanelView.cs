@@ -1,4 +1,4 @@
-// @implements ReadablePanels, NavigatePanels, SortEntries, RenameEntry, QuickViewFile, ViewRecentAgentSessions, ResumeAgentSession, ReportControl
+// @implements ReadablePanels, NavigatePanels, RecentLocations, SortEntries, RenameEntry, QuickViewFile, ViewRecentAgentSessions, ResumeAgentSession, ReportControl
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -49,7 +49,7 @@ public sealed class PanelView : Border
     public event Action<PanelView>? Activated;
     public event Action<PanelView>? OpenRequested;
     public event Action<PanelView>? HistoryRequested;
-    public event Action<string>? LocationVisited;
+    public event Action<string, string>? LocationVisited;
     public event Action<PanelView>? LoadingRequested;
     public event Action<PanelView, FileRow, PixelPoint, bool>? ShellMenuRequested;
     internal event Action? CurrentEntryChanged;
@@ -164,7 +164,7 @@ public sealed class PanelView : Border
         loader.ShowRows(selected, selectName);
         header.ShowDirectory(Session);
         fileTable.SetAccessibleName("Files in " + Session.DirectoryPath);
-        if (!previousPath.Equals(Session.DirectoryPath, StringComparison.OrdinalIgnoreCase)) LocationVisited?.Invoke(Session.DirectoryPath);
+        if (!previousPath.Equals(Session.DirectoryPath, StringComparison.OrdinalIgnoreCase)) LocationVisited?.Invoke(previousPath, Session.DirectoryPath);
         UpdateSummary();
     }
 

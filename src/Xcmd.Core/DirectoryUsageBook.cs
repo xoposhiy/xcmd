@@ -1,4 +1,4 @@
-// @implements RecentLocations
+// @implements RecentLocations, RestoreWorkspace
 namespace Xcmd.Core;
 
 public sealed record DirectoryUsage(string Path, long Visits, double Weight, DateTimeOffset LastVisited);
@@ -8,6 +8,36 @@ public sealed class DirectoryUsageBook
 {
     private const int Capacity = 512;
     private readonly Dictionary<string, DirectoryUsage> locations = new(StringComparer.OrdinalIgnoreCase);
+    private readonly RecentDirectories recent = new();
+
+    public void RecordNavigation(string previous, string current)
+    {
+        if (previous.Length > 0) recent.Visit(previous);
+        recent.Visit(current);
+        Seed([current]);
+    }
+
+    public string[] HistoryFor(string current, bool includeCurrent)
+    {
+        var previous = recent.Paths.Where(path => !path.Equals(current, StringComparison.OrdinalIgnoreCase));
+        return (includeCurrent ? previous.Prepend(current) : previous).ToArray();
+    }
+
+    public string[] CaptureHistory() => recent.Paths.ToArray();
+
+    public void RestoreWorkspace(WorkspaceState state, string leftDirectory, string rightDirectory)
+    {
+        recent.Restore(state.GetDirectoryHistory());
+        RememberRestoredDirectory(state.Left, leftDirectory);
+        RememberRestoredDirectory(state.Right, rightDirectory);
+        Restore(state.UsageVersion >= 2 ? state.Usage ?? [] : []);
+        Seed(state.Left.History.Concat(state.Right.History).Append(state.Left.DirectoryPath).Append(state.Right.DirectoryPath));
+    }
+
+    private void RememberRestoredDirectory(PanelState saved, string current)
+    {
+        if (current.Length > 0 && !current.Equals(saved.DirectoryPath, StringComparison.OrdinalIgnoreCase)) recent.Visit(current);
+    }
 
     public DirectoryUsage[] Capture() => locations.Values.ToArray();
 

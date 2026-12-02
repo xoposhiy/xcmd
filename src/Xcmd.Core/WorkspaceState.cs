@@ -1,4 +1,4 @@
-// @implements TryLocalRelease, WorkspaceStorage, KeepFeedback
+// @implements TryLocalRelease, WorkspaceStorage, KeepFeedback, RecentLocations
 namespace Xcmd.Core;
 
 public sealed record PanelState(string DirectoryPath, SortOrder Sort, string? Cursor, string[] Selected,
@@ -12,6 +12,12 @@ public sealed record FeedbackNote(string Id, string Release, string ElementId, s
 public sealed record WorkspaceState(int Version, PanelState Left, PanelState Right, string ActivePanel,
     WindowPlacement Window, [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] FeedbackNote[]? Notes = null, DirectoryUsage[]? Usage = null, FavoriteDirectory[]? Favorites = null, int UsageVersion = 0, CommandLineState? CommandLine = null, string ViewerThemeId = "dark", FileSearchState? FileSearch = null, FeedbackAgent FeedbackAgent = FeedbackAgent.Codex)
 {
+    public string[]? DirectoryHistory { get; init; }
+
+    public IEnumerable<string> GetDirectoryHistory() => DirectoryHistory ?? new[] { Left, Right }
+        .SelectMany(panel => panel.History.Prepend(panel.DirectoryPath).Select((path, index) => (path, index)))
+        .OrderBy(visit => visit.index).Select(visit => visit.path);
+
     public void Validate()
     {
         if (Version != 1 || Left == null || Right == null || Window == null ||
@@ -19,6 +25,8 @@ public sealed record WorkspaceState(int Version, PanelState Left, PanelState Rig
             throw new InvalidDataException("The saved session format is not supported.");
         ValidatePanel(Left);
         ValidatePanel(Right);
+        if (DirectoryHistory != null && !ValidHistory(DirectoryHistory))
+            throw new InvalidDataException("The saved directory history is invalid.");
         if (!ValidSize(Window.Width) || !ValidSize(Window.Height)) throw new InvalidDataException("The saved window size is invalid.");
         ValidateCommandLine();
         ValidateUsage();
@@ -51,7 +59,7 @@ public sealed record WorkspaceState(int Version, PanelState Left, PanelState Rig
     private static void ValidatePanel(PanelState panel)
     {
         if (!ValidDirectoryPath(panel.DirectoryPath) || !ValidPanelNavigation(panel) ||
-            !ValidPanelHistory(panel.History) || panel.DriveDirectories?.All(ValidDirectoryPath) == false || !ValidPanelLayout(panel))
+            !ValidHistory(panel.History) || panel.DriveDirectories?.All(ValidDirectoryPath) == false || !ValidPanelLayout(panel))
             throw new InvalidDataException("The saved panel state is invalid.");
         ValidateDirectorySizes(panel.Sizes);
         ValidateSearchPanel(panel.SearchResults);
@@ -74,8 +82,8 @@ public sealed record WorkspaceState(int Version, PanelState Left, PanelState Rig
     private static bool ValidPanelNavigation(PanelState panel) =>
         panel.Sort != null && Enum.IsDefined(panel.Sort.Field) && panel.Selected != null && panel.Cursors != null;
 
-    private static bool ValidPanelHistory(string[]? history) =>
-        history != null && history.Length <= 100 && history.All(ValidDirectoryPath);
+    private static bool ValidHistory(string[]? history) =>
+        history != null && history.Length <= RecentDirectories.Capacity && history.All(ValidDirectoryPath);
 
     private static bool ValidPanelLayout(PanelState panel) =>
         panel.Columns != null && panel.Columns.All(column => column != null && ValidSize(column.Width)) &&

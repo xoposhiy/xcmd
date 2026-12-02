@@ -32,7 +32,7 @@ public static class NavigationFeedbackScenarios
         }),
         new("feedback-navigation-pages-and-colors", "Directory lists move the cursor by page and use the shared blue selection without hover fill", async c =>
         {
-            NavigationFeedbackFixture.AddHistory(c);
+            await NavigationFeedbackFixture.AddHistoryAsync(c);
             await c.KeyAsync(Key.Down, RawInputModifiers.Alt);
             var dialog = c.Window.ActiveNavigationDialog!;
             foreach (var scale in new[] { 1d, 1.5d })
@@ -59,8 +59,8 @@ public static class NavigationFeedbackScenarios
         new("feedback-navigation-missing-parent", "Missing history directories are marked and open their nearest existing parent", async c =>
         {
             var missing = Path.Combine(c.LeftPath, "removed", "nested");
-            var state = c.Window.Left.CaptureState();
-            c.Window.Left.Session.RestoreNavigation(state with { History = [missing] });
+            var state = c.Window.CaptureWorkspace();
+            await c.Window.RestoreWorkspaceAsync(state with { DirectoryHistory = null, Right = state.Right with { History = [missing] } });
             await c.KeyAsync(Key.Down, RawInputModifiers.Alt);
             var dialog = c.Window.ActiveNavigationDialog!;
             var label = dialog.Directories.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text?.Contains("removed", StringComparison.Ordinal) == true);

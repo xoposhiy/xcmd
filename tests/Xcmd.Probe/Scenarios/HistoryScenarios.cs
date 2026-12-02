@@ -108,20 +108,49 @@ public static class HistoryScenarios
             Check(c.Window.ActiveNavigationDialog == null, "Enter on Cancel closes history.");
             Equal(Path.Combine(c.LeftPath, "folder1"), c.Window.Left.Session.DirectoryPath, "Cancel never opens the selected history directory");
         }),
-        new("history-empty-and-refresh", "UC15; All Agent Sessions is available when directory history is empty", async c =>
+        new("history-empty-and-refresh", "UC15; Both starting directories count as visited", async c =>
         {
             await c.KeyAsync(Key.R, RawInputModifiers.Control);
             await c.KeyAsync(Key.F5, RawInputModifiers.Control);
             Equal(0, c.Window.Left.Session.PreviousDirectories.Count, "Refresh and sorting do not create previous directories");
             await c.KeyAsync(Key.Down, RawInputModifiers.Alt);
             var dialog = c.Window.ActiveNavigationDialog!;
-            Equal(1, dialog.Directories.ItemCount, "All Agent Sessions is available before visiting another directory");
+            Equal(2, dialog.Directories.ItemCount, "History offers the other starting directory and All Agent Sessions");
+            Equal(c.RightPath, dialog.Directories.SelectedItem, "Refreshing the left panel keeps its current directory out of history");
             Check(dialog.Directories.GetVisualDescendants().OfType<TextBlock>().Any(label => label.Text == "All Agent Sessions"),
                 "History displays the session location by name");
             await c.ScreenshotAsync("initial-history", dialog);
+            await c.KeyAsync(Key.End, target: dialog);
             await c.KeyAsync(Key.Enter, target: dialog);
             Check(c.Window.ActiveNavigationDialog == null && c.Window.Left.ShowsAgentSessions,
-                "Enter opens All Agent Sessions when there are no previous directories");
+                "Enter opens All Agent Sessions from the shared history list");
+        }),
+        new("history-shared-between-panels", "Either panel can open directories visited in the other panel", async c =>
+        {
+            var leftFolder = Path.Combine(c.LeftPath, "folder1");
+            var rightFolder = Path.Combine(c.LeftPath, "folder2");
+            await c.Window.Left.LoadAsync(leftFolder);
+            await c.Window.Right.LoadAsync(rightFolder);
+            await c.Window.Right.LoadAsync(c.RightPath);
+
+            await c.KeyAsync(Key.Down, RawInputModifiers.Alt);
+            var dialog = c.Window.ActiveNavigationDialog!;
+            Check(dialog.Directories.Items.OfType<string>().SequenceEqual([c.RightPath, rightFolder, c.LeftPath]),
+                "Left history includes current and previous right locations in visit order");
+            await c.KeyAsync(Key.Down, target: dialog);
+            await c.KeyAsync(Key.Enter, target: dialog);
+            Equal(rightFolder, c.Window.Left.Session.DirectoryPath, "The left panel opens the folder visited on the right");
+            Equal(c.RightPath, c.Window.Right.Session.DirectoryPath, "The right panel stays in its folder");
+
+            await c.KeyAsync(Key.Tab);
+            await c.KeyAsync(Key.Down, RawInputModifiers.Alt);
+            dialog = c.Window.ActiveNavigationDialog!;
+            Check(dialog.Directories.Items.OfType<string>().SequenceEqual([rightFolder, leftFolder, c.LeftPath]),
+                "Right history includes left visits and lists a folder visited by both panels only once");
+            await c.KeyAsync(Key.Down, target: dialog);
+            await c.KeyAsync(Key.Enter, target: dialog);
+            Equal(leftFolder, c.Window.Right.Session.DirectoryPath, "The right panel opens the folder visited on the left");
+            Equal(rightFolder, c.Window.Left.Session.DirectoryPath, "The left panel stays in its folder");
         }),
         new("history-mouse-uses-source-panel", "UC15; UC20", async c =>
         {
@@ -132,7 +161,7 @@ public static class HistoryScenarios
             await c.ClickAsync(button);
             var dialog = c.Window.ActiveNavigationDialog!;
             Equal("right", c.Window.ActivePanel.Id, "The history button activates its panel");
-            Equal(c.RightPath, dialog.Directories.SelectedItem, "Each panel has separate history");
+            Equal(c.RightPath, dialog.Directories.SelectedItem, "The folder just left is the first history entry");
             var row = (Control)dialog.Directories.ContainerFromIndex(0)!;
             await c.ClickAsync(row, target: dialog);
             await c.ClickAsync(row, target: dialog);
@@ -171,6 +200,11 @@ public static class HistoryScenarios
             await obsolete;
             Check(gate.WasCancelled, "A new navigation cancels the old read.");
             Check(panel.Session.PreviousDirectories.SequenceEqual(new[] { c.LeftPath }), "Only successful navigation enters history.");
+            await c.KeyAsync(Key.Tab);
+            await c.KeyAsync(Key.Down, RawInputModifiers.Alt);
+            var history = c.Window.ActiveNavigationDialog!;
+            Check(history.Directories.Items.OfType<string>().SequenceEqual([panel.Session.DirectoryPath, c.LeftPath]),
+                "The opposite panel sees only completed visits");
         }),
         new("history-cancel-pending-navigation", "UC15; development requirements", async c =>
         {

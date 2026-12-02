@@ -174,7 +174,12 @@ public sealed partial class CommanderWindow : Window
             panel.Activated += Activate;
             panel.OpenRequested += source => Execute(() => OpenCurrentAsync(source));
             panel.HistoryRequested += panel => OpenNavigation(panel, DirectoryList.History);
-            panel.LocationVisited += path => { if (!restoringVisits && !ArchivePath.IsEntry(path)) DirectoryUsage.Seed([path]); if (panel == ActivePanel) CommandLine.SetDirectory(ArchivePath.WorkingDirectory(path)); GitHistory.UpdateCommands(); };
+            panel.LocationVisited += (previous, current) =>
+            {
+                if (!restoringVisits) DirectoryUsage.RecordNavigation(previous, current);
+                if (panel == ActivePanel) CommandLine.SetDirectory(ArchivePath.WorkingDirectory(current));
+                GitHistory.UpdateCommands();
+            };
             panel.LoadingRequested += source => { if (source == sizePanel) CancelDirectorySizes(); };
         }
     }
@@ -371,10 +376,10 @@ public sealed partial class CommanderWindow : Window
         panel.CancelRename();
         ResetQuickJump();
         altInput = false;
-        var suggestions = DirectoryUsage.Suggest(panel.Session.DirectoryPath, DateTimeOffset.UtcNow);
-        var history = panel.Session.PreviousDirectories;
-        if (panel.ShowsAgentSessions) history = history.Prepend(panel.Session.DirectoryPath).ToArray();
-        var dialog = new DirectoryNavigationDialog(history, suggestions, Favorites, panel.Session.DirectoryPath, initial, Feedback) { Background = Background }.WithFeedbackId("CommanderWindow.dialog.2");
+        var current = panel.Session.DirectoryPath;
+        var history = DirectoryUsage.HistoryFor(current, panel.ShowsAgentSessions);
+        var suggestions = DirectoryUsage.Suggest(current, DateTimeOffset.UtcNow);
+        var dialog = new DirectoryNavigationDialog(history, suggestions, Favorites, current, initial, Feedback) { Background = Background }.WithFeedbackId("CommanderWindow.dialog.2");
         Feedback.Attach(dialog);
         ActiveNavigationDialog = dialog;
         dialog.Changed += () => Execute(async () => { if (FavoritesChanged != null) await FavoritesChanged(); });

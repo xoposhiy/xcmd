@@ -3,11 +3,10 @@ namespace Xcmd.Core;
 
 public sealed class DirectoryHistory
 {
-    private const int Capacity = 100;
-    private readonly List<string> visited = [];
+    private readonly RecentDirectories visited = new();
     private readonly Dictionary<string, string> driveDirectories = new(StringComparer.OrdinalIgnoreCase);
 
-    public IReadOnlyList<string> PreviousDirectories => visited.Skip(1).ToArray();
+    public IReadOnlyList<string> PreviousDirectories => visited.Paths.Skip(1).ToArray();
     public string[] CaptureDriveDirectories() => driveDirectories.Values.ToArray();
     public string DirectoryForDrive(string root) => driveDirectories.GetValueOrDefault(root, root);
 
@@ -23,9 +22,7 @@ public sealed class DirectoryHistory
     public void Visit(string path)
     {
         RememberDrive(path);
-        visited.RemoveAll(previous => previous.Equals(path, StringComparison.OrdinalIgnoreCase));
-        visited.Insert(0, path);
-        if (visited.Count > Capacity) visited.RemoveAt(Capacity);
+        visited.Visit(path);
     }
 
     private void RememberDrive(string path)

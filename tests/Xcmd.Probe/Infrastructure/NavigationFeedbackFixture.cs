@@ -9,12 +9,12 @@ namespace Xcmd.Probe.Infrastructure;
 
 public static class NavigationFeedbackFixture
 {
-    public static void AddHistory(ProbeContext context)
+    public static Task AddHistoryAsync(ProbeContext context)
     {
         var paths = Enumerable.Range(0, 50).Select(index => Path.Combine(context.LeftPath, "history-" + index.ToString("D2"))).ToArray();
         foreach (var path in paths) Directory.CreateDirectory(path);
-        var state = context.Window.Left.CaptureState();
-        context.Window.Left.Session.RestoreNavigation(state with { History = paths });
+        var state = context.Window.CaptureWorkspace();
+        return context.Window.RestoreWorkspaceAsync(state with { DirectoryHistory = paths });
     }
 
     public static Color RowColor(ListBoxItem row) => ((ISolidColorBrush)row.GetVisualDescendants().OfType<ContentPresenter>().First().Background!).Color;
