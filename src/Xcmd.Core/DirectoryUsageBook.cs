@@ -10,11 +10,9 @@ public sealed class DirectoryUsageBook
     private readonly Dictionary<string, DirectoryUsage> locations = new(StringComparer.OrdinalIgnoreCase);
     private readonly RecentDirectories recent = new();
 
-    public void RecordNavigation(string previous, string current)
+    public void RecordWork(string path)
     {
-        if (previous.Length > 0) recent.Visit(previous);
-        recent.Visit(current);
-        Seed([current]);
+        if (path.Length > 0) recent.Visit(path);
     }
 
     public string[] HistoryFor(string current, bool includeCurrent)

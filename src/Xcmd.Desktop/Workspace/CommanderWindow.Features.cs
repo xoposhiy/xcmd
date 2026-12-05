@@ -1,4 +1,4 @@
-// @implements OpenSearchMatch, SearchResultPanel, OpenViewers, QuickViewFile, ComparePanelFiles, ReportControl, BrowseHistory, InspectAgentSession
+// @implements OpenSearchMatch, SearchResultPanel, OpenViewers, QuickViewFile, ComparePanelFiles, ReportControl, BrowseHistory, InspectAgentSession, RecentLocations
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Xcmd.Core;
@@ -47,15 +47,30 @@ public sealed partial class CommanderWindow
     {
         if (ActivePanel.ShowsAgentSessions) panelSources.Inspect(ActivePanel);
         else if (ActivePanel.HasHistory) GitHistory.ViewCurrent();
-        else if (!HasOpenDialog) viewing.ViewCurrent(ActivePanel);
+        else if (!HasOpenDialog)
+        {
+            RememberFileDirectory();
+            viewing.ViewCurrent(ActivePanel);
+        }
     }
 
     private void ToggleQuickView()
     {
         keyboardHelp.HideHelp();
+        if (!viewing.IsQuickViewOpen) RememberFileDirectory();
         viewing.ToggleQuickView(ActivePanel, OppositePanel);
     }
-    private Task EditCurrentAsync() => viewing.EditCurrentAsync(ActivePanel);
+
+    private Task EditCurrentAsync()
+    {
+        RememberFileDirectory();
+        return viewing.EditCurrentAsync(ActivePanel);
+    }
+
+    private void RememberFileDirectory()
+    {
+        if (ActivePanel.Current is { Entry.IsDirectory: false }) RememberDirectory(ActivePanel);
+    }
     private Task CompareCurrentFilesAsync() => viewing.CompareCurrentFilesAsync(Left.Current?.Entry, Right.Current?.Entry);
 
     private PanelView GetActivePanel() => ActivePanel;

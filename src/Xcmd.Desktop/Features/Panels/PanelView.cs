@@ -53,6 +53,7 @@ public sealed class PanelView : Border
     public event Action<PanelView>? LoadingRequested;
     public event Action<PanelView, FileRow, PixelPoint, bool>? ShellMenuRequested;
     internal event Action? CurrentEntryChanged;
+    internal event Action<PanelView>? WorkedInDirectory;
 
     private PanelSelection Selection => fileTable.Selection;
 
@@ -127,6 +128,7 @@ public sealed class PanelView : Border
             ApplyGitStatus();
         };
         fileTable.StateChanged += UpdateSummary;
+        fileTable.WorkedInDirectory += () => WorkedInDirectory?.Invoke(this);
         Git.StatusChanged += ApplyGitStatus;
         header.HistoryRequested += () => { Activate(); HistoryRequested?.Invoke(this); };
         shellInput.MenuRequested += (row, point, extended) => ShellMenuRequested?.Invoke(this, row, point, extended);

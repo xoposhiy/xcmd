@@ -1,4 +1,4 @@
-// @implements ReadablePanels, NavigatePanels, MarkEntries, SortEntries, RefreshEntries, RestoreWorkspace
+// @implements ReadablePanels, NavigatePanels, MarkEntries, SortEntries, RefreshEntries, RestoreWorkspace, RecentLocations
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -6,6 +6,7 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
@@ -36,6 +37,7 @@ internal sealed class PanelFileTable
     public event Action<FileRow>? RowFocused;
     public event Action? RowsPublished;
     public event Action? StateChanged;
+    public event Action? WorkedInDirectory;
 
     public PanelFileTable(string id, FileIconCache icons, PanelRows panelRows, TableViewColumn gitColumn)
     {
@@ -49,7 +51,13 @@ internal sealed class PanelFileTable
         }.WithFeedbackId("PanelView.Table");
         Selection = new PanelSelection(Table, () => Rows, NotifyStateChanged);
         Table.CurrentIndex = () => Selection.Current is { } row ? Rows.IndexOf(row) : -1;
-        Table.MoveTo = Selection.MoveTo;
+        Table.MoveTo = (index, key, extend) =>
+        {
+            var previous = Selection.Current;
+            Selection.MoveTo(index, key, extend);
+            if (previous != Selection.Current || extend && previous is { Entry.IsParent: false })
+                WorkedInDirectory?.Invoke();
+        };
         AutomationProperties.SetAutomationId(Table, id + ".files");
         Table.Columns.Add(Column(SortField.Name, "Name", new GridLength(1, GridUnitType.Star), name: true));
         Table.Columns.Add(Column(SortField.Extension, "Type", new GridLength(64)));
@@ -83,6 +91,11 @@ internal sealed class PanelFileTable
             }
             Activated?.Invoke();
         };
+        Table.AddHandler(InputElement.PointerPressedEvent, (_, e) =>
+        {
+            if (e.GetCurrentPoint(Table).Properties.IsLeftButtonPressed && RowAt(e.Source) is { Entry.IsParent: false })
+                WorkedInDirectory?.Invoke();
+        }, RoutingStrategies.Tunnel);
         Table.RowOpened += () => OpenRequested?.Invoke();
     }
 

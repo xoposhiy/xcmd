@@ -174,14 +174,21 @@ public sealed partial class CommanderWindow : Window
             panel.Activated += Activate;
             panel.OpenRequested += source => Execute(() => OpenCurrentAsync(source));
             panel.HistoryRequested += panel => OpenNavigation(panel, DirectoryList.History);
-            panel.LocationVisited += (previous, current) =>
+            panel.WorkedInDirectory += RememberDirectory;
+            panel.LocationVisited += (_, current) =>
             {
-                if (!restoringVisits) DirectoryUsage.RecordNavigation(previous, current);
+                if (!restoringVisits) DirectoryUsage.Seed([current]);
                 if (panel == ActivePanel) CommandLine.SetDirectory(ArchivePath.WorkingDirectory(current));
                 GitHistory.UpdateCommands();
             };
             panel.LoadingRequested += source => { if (source == sizePanel) CancelDirectorySizes(); };
         }
+    }
+
+    private void RememberDirectory(PanelView panel)
+    {
+        if (!restoringVisits && !panel.ShowsAgentSessions && !panel.IsSearchResults && !panel.HasHistory)
+            DirectoryUsage.RecordWork(panel.Session.DirectoryPath);
     }
 
     private void AttachWindowEvents()
@@ -203,6 +210,8 @@ public sealed partial class CommanderWindow : Window
     public async Task InitializeAsync(string left, string right)
     {
         await Task.WhenAll(Left.LoadAccessibleAsync(left), Right.LoadAccessibleAsync(right));
+        RememberDirectory(Left);
+        RememberDirectory(Right);
         Activate(Left);
         Left.FocusCurrent();
     }
@@ -324,6 +333,7 @@ public sealed partial class CommanderWindow : Window
         if (panel.HasHistory) { await GitHistory.OpenCurrentAsync(panel); return; }
         if (panel.Current is not { } row) return;
         if (row.Entry.IsParent) { await OpenParentAsync(panel); return; }
+        if (!row.Entry.IsDirectory) RememberDirectory(panel);
         if (!row.Entry.IsDirectory && ArchivePath.OpensOnEnter(row.Entry.FullPath))
         { await OpenArchiveAsync(panel); return; }
         if (!row.Entry.IsDirectory)

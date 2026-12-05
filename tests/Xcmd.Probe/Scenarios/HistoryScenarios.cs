@@ -129,15 +129,19 @@ public static class HistoryScenarios
         {
             var leftFolder = Path.Combine(c.LeftPath, "folder1");
             var rightFolder = Path.Combine(c.LeftPath, "folder2");
+            File.WriteAllText(Path.Combine(rightFolder, "right.txt"), "Right panel file");
             await c.Window.Left.LoadAsync(leftFolder);
+            await c.KeyAsync(Key.Down);
             await c.Window.Right.LoadAsync(rightFolder);
+            await c.ClickAsync(c.Row("right.txt", c.Window.Right));
             await c.Window.Right.LoadAsync(c.RightPath);
+            await c.KeyAsync(Key.Tab);
 
             await c.KeyAsync(Key.Down, RawInputModifiers.Alt);
             var dialog = c.Window.ActiveNavigationDialog!;
-            Check(dialog.Directories.Items.OfType<string>().SequenceEqual([c.RightPath, rightFolder, c.LeftPath]),
-                "Left history includes current and previous right locations in visit order");
-            await c.KeyAsync(Key.Down, target: dialog);
+            Equal("left", c.Window.ActivePanel.Id, "The left panel opens History");
+            Equal(string.Join(", ", new[] { rightFolder, c.RightPath, c.LeftPath }),
+                string.Join(", ", dialog.Directories.Items.OfType<string>()), "Left history includes the folder used in the right panel first");
             await c.KeyAsync(Key.Enter, target: dialog);
             Equal(rightFolder, c.Window.Left.Session.DirectoryPath, "The left panel opens the folder visited on the right");
             Equal(c.RightPath, c.Window.Right.Session.DirectoryPath, "The right panel stays in its folder");
@@ -155,6 +159,8 @@ public static class HistoryScenarios
         new("history-mouse-uses-source-panel", "UC15; UC20", async c =>
         {
             await c.SelectAsync("folder1");
+            await c.SelectAsync("destination.txt", c.Window.Right);
+            await c.KeyAsync(Key.Tab);
             await c.KeyAsync(Key.R, RawInputModifiers.Control);
             await c.KeyAsync(Key.Right, RawInputModifiers.Control);
             var button = c.Window.Right.GetVisualDescendants().OfType<Button>().Single(control => control.Name == "rightHistory");
@@ -171,9 +177,13 @@ public static class HistoryScenarios
         }),
         new("history-missing-directory-and-retry", "UC15; missing directories open the nearest existing parent", async c =>
         {
+            var file = Path.Combine(c.LeftPath, "folder2", "use.txt");
+            File.WriteAllText(file, "History file");
             await c.SelectAsync("folder2");
             await c.KeyAsync(Key.Enter);
+            await c.KeyAsync(Key.Down);
             await c.KeyAsync(Key.Back);
+            File.Delete(file);
             Directory.Delete(Path.Combine(c.LeftPath, "folder2"));
             await c.KeyAsync(Key.Down, RawInputModifiers.Alt);
             var dialog = c.Window.ActiveNavigationDialog!;
@@ -203,8 +213,8 @@ public static class HistoryScenarios
             await c.KeyAsync(Key.Tab);
             await c.KeyAsync(Key.Down, RawInputModifiers.Alt);
             var history = c.Window.ActiveNavigationDialog!;
-            Check(history.Directories.Items.OfType<string>().SequenceEqual([panel.Session.DirectoryPath, c.LeftPath]),
-                "The opposite panel sees only completed visits");
+            Check(history.Directories.Items.OfType<string>().SequenceEqual([c.LeftPath]),
+                "The opposite panel excludes failed and unused destinations");
         }),
         new("history-cancel-pending-navigation", "UC15; development requirements", async c =>
         {
@@ -251,7 +261,9 @@ public static class HistoryScenarios
         {
             var directory = Path.Combine(c.LeftPath, "Документы 日本語 " + new string('a', 80));
             Directory.CreateDirectory(directory);
+            File.WriteAllText(Path.Combine(directory, "use.txt"), "History file");
             await c.Window.Left.LoadAsync(directory);
+            await c.KeyAsync(Key.Down);
             await c.KeyAsync(Key.Back);
             c.Window.SetScaleForTest(1.5);
             await c.KeyAsync(Key.Down, RawInputModifiers.Alt);
@@ -261,6 +273,35 @@ public static class HistoryScenarios
             await c.ScreenshotAsync("scaled-history", dialog);
             await c.KeyAsync(Key.Enter, target: dialog);
             Equal(directory, c.Window.Left.Session.DirectoryPath, "A long Unicode history entry opens");
+        }),
+        new("history-skips-folders-used-only-for-navigation", "History records work and skips folders passed through with the parent shortcut", async c =>
+        {
+            var middle = Path.Combine(c.LeftPath, "folder1", "middle");
+            var leaf = Directory.CreateDirectory(Path.Combine(middle, "leaf")).FullName;
+            File.WriteAllText(Path.Combine(leaf, "read.txt"), "History file");
+            await c.Window.Left.LoadAsync(leaf, selectName: "read.txt");
+            await c.KeyAsync(Key.F3);
+            Check(c.Window.Viewer != null, "F3 opens the file without moving the cursor first");
+            await c.KeyAsync(Key.Escape, target: c.Window.Viewer);
+            await c.KeyAsync(Key.PageUp, RawInputModifiers.Control);
+            await c.KeyAsync(Key.R, RawInputModifiers.Control);
+            await c.KeyAsync(Key.PageUp, RawInputModifiers.Control);
+            await c.KeyAsync(Key.PageUp, RawInputModifiers.Control);
+            await c.KeyAsync(Key.Down, RawInputModifiers.Alt);
+            var history = c.Window.ActiveNavigationDialog!;
+            Check(history.Directories.Items.OfType<string>().SequenceEqual([leaf, c.RightPath]),
+                "Only the folder where a file was viewed joins the starting locations");
+        }),
+        new("history-keeps-folder-after-mark-without-cursor-move", "Marking a file qualifies the folder even if the cursor stays on the same row", async c =>
+        {
+            var folder = Path.Combine(c.LeftPath, "folder1");
+            await c.Window.Left.LoadAsync(folder, selectName: "inside.txt");
+            await c.KeyAsync(Key.End, RawInputModifiers.Shift);
+            Equal("inside.txt", c.Window.Left.Current?.Name, "Marking keeps the cursor on the last row");
+            Check(c.Window.Left.Rows.Single(row => row.Name == "inside.txt").IsMarked, "Shift+End marks the file");
+            await c.KeyAsync(Key.PageUp, RawInputModifiers.Control);
+            await c.KeyAsync(Key.Down, RawInputModifiers.Alt);
+            Equal(folder, c.Window.ActiveNavigationDialog!.Directories.SelectedItem, "History offers the folder where the file was marked");
         })
     ];
 }

@@ -1,4 +1,4 @@
-// @implements JumpToName
+// @implements JumpToName, RecentLocations
 using Avalonia.Input;
 using Xcmd.Core;
 using Xcmd.Infrastructure;
@@ -25,7 +25,7 @@ public sealed partial class CommanderWindow
         if (nameJump.Active && e.KeyModifiers == KeyModifiers.None && e.Key is Key.Up or Key.Down)
         {
             var match = nameJump.Move(ActivePanel.Current?.Name, e.Key == Key.Down, ActivePanel.Rows.Where(row => !row.Entry.IsParent).Select(row => row.Name));
-            if (match != null) ActivePanel.SelectRow(ActivePanel.Rows.First(row => row.Name == match));
+            if (match != null) SelectNameMatch(match);
             e.Handled = true;
             return true;
         }
@@ -73,9 +73,15 @@ public sealed partial class CommanderWindow
     private bool ApplyQuickJump(string text, IEnumerable<string> prefixes)
     {
         var match = nameJump.Append(text, prefixes, ActivePanel.Rows.Where(row => !row.Entry.IsParent).Select(row => row.Name));
-        if (match != null) { ActivePanel.ShowNameMatches(nameJump); ActivePanel.SelectRow(ActivePanel.Rows.First(row => row.Name == match)); }
+        if (match != null) { ActivePanel.ShowNameMatches(nameJump); SelectNameMatch(match); }
         status.Text = nameJump.Prefix.Length == 0 ? "Name search · type part of a name · Esc exits" : "Jump to: " + nameJump.Prefix + " · ↑/↓ matches · Esc exits";
         return match != null;
+    }
+
+    private void SelectNameMatch(string name)
+    {
+        ActivePanel.SelectRow(ActivePanel.Rows.First(row => row.Name == name));
+        RememberDirectory(ActivePanel);
     }
 
     private void JumpText(string text)
