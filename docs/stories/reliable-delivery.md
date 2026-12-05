@@ -179,6 +179,10 @@ I can learn the product and find the need behind a change.
   catalogue and reports are easier to read.
   Codex session ID `01a1ee05-92a1-7883-94d6-647f83318fc3`.
 
+- Develop Story Explorer in the separate Steller repository. Serve it locally
+  and include a setup guide for adding a story map to another repository.
+  Codex session ID `01a245f2-33e8-7e10-9c92-8cecece1ab0d`.
+
 - Keep condensed project session transcripts under docs: user prompts, final agent
   replies and edited-file lists when available. Omit command and tool-call logs from
   this documentation source.

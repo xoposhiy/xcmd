@@ -7,10 +7,11 @@ Read the ordered [epics and user stories](docs/stories/README.md) to learn the
 product and its developer capabilities. This catalogue is the LivingDoc.
 The [agent instructions](AGENTS.md) link to the development processes.
 
-Browse the catalogue and current source links with `./scripts/Explore-Stories.ps1`.
-Open the local URL printed by the command. Expand an epic, select a story and
-inspect its implementation and test files. Use **Reload map** after source edits.
-Python 3.11 or later and Git are required; no extra packages are needed.
+Place the Steller checkout beside Xcmd and run `./scripts/Explore-Stories.ps1`
+to browse the catalogue and current source links. Use `-StellerPath` if Steller
+is in a different folder. Open the printed local URL, select a story and inspect
+its implementation and test files. Use **Reload map** after source edits.
+The explorer uses Python 3.11 or later and Git.
 
 ## Run
 

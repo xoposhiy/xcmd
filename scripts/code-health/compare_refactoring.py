@@ -9,14 +9,11 @@ import json
 from pathlib import Path
 import shutil
 import subprocess
-import sys
 import tempfile
 import zipfile
 
 from roslyn_metrics import collect_roslyn
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools/story-explorer"))
-from catalogue import map_sources, parse_catalogue
+from story_catalogue import map_sources, parse_catalogue
 
 
 PROJECTS = ("Xcmd.Core", "Xcmd.Infrastructure", "Xcmd.Desktop")

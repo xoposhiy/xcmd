@@ -124,11 +124,13 @@ are review aids, not automatic refactoring rules or proof of test coverage.
 
 Authored production code, tests, test helpers, scripts, build configuration and
 text assets now have source annotations. Archived documentation is outside the
-current source map. Run `./scripts/Explore-Stories.ps1` and open the printed local
-URL to browse epics, stories and their implementation and test files. The explorer
-reads the current worktree on startup and when reloading the map. It includes new
-files that Git does not ignore, and excludes documentation and generated files.
-Source links open plain text in a new tab.
+current source map. Place the Steller checkout beside Xcmd. Run
+`./scripts/Explore-Stories.ps1` and open the printed local URL to browse epics,
+stories and their implementation and test files. The launcher passes the Xcmd
+worktree to Steller, which reads [story-explorer.toml](../../story-explorer.toml)
+when loading the map. It includes new files that Git does not ignore and
+excludes documentation and generated files. Source links open plain text in a
+new tab. Open **Setup guide** in Story Explorer to connect another repository.
 
 Use `./scripts/Explore-Stories.ps1 -Check` to validate catalogue structure and story
 references without starting the server. The explorer uses Python 3.11 or later and
