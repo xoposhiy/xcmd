@@ -1,2 +1,2 @@
-<!-- @implements PackageInputs -->
+<!-- @implements package-inputs -->
 <Project Sdk="Microsoft.NET.Sdk" />

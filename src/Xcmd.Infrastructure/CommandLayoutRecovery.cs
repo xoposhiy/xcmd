@@ -1,4 +1,4 @@
-// @implements RunCommand, ExternalLaunch
+// @implements run-command, external-launch
 using System.ComponentModel;
 using Xcmd.Core;
 

@@ -1,4 +1,4 @@
-// @implements ReadablePanels, NavigatePanels, RecentLocations, SortEntries, RenameEntry, QuickViewFile, ViewRecentAgentSessions, ResumeAgentSession, ReportControl
+// @implements readable-panels, navigate-panels, recent-locations, sort-entries, rename-entry, quick-view-file, view-recent-agent-sessions, resume-agent-session, report-control
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;

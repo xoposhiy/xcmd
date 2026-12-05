@@ -1,4 +1,4 @@
-// @implements BrowseHistory, BrowseSnapshot, InspectCommitChanges, InspectWorkingChanges, ViewSelectionSize
+// @implements browse-history, browse-snapshot, inspect-commit-changes, inspect-working-changes, view-selection-size
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;

@@ -1,4 +1,4 @@
-// @implements NavigatePanels, SortEntries, RenameEntry, CreateFolder
+// @implements navigate-panels, sort-entries, rename-entry, create-folder
 namespace Xcmd.Core;
 
 public sealed record FileEntry(string FullPath, string Name, bool IsDirectory, long Size, DateTime ModifiedUtc, bool IsParent = false, bool IsLink = false)

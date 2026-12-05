@@ -1,4 +1,4 @@
-// @implements InspectAgentSession, OpenViewers
+// @implements inspect-agent-session, open-viewers
 namespace Xcmd.Core;
 
 public sealed record ToolLabel(string Target, string Action)

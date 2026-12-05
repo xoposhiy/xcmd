@@ -1,4 +1,4 @@
-// @implements ReadablePanels, RecentLocations, SearchResultPanel
+// @implements readable-panels, recent-locations, search-result-panel
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;

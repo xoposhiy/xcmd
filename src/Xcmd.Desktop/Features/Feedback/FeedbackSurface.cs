@@ -1,4 +1,4 @@
-// @implements ReportControl
+// @implements report-control
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;

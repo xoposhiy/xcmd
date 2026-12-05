@@ -1,4 +1,4 @@
-// @tests SortEntries, ReadablePanels, RefreshEntries, MarkEntries, MeasureFolders, ViewSelectionSize, RestoreWorkspace, TryLocalRelease
+// @tests sort-entries, readable-panels, refresh-entries, mark-entries, measure-folders, view-selection-size, restore-workspace, try-local-release
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;

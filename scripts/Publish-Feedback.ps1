@@ -1,4 +1,4 @@
-# @implements TryLocalRelease, PackageInputs, HeadlessVerification
+# @implements try-local-release, package-inputs, headless-verification
 param(
     [Parameter(Mandatory)][string]$Filter,
     [string]$OutputPath,

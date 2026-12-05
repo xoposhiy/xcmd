@@ -1,4 +1,4 @@
-// @implements InspectAgentSession
+// @implements inspect-agent-session
 using System.Text.Json;
 using Xcmd.Core;
 

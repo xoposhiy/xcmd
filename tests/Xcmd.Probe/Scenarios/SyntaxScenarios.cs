@@ -1,4 +1,4 @@
-// @tests ChooseViewMode, ReadLargeFiles, FindViewerText, HighlightSource, ReaderThemes, ReportHighlighting, SyntaxSpans, FeedbackIdentity
+// @tests choose-view-mode, read-large-files, find-viewer-text, highlight-source, reader-themes, report-highlighting, syntax-spans, feedback-identity
 using System.Text;
 using Avalonia.Controls;
 using Avalonia.Input;

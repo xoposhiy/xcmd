@@ -1,4 +1,4 @@
-// @tests SeeRepositoryState, RepositoryStatus
+// @tests see-repository-state, repository-status
 namespace Xcmd.Probe.Infrastructure;
 
 public static class GitRowsFixture

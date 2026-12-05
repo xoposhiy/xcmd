@@ -1,4 +1,4 @@
-// @implements ViewRecentAgentSessions
+// @implements view-recent-agent-sessions
 using System.Collections.ObjectModel;
 
 namespace Xcmd.Core;

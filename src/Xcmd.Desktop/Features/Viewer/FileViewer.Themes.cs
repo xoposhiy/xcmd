@@ -1,4 +1,4 @@
-// @implements ReaderThemes, ReportHighlighting
+// @implements reader-themes, report-highlighting
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;

@@ -1,4 +1,4 @@
-// @implements IntegrationVerification
+// @implements integration-verification
 using System.Diagnostics;
 
 namespace Xcmd.Probe.Infrastructure;

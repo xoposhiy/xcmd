@@ -1,4 +1,4 @@
-# @implements CodeHealth, TraceStoryFiles
+# @implements code-health, trace-story-files
 """Compare two source snapshots using Roslyn metrics and direct story links."""
 
 import argparse
@@ -6,14 +6,17 @@ from collections import defaultdict
 import hashlib
 import io
 import json
+import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import zipfile
 
 from roslyn_metrics import collect_roslyn
-from story_catalogue import map_sources, parse_catalogue
+from story_catalogue import map_sources as map_legacy_sources, parse_catalogue as parse_legacy_catalogue
 
 
 PROJECTS = ("Xcmd.Core", "Xcmd.Infrastructure", "Xcmd.Desktop")
@@ -109,12 +112,55 @@ def weighted_complexity(complexity, stories):
     return complexity * max(0, len(stories) - 1)
 
 
-def snapshot(root, metrics_path, description, commit):
-    paths = source_files(root)
+def steller_location(root, requested):
+    if requested:
+        return requested.resolve()
+    launcher = shutil.which("steller")
+    if launcher:
+        archive = Path(launcher).with_name("steller.pyz")
+        if archive.is_file():
+            return archive.resolve()
+    appdata = os.environ.get("LOCALAPPDATA")
+    if appdata:
+        archive = Path(appdata) / "Programs/Steller/steller.pyz"
+        if archive.is_file():
+            return archive.resolve()
+    return root.parent / "steller"
+
+
+def story_mapping(root, sources, steller):
+    root = root.resolve()
+    directory = root / "docs/stories"
+    if any(directory.glob("*/README.md")):
+        if not steller.is_file() and not (steller / "repository.py").is_file():
+            raise ValueError(f"Install Steller or pass its checkout with -StellerPath. Checked {steller}.")
+        sys.path.insert(0, str(steller))
+        try:
+            from catalogue import DASH_IDENTIFIER, map_sources
+            from repository import read_catalogue
+
+            epics, order = read_catalogue(root, directory)
+            if order is None:
+                raise ValueError(f"Steller could not read the directory catalogue in {directory}.")
+            documents = [(entry["path"], read_text(root / entry["path"]))
+                         for epic in epics for entry in [epic, *epic["stories"]]]
+            return map_sources(epics, sources, DASH_IDENTIFIER), documents
+        finally:
+            sys.path.pop(0)
     documents = [(path.relative_to(root).as_posix(), read_text(path))
-                 for path in sorted((root / "docs/stories").glob("*.md")) if path.name != "README.md"]
+                 for path in sorted(directory.glob("*.md")) if path.name != "README.md"]
+    return map_legacy_sources(parse_legacy_catalogue(documents), sources), documents
+
+
+def story_id(identifier):
+    words = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1-\2", identifier)
+    return re.sub(r"([a-z0-9])([A-Z])", r"\1-\2", words).lower()
+
+
+def snapshot(root, metrics_path, description, commit, steller):
+    paths = source_files(root)
     sources = [(path.relative_to(root).as_posix(), read_text(path)) for path in paths]
-    mapping = map_sources(parse_catalogue(documents), sources)
+    mapping, documents = story_mapping(root, sources, steller)
     if mapping["issues"]:
         issue = mapping["issues"][0]
         raise ValueError(f"{issue['path']}:{issue['line']}: {issue['message']}")
@@ -133,11 +179,13 @@ def snapshot(root, metrics_path, description, commit):
     stories = {}
     for epic in mapping["epics"]:
         for story in epic["stories"]:
-            identifier = story["id"]
+            identifier = story_id(story["id"])
+            if identifier in stories:
+                raise ValueError(f"Repeated story ID after conversion to dash-case: {identifier}.")
             linked_files = sorted({link["path"] for link in story["implements"]})
             for path in linked_files:
                 files[path]["stories"].append(identifier)
-            stories[identifier] = {"epic": epic["id"], "role": epic["role"], "files": linked_files,
+            stories[identifier] = {"epic": story_id(epic["id"]), "role": story.get("role", epic["role"]), "files": linked_files,
                                    "fileCount": len(linked_files),
                                    "scattering": sum(files[path]["sourceCharacters"] for path in linked_files)}
     for row in files.values():
@@ -187,10 +235,11 @@ def render(output, report):
     (output / "index.html").write_text(template.replace("__REPORT_DATA__", serialized), encoding="utf-8")
 
 
-def generate(root, runner, baseline, target, output, title):
+def generate(root, runner, baseline, target, output, title, steller_path):
     before_commit = revision(root, baseline)
     after_commit = revision(root, target) if target else None
     output.mkdir(parents=True, exist_ok=True)
+    steller = steller_location(root, steller_path)
     data = {}
     with tempfile.TemporaryDirectory(prefix="xcmd-comparison-") as folder:
         for label, commit in (("before", before_commit), ("after", after_commit)):
@@ -198,7 +247,7 @@ def generate(root, runner, baseline, target, output, title):
         for label, commit in (("before", before_commit), ("after", after_commit)):
             source = Path(folder) / label
             metrics = measure(source, root / ".packages", runner, output, label)
-            data[label] = snapshot(source, metrics, "Commit" if commit else "Working tree", commit)
+            data[label] = snapshot(source, metrics, "Commit" if commit else "Working tree", commit, steller)
     render(output, comparison(data["before"], data["after"], title))
     print(f"Refactoring comparison: {output / 'index.html'}")
 
@@ -211,9 +260,11 @@ def main():
     parser.add_argument("--target")
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--title", required=True)
+    parser.add_argument("--steller-path", type=Path)
     args = parser.parse_args()
     try:
-        generate(args.root.resolve(), args.runner.resolve(), args.baseline, args.target, args.output.resolve(), args.title)
+        generate(args.root.resolve(), args.runner.resolve(), args.baseline, args.target, args.output.resolve(),
+                 args.title, args.steller_path)
     except (OSError, ValueError, subprocess.CalledProcessError) as error:
         parser.exit(1, f"{error}\n")
 

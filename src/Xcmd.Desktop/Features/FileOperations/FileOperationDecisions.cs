@@ -1,4 +1,4 @@
-// @implements RenameEntry, ResolveConflicts, RecoverOperations, TransferEntries, DuplicateEntry, DeleteEntries
+// @implements rename-entry, resolve-conflicts, recover-operations, transfer-entries, duplicate-entry, delete-entries
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Xcmd.Core;

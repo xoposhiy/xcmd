@@ -1,4 +1,4 @@
-// @tests FileSystemAccess
+// @tests file-system-access
 using Xcmd.Core;
 using Xcmd.Infrastructure;
 

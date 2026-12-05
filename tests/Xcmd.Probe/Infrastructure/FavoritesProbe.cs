@@ -1,4 +1,4 @@
-// @tests FavoriteLocations
+// @tests favorite-locations
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;

@@ -1,4 +1,4 @@
-# @implements HeadlessVerification, IntegrationVerification, QualityChecks, CodeHealth
+# @implements headless-verification, integration-verification, quality-checks, code-health
 name: Verify
 
 on:

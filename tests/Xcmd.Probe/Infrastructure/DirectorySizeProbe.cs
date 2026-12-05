@@ -1,4 +1,4 @@
-// @tests MeasureFolders, ViewSelectionSize
+// @tests measure-folders, view-selection-size
 using System.Diagnostics;
 using Xcmd.Core;
 

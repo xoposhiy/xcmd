@@ -1,4 +1,4 @@
-// @tests FeedbackQueue
+// @tests feedback-queue
 using System.Diagnostics;
 using Xcmd.Desktop.Workspace;
 

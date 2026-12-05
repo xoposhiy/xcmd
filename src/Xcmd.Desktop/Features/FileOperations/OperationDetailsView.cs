@@ -1,4 +1,4 @@
-// @implements QueueOperations
+// @implements queue-operations
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;

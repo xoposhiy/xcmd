@@ -1,4 +1,4 @@
-// @implements JumpToName
+// @implements jump-to-name
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;

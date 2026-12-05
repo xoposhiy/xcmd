@@ -1,4 +1,4 @@
-// @implements DelegateCommit, ExternalLaunch
+// @implements delegate-commit, external-launch
 using System.ComponentModel;
 using System.Diagnostics;
 using Xcmd.Core;

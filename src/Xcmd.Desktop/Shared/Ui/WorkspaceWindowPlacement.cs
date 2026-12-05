@@ -1,4 +1,4 @@
-// @implements RestoreWorkspace, OpenViewers
+// @implements restore-workspace, open-viewers
 using Avalonia;
 using Avalonia.Controls;
 using Xcmd.Core;

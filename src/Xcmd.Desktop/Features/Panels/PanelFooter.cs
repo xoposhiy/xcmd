@@ -1,4 +1,4 @@
-// @implements ReadablePanels, ViewSelectionSize, BrowseHistory, SearchResultPanel, BrowseArchives
+// @implements readable-panels, view-selection-size, browse-history, search-result-panel, browse-archives
 using Avalonia.Controls;
 using Xcmd.Core;
 using Xcmd.Desktop.Features.Panels.Git;

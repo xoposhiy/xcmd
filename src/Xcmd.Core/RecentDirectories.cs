@@ -1,4 +1,4 @@
-// @implements RecentLocations
+// @implements recent-locations
 namespace Xcmd.Core;
 
 internal sealed class RecentDirectories

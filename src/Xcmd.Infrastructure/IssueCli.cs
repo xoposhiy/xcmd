@@ -1,4 +1,4 @@
-// @implements FeedbackQueue
+// @implements feedback-queue
 namespace Xcmd.Infrastructure;
 
 public static class IssueCli

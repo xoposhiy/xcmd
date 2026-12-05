@@ -1,4 +1,4 @@
-// @implements InspectAgentSession
+// @implements inspect-agent-session
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;

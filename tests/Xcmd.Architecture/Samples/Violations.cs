@@ -1,4 +1,4 @@
-// @tests QualityChecks
+// @tests quality-checks
 namespace Xcmd.Architecture.Samples.Core
 {
     internal sealed class UsesUi : Avalonia.Controls.Control;

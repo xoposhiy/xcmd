@@ -1,4 +1,4 @@
-// @implements KeepFeedback, ExternalLaunch
+// @implements keep-feedback, external-launch
 using Xcmd.Core;
 
 namespace Xcmd.Infrastructure;

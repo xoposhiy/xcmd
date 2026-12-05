@@ -1,4 +1,4 @@
-// @implements CreateFile
+// @implements create-file
 using Xcmd.Core;
 using Xcmd.Desktop.Features.FileOperations;
 

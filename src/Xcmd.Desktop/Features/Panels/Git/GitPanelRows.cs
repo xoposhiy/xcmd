@@ -1,4 +1,4 @@
-// @implements SeeRepositoryState, BrowseSnapshot
+// @implements see-repository-state, browse-snapshot
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;

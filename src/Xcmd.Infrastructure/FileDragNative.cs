@@ -1,4 +1,4 @@
-// @implements WindowsFileActions
+// @implements windows-file-actions
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
 

@@ -1,4 +1,4 @@
-// @tests ReportControl, KeepFeedback, FeedbackIdentity, FeedbackQueue, InspectWorkingChanges
+// @tests report-control, keep-feedback, feedback-identity, feedback-queue, inspect-working-changes
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;

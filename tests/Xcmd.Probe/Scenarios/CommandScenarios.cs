@@ -1,4 +1,4 @@
-// @tests OpenExternalTool, ExternalLaunch, IntegrationVerification
+// @tests open-external-tool, external-launch, integration-verification
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;

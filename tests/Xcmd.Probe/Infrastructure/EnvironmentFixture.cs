@@ -1,4 +1,4 @@
-// @tests RunCommand, ExternalLaunch
+// @tests run-command, external-launch
 using Microsoft.Win32;
 using System.Text;
 

@@ -1,4 +1,4 @@
-// @implements StableShortcut
+// @implements stable-shortcut
 using System.Runtime.InteropServices;
 
 namespace Xcmd.Infrastructure;

@@ -1,4 +1,4 @@
-// @implements RenameEntry, RecoverOperations
+// @implements rename-entry, recover-operations
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.VisualTree;

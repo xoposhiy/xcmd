@@ -1,4 +1,4 @@
-// @implements RefreshEntries, InspectWorkingChanges
+// @implements refresh-entries, inspect-working-changes
 using Avalonia.Threading;
 using System.Diagnostics;
 using Xcmd.Core;

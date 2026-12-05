@@ -1,4 +1,4 @@
-// @implements InspectAgentSession, OpenViewers
+// @implements inspect-agent-session, open-viewers
 namespace Xcmd.Core;
 
 public sealed record TraceFile(string Path, string Action, int FirstLine = 0, int Lines = 0, int TotalLines = 0)

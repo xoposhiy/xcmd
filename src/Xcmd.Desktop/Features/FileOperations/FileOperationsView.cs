@@ -1,4 +1,4 @@
-// @implements QueueOperations, RecoverOperations
+// @implements queue-operations, recover-operations
 using System.Diagnostics;
 using Avalonia;
 using Avalonia.Automation;

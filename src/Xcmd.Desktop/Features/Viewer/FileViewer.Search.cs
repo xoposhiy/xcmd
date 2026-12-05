@@ -1,4 +1,4 @@
-// @implements OpenSearchMatch, FindViewerText, ReadWorkingFileDiff
+// @implements open-search-match, find-viewer-text, read-working-file-diff
 using Avalonia.Input;
 using Xcmd.Core;
 using Xcmd.Infrastructure;

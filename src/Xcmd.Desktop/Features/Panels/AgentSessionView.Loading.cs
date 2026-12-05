@@ -1,4 +1,4 @@
-// @implements NavigatePanels, ViewRecentAgentSessions
+// @implements navigate-panels, view-recent-agent-sessions
 using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Threading;

@@ -1,4 +1,4 @@
-// @tests ReadablePanels, ReaderThemes, SharedControls
+// @tests readable-panels, reader-themes, shared-controls
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;

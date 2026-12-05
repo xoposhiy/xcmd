@@ -1,4 +1,4 @@
-// @tests RefreshEntries, TransferEntries, DuplicateEntry, DeleteEntries, ResolveConflicts, QueueOperations, RecoverOperations, WindowsFileActions
+// @tests refresh-entries, transfer-entries, duplicate-entry, delete-entries, resolve-conflicts, queue-operations, recover-operations, windows-file-actions
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;

@@ -1,4 +1,4 @@
-// @tests MarkEntries, ReportControl, KeepFeedback
+// @tests mark-entries, report-control, keep-feedback
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;

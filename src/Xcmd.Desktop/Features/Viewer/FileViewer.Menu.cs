@@ -1,4 +1,4 @@
-// @implements OpenViewers, QuickViewFile, ChooseViewMode, ReadLargeFiles, FindViewerText, HighlightSource, ReaderThemes, FollowLog, OpenViewedFile, ReadWorkingFileDiff, ReportControl, ReportHighlighting
+// @implements open-viewers, quick-view-file, choose-view-mode, read-large-files, find-viewer-text, highlight-source, reader-themes, follow-log, open-viewed-file, read-working-file-diff, report-control, report-highlighting
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;

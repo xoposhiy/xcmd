@@ -1,4 +1,4 @@
-// @tests NavigatePanels, ReadablePanels, BrowseHistory, ReadCommitMessage, BrowseSnapshot, ReadDiff
+// @tests navigate-panels, readable-panels, browse-history, read-commit-message, browse-snapshot, read-diff
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;

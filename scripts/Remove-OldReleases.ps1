@@ -1,4 +1,4 @@
-# @implements TryLocalRelease, ReleaseHandoff
+# @implements try-local-release, release-handoff
 [CmdletBinding(SupportsShouldProcess)]
 param([string]$ReleaseRoot = (Join-Path (Split-Path $PSScriptRoot -Parent) 'releases'))
 

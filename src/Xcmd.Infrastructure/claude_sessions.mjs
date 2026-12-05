@@ -1,4 +1,4 @@
-// @implements ViewRecentAgentSessions
+// @implements view-recent-agent-sessions
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { createInterface } from "node:readline";

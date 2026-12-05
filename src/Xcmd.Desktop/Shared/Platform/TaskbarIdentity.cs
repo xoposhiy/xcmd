@@ -1,4 +1,4 @@
-// @implements StableShortcut
+// @implements stable-shortcut
 using Avalonia.Controls;
 using Xcmd.Infrastructure;
 

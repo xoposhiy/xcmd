@@ -1,4 +1,4 @@
-// @implements ReadCommitMessage
+// @implements read-commit-message
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;

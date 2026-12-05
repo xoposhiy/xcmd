@@ -1,4 +1,4 @@
-// @implements InspectAgentSession
+// @implements inspect-agent-session
 namespace Xcmd.Core;
 
 public sealed record SessionRates(decimal Input, decimal CacheRead, IReadOnlyDictionary<string, decimal> CacheWrites, decimal Output)

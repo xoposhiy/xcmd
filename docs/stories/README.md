@@ -1,27 +1,12 @@
 # Epics and user stories
 
-This is the LivingDoc for Xcmd's product and developer needs. Read epics in
-the order below and stories in their file order. Later stories can rely on the
-context established earlier.
+This is the LivingDoc for Xcmd's product and developer needs. Each epic directory
+contains its description in `README.md` and one Markdown file per user story.
+Keep implementation decisions with the story they apply to.
 
-Epics describe broad, stable needs. Each story states a more specific need.
-Explicit implementation decisions, when recorded, live in a separate section
-under the story and can change more often. See [story maintenance](../processes/stories.md)
-for the format, semantic IDs and source mapping conventions.
+From the Xcmd root, run `steller .` and open the printed local URL. Steller
+builds the catalogue from the files. It shows prerequisites before the stories
+that depend on them and links stories to their source and test files.
 
-| Order | Epic | Role |
-| --- | --- | --- |
-| 1 | [Move between working locations](working-locations.md) | user |
-| 2 | [Organize files across locations](file-organization.md) | user |
-| 3 | [Find files and text in a directory tree](file-search.md) | user |
-| 4 | [Understand file contents](file-inspection.md) | user |
-| 5 | [Work with packaged files](archive-work.md) | user |
-| 6 | [Use other tools from the current location](external-tools.md) | user |
-| 7 | [Work with coding agents](coding-agents.md) | user |
-| 8 | [Work with repository changes](repository-work.md) | user |
-| 9 | [Improve Xcmd while using it](product-feedback.md) | user-developer |
-| 10 | [Reuse shared components across features](reusable-components.md) | developer |
-| 11 | [Deliver and maintain a reliable application](reliable-delivery.md) | developer |
-
-The previous documents and source map are [archived ChangeDocs](../archive/README.md).
-They are not maintained descriptions of the current product.
+See [story maintenance](../processes/stories.md) for the format and the rules
+for changing the catalogue.

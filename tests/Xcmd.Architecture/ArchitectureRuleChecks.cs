@@ -1,4 +1,4 @@
-// @tests QualityChecks
+// @tests quality-checks
 using ArchUnitNET.Fluent;
 using ArchUnitNET.Loader;
 

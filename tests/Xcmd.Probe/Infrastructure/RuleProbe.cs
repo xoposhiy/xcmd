@@ -1,4 +1,4 @@
-// @implements HeadlessVerification
+// @implements headless-verification
 namespace Xcmd.Probe.Infrastructure;
 
 public static class RuleProbe

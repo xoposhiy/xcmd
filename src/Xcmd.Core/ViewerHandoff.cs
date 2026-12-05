@@ -1,4 +1,4 @@
-// @implements RestoreWorkspace, ReleaseHandoff, OpenViewers, InspectAgentSession
+// @implements restore-workspace, release-handoff, open-viewers, inspect-agent-session
 namespace Xcmd.Core;
 
 public sealed record InspectorHandoff(AgentSession Session, WindowPlacement Window, InspectorRange? Range);

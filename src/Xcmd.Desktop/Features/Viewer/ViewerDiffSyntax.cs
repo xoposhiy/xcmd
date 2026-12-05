@@ -1,4 +1,4 @@
-// @implements ReadWorkingFileDiff, HighlightSource
+// @implements read-working-file-diff, highlight-source
 using Xcmd.Core;
 using Xcmd.Infrastructure;
 

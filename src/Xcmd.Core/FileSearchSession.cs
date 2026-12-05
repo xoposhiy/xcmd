@@ -1,4 +1,4 @@
-// @implements FindFiles, FindFileText, PrioritizeSearch, InspectSearchScope, ControlSearch
+// @implements find-files, find-file-text, prioritize-search, inspect-search-scope, control-search
 using System.Collections.Concurrent;
 using System.Threading.Channels;
 

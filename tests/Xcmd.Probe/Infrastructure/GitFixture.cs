@@ -1,4 +1,4 @@
-// @tests RepositoryStatus
+// @tests repository-status
 using System.Diagnostics;
 using Xcmd.Infrastructure;
 

@@ -1,4 +1,4 @@
-// @implements NavigatePanels, ViewRecentAgentSessions, ResumeAgentSession, InspectAgentSession, RecentLocations, FavoriteLocations
+// @implements navigate-panels, view-recent-agent-sessions, resume-agent-session, inspect-agent-session, recent-locations, favorite-locations
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;

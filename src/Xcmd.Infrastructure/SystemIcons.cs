@@ -1,4 +1,4 @@
-// @implements FileIcons
+// @implements file-icons
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using Xcmd.Core;

@@ -1,4 +1,4 @@
-// @implements KeyboardLayouts
+// @implements keyboard-layouts
 using System.Runtime.InteropServices;
 using System.Text;
 

@@ -1,4 +1,4 @@
-// @implements FeedbackIdentity, QualityChecks
+// @implements feedback-identity, quality-checks
 using System.Collections.Concurrent;
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;

@@ -1,4 +1,4 @@
-# @implements BrowseStories, TraceStoryFiles
+# @implements browse-stories, trace-story-files
 name = "Xcmd"
 stories_dir = "docs/stories"
 matrix_roots = ["src"]

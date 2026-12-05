@@ -1,4 +1,4 @@
-// @tests ArchiveAccess
+// @tests archive-access
 using Xcmd.Core;
 using Xcmd.Infrastructure;
 

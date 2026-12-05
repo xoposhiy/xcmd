@@ -1,4 +1,4 @@
-# @implements QualityChecks
+# @implements quality-checks
 param([string]$SourcePath = 'src')
 
 $ErrorActionPreference = 'Stop'

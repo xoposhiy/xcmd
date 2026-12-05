@@ -1,4 +1,4 @@
-// @implements RecentLocations
+// @implements recent-locations
 namespace Xcmd.Core;
 
 public sealed class DirectoryAttention

@@ -1,4 +1,4 @@
-// @implements TransferEntries
+// @implements transfer-entries
 namespace Xcmd.Core;
 
 public static class FileTransferPlanner

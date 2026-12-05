@@ -1,4 +1,4 @@
-// @implements InspectAgentSession
+// @implements inspect-agent-session
 namespace Xcmd.Core;
 
 public readonly record struct CostBoundary(decimal Usd, int Missing, int Free)

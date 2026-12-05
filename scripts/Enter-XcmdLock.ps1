@@ -1,4 +1,4 @@
-# @implements ReleaseHandoff, PackageInputs
+# @implements release-handoff, package-inputs
 param([Parameter(Mandatory)][string]$Path)
 
 $key = [System.IO.Path]::GetFullPath($Path).ToUpperInvariant()

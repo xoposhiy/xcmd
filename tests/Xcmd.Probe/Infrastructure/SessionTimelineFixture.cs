@@ -1,4 +1,4 @@
-// @tests InspectAgentSession
+// @tests inspect-agent-session
 using SkiaSharp;
 using Xcmd.Core;
 using static Xcmd.Probe.Infrastructure.ProbeContext;

@@ -1,4 +1,4 @@
-// @tests OpenViewers, ReleaseHandoff, RestoreWorkspace, ReadWorkingFileDiff, InspectAgentSession
+// @tests open-viewers, release-handoff, restore-workspace, read-working-file-diff, inspect-agent-session
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;

@@ -109,16 +109,16 @@ In `Verification`, report the checks you ran.
 ```text
 feat(viewer): show Git changes in file previews
 
-New ReadWorkingFileDiff user story:
+New read-working-file-diff user story:
 As a user, I want to read Git changes in the file viewer so that I can inspect
 my work and see what is ready to commit.
 
 Also affected user stories
-- OpenViewers (new F3 windows fit the screen's work area and restore keyboard focus on key press)
-- QuickViewFile (Ctrl+D toggles the diff in the reader and still opens Favorites in the file list)
-- FindViewerText (Find matches deleted lines and staged lines later changed on disk)
-- HighlightSource (automatic and manual syntax highlighting use colors from each line's Git version)
-- SeeRepositoryState (F3 and Quick View show the file's Git status even without a diff)
+- open-viewers (new F3 windows fit the screen's work area and restore keyboard focus on key press)
+- quick-view-file (Ctrl+D toggles the diff in the reader and still opens Favorites in the file list)
+- find-viewer-text (Find matches deleted lines and staged lines later changed on disk)
+- highlight-source (automatic and manual syntax highlighting use colors from each line's Git version)
+- see-repository-state (F3 and Quick View show the file's Git status even without a diff)
 
 Implementation details
 Compare HEAD with the index and the index with the working file. Show

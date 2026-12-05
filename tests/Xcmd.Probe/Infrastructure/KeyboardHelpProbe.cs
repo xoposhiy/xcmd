@@ -1,4 +1,4 @@
-// @tests DiscoverShortcuts
+// @tests discover-shortcuts
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;

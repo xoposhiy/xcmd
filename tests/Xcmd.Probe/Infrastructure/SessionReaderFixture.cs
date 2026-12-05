@@ -1,4 +1,4 @@
-// @tests ViewRecentAgentSessions
+// @tests view-recent-agent-sessions
 using System.Diagnostics;
 using Xcmd.Core;
 using Xcmd.Infrastructure;

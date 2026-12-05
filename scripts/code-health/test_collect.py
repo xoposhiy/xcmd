@@ -1,4 +1,4 @@
-# @tests CodeHealth
+# @tests code-health
 """Check report aggregation and source selection with small fixtures."""
 
 import tempfile

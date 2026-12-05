@@ -1,4 +1,4 @@
-# @implements TryLocalRelease, PackageInputs, ReleaseHandoff
+# @implements try-local-release, package-inputs, release-handoff
 param(
     [Parameter(Mandatory)][string]$ReleaseId,
     [Parameter(Mandatory)][psobject]$Verification,

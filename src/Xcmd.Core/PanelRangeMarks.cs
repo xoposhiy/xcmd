@@ -1,4 +1,4 @@
-// @implements MarkEntries
+// @implements mark-entries
 namespace Xcmd.Core;
 
 public static class PanelRangeMarks

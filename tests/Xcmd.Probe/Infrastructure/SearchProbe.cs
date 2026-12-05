@@ -1,4 +1,4 @@
-// @tests FindFiles, FindFileText
+// @tests find-files, find-file-text
 using System.Diagnostics;
 using Avalonia.Input;
 using Xcmd.Core;

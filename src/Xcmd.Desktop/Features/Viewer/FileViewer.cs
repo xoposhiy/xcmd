@@ -1,4 +1,4 @@
-// @implements ReusableFileViewer, OpenViewers, QuickViewFile, ChooseViewMode, ReadLargeFiles, FindViewerText, ReadWorkingFileDiff, ReportControl
+// @implements reusable-file-viewer, open-viewers, quick-view-file, choose-view-mode, read-large-files, find-viewer-text, read-working-file-diff, report-control
 using System.Text;
 using Avalonia;
 using Avalonia.Automation;

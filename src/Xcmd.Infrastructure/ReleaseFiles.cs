@@ -1,4 +1,4 @@
-// @implements StableShortcut, ReleaseHandoff
+// @implements stable-shortcut, release-handoff
 using System.Text.Json;
 using System.Text.RegularExpressions;
 

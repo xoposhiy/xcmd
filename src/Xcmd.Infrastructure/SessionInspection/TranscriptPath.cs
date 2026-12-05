@@ -1,4 +1,4 @@
-// @implements InspectAgentSession
+// @implements inspect-agent-session
 namespace Xcmd.Infrastructure;
 
 internal static class TranscriptPath

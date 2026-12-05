@@ -1,4 +1,4 @@
-// @implements ViewRecentAgentSessions
+// @implements view-recent-agent-sessions
 using Avalonia.Controls;
 using Xcmd.Core;
 

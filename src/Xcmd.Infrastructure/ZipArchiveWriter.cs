@@ -1,4 +1,4 @@
-// @implements CreateArchive, ArchiveAccess
+// @implements create-archive, archive-access
 using System.Diagnostics;
 using System.IO.Compression;
 using System.Text;

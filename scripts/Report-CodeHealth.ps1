@@ -1,4 +1,4 @@
-# @implements CodeHealth
+# @implements code-health
 param(
     [string]$OutputPath,
     [switch]$SkipVerification

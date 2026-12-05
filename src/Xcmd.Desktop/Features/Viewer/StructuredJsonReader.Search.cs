@@ -1,4 +1,4 @@
-// @implements ChooseViewMode, FindViewerText
+// @implements choose-view-mode, find-viewer-text
 using Xcmd.Infrastructure;
 
 namespace Xcmd.Desktop.Features.Viewer;

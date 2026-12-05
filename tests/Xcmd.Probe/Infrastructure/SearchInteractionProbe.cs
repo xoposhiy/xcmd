@@ -1,4 +1,4 @@
-// @tests JumpToName, FindFiles, FindFileText
+// @tests jump-to-name, find-files, find-file-text
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.VisualTree;

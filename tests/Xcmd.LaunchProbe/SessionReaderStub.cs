@@ -1,4 +1,4 @@
-// @implements IntegrationVerification, ViewRecentAgentSessions
+// @implements integration-verification, view-recent-agent-sessions
 using System.Text.Json;
 
 internal static class SessionReaderStub

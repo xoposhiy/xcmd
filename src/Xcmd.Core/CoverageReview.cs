@@ -1,4 +1,4 @@
-// @implements InspectAgentSession
+// @implements inspect-agent-session
 namespace Xcmd.Core;
 
 public sealed record CoverageInput(string Tool, string Directory, string Project, string Command, string Result, string Status);

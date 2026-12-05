@@ -1,4 +1,4 @@
-// @implements StableShortcut, ReleaseHandoff
+// @implements stable-shortcut, release-handoff
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 

@@ -1,4 +1,4 @@
-// @implements HeadlessVerification
+// @implements headless-verification
 namespace Xcmd.Probe.Infrastructure;
 
 public sealed record Scenario(string Id, string Requirement, Func<string, Task<Dictionary<string, object>>> Execute)

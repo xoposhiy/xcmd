@@ -1,4 +1,4 @@
-// @tests DuplicateEntry, ClipboardTransfer, ResolveConflicts, RunCommand, ReusePaths
+// @tests duplicate-entry, clipboard-transfer, resolve-conflicts, run-command, reuse-paths
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Platform.Storage;

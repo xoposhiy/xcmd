@@ -1,4 +1,4 @@
-# @implements QualityChecks, CodeHealth
+# @implements quality-checks, code-health
 lizard==1.25.1
 pathspec==1.1.1
 Pygments==2.21.0

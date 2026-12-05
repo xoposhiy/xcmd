@@ -1,4 +1,4 @@
-// @implements ReleaseHandoff
+// @implements release-handoff
 using System.Diagnostics;
 using Xcmd.Core;
 

@@ -1,4 +1,4 @@
-// @tests MarkEntries, TransferEntries, DeleteEntries, ResolveConflicts, QueueOperations
+// @tests mark-entries, transfer-entries, delete-entries, resolve-conflicts, queue-operations
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;

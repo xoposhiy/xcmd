@@ -1,4 +1,4 @@
-// @tests FindFiles, FindFileText, FileIcons
+// @tests find-files, find-file-text, file-icons
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;

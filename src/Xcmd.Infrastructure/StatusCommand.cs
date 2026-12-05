@@ -1,4 +1,4 @@
-// @implements ExternalLaunch, RepositoryStatus
+// @implements external-launch, repository-status
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;

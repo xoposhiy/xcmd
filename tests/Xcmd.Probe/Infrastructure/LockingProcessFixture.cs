@@ -1,4 +1,4 @@
-// @tests RecoverOperations, WindowsFileActions
+// @tests recover-operations, windows-file-actions
 using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.VisualTree;

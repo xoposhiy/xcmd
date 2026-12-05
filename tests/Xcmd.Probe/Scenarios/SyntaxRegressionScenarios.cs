@@ -1,4 +1,4 @@
-// @tests OpenViewers, ReadLargeFiles, HighlightSource, FollowLog, ReportHighlighting, ArchiveAccess, RepositoryDocuments, SyntaxSpans
+// @tests open-viewers, read-large-files, highlight-source, follow-log, report-highlighting, archive-access, repository-documents, syntax-spans
 using System.Text;
 using Avalonia.Controls;
 using Avalonia.Input;

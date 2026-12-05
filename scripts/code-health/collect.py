@@ -1,4 +1,4 @@
-# @implements CodeHealth
+# @implements code-health
 """Collect source metrics and render the code health report."""
 
 import argparse

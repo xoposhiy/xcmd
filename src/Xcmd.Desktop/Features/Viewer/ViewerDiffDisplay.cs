@@ -1,4 +1,4 @@
-// @implements ReadWorkingFileDiff, RestoreWorkspace
+// @implements read-working-file-diff, restore-workspace
 using System.Text;
 using Xcmd.Core;
 using Xcmd.Infrastructure;

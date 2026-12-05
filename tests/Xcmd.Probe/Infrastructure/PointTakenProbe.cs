@@ -1,4 +1,4 @@
-// @tests ReportControl, IntegrationVerification
+// @tests report-control, integration-verification
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;

@@ -1,4 +1,4 @@
-// @implements KeepFeedback
+// @implements keep-feedback
 using Avalonia.Controls;
 using Xcmd.Core;
 using Xcmd.Infrastructure;

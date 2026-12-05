@@ -1,4 +1,4 @@
-// @tests NavigatePanels, SortEntries, JumpToName, RecentLocations, ReadablePanels, RefreshEntries, DiscoverShortcuts, CreateFolder, RestoreWorkspace, ReportControl, KeepFeedback, TryLocalRelease, SharedControls, FileIcons, KeyboardLayouts, FeedbackQueue, HeadlessVerification
+// @tests navigate-panels, sort-entries, jump-to-name, recent-locations, readable-panels, refresh-entries, discover-shortcuts, create-folder, restore-workspace, report-control, keep-feedback, try-local-release, shared-controls, file-icons, keyboard-layouts, feedback-queue, headless-verification
 using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;

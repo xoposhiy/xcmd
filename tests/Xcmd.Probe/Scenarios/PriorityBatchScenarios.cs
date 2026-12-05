@@ -1,4 +1,4 @@
-// @tests ReadablePanels, MarkEntries, MeasureFolders, ViewSelectionSize, CreateFile, TransferEntries, QueueOperations, RecoverOperations, FollowLog, CommandHistory, CompleteCommand, ShellActions, WindowsFileActions, ExternalLaunch
+// @tests readable-panels, mark-entries, measure-folders, view-selection-size, create-file, transfer-entries, queue-operations, recover-operations, follow-log, command-history, complete-command, shell-actions, windows-file-actions, external-launch
 using Avalonia.Controls;
 using Avalonia.Input;
 using Xcmd.Core;

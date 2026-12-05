@@ -1,4 +1,4 @@
-// @tests ReusableFileViewer, QuickViewFile, ChooseViewMode, ReadLargeFiles, FindViewerText, HighlightSource, FollowLog, ReportControl, InspectArchives
+// @tests reusable-file-viewer, quick-view-file, choose-view-mode, read-large-files, find-viewer-text, highlight-source, follow-log, report-control, inspect-archives
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;

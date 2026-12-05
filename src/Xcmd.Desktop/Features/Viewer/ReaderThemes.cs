@@ -1,4 +1,4 @@
-// @implements ReaderThemes
+// @implements reader-themes
 using Avalonia.Media;
 
 namespace Xcmd.Desktop.Features.Viewer;

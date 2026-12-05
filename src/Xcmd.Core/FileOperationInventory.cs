@@ -1,4 +1,4 @@
-// @implements TransferEntries, QueueOperations, CreateArchive, FileSystemAccess
+// @implements transfer-entries, queue-operations, create-archive, file-system-access
 namespace Xcmd.Core;
 
 public sealed record OperationWork(long Files, long Bytes);

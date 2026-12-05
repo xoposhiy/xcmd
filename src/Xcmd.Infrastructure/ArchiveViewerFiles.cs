@@ -1,4 +1,4 @@
-// @implements ArchiveAccess
+// @implements archive-access
 using Xcmd.Core;
 
 namespace Xcmd.Infrastructure;

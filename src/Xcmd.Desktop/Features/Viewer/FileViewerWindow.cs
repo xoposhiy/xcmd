@@ -1,4 +1,4 @@
-// @implements ReusableFileViewer, OpenViewers, ReadWorkingFileDiff
+// @implements reusable-file-viewer, open-viewers, read-working-file-diff
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Chrome;

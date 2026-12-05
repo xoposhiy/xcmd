@@ -1,4 +1,4 @@
-// @tests RegisterShortcuts, DiscoverShortcuts, NavigatePanels, RunCommand
+// @tests register-shortcuts, discover-shortcuts, navigate-panels, run-command
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;

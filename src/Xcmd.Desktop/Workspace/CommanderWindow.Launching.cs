@@ -1,4 +1,4 @@
-// @implements ExternalLaunch
+// @implements external-launch
 using Xcmd.Core;
 
 namespace Xcmd.Desktop.Workspace;

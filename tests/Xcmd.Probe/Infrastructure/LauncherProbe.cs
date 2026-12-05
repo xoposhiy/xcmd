@@ -1,4 +1,4 @@
-// @tests RestoreWorkspace, StableShortcut, HeadlessVerification, IntegrationVerification, ReleaseHandoff
+// @tests restore-workspace, stable-shortcut, headless-verification, integration-verification, release-handoff
 using System.Diagnostics;
 using System.Text.Json;
 using Xcmd.Core;

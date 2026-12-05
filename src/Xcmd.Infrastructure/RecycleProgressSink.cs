@@ -1,4 +1,4 @@
-// @implements DeleteEntries, WindowsFileActions
+// @implements delete-entries, windows-file-actions
 using System.Runtime.InteropServices;
 
 namespace Xcmd.Infrastructure;

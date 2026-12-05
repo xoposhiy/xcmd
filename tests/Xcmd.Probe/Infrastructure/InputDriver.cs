@@ -1,4 +1,4 @@
-// @implements HeadlessVerification
+// @implements headless-verification
 using System.Reflection;
 using Avalonia.Platform;
 using Avalonia;

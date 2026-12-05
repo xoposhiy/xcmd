@@ -1,4 +1,4 @@
-// @implements ReportControl
+// @implements report-control
 using Avalonia;
 
 namespace Xcmd.Desktop.Shared.Platform;

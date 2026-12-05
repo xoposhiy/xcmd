@@ -1,4 +1,4 @@
-// @tests FileIcons
+// @tests file-icons
 using Avalonia.Controls;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;

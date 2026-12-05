@@ -1,4 +1,4 @@
-// @tests ViewRecentAgentSessions
+// @tests view-recent-agent-sessions
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.VisualTree;

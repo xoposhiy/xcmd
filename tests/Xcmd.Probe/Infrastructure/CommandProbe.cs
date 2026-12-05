@@ -1,5 +1,5 @@
-// @implements IntegrationVerification
-// @tests IntegrationVerification
+// @implements integration-verification
+// @tests integration-verification
 using System.Diagnostics;
 using System.Text.Json;
 using static Xcmd.Probe.Infrastructure.WorkspaceProbe;

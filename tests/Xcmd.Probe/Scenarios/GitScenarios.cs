@@ -1,4 +1,4 @@
-// @tests ReadablePanels, MarkEntries, ViewSelectionSize, SeeRepositoryState, InspectCiStatus, RepositoryStatus
+// @tests readable-panels, mark-entries, view-selection-size, see-repository-state, inspect-ci-status, repository-status
 using Avalonia.Input;
 using Avalonia.Controls;
 using Avalonia.VisualTree;

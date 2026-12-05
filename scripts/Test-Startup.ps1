@@ -1,4 +1,4 @@
-# @tests RestoreWorkspace, StableShortcut, HeadlessVerification, IntegrationVerification
+# @tests restore-workspace, stable-shortcut, headless-verification, integration-verification
 param(
     [Parameter(Mandatory)][string]$ApplicationPath,
     [string]$OutputPath,

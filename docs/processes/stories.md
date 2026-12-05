@@ -77,20 +77,22 @@ together.
 
 ## Catalogue format
 
-Each epic has one Markdown file in `docs/stories`. Its YAML front matter contains
-`id`, `title`, `order` and `role`. Use the epic title as the level-one heading and
-put its short value statement below it. Use each story's ID as a level-two heading,
-followed by its statement. The role applies to the epic and its stories.
+Give each epic a directory under `docs/stories` and put its description in
+`README.md`. Give each story its own Markdown file in its epic directory.
+Use the directory and file names as IDs, such as `working-locations` and
+`navigate-panels`. Use short dash-case IDs that are unique across all epics and
+stories. Keep an ID stable when changing a title or moving a story to another epic.
+Reserve retired IDs for their original needs.
 
-Use short semantic PascalCase IDs such as `WorkingLocations` and `NavigatePanels`.
-IDs are unique across all epics and stories. Keep them stable when changing a
-title, order or owning epic, because code and future issue links depend on them.
-Do not reuse retired IDs for different needs.
+Use YAML front matter with `title` and `role` for an epic and `title` for a story.
+Use `user` for product users, `developer` for people who develop, test, or release
+Xcmd, and `user-developer` when the need serves both roles. Each story inherits
+its epic's role and can set its own `role`. Put needs and supporting material in
+the Markdown body.
 
-Read epics by ascending `order` and stories in their file order. Later stories may
-rely on the context established earlier; they need not repeat it. Each story has
-one owning epic. Keep the catalogue index in the same order. Do not add a separate
-dependency graph merely to restate that reading order.
+Use `depends_on` in a story to list the IDs of stories whose capabilities it needs.
+Steller builds navigation from the files. It shows prerequisites first and uses
+titles to order independent stories.
 
 ## Source mapping
 
@@ -98,11 +100,11 @@ Use file-level comments near the start of authored source files, with exactly tw
 relation names and comma-separated story IDs:
 
 ```csharp
-// @implements NavigatePanels, SortEntries
+// @implements navigate-panels, sort-entries
 ```
 
 ```csharp
-// @tests NavigatePanels, SortEntries
+// @tests navigate-panels, sort-entries
 ```
 
 Use the language's comment syntax, preserving required shebangs or file directives.
@@ -113,7 +115,7 @@ resolve descriptions in the catalogue instead of copying them into source.
 
 Map direct responsibilities. A shared utility maps to the developer story for the
 capability it provides. For example, the common headless runner and input driver
-implement `HeadlessVerification`. A driver for the search window maps to the search
+implement `headless-verification`. A driver for the search window maps to the search
 behaviors it directly exercises. Keep window-specific steps and fixtures separate
 from the shared runner. Generated and third-party files, binaries and formats without
 comments are outside this annotation format.
@@ -123,22 +125,15 @@ directions from them; do not maintain parallel file lists in the stories. Counts
 are review aids, not automatic refactoring rules or proof of test coverage.
 
 Authored production code, tests, test helpers, scripts, build configuration and
-text assets now have source annotations. Archived documentation is outside the
-current source map. Place the Steller checkout beside Xcmd. Run
-`./scripts/Explore-Stories.ps1` and open the printed local URL to browse epics,
-stories and their implementation and test files. The launcher passes the Xcmd
-worktree to Steller, which reads [story-explorer.toml](../../story-explorer.toml)
-when loading the map. It includes new files that Git does not ignore and
-excludes documentation and generated files. Source links open plain text in a
+text assets have source annotations. Run `steller .` from the Xcmd root and open
+the printed local URL to browse epics, stories and their implementation and test
+files. Steller reads the current worktree and the source scope in
+[story-explorer.toml](../../story-explorer.toml). Source links open plain text in a
 new tab. Open **Setup guide** in Story Explorer to connect another repository.
 
-Use `./scripts/Explore-Stories.ps1 -Check` to validate catalogue structure and story
-references without starting the server. The explorer uses Python 3.11 or later and
-Git, with no extra packages. It reports malformed annotations and unknown story
-IDs. It does not establish that every responsibility is mapped; review completeness
-and meaning when changing files. The front matter uses scalar fields, and story
-headings use `## StoryId`. Extra story sections remain visible as source text in
-the explorer; they are not a second copy of the documentation.
+Use `steller . --check` or `./scripts/Explore-Stories.ps1 -Check` to validate
+metadata, story dependencies and source annotations without starting the server.
+Review the completeness and meaning of source links when changing a file.
 
 ## Commit responsibility
 
@@ -148,6 +143,6 @@ changed. Check that IDs resolve, remove stale relations and update the story onl
 when its need or an explicit implementation agreement changes. A routine fix can
 belong to an existing story without changing its statement.
 
-For catalogue edits, check unique IDs, epic order, the index and links. Structural
-checks can detect broken references; the agent remains responsible for whether a
-story and its mappings describe the work accurately.
+For catalogue edits, check unique IDs, dependencies and links. Structural
+checks can detect broken references. Review whether the story and its mappings
+describe the work accurately.

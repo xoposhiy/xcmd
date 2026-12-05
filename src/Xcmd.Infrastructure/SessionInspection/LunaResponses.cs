@@ -1,4 +1,4 @@
-// @implements InspectAgentSession
+// @implements inspect-agent-session
 using System.Net.Http.Headers;
 using System.Text;
 using System.Text.Json;

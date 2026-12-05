@@ -1,4 +1,4 @@
-// @implements NavigatePanels, ReadablePanels, ViewRecentAgentSessions
+// @implements navigate-panels, readable-panels, view-recent-agent-sessions
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;

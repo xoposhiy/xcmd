@@ -1,4 +1,4 @@
-// @tests RestoreWorkspace, StableShortcut, HeadlessVerification, IntegrationVerification, ReleaseHandoff
+// @tests restore-workspace, stable-shortcut, headless-verification, integration-verification, release-handoff
 using Xcmd.Probe.Infrastructure;
 using static Xcmd.Probe.Infrastructure.ProbeContext;
 using static Xcmd.Probe.Infrastructure.WorkspaceProbe;

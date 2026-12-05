@@ -1,0 +1,51 @@
+---
+title: "Quality checks"
+---
+
+As a developer, I want automated checks of code boundaries and quality limits so that I
+can catch violations before delivering a change.
+
+### Implementation decisions
+
+- Keep Core, Infrastructure and Desktop as the three production projects. Clarify their
+  responsibilities and simplify complex areas within those boundaries instead of
+  migrating to a fourth Application project.
+  Sources: [2026-11-10T09-47-42-01a1c4a4-4449-7cf1-bd8e-99768dcc55f0.md → Turn 2](../../codex-sessions/2026-11-10T09-47-42-01a1c4a4-4449-7cf1-bd8e-99768dcc55f0.md#turn-2); [2026-11-10T09-47-42-01a1c4a4-4449-7cf1-bd8e-99768dcc55f0.md → Turn 4](../../codex-sessions/2026-11-10T09-47-42-01a1c4a4-4449-7cf1-bd8e-99768dcc55f0.md#turn-4).
+
+- Implement useful architecture checks and repair the violations they find. Keep
+  refactoring near complexity limits behavior-preserving and within the existing three
+  projects.
+  Sources: [2026-11-10T09-47-42-01a1c4a4-4449-7cf1-bd8e-99768dcc55f0.md → Turn 1](../../codex-sessions/2026-11-10T09-47-42-01a1c4a4-4449-7cf1-bd8e-99768dcc55f0.md#turn-1); [2026-11-10T09-47-42-01a1c4a4-4449-7cf1-bd8e-99768dcc55f0.md → Turn 4](../../codex-sessions/2026-11-10T09-47-42-01a1c4a4-4449-7cf1-bd8e-99768dcc55f0.md#turn-4).
+
+- Organize Desktop into Workspace, feature modules, and Shared. Keep the main window
+  responsible for connecting workflows. Allow direct feature dependencies only where
+  the module rules allow them, such as using a panel in Quick View. Check module
+  ownership and dependencies during compilation. Keep the module dependency graph
+  acyclic.
+  Codex session ID `01a1f5e2-3079-76e0-a7c6-63d59f6ad70e`.
+
+- Before a commit, run the scenarios affected by the feature and the static checks. Run
+  the full local regression suite only on explicit user request. This later decision
+  replaces the earlier all-tests-before-every-commit workflow.
+  Sources: [2026-11-13T16-48-41-01a1d598-c5c9-74b3-81b1-2d8998f63598.md → Turn 4](../../codex-sessions/2026-11-13T16-48-41-01a1d598-c5c9-74b3-81b1-2d8998f63598.md#turn-4); [2026-11-13T17-28-34-01a1d5bd-4601-7fb0-a4f5-3574d19f78e3.md → Turn 7](../../codex-sessions/2026-11-13T17-28-34-01a1d5bd-4601-7fb0-a4f5-3574d19f78e3.md#turn-7).
+
+- Use only `main`. Requested background regression work may use a separate copy or
+  detached worktree, but verified fixes return to the same main branch rather than a
+  repair branch.
+  Sources: [2026-11-13T16-48-41-01a1d598-c5c9-74b3-81b1-2d8998f63598.md → Turn 4](../../codex-sessions/2026-11-13T16-48-41-01a1d598-c5c9-74b3-81b1-2d8998f63598.md#turn-4); [2026-11-13T16-48-41-01a1d598-c5c9-74b3-81b1-2d8998f63598.md → Turn 5](../../codex-sessions/2026-11-13T16-48-41-01a1d598-c5c9-74b3-81b1-2d8998f63598.md#turn-5).
+
+- Include scenarios that failed in recent CI runs alongside the affected scenarios
+  before committing. Speed up individual scenarios by reducing repeated setup
+  and choosing representative combinations around known failure boundaries.
+  Codex session ID `01a1f28d-c98f-77c1-aeea-7a954ef09674`.
+
+- Show failed test names, failed lint checks and their error messages on the GitHub Actions run page.
+  Codex session ID 01a1f101-c467-7ae3-9de5-9761d16b1998.
+
+- Run the complete test suite and automated checks in GitHub Actions.
+  Source: [2026-11-14T15-17-19-01a1da6b-7ba6-70f2-9ed5-363f862fab59.md → Turn 2](../../codex-sessions/2026-11-14T15-17-19-01a1da6b-7ba6-70f2-9ed5-363f862fab59.md#turn-2).
+
+- After a requested commit succeeds, remove temporary artifacts created for the
+  task. Clear shared artifacts when the agent can confirm exclusive use and the
+  remaining files are disposable.
+  Source: Codex session ID 01a1ef26-c2a5-7c51-bcb2-a708c6a978a3.

@@ -1,4 +1,4 @@
-// @implements ChooseViewMode, ReadLargeFiles, FindViewerText, HighlightSource
+// @implements choose-view-mode, read-large-files, find-viewer-text, highlight-source
 using System.Text;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;

@@ -1,4 +1,4 @@
-// @implements ReadWorkingFileDiff, ReadDiff
+// @implements read-working-file-diff, read-diff
 using System.Globalization;
 using System.Text;
 using Xcmd.Core;

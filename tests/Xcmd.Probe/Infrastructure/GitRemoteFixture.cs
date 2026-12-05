@@ -1,4 +1,4 @@
-// @tests SyncRepository
+// @tests sync-repository
 using Avalonia.Controls;
 using Xcmd.Desktop.Features.Panels.Git;
 using Xcmd.Desktop.Shared.Ui;

@@ -1,4 +1,4 @@
-// @implements FileSystemAccess
+// @implements file-system-access
 using Xcmd.Core;
 
 namespace Xcmd.Infrastructure;

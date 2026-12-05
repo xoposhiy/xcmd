@@ -1,4 +1,4 @@
-// @implements ReusableFileViewer, CreateFile, OpenSearchMatch, OpenViewers, QuickViewFile, FindViewerText, ReaderThemes, OpenViewedFile, InspectArchives, OpenExternalTool, ComparePanelFiles, RestoreWorkspace, ReleaseHandoff
+// @implements reusable-file-viewer, create-file, open-search-match, open-viewers, quick-view-file, find-viewer-text, reader-themes, open-viewed-file, inspect-archives, open-external-tool, compare-panel-files, restore-workspace, release-handoff
 using Avalonia.Controls;
 using Xcmd.Core;
 using Xcmd.Infrastructure;

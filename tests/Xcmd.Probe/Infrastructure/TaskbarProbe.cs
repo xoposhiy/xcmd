@@ -1,4 +1,4 @@
-// @tests StableShortcut, IntegrationVerification
+// @tests stable-shortcut, integration-verification
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using Xcmd.Infrastructure;

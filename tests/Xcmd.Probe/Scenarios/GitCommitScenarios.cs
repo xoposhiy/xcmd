@@ -1,4 +1,4 @@
-// @tests SeeRepositoryState, DelegateCommit, SyncRepository, ExternalLaunch
+// @tests see-repository-state, delegate-commit, sync-repository, external-launch
 using Avalonia.Controls;
 using Avalonia.Input;
 using Xcmd.Core;

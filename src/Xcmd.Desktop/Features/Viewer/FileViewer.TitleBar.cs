@@ -1,4 +1,4 @@
-// @implements QuickViewFile, OpenViewers
+// @implements quick-view-file, open-viewers
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;

@@ -1,4 +1,4 @@
-// @tests BrowseHistory, BrowseSnapshot, InspectWorkingChanges, ReadDiff
+// @tests browse-history, browse-snapshot, inspect-working-changes, read-diff
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;

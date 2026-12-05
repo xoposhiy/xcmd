@@ -1,4 +1,4 @@
-// @implements ReadablePanels, RestoreWorkspace
+// @implements readable-panels, restore-workspace
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;

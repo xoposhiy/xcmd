@@ -1,4 +1,4 @@
-// @implements InspectAgentSession
+// @implements inspect-agent-session
 using Avalonia;
 using Avalonia.Media;
 using Xcmd.Core;

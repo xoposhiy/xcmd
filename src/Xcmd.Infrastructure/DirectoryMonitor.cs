@@ -1,4 +1,4 @@
-// @implements RefreshEntries
+// @implements refresh-entries
 using System.Diagnostics;
 
 namespace Xcmd.Infrastructure;

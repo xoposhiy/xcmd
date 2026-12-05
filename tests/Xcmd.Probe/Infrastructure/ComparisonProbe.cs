@@ -1,4 +1,4 @@
-// @tests ComparePanelFiles, ExternalLaunch
+// @tests compare-panel-files, external-launch
 using Xcmd.Core;
 using Xcmd.Infrastructure;
 using static Xcmd.Probe.Infrastructure.ProbeContext;

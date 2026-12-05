@@ -1,9 +1,10 @@
-# @implements CodeHealth, TraceStoryFiles
+# @implements code-health, trace-story-files
 param(
     [string]$Baseline = 'HEAD',
     [string]$Target,
     [string]$Title = 'Refactoring comparison',
-    [string]$OutputPath
+    [string]$OutputPath,
+    [string]$StellerPath
 )
 
 . (Join-Path $PSScriptRoot 'BuildEnvironment.ps1')
@@ -17,6 +18,7 @@ try {
     $arguments = @((Join-Path $PSScriptRoot 'code-health/compare_refactoring.py'),
         '--root', $projectRoot, '--runner', $runner, '--baseline', $Baseline, '--title', $Title, '--output', $comparisonPath)
     if ($Target) { $arguments += @('--target', $Target) }
+    if ($StellerPath) { $arguments += @('--steller-path', $StellerPath) }
     python @arguments
     if ($LASTEXITCODE -ne 0) { throw 'The refactoring comparison could not be generated.' }
 }

@@ -1,4 +1,4 @@
-// @implements SearchSources
+// @implements search-sources
 using Xcmd.Core;
 
 namespace Xcmd.Infrastructure;

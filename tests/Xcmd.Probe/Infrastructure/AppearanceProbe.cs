@@ -1,4 +1,4 @@
-// @tests ReaderThemes, RestoreWorkspace, ReportControl, SharedControls
+// @tests reader-themes, restore-workspace, report-control, shared-controls
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Chrome;

@@ -1,4 +1,4 @@
-// @tests InspectAgentSession
+// @tests inspect-agent-session
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;

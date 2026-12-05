@@ -1,4 +1,4 @@
-// @tests SharedControls
+// @tests shared-controls
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.VisualTree;

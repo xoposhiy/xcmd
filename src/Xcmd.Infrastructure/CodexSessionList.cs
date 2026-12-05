@@ -1,4 +1,4 @@
-// @implements ViewRecentAgentSessions
+// @implements view-recent-agent-sessions
 using System.Diagnostics;
 using System.Text.Json;
 using Xcmd.Core;

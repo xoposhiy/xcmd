@@ -1,5 +1,5 @@
-// @implements HeadlessVerification
-// @tests HeadlessVerification
+// @implements headless-verification
+// @tests headless-verification
 using System.Diagnostics;
 using System.Text.Json;
 using Avalonia;

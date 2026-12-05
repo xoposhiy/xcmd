@@ -1,4 +1,4 @@
-# @implements StableShortcut
+# @implements stable-shortcut
 param(
     [string]$Destination,
     [string]$SourcePath = 'artifacts/launcher/publish/Xcmd.exe',

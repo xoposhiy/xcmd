@@ -1,4 +1,4 @@
-// @implements RegisterShortcuts, TransferEntries, DeleteEntries, ResolveConflicts, RecoverOperations, CreateArchive
+// @implements register-shortcuts, transfer-entries, delete-entries, resolve-conflicts, recover-operations, create-archive
 namespace Xcmd.Desktop.Features.FileOperations;
 
 internal static class OperationShortcuts

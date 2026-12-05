@@ -1,4 +1,4 @@
-// @tests TransferEntries, DeleteEntries, ResolveConflicts, RecoverOperations, WindowsFileActions
+// @tests transfer-entries, delete-entries, resolve-conflicts, recover-operations, windows-file-actions
 using System.Diagnostics;
 using System.Security.Principal;
 using System.Text;

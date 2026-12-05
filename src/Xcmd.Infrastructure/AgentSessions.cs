@@ -1,4 +1,4 @@
-// @implements ViewRecentAgentSessions, ResumeAgentSession, ExternalLaunch, InspectAgentSession
+// @implements view-recent-agent-sessions, resume-agent-session, external-launch, inspect-agent-session
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;

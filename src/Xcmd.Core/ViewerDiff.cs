@@ -1,4 +1,4 @@
-// @implements ReadWorkingFileDiff
+// @implements read-working-file-diff
 namespace Xcmd.Core;
 
 public enum ViewerGitStatus { OutsideRepository, NotTracked, Ignored, Unchanged, Changed, Staged, PartiallyStaged, Conflicted, Unavailable, Snapshot }

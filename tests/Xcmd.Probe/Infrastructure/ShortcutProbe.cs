@@ -1,4 +1,4 @@
-// @tests OpenExternalTool, ExternalLaunch, StableShortcut
+// @tests open-external-tool, external-launch, stable-shortcut
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.ComTypes;
 using System.Text;

@@ -1,4 +1,4 @@
-// @implements StreamingReads, ChooseViewMode
+// @implements streaming-reads, choose-view-mode
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Text;

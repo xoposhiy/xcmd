@@ -1,4 +1,4 @@
-// @implements CompleteCommand
+// @implements complete-command
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;

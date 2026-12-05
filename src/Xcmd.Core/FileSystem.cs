@@ -1,4 +1,4 @@
-// @implements FileSystemAccess
+// @implements file-system-access
 namespace Xcmd.Core;
 
 public interface IFileSystem

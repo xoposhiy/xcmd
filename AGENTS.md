@@ -5,8 +5,8 @@ Ask about material product choices or blockers. Choose routine methods independe
 
 ## Documentation
 
-- Start with the ordered [epics and user stories](docs/stories/README.md). This is
-  the LivingDoc for product and developer needs. Keep needs stable; record explicit
+- Start with the [epics and user stories](docs/stories/README.md). This is the
+  LivingDoc for product and developer needs. Keep needs stable and record explicit
   implementation agreements separately within the relevant story.
 - Discuss every proposed epic change with the project developer and get explicit
   approval for that specific change before editing the epic.

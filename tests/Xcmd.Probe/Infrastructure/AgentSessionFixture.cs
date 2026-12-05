@@ -1,4 +1,4 @@
-// @tests NavigatePanels, ViewRecentAgentSessions, ResumeAgentSession, InspectAgentSession
+// @tests navigate-panels, view-recent-agent-sessions, resume-agent-session, inspect-agent-session
 using Avalonia.Controls;
 using Avalonia;
 using Avalonia.Input;

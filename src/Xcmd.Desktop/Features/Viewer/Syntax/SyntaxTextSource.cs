@@ -1,4 +1,4 @@
-// @implements HighlightSource, SyntaxSpans, ReadLargeFiles, ReadWorkingFileDiff
+// @implements highlight-source, syntax-spans, read-large-files, read-working-file-diff
 using System.Globalization;
 using Avalonia.Media.TextFormatting;
 using Xcmd.Core;

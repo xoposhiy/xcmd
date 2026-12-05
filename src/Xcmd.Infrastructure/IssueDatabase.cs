@@ -1,4 +1,4 @@
-// @implements FeedbackQueue
+// @implements feedback-queue
 using System.Runtime.InteropServices;
 using System.Text;
 

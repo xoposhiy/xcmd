@@ -1,4 +1,4 @@
-// @implements RegisterShortcuts, OpenOtherPanel, RefreshEntries, MeasureFolders, OpenViewers
+// @implements register-shortcuts, open-other-panel, refresh-entries, measure-folders, open-viewers
 namespace Xcmd.Desktop.Features.Panels;
 
 internal static class PanelShortcuts

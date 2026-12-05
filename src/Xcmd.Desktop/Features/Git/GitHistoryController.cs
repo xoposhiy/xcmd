@@ -1,4 +1,4 @@
-// @implements BrowseHistory, BrowseSnapshot, InspectCommitChanges, InspectWorkingChanges, ReadDiff, OpenOtherPanel
+// @implements browse-history, browse-snapshot, inspect-commit-changes, inspect-working-changes, read-diff, open-other-panel
 using Avalonia.Controls;
 using Avalonia.Input;
 using Xcmd.Core;

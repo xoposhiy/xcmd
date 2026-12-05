@@ -1,4 +1,4 @@
-// @implements NavigatePanels, RunCommand
+// @implements navigate-panels, run-command
 namespace Xcmd.Infrastructure;
 
 public static class UserDirectories

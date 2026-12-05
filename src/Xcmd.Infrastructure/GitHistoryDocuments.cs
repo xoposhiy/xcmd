@@ -1,4 +1,4 @@
-// @implements RepositoryDocuments
+// @implements repository-documents
 using System.Text;
 using Xcmd.Core;
 

@@ -1,4 +1,4 @@
-// @tests HighlightSource, ReaderThemes, ReportHighlighting, SyntaxSpans
+// @tests highlight-source, reader-themes, report-highlighting, syntax-spans
 using System.Text;
 using System.Text.Json;
 using Avalonia.Controls;

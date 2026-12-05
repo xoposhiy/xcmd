@@ -1,4 +1,4 @@
-// @implements ChooseViewMode, StreamingReads
+// @implements choose-view-mode, streaming-reads
 using Xcmd.Core;
 
 namespace Xcmd.Infrastructure;

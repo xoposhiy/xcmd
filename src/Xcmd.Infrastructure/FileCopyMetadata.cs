@@ -1,4 +1,4 @@
-// @implements TransferEntries, WindowsFileActions
+// @implements transfer-entries, windows-file-actions
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;

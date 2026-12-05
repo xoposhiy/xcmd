@@ -1,4 +1,4 @@
-// @implements JumpToName, ReadablePanels, RecognizeFileTypes, MarkEntries, RenameEntry, FileIcons
+// @implements jump-to-name, readable-panels, recognize-file-types, mark-entries, rename-entry, file-icons
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;

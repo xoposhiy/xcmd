@@ -1,4 +1,4 @@
-// @implements QualityChecks
+// @implements quality-checks
 using System.Reflection;
 using ArchUnitNET.Fluent;
 using ArchUnitNET.Fluent.Slices;

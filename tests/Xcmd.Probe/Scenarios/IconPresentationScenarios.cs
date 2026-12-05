@@ -1,4 +1,4 @@
-// @tests RefreshEntries, FileIcons
+// @tests refresh-entries, file-icons
 using Xcmd.Probe.Infrastructure;
 using static Xcmd.Probe.Infrastructure.ProbeContext;
 

@@ -1,4 +1,4 @@
-// @implements FeedbackQueue
+// @implements feedback-queue
 namespace Xcmd.Core;
 
 public sealed record IssueTarget(string Id, string Name);

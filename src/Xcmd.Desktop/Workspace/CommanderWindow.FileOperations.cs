@@ -1,4 +1,4 @@
-// @implements TransferEntries, DuplicateEntry, DeleteEntries, QueueOperations, ExtractEntries
+// @implements transfer-entries, duplicate-entry, delete-entries, queue-operations, extract-entries
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;

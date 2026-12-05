@@ -1,4 +1,4 @@
-// @implements OpenViewers, QuickViewFile, ChooseViewMode, ReadLargeFiles, HighlightSource, FollowLog, InspectArchives, ReadWorkingFileDiff
+// @implements open-viewers, quick-view-file, choose-view-mode, read-large-files, highlight-source, follow-log, inspect-archives, read-working-file-diff
 using Xcmd.Core;
 using Xcmd.Infrastructure;
 

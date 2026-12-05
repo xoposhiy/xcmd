@@ -1,4 +1,4 @@
-// @tests ReusePaths, ComparePanelFiles, TransferEntries, DuplicateEntry
+// @tests reuse-paths, compare-panel-files, transfer-entries, duplicate-entry
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 

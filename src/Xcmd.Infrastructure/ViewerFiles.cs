@@ -1,4 +1,4 @@
-// @implements StreamingReads
+// @implements streaming-reads
 using Xcmd.Core;
 
 namespace Xcmd.Infrastructure;

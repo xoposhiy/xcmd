@@ -1,4 +1,4 @@
-// @implements StreamingReads
+// @implements streaming-reads
 using System.Text;
 using Xcmd.Core;
 

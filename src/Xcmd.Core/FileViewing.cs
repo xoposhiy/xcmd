@@ -1,4 +1,4 @@
-// @implements StreamingReads, RepositoryDocuments
+// @implements streaming-reads, repository-documents
 namespace Xcmd.Core;
 
 public enum FileViewMode { Text, Binary, Hex, Image, Structured }

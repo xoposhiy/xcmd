@@ -1,4 +1,4 @@
-// @implements ViewSelectionSize
+// @implements view-selection-size
 namespace Xcmd.Desktop.Features.Panels;
 
 public static class FileSizeText

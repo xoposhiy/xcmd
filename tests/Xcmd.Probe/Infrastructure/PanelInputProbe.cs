@@ -1,4 +1,4 @@
-// @tests NavigatePanels, SortEntries, RenameEntry
+// @tests navigate-panels, sort-entries, rename-entry
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;

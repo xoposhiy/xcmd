@@ -1,4 +1,4 @@
-// @tests SortEntries, ReadablePanels, DiscoverShortcuts, RunCommand, ShellActions, ComparePanelFiles, BrowseHistory, ReadCommitMessage, BrowseSnapshot, InspectCommitChanges, InspectWorkingChanges, ReadDiff, ReadWorkingFileDiff, RepositoryLocations, RepositoryDocuments, PanelReturnState, OpenOtherPanel
+// @tests sort-entries, readable-panels, discover-shortcuts, run-command, shell-actions, compare-panel-files, browse-history, read-commit-message, browse-snapshot, inspect-commit-changes, inspect-working-changes, read-diff, read-working-file-diff, repository-locations, repository-documents, panel-return-state, open-other-panel
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;

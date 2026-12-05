@@ -1,4 +1,4 @@
-// @implements RepositoryStatus
+// @implements repository-status
 namespace Xcmd.Infrastructure;
 
 [Flags]

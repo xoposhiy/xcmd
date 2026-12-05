@@ -1,4 +1,4 @@
-# @implements HeadlessVerification, QualityChecks, CodeHealth
+# @implements headless-verification, quality-checks, code-health
 """Show verification failures on the GitHub Actions run page."""
 
 import html

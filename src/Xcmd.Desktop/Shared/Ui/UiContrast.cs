@@ -1,4 +1,4 @@
-// @implements SharedControls
+// @implements shared-controls
 using Avalonia.Media;
 
 namespace Xcmd.Desktop.Shared.Ui;

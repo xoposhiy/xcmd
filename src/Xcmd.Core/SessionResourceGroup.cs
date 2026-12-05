@@ -1,4 +1,4 @@
-// @implements InspectAgentSession
+// @implements inspect-agent-session
 namespace Xcmd.Core;
 
 public sealed class SessionResourceGroup(string key, string name, bool directorySegment = false)

@@ -1,4 +1,4 @@
-// @implements RecognizeFileTypes
+// @implements recognize-file-types
 using System.Text.Json.Serialization;
 using Xcmd.Core;
 

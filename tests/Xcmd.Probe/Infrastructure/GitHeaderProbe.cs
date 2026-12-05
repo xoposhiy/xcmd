@@ -1,4 +1,4 @@
-// @tests SeeRepositoryState, DelegateCommit
+// @tests see-repository-state, delegate-commit
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;

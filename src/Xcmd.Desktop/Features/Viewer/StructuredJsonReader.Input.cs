@@ -1,4 +1,4 @@
-// @implements ChooseViewMode, OpenViewers
+// @implements choose-view-mode, open-viewers
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;

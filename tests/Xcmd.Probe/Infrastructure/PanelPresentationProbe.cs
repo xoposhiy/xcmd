@@ -1,4 +1,4 @@
-// @tests NavigatePanels, ReadablePanels
+// @tests navigate-panels, readable-panels
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;

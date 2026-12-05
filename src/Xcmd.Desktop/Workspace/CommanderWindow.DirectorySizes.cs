@@ -1,4 +1,4 @@
-// @implements MeasureFolders
+// @implements measure-folders
 using Avalonia.Input;
 using Xcmd.Core;
 using Xcmd.Desktop.Features.Panels;

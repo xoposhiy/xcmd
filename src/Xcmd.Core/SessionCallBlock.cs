@@ -1,4 +1,4 @@
-// @implements InspectAgentSession
+// @implements inspect-agent-session
 namespace Xcmd.Core;
 
 public sealed record TimelineMark(TraceCall Call, bool Edit, bool Run);

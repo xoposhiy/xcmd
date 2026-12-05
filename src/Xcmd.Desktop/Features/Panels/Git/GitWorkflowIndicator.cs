@@ -1,4 +1,4 @@
-// @implements InspectCiStatus
+// @implements inspect-ci-status
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;

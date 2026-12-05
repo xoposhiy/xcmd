@@ -1,4 +1,4 @@
-// @implements HighlightSource, ReportHighlighting, ReadWorkingFileDiff
+// @implements highlight-source, report-highlighting, read-working-file-diff
 using Avalonia.Controls;
 using Avalonia.Input;
 using Xcmd.Core;

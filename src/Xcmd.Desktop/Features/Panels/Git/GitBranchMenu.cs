@@ -1,4 +1,4 @@
-// @implements SeeRepositoryState
+// @implements see-repository-state
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;

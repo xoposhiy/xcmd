@@ -1,4 +1,4 @@
-// @tests OpenViewers, HighlightSource, ReadLargeFiles
+// @tests open-viewers, highlight-source, read-large-files
 using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls.Presenters;

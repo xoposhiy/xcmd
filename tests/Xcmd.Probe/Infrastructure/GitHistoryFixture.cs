@@ -1,4 +1,4 @@
-// @tests BrowseHistory, ReadCommitMessage, BrowseSnapshot, InspectCommitChanges
+// @tests browse-history, read-commit-message, browse-snapshot, inspect-commit-changes
 namespace Xcmd.Probe.Infrastructure;
 
 public sealed class GitHistoryFixture(string root) : IDisposable

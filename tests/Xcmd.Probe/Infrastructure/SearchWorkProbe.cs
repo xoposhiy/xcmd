@@ -1,4 +1,4 @@
-// @tests PrioritizeSearch
+// @tests prioritize-search
 using Xcmd.Core;
 
 namespace Xcmd.Probe.Infrastructure;

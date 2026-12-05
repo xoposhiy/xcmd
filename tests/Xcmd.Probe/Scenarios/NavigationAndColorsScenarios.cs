@@ -1,4 +1,4 @@
-// @tests RecentLocations, FavoriteLocations, FindSavedLocation, ReadablePanels, RecognizeFileTypes, RenameEntry, RestoreWorkspace, KeyboardLayouts, StableShortcut
+// @tests recent-locations, favorite-locations, find-saved-location, readable-panels, recognize-file-types, rename-entry, restore-workspace, keyboard-layouts, stable-shortcut
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;

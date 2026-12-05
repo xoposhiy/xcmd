@@ -1,4 +1,4 @@
-// @tests KeyboardLayouts
+// @tests keyboard-layouts
 using System.Runtime.InteropServices;
 
 namespace Xcmd.Probe.Infrastructure;

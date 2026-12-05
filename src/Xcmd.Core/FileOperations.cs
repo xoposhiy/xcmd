@@ -1,4 +1,4 @@
-// @implements ClipboardTransfer, QueueOperations, RecoverOperations
+// @implements clipboard-transfer, queue-operations, recover-operations
 namespace Xcmd.Core;
 
 public enum FileOperationKind { Copy, Move, Recycle, Delete, CreateZip }

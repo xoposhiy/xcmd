@@ -1,4 +1,4 @@
-// @implements FindFiles, FindFileText, PrioritizeSearch, SearchSources
+// @implements find-files, find-file-text, prioritize-search, search-sources
 using System.Text.RegularExpressions;
 
 namespace Xcmd.Core;

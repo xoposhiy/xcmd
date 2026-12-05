@@ -1,4 +1,4 @@
-// @tests RecentLocations, FavoriteLocations, FindSavedLocation, DeleteEntries, ReadLargeFiles, BrowseHistory, BrowseSnapshot, WindowsFileActions, SharedControls
+// @tests recent-locations, favorite-locations, find-saved-location, delete-entries, read-large-files, browse-history, browse-snapshot, windows-file-actions, shared-controls
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;

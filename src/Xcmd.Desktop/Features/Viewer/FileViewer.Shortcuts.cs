@@ -1,4 +1,4 @@
-// @implements RegisterShortcuts, ChooseViewMode, FindViewerText, OpenViewers, OpenViewedFile, FollowLog, ReadLargeFiles, ReadWorkingFileDiff, ReportHighlighting, QuickViewFile
+// @implements register-shortcuts, choose-view-mode, find-viewer-text, open-viewers, open-viewed-file, follow-log, read-large-files, read-working-file-diff, report-highlighting, quick-view-file
 using Avalonia.Controls;
 using Avalonia.Input;
 using Xcmd.Core;

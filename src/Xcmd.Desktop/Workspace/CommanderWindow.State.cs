@@ -1,4 +1,4 @@
-// @implements RecentLocations, RestoreWorkspace, KeepFeedback, InspectAgentSession
+// @implements recent-locations, restore-workspace, keep-feedback, inspect-agent-session
 using Xcmd.Core;
 
 namespace Xcmd.Desktop.Workspace;

@@ -1,4 +1,4 @@
-// @implements RepositoryLocations, SyncRepository
+// @implements repository-locations, sync-repository
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;

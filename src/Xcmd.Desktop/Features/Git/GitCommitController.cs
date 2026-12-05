@@ -1,4 +1,4 @@
-// @implements BrowseHistory, DelegateCommit, SyncRepository, InspectCiStatus
+// @implements browse-history, delegate-commit, sync-repository, inspect-ci-status
 using Xcmd.Infrastructure;
 using Xcmd.Desktop.Features.Panels;
 using Xcmd.Core;

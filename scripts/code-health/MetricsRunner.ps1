@@ -1,4 +1,4 @@
-# @implements CodeHealth
+# @implements code-health
 function Get-CodeMetricsRunner([string]$projectRoot) {
     $toolsProject = Join-Path $projectRoot 'scripts/code-health/CodeHealth.Tools.csproj'
     $nugetConfig = Join-Path $projectRoot 'NuGet.Config'

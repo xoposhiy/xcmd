@@ -1,4 +1,4 @@
-// @tests JumpToName, FindFiles, InspectSearchScope
+// @tests jump-to-name, find-files, inspect-search-scope
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;

@@ -1,4 +1,4 @@
-// @implements FindFileText, SearchSources
+// @implements find-file-text, search-sources
 using System.Text;
 using System.Text.RegularExpressions;
 using UtfUnknown;

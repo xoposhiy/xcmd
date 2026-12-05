@@ -1,4 +1,4 @@
-// @implements WindowsFileActions
+// @implements windows-file-actions
 namespace Xcmd.Infrastructure;
 
 public enum ShellMenuAction { None, AddToZip }

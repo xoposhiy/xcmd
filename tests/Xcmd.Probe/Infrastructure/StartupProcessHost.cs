@@ -1,4 +1,4 @@
-// @tests RestoreWorkspace, HeadlessVerification, IntegrationVerification
+// @tests restore-workspace, headless-verification, integration-verification
 using System.Diagnostics;
 using System.Text.Json;
 using Avalonia;

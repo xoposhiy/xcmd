@@ -1,4 +1,4 @@
-// @implements BrowseHistory
+// @implements browse-history
 using Xcmd.Core;
 
 namespace Xcmd.Desktop.Features.Panels;

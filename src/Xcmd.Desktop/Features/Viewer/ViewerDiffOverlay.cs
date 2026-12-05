@@ -1,4 +1,4 @@
-// @implements ReadWorkingFileDiff
+// @implements read-working-file-diff
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;

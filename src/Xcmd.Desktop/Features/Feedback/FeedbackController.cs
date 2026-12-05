@@ -1,4 +1,4 @@
-// @implements ReportControl, KeepFeedback, ReportHighlighting, FeedbackIdentity
+// @implements report-control, keep-feedback, report-highlighting, feedback-identity
 using System.Collections.ObjectModel;
 using Avalonia;
 using Avalonia.Automation;

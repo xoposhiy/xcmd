@@ -1,4 +1,4 @@
-// @implements CreateArchive
+// @implements create-archive
 using Xcmd.Core;
 using Xcmd.Desktop.Features.Panels;
 

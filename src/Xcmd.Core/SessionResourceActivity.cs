@@ -1,4 +1,4 @@
-// @implements InspectAgentSession
+// @implements inspect-agent-session
 namespace Xcmd.Core;
 
 public sealed record ResourceInterval(TraceCall Call, ToolLabel Label);

@@ -1,4 +1,4 @@
-// @implements RegisterShortcuts, RecentLocations, FavoriteLocations
+// @implements register-shortcuts, recent-locations, favorite-locations
 using Avalonia.Input;
 
 namespace Xcmd.Desktop.Shared.Ui;

@@ -1,4 +1,4 @@
-// @implements ReportControl, KeepFeedback, FeedbackIdentity
+// @implements report-control, keep-feedback, feedback-identity
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;

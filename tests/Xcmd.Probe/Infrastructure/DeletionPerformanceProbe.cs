@@ -1,4 +1,4 @@
-// @tests DeleteEntries, QueueOperations
+// @tests delete-entries, queue-operations
 using System.Diagnostics;
 using Avalonia.Headless;
 using Xcmd.Core;

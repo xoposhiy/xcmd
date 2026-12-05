@@ -1,4 +1,4 @@
-// @tests NavigatePanels, FindFileText, InspectSearchScope, ControlSearch, OpenViewers, FindViewerText, RestoreWorkspace, KeepFeedback, FileIcons
+// @tests navigate-panels, find-file-text, inspect-search-scope, control-search, open-viewers, find-viewer-text, restore-workspace, keep-feedback, file-icons
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;

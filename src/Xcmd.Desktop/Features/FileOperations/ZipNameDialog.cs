@@ -1,4 +1,4 @@
-// @implements CreateArchive
+// @implements create-archive
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;

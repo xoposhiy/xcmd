@@ -1,4 +1,4 @@
-// @implements WindowsFileActions
+// @implements windows-file-actions
 namespace Xcmd.Infrastructure;
 
 public sealed record ShellMenuInspection(IReadOnlyList<string> Verbs, double ParseMilliseconds,

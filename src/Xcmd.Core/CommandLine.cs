@@ -1,4 +1,4 @@
-// @implements RunCommand, CommandHistory, ReusePaths
+// @implements run-command, command-history, reuse-paths
 namespace Xcmd.Core;
 
 public sealed record CommandLineState(string Draft, string[] History,

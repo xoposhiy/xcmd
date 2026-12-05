@@ -1,4 +1,4 @@
-// @implements PrioritizeSearch, SearchSources
+// @implements prioritize-search, search-sources
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;

@@ -1,4 +1,4 @@
-// @implements InspectAgentSession
+// @implements inspect-agent-session
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;

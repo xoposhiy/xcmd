@@ -1,4 +1,4 @@
-// @implements OpenViewers, HighlightSource, SyntaxSpans, ReadLargeFiles, ReadWorkingFileDiff
+// @implements open-viewers, highlight-source, syntax-spans, read-large-files, read-working-file-diff
 using Avalonia;
 using Avalonia.Controls.Presenters;
 using Avalonia.Media;

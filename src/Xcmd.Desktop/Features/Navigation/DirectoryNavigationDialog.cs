@@ -1,4 +1,4 @@
-// @implements RecentLocations, FavoriteLocations, FindSavedLocation, ViewRecentAgentSessions
+// @implements recent-locations, favorite-locations, find-saved-location, view-recent-agent-sessions
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;

@@ -1,4 +1,4 @@
-// @implements TransferEntries, DeleteEntries, ResolveConflicts, RecoverOperations, ExtractEntries, CreateArchive
+// @implements transfer-entries, delete-entries, resolve-conflicts, recover-operations, extract-entries, create-archive
 namespace Xcmd.Core;
 
 public sealed class FileOperationRunner(IFileOperationStore store, Func<FileConflict, CancellationToken, Task<ConflictDecision>> resolveConflict,

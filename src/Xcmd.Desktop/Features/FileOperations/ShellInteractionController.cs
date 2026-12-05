@@ -1,4 +1,4 @@
-// @implements CreateArchive, ShellActions
+// @implements create-archive, shell-actions
 using Avalonia;
 using Avalonia.Controls;
 using Xcmd.Core;

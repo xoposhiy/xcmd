@@ -4,7 +4,7 @@ Agreed and implemented on 2026-11-24.
 
 Show where a session spent its model resources. Use the same standard API rates
 to compare the cost of different responses within a session.
-[InspectAgentSession](../stories/coding-agents.md#inspectagentsession)
+[InspectAgentSession](../stories/coding-agents/inspect-agent-session.md)
 
 ## Axes
 

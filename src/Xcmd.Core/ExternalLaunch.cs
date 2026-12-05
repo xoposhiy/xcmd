@@ -1,4 +1,4 @@
-// @implements ExternalLaunch
+// @implements external-launch
 namespace Xcmd.Core;
 
 public enum ExternalLaunchKind { File, Command, Url }

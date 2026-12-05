@@ -1,4 +1,4 @@
-# @implements BrowseStories, TraceStoryFiles
+# @implements browse-stories, trace-story-files
 """Parse the story format and join stories to source annotations."""
 
 import json

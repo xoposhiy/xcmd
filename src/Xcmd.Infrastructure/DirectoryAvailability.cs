@@ -1,4 +1,4 @@
-// @implements FindSavedLocation
+// @implements find-saved-location
 using Xcmd.Core;
 
 namespace Xcmd.Infrastructure;

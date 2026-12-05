@@ -1,4 +1,4 @@
-// @tests ReadWorkingFileDiff
+// @tests read-working-file-diff
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;

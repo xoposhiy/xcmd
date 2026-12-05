@@ -1,4 +1,4 @@
-// @tests DiscoverShortcuts, MarkEntries, TransferEntries, DuplicateEntry, DeleteEntries, ResolveConflicts, QueueOperations
+// @tests discover-shortcuts, mark-entries, transfer-entries, duplicate-entry, delete-entries, resolve-conflicts, queue-operations
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;

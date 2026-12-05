@@ -1,4 +1,4 @@
-// @implements ReadWorkingFileDiff, ReadDiff
+// @implements read-working-file-diff, read-diff
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;

@@ -1,4 +1,4 @@
-// @implements ReadLargeFiles, ReadWorkingFileDiff
+// @implements read-large-files, read-working-file-diff
 using Avalonia.Media.TextFormatting;
 
 namespace Xcmd.Desktop.Features.Viewer;

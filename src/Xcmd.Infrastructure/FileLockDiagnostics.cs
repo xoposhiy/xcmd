@@ -1,4 +1,4 @@
-// @implements WindowsFileActions
+// @implements windows-file-actions
 using System.ComponentModel;
 using Xcmd.Core;
 

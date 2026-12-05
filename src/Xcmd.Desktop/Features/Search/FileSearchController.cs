@@ -1,4 +1,4 @@
-// @implements FindFiles, OpenSearchMatch, SearchResultPanel, RestoreWorkspace
+// @implements find-files, open-search-match, search-result-panel, restore-workspace
 using Xcmd.Core;
 using Avalonia.Controls;
 using Xcmd.Desktop.Features.Feedback;

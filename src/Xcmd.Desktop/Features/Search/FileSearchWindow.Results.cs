@@ -1,4 +1,4 @@
-// @implements FindFiles, FindFileText, InspectSearchScope
+// @implements find-files, find-file-text, inspect-search-scope
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;

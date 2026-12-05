@@ -1,4 +1,4 @@
-// @implements FindFiles, FindFileText, PrioritizeSearch, InspectSearchScope, ControlSearch, OpenSearchMatch, SearchResultPanel, RestoreWorkspace, ReportControl
+// @implements find-files, find-file-text, prioritize-search, inspect-search-scope, control-search, open-search-match, search-result-panel, restore-workspace, report-control
 using System.Collections.Concurrent;
 using System.Collections.ObjectModel;
 using Avalonia;

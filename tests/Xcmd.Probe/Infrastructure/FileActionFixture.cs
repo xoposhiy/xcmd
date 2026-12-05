@@ -1,4 +1,4 @@
-// @tests InspectAgentSession
+// @tests inspect-agent-session
 using Xcmd.Core.SessionFileActions;
 
 namespace Xcmd.Probe.Infrastructure;

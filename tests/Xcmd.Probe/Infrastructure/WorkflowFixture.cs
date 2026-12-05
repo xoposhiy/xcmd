@@ -1,4 +1,4 @@
-// @tests InspectCiStatus
+// @tests inspect-ci-status
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Media;

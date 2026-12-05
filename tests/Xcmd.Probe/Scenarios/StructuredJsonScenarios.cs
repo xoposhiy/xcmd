@@ -1,4 +1,4 @@
-// @tests ChooseViewMode, ReadLargeFiles, FindViewerText, HighlightSource
+// @tests choose-view-mode, read-large-files, find-viewer-text, highlight-source
 using System.Text;
 using Avalonia.Controls;
 using Avalonia.Input;

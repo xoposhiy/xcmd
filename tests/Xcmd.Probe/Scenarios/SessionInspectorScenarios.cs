@@ -1,4 +1,4 @@
-// @tests InspectAgentSession, OpenViewers, ViewRecentAgentSessions
+// @tests inspect-agent-session, open-viewers, view-recent-agent-sessions
 using Avalonia.Controls;
 using Avalonia.Input;
 using Xcmd.Core;

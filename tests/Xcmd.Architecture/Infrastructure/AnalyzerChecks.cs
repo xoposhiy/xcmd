@@ -1,4 +1,4 @@
-// @tests QualityChecks
+// @tests quality-checks
 using System.Diagnostics;
 
 namespace Xcmd.Architecture.Infrastructure;

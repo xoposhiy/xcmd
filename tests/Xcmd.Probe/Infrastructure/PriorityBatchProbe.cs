@@ -1,4 +1,4 @@
-// @tests TransferEntries, QueueOperations, RecoverOperations
+// @tests transfer-entries, queue-operations, recover-operations
 using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.VisualTree;

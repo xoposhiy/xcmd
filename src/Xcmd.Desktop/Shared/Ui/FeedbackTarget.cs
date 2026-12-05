@@ -1,4 +1,4 @@
-// @implements FeedbackIdentity, ReportControl
+// @implements feedback-identity, report-control
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;

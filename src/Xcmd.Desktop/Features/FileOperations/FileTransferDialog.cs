@@ -1,4 +1,4 @@
-// @implements TransferEntries, DuplicateEntry
+// @implements transfer-entries, duplicate-entry
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;

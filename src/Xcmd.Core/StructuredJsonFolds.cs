@@ -1,4 +1,4 @@
-// @implements ChooseViewMode, FindViewerText
+// @implements choose-view-mode, find-viewer-text
 using System.Collections.Immutable;
 
 namespace Xcmd.Core;

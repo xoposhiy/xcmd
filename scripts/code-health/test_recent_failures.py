@@ -1,4 +1,4 @@
-# @tests QualityChecks, HeadlessVerification
+# @tests quality-checks, headless-verification
 import json
 import tempfile
 import unittest

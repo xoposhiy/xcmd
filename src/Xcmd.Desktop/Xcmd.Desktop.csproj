@@ -1,4 +1,4 @@
-<!-- @implements PackageInputs, StableShortcut -->
+<!-- @implements package-inputs, stable-shortcut -->
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>

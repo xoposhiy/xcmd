@@ -1,4 +1,4 @@
-// @implements CompleteCommand, ExternalLaunch
+// @implements complete-command, external-launch
 using Xcmd.Core;
 
 namespace Xcmd.Infrastructure;

@@ -1,4 +1,4 @@
-// @implements FavoriteLocations
+// @implements favorite-locations
 namespace Xcmd.Core;
 
 public sealed record FavoriteDirectory(string Id, string Name, string Path);

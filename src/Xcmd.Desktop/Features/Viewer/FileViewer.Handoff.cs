@@ -1,4 +1,4 @@
-// @implements OpenViewers, RestoreWorkspace, ReleaseHandoff
+// @implements open-viewers, restore-workspace, release-handoff
 using Avalonia;
 using Xcmd.Core;
 

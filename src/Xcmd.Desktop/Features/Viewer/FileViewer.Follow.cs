@@ -1,4 +1,4 @@
-// @implements FollowLog
+// @implements follow-log
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;

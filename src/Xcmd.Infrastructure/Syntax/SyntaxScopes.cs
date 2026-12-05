@@ -1,4 +1,4 @@
-// @implements SyntaxSpans
+// @implements syntax-spans
 using Xcmd.Core;
 
 namespace Xcmd.Infrastructure;

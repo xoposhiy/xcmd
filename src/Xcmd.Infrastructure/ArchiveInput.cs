@@ -1,4 +1,4 @@
-// @implements ArchiveAccess
+// @implements archive-access
 namespace Xcmd.Infrastructure;
 
 internal sealed class ArchiveInput : Stream

@@ -1,4 +1,4 @@
-// @implements HeadlessVerification, IntegrationVerification
+// @implements headless-verification, integration-verification
 using System.Diagnostics;
 
 namespace Xcmd.Probe.Infrastructure;

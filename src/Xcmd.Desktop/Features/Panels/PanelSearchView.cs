@@ -1,4 +1,4 @@
-// @implements SortEntries, RefreshEntries, RenameEntry, SearchResultPanel, RestoreWorkspace
+// @implements sort-entries, refresh-entries, rename-entry, search-result-panel, restore-workspace
 using Xcmd.Core;
 
 namespace Xcmd.Desktop.Features.Panels;

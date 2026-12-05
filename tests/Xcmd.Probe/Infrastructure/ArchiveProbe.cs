@@ -1,4 +1,4 @@
-// @tests BrowseArchives, InspectArchives, ExtractEntries, ArchiveAccess
+// @tests browse-archives, inspect-archives, extract-entries, archive-access
 using System.Formats.Tar;
 using System.IO.Compression;
 using System.Text;

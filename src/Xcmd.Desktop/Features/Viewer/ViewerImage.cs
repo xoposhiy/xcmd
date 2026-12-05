@@ -1,4 +1,4 @@
-// @implements ImageDecoding
+// @implements image-decoding
 using Avalonia.Media.Imaging;
 using SkiaSharp;
 

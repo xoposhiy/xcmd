@@ -1,4 +1,4 @@
-// @implements OpenViewers, QuickViewFile, OpenViewedFile, BrowseSnapshot
+// @implements open-viewers, quick-view-file, open-viewed-file, browse-snapshot
 using Xcmd.Core;
 
 namespace Xcmd.Desktop.Features.Viewer;

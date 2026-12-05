@@ -1,4 +1,4 @@
-# @implements QualityChecks, HeadlessVerification
+# @implements quality-checks, headless-verification
 """List scenario failures in the last eight completed Verify runs on main."""
 
 import json

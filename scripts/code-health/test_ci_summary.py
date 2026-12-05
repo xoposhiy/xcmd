@@ -1,4 +1,4 @@
-# @tests HeadlessVerification, QualityChecks, CodeHealth
+# @tests headless-verification, quality-checks, code-health
 import json
 import tempfile
 import unittest

@@ -1,4 +1,4 @@
-// @implements BrowseArchives, InspectArchives
+// @implements browse-archives, inspect-archives
 using Xcmd.Core;
 using Xcmd.Infrastructure;
 using Xcmd.Desktop.Features.Panels;

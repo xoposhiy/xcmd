@@ -1,4 +1,4 @@
-// @implements SearchResultPanel, SortEntries, RenameEntry, RefreshEntries
+// @implements search-result-panel, sort-entries, rename-entry, refresh-entries
 namespace Xcmd.Core;
 
 public sealed class PanelSearchResults(string root, IReadOnlyList<FileSearchResult> results)

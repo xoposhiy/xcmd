@@ -1,4 +1,4 @@
-// @tests ReadWorkingFileDiff, QuickViewFile, FavoriteLocations
+// @tests read-working-file-diff, quick-view-file, favorite-locations
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;

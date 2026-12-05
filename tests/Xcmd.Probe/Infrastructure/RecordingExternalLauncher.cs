@@ -1,4 +1,4 @@
-// @tests ExternalLaunch
+// @tests external-launch
 using Xcmd.Core;
 
 namespace Xcmd.Probe.Infrastructure;

@@ -1,4 +1,4 @@
-# @implements StableShortcut, PackageInputs
+# @implements stable-shortcut, package-inputs
 param([string]$OutputPath = 'artifacts/launcher/publish')
 
 . (Join-Path $PSScriptRoot 'BuildEnvironment.ps1')

@@ -1,4 +1,4 @@
-// @implements FeedbackQueue
+// @implements feedback-queue
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using Xcmd.Core;

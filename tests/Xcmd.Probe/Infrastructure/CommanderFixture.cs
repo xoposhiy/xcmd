@@ -1,4 +1,4 @@
-// @tests NavigatePanels, RenameEntry
+// @tests navigate-panels, rename-entry
 using Avalonia.Controls;
 using Avalonia.Input;
 using Xcmd.Desktop.Features.FileOperations;

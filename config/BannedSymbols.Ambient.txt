@@ -1,4 +1,4 @@
-// @implements QualityChecks
+// @implements quality-checks
 P:System.Environment.CurrentDirectory;Pass the working directory explicitly.
 M:System.IO.Directory.GetCurrentDirectory;Pass the working directory explicitly.
 M:System.Environment.GetEnvironmentVariable(System.String);Read environment settings in infrastructure.

@@ -1,4 +1,4 @@
-// @tests NavigatePanels, JumpToName, RecentLocations, DiscoverShortcuts, RenameEntry, RunCommand, CommandHistory, ReusePaths, OpenExternalTool, RestoreWorkspace, ReportControl, TryLocalRelease, ExternalLaunch, KeyboardLayouts
+// @tests navigate-panels, jump-to-name, recent-locations, discover-shortcuts, rename-entry, run-command, command-history, reuse-paths, open-external-tool, restore-workspace, report-control, try-local-release, external-launch, keyboard-layouts
 using System.Text.Json;
 using Avalonia;
 using Avalonia.Automation;

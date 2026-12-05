@@ -1,4 +1,4 @@
-// @tests NavigatePanels, SortEntries, RecentLocations, FavoriteLocations, MarkEntries, MeasureFolders, RunCommand, CommandHistory, RestoreWorkspace, ReportControl, KeepFeedback, TryLocalRelease, WorkspaceStorage, FeedbackIdentity, HeadlessVerification, IntegrationVerification, ReleaseHandoff, OpenViewers, InspectAgentSession
+// @tests navigate-panels, sort-entries, recent-locations, favorite-locations, mark-entries, measure-folders, run-command, command-history, restore-workspace, report-control, keep-feedback, try-local-release, workspace-storage, feedback-identity, headless-verification, integration-verification, release-handoff, open-viewers, inspect-agent-session
 using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;

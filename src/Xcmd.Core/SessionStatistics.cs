@@ -1,4 +1,4 @@
-// @implements ViewRecentAgentSessions
+// @implements view-recent-agent-sessions
 namespace Xcmd.Core;
 
 public sealed record SessionStatistics(int ToolCalls, int Prompts, TimeSpan? PromptSpan, long? ContextTokens,

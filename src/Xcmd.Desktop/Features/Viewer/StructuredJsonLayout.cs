@@ -1,4 +1,4 @@
-// @implements ChooseViewMode, ReadLargeFiles, HighlightSource
+// @implements choose-view-mode, read-large-files, highlight-source
 using System.Text;
 using Xcmd.Core;
 using Xcmd.Infrastructure;

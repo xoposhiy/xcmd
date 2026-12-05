@@ -1,4 +1,4 @@
-// @tests NavigatePanels, JumpToName, CreateFolder, FindFiles, FindFileText, InspectSearchScope, ControlSearch, RestoreWorkspace, TryLocalRelease
+// @tests navigate-panels, jump-to-name, create-folder, find-files, find-file-text, inspect-search-scope, control-search, restore-workspace, try-local-release
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;

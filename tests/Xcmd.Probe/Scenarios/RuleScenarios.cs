@@ -1,4 +1,4 @@
-// @tests NavigatePanels, OpenOtherPanel, SortEntries, RecentLocations, FavoriteLocations, RenameEntry, BrowseArchives, RunCommand, RestoreWorkspace
+// @tests navigate-panels, open-other-panel, sort-entries, recent-locations, favorite-locations, rename-entry, browse-archives, run-command, restore-workspace
 using Avalonia.Input;
 using Xcmd.Core;
 using Xcmd.Desktop.Features.Navigation;

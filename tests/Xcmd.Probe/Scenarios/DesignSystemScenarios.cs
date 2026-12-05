@@ -1,4 +1,4 @@
-// @tests QueueOperations, FindViewerText, ReaderThemes, SharedControls
+// @tests queue-operations, find-viewer-text, reader-themes, shared-controls
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;

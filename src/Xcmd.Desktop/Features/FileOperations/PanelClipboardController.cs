@@ -1,4 +1,4 @@
-// @implements ClipboardTransfer, ReusePaths
+// @implements clipboard-transfer, reuse-paths
 using System.Runtime.InteropServices;
 using Avalonia.Input;
 using Avalonia.Input.Platform;

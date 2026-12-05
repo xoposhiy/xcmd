@@ -1,4 +1,4 @@
-// @implements DragFiles
+// @implements drag-files
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Controls;

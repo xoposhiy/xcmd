@@ -1,4 +1,4 @@
-// @tests ShellActions
+// @tests shell-actions
 using Avalonia;
 using Avalonia.Input;
 

@@ -1,4 +1,4 @@
-// @implements ChooseViewMode, ReadLargeFiles, FindViewerText
+// @implements choose-view-mode, read-large-files, find-viewer-text
 using Xcmd.Core;
 
 namespace Xcmd.Desktop.Features.Viewer;

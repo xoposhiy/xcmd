@@ -1,4 +1,4 @@
-// @implements OpenViewers, ReadLargeFiles, FollowLog, ReadWorkingFileDiff
+// @implements open-viewers, read-large-files, follow-log, read-working-file-diff
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;

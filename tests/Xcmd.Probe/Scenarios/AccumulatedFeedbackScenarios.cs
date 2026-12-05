@@ -1,4 +1,4 @@
-// @tests NavigatePanels, ReadablePanels, DiscoverShortcuts, MeasureFolders, RunCommand, RestoreWorkspace, TryLocalRelease, WorkspaceStorage
+// @tests navigate-panels, readable-panels, discover-shortcuts, measure-folders, run-command, restore-workspace, try-local-release, workspace-storage
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;

@@ -1,4 +1,4 @@
-// @implements SyntaxSpans
+// @implements syntax-spans
 using Avalonia.Media;
 using Xcmd.Core;
 using Xcmd.Desktop.Features.Viewer;

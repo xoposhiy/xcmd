@@ -1,4 +1,4 @@
-// @implements SharedControls
+// @implements shared-controls
 using Xcmd.Core;
 
 namespace Xcmd.Desktop.Shared.Ui;

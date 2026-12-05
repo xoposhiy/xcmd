@@ -1,4 +1,4 @@
-// @tests NavigatePanels, RecentLocations, RenameEntry
+// @tests navigate-panels, recent-locations, rename-entry
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;

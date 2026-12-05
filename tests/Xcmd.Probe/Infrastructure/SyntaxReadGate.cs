@@ -1,4 +1,4 @@
-// @tests HighlightSource
+// @tests highlight-source
 using Xcmd.Core;
 using Xcmd.Infrastructure;
 

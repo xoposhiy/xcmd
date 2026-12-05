@@ -1,4 +1,4 @@
-// @implements SyncRepository
+// @implements sync-repository
 namespace Xcmd.Infrastructure;
 
 public enum GitRemoteCommand { Push, Pull, PullWithRebase, PullWithMerge }

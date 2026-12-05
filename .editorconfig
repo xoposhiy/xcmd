@@ -1,4 +1,4 @@
-# @implements QualityChecks
+# @implements quality-checks
 root = true
 
 [*]

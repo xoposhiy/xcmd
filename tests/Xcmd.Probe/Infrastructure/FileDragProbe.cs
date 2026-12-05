@@ -1,4 +1,4 @@
-// @tests DragFiles, WindowsFileActions, IntegrationVerification
+// @tests drag-files, windows-file-actions, integration-verification
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Input;

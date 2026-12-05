@@ -1,4 +1,4 @@
-// @implements SeeRepositoryState
+// @implements see-repository-state
 namespace Xcmd.Infrastructure;
 
 public sealed record GitBranchTip(string Name, string CommitDate)

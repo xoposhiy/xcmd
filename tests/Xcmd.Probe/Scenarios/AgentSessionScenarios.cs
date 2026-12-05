@@ -1,4 +1,4 @@
-// @tests SharedControls, NavigatePanels, ViewRecentAgentSessions, ResumeAgentSession, RecentLocations, FavoriteLocations
+// @tests shared-controls, navigate-panels, view-recent-agent-sessions, resume-agent-session, recent-locations, favorite-locations
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;

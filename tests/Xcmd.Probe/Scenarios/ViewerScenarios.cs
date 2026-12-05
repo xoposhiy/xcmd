@@ -1,4 +1,4 @@
-// @tests DiscoverShortcuts, ReusableFileViewer, OpenViewers, ChooseViewMode, ReadLargeFiles, FindViewerText, OpenViewedFile, OpenExternalTool, ReportControl, TryLocalRelease, ExternalLaunch, SharedControls, ImageDecoding
+// @tests discover-shortcuts, reusable-file-viewer, open-viewers, choose-view-mode, read-large-files, find-viewer-text, open-viewed-file, open-external-tool, report-control, try-local-release, external-launch, shared-controls, image-decoding
 using System.Text;
 using Avalonia.Controls;
 using Avalonia.Input;

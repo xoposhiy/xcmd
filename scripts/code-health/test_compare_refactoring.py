@@ -1,4 +1,4 @@
-# @tests CodeHealth, TraceStoryFiles
+# @tests code-health, trace-story-files
 """Check file-based comparison metrics and report output."""
 
 from pathlib import Path

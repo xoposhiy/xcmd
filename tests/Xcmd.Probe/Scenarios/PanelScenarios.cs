@@ -1,4 +1,4 @@
-// @tests NavigatePanels, OpenOtherPanel, SortEntries, JumpToName, RecentLocations, ReadablePanels, RefreshEntries, MarkEntries, RenameEntry, CreateFolder, TransferEntries, ResolveConflicts, RecoverOperations, FileSystemAccess, HeadlessVerification
+// @tests navigate-panels, open-other-panel, sort-entries, jump-to-name, recent-locations, readable-panels, refresh-entries, mark-entries, rename-entry, create-folder, transfer-entries, resolve-conflicts, recover-operations, file-system-access, headless-verification
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;

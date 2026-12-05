@@ -1,4 +1,4 @@
-// @implements NavigatePanels, JumpToName, ReadablePanels, RecognizeFileTypes, MarkEntries, MeasureFolders, RenameEntry, ClipboardTransfer, DragFiles, SeeRepositoryState
+// @implements navigate-panels, jump-to-name, readable-panels, recognize-file-types, mark-entries, measure-folders, rename-entry, clipboard-transfer, drag-files, see-repository-state
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using Avalonia.Media;

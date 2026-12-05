@@ -1,4 +1,4 @@
-# @tests InspectAgentSession, IntegrationVerification
+# @tests inspect-agent-session, integration-verification
 """Measure the Xcmd session inspector against the six-session classification dataset."""
 import argparse
 import json

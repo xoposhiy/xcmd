@@ -1,4 +1,4 @@
-// @implements SharedControls, SortEntries
+// @implements shared-controls, sort-entries
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;

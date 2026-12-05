@@ -1,4 +1,4 @@
-// @implements ArchiveAccess
+// @implements archive-access
 using SharpCompress.Common;
 using SharpCompress.Providers;
 

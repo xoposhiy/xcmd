@@ -1,4 +1,4 @@
-// @tests QueueOperations, SharedControls
+// @tests queue-operations, shared-controls
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;

@@ -1,4 +1,4 @@
-// @tests RecentLocations, FavoriteLocations, RestoreWorkspace, ReportControl, TryLocalRelease
+// @tests recent-locations, favorite-locations, restore-workspace, report-control, try-local-release
 using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.Input;

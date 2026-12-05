@@ -1,4 +1,4 @@
-// @implements RecentLocations, NavigatePanels
+// @implements recent-locations, navigate-panels
 namespace Xcmd.Core;
 
 public sealed class DirectoryHistory

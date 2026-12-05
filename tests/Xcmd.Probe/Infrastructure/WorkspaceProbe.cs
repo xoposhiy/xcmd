@@ -1,4 +1,4 @@
-// @tests RestoreWorkspace, ReleaseHandoff
+// @tests restore-workspace, release-handoff
 using System.Diagnostics;
 using System.Text.Json;
 using Avalonia.Controls;

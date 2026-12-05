@@ -1,4 +1,4 @@
-// @tests FindFiles, FindFileText, PrioritizeSearch, InspectSearchScope, ControlSearch, OpenSearchMatch, SearchSources
+// @tests find-files, find-file-text, prioritize-search, inspect-search-scope, control-search, open-search-match, search-sources
 using System.Text;
 using Avalonia.Controls;
 using Avalonia.Input;

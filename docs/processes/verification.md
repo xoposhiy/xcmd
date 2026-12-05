@@ -136,7 +136,8 @@ Documentation-only changes need checks of their links, structure and consistency
 They do not require application scenarios or a new release. Changes to a check or
 report tool need its relevant checks, not an unrelated application regression run.
 
-For the story map, run `./scripts/Explore-Stories.ps1 -Check` with the Steller
-checkout beside Xcmd or pass `-StellerPath`. Run the parser, HTTP and browser
-scenarios from Steller when changing the explorer. The refactoring report uses
-its own Xcmd catalogue reader in [code health](../../scripts/code-health/story_catalogue.py).
+For the story map, run `steller . --check` or `./scripts/Explore-Stories.ps1 -Check`.
+Run the parser, HTTP and browser scenarios from Steller when changing the explorer.
+The refactoring report reads the current catalogue with Steller and can compare it
+with the flat catalogue in an older commit. Install Steller or pass the path to
+its checkout with `./scripts/Compare-Refactoring.ps1 -StellerPath`.

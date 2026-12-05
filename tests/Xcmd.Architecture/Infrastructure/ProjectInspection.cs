@@ -1,5 +1,5 @@
-// @implements QualityChecks
-// @tests PackageInputs, QualityChecks
+// @implements quality-checks
+// @tests package-inputs, quality-checks
 using System.Diagnostics;
 using System.Text.Json;
 

@@ -1,4 +1,4 @@
-// @tests RenameEntry, TransferEntries, DeleteEntries, RecoverOperations, ReportControl, WindowsFileActions
+// @tests rename-entry, transfer-entries, delete-entries, recover-operations, report-control, windows-file-actions
 using Avalonia.Input;
 using Avalonia.Controls;
 using Avalonia.VisualTree;

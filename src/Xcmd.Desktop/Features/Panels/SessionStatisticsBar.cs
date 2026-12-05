@@ -1,4 +1,4 @@
-// @implements ViewRecentAgentSessions
+// @implements view-recent-agent-sessions
 using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Layout;

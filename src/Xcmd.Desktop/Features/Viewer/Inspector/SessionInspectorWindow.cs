@@ -1,4 +1,4 @@
-// @implements InspectAgentSession, OpenViewers
+// @implements inspect-agent-session, open-viewers
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;

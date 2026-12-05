@@ -1,4 +1,4 @@
-// @implements RunCommand, CommandHistory, CompleteCommand, ReusePaths, SearchResultPanel, KeyboardLayouts
+// @implements run-command, command-history, complete-command, reuse-paths, search-result-panel, keyboard-layouts
 using Avalonia.Input;
 using Xcmd.Core;
 using Xcmd.Infrastructure;

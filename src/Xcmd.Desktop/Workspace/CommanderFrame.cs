@@ -1,4 +1,4 @@
-// @implements DiscoverShortcuts, ReportControl, KeepFeedback, TryLocalRelease
+// @implements discover-shortcuts, report-control, keep-feedback, try-local-release
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;

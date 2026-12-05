@@ -1,4 +1,4 @@
-// @implements SyntaxSpans, ReadLargeFiles
+// @implements syntax-spans, read-large-files
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;

@@ -1,4 +1,4 @@
-// @implements DeleteEntries, ResolveConflicts
+// @implements delete-entries, resolve-conflicts
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;

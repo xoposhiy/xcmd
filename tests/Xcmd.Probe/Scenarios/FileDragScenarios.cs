@@ -1,4 +1,4 @@
-// @tests MarkEntries, DragFiles, TryLocalRelease, WindowsFileActions
+// @tests mark-entries, drag-files, try-local-release, windows-file-actions
 using Avalonia;
 using Avalonia.Input;
 using Xcmd.Probe.Infrastructure;

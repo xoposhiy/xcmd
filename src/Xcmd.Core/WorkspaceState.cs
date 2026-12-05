@@ -1,4 +1,4 @@
-// @implements TryLocalRelease, WorkspaceStorage, KeepFeedback, RecentLocations
+// @implements try-local-release, workspace-storage, keep-feedback, recent-locations
 namespace Xcmd.Core;
 
 public sealed record PanelState(string DirectoryPath, SortOrder Sort, string? Cursor, string[] Selected,

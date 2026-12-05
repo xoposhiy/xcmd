@@ -1,4 +1,4 @@
-// @tests ReportControl, KeepFeedback, WorkspaceStorage, FeedbackIdentity, FeedbackQueue
+// @tests report-control, keep-feedback, workspace-storage, feedback-identity, feedback-queue
 using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.Input;

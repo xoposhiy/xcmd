@@ -1,4 +1,4 @@
-// @implements BrowseHistory, InspectCommitChanges, ReadDiff
+// @implements browse-history, inspect-commit-changes, read-diff
 
 namespace Xcmd.Desktop.Features.Git;
 

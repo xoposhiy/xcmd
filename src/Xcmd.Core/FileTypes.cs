@@ -1,4 +1,4 @@
-// @implements RecognizeFileTypes
+// @implements recognize-file-types
 namespace Xcmd.Core;
 
 public sealed record FileTypeRule(string Name, string Color, string[] Extensions, string[] FileNames);

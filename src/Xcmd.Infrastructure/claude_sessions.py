@@ -1,4 +1,4 @@
-# @implements ViewRecentAgentSessions
+# @implements view-recent-agent-sessions
 import json
 import sys
 

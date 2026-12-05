@@ -1,4 +1,4 @@
-// @implements BrowseArchives, ReusePaths, ArchiveAccess
+// @implements browse-archives, reuse-paths, archive-access
 namespace Xcmd.Core;
 
 public static class ArchivePath

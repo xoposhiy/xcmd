@@ -1,4 +1,4 @@
-// @implements ReleaseHandoff, DiagnoseFailures, InspectCiStatus
+// @implements release-handoff, diagnose-failures, inspect-ci-status
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;

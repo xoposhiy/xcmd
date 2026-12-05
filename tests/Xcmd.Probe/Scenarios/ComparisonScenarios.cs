@@ -1,4 +1,4 @@
-// @tests SearchResultPanel, ComparePanelFiles, ExternalLaunch
+// @tests search-result-panel, compare-panel-files, external-launch
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Xcmd.Core;

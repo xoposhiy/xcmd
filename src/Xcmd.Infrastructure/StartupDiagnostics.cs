@@ -1,4 +1,4 @@
-// @implements DiagnoseFailures
+// @implements diagnose-failures
 namespace Xcmd.Infrastructure;
 
 public static class StartupDiagnostics

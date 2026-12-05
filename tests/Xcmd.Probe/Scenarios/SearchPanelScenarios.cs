@@ -1,4 +1,4 @@
-// @tests OpenOtherPanel, SortEntries, ReadablePanels, RefreshEntries, MarkEntries, RenameEntry, TransferEntries, SearchResultPanel, OpenViewers, BrowseArchives, RunCommand, RestoreWorkspace, PanelReturnState
+// @tests open-other-panel, sort-entries, readable-panels, refresh-entries, mark-entries, rename-entry, transfer-entries, search-result-panel, open-viewers, browse-archives, run-command, restore-workspace, panel-return-state
 using Avalonia.Input;
 using Avalonia.Automation;
 using Avalonia.Controls;

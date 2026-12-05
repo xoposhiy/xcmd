@@ -1,4 +1,4 @@
-// @implements CreateFolder, CreateFile
+// @implements create-folder, create-file
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;

@@ -1,4 +1,4 @@
-// @implements InspectCiStatus
+// @implements inspect-ci-status
 using System.Text.Json;
 using Xcmd.Core;
 

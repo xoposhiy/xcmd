@@ -1,4 +1,4 @@
-// @implements SeeRepositoryState
+// @implements see-repository-state
 using Xcmd.Desktop.Features.Git;
 using Xcmd.Core;
 using Xcmd.Desktop.Features.FileOperations;

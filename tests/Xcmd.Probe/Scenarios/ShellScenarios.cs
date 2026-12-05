@@ -1,4 +1,4 @@
-// @tests NavigatePanels, MarkEntries, ShellActions, WindowsFileActions
+// @tests navigate-panels, mark-entries, shell-actions, windows-file-actions
 using Avalonia;
 using Avalonia.Input;
 using Xcmd.Infrastructure;

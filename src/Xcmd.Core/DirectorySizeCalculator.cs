@@ -1,4 +1,4 @@
-// @implements MeasureFolders
+// @implements measure-folders
 namespace Xcmd.Core;
 
 public sealed record DirectorySize(long Bytes, long Files, int SkippedLinks, int Errors)

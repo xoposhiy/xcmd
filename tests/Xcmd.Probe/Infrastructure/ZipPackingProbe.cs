@@ -1,4 +1,4 @@
-// @tests CreateArchive, SharedControls
+// @tests create-archive, shared-controls
 using System.IO.Compression;
 using Avalonia.Input;
 using Xcmd.Desktop.Features.FileOperations;

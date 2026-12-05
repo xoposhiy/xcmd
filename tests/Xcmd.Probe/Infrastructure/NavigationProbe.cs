@@ -1,4 +1,4 @@
-// @tests RecentLocations, FavoriteLocations, RecognizeFileTypes
+// @tests recent-locations, favorite-locations, recognize-file-types
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;

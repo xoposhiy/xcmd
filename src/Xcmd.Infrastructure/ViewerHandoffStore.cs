@@ -1,4 +1,4 @@
-// @implements ReleaseHandoff, WorkspaceStorage
+// @implements release-handoff, workspace-storage
 using System.Text.Json;
 using Xcmd.Core;
 

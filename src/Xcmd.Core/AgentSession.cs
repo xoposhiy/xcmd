@@ -1,4 +1,4 @@
-// @implements ViewRecentAgentSessions, ResumeAgentSession, InspectAgentSession
+// @implements view-recent-agent-sessions, resume-agent-session, inspect-agent-session
 namespace Xcmd.Core;
 
 public enum SessionAgent { ClaudeCode, Codex }

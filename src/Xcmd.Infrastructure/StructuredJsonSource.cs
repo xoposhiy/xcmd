@@ -1,4 +1,4 @@
-// @implements ChooseViewMode, ReadLargeFiles, StreamingReads
+// @implements choose-view-mode, read-large-files, streaming-reads
 using System.Text;
 using Xcmd.Core;
 

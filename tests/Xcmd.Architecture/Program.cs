@@ -1,4 +1,4 @@
-// @implements QualityChecks
+// @implements quality-checks
 using ArchUnitNET.Loader;
 using Xcmd.Architecture.Infrastructure;
 

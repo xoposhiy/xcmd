@@ -1,4 +1,4 @@
-// @tests RecentLocations, FavoriteLocations, ReadablePanels, MarkEntries, RenameEntry, CreateFolder, TransferEntries, DeleteEntries, ResolveConflicts, ReportControl, SharedControls
+// @tests recent-locations, favorite-locations, readable-panels, mark-entries, rename-entry, create-folder, transfer-entries, delete-entries, resolve-conflicts, report-control, shared-controls
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;

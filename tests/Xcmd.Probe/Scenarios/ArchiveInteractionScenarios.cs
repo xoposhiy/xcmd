@@ -1,4 +1,4 @@
-// @tests OpenOtherPanel, RefreshEntries, ResolveConflicts, QueueOperations, SearchResultPanel, ChooseViewMode, BrowseArchives, InspectArchives, ExtractEntries, OpenExternalTool
+// @tests open-other-panel, refresh-entries, resolve-conflicts, queue-operations, search-result-panel, choose-view-mode, browse-archives, inspect-archives, extract-entries, open-external-tool
 using Avalonia.Controls;
 using Avalonia.Input;
 using Xcmd.Core;

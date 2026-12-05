@@ -1,4 +1,4 @@
-# @tests InspectAgentSession
+# @tests inspect-agent-session
 """Build portable, label-free transcripts from the six verified study traces."""
 import json
 import sys

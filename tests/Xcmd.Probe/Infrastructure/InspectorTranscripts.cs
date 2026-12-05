@@ -1,4 +1,4 @@
-// @tests InspectAgentSession, OpenViewers
+// @tests inspect-agent-session, open-viewers
 using System.Text.Json;
 using Xcmd.Core;
 using Xcmd.Infrastructure;

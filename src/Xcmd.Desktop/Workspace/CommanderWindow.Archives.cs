@@ -1,4 +1,4 @@
-// @implements RenameEntry, BrowseArchives, OpenExternalTool
+// @implements rename-entry, browse-archives, open-external-tool
 using Xcmd.Core;
 using Xcmd.Desktop.Features.Panels;
 

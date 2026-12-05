@@ -1,4 +1,4 @@
-// @implements DiscoverShortcuts, RegisterShortcuts
+// @implements discover-shortcuts, register-shortcuts
 using Xcmd.Desktop.Features.CommandLine;
 using Xcmd.Desktop.Features.Feedback;
 using Xcmd.Desktop.Features.FileOperations;

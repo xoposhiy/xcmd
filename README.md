@@ -3,15 +3,15 @@
 Xcmd is a Windows file manager with two panels and keyboard controls, built with
 C# and Avalonia.
 
-Read the ordered [epics and user stories](docs/stories/README.md) to learn the
+Read the [epics and user stories](docs/stories/README.md) to learn the
 product and its developer capabilities. This catalogue is the LivingDoc.
 The [agent instructions](AGENTS.md) link to the development processes.
 
-Place the Steller checkout beside Xcmd and run `./scripts/Explore-Stories.ps1`
-to browse the catalogue and current source links. Use `-StellerPath` if Steller
-is in a different folder. Open the printed local URL, select a story and inspect
-its implementation and test files. Use **Reload map** after source edits.
-The explorer uses Python 3.11 or later and Git.
+Install Steller from its checkout with `python install.py`. Run `steller .`
+from Xcmd or use `./scripts/Explore-Stories.ps1`. Open the printed local URL,
+select a story, and inspect its implementation and test files. Use **Reload map**
+after source edits. To run from a Steller checkout, install its dependencies and
+pass the checkout to `./scripts/Explore-Stories.ps1 -StellerPath`.
 
 ## Run
 

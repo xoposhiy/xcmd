@@ -1,4 +1,4 @@
-// @implements ClipboardTransfer
+// @implements clipboard-transfer
 namespace Xcmd.Core;
 
 public static class ClipboardTransferPlanner

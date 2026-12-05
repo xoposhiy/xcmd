@@ -1,4 +1,4 @@
-// @implements BrowseHistory, InspectCommitChanges, RepositoryLocations
+// @implements browse-history, inspect-commit-changes, repository-locations
 namespace Xcmd.Core;
 
 public sealed record GitHistoryScope(string Root, string Path, string Revision)

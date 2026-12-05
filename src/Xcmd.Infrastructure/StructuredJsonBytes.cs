@@ -1,4 +1,4 @@
-// @implements StreamingReads, ReadLargeFiles
+// @implements streaming-reads, read-large-files
 using System.Text;
 
 namespace Xcmd.Infrastructure;

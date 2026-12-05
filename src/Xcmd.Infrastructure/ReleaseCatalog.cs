@@ -1,4 +1,4 @@
-// @implements ReleaseHandoff
+// @implements release-handoff
 using Xcmd.Core;
 
 namespace Xcmd.Infrastructure;

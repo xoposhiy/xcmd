@@ -1,4 +1,4 @@
-// @implements RepositoryLocations
+// @implements repository-locations
 using System.Collections.Concurrent;
 using Xcmd.Core;
 

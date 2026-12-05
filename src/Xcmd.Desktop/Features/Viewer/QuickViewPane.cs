@@ -1,4 +1,4 @@
-// @implements ReusableFileViewer, QuickViewFile, ReportControl
+// @implements reusable-file-viewer, quick-view-file, report-control
 using Avalonia.Controls;
 using Xcmd.Core;
 using Xcmd.Desktop.Features.Panels;

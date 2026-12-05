@@ -1,4 +1,4 @@
-# @implements QualityChecks
+# @implements quality-checks
 . (Join-Path $PSScriptRoot 'BuildEnvironment.ps1')
 Push-Location $projectRoot
 try {

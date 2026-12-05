@@ -1,4 +1,4 @@
-// @tests WindowsFileActions, IntegrationVerification, RecoverOperations
+// @tests windows-file-actions, integration-verification, recover-operations
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;

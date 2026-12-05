@@ -1,4 +1,4 @@
-// @tests RecoverOperations, WindowsFileActions
+// @tests recover-operations, windows-file-actions
 using Xcmd.Core;
 using Xcmd.Infrastructure;
 

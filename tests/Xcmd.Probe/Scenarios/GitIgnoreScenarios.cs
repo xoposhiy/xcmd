@@ -1,4 +1,4 @@
-// @tests RecognizeFileTypes, SeeRepositoryState, RepositoryStatus
+// @tests recognize-file-types, see-repository-state, repository-status
 using Avalonia.Media;
 using Xcmd.Probe.Infrastructure;
 using static Xcmd.Probe.Infrastructure.ProbeContext;

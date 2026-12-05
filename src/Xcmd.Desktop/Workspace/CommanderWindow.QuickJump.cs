@@ -1,4 +1,4 @@
-// @implements JumpToName, RecentLocations
+// @implements jump-to-name, recent-locations
 using Avalonia.Input;
 using Xcmd.Core;
 using Xcmd.Infrastructure;

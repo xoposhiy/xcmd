@@ -1,4 +1,4 @@
-// @tests RecentLocations, DeleteEntries, BrowseHistory, BrowseSnapshot
+// @tests recent-locations, delete-entries, browse-history, browse-snapshot
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia;

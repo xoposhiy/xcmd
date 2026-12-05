@@ -1,4 +1,4 @@
-// @tests InspectAgentSession, IntegrationVerification
+// @tests inspect-agent-session, integration-verification
 using System.Text.Json;
 using Xcmd.Core;
 using Xcmd.Infrastructure;

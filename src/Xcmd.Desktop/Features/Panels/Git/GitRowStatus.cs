@@ -1,4 +1,4 @@
-// @implements SeeRepositoryState
+// @implements see-repository-state
 using Avalonia.Media;
 using Xcmd.Core;
 using Xcmd.Infrastructure;

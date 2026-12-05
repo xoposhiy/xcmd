@@ -1,4 +1,4 @@
-// @tests ReportControl, KeepFeedback, FeedbackIdentity, HeadlessVerification
+// @tests report-control, keep-feedback, feedback-identity, headless-verification
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;

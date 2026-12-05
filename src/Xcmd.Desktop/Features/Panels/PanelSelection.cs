@@ -1,4 +1,4 @@
-// @implements NavigatePanels, MarkEntries, SortEntries, RefreshEntries, RestoreWorkspace, DragFiles
+// @implements navigate-panels, mark-entries, sort-entries, refresh-entries, restore-workspace, drag-files
 using Avalonia.Input;
 using Xcmd.Core;
 

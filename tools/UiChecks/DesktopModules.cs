@@ -1,4 +1,4 @@
-// @implements QualityChecks
+// @implements quality-checks
 namespace UiChecks;
 
 internal static class DesktopModules

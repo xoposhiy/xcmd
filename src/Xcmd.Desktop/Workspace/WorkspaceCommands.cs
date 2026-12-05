@@ -1,4 +1,4 @@
-// @implements RegisterShortcuts
+// @implements register-shortcuts
 using Avalonia.Controls;
 using Avalonia.Input;
 

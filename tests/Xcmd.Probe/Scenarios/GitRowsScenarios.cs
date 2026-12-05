@@ -1,4 +1,4 @@
-// @tests ReadablePanels, SeeRepositoryState, RestoreWorkspace, RepositoryStatus, FileIcons
+// @tests readable-panels, see-repository-state, restore-workspace, repository-status, file-icons
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;

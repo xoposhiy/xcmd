@@ -1,4 +1,4 @@
-# @implements CodeHealth
+# @implements code-health
 """Read semantic metrics for authored files and their types."""
 
 import xml.etree.ElementTree as ET

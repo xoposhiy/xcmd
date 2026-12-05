@@ -1,4 +1,4 @@
-// @implements ComparePanelFiles
+// @implements compare-panel-files
 namespace Xcmd.Core;
 
 public sealed record FileComparison(string LeftPath, string RightPath)

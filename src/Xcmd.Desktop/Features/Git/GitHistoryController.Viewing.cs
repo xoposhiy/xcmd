@@ -1,4 +1,4 @@
-// @implements BrowseSnapshot, InspectCommitChanges, InspectWorkingChanges, ReadDiff, ReadWorkingFileDiff
+// @implements browse-snapshot, inspect-commit-changes, inspect-working-changes, read-diff, read-working-file-diff
 using Xcmd.Core;
 using Xcmd.Desktop.Features.Panels;
 

@@ -1,4 +1,4 @@
-// @tests NavigatePanels, RefreshEntries, SeeRepositoryState, RepositoryStatus
+// @tests navigate-panels, refresh-entries, see-repository-state, repository-status
 using Avalonia.Media;
 using Xcmd.Desktop.Features.Panels;
 using Xcmd.Desktop.Features.Panels.Git;

@@ -1,4 +1,4 @@
-// @implements RunCommand, CommandHistory, CompleteCommand, ReusePaths, RestoreWorkspace
+// @implements run-command, command-history, complete-command, reuse-paths, restore-workspace
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;

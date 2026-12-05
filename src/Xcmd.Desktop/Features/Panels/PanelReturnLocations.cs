@@ -1,4 +1,4 @@
-// @implements PanelReturnState
+// @implements panel-return-state
 using Xcmd.Core;
 
 namespace Xcmd.Desktop.Features.Panels;

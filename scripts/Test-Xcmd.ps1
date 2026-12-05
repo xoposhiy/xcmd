@@ -1,4 +1,4 @@
-# @implements HeadlessVerification, IntegrationVerification, TryLocalRelease, CodeHealth
+# @implements headless-verification, integration-verification, try-local-release, code-health
 param(
     [string]$Filter,
     [string]$OutputPath,

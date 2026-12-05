@@ -1,4 +1,4 @@
-// @implements CreateFile, OpenExternalTool, ExternalLaunch
+// @implements create-file, open-external-tool, external-launch
 using Microsoft.Win32;
 using Xcmd.Core;
 

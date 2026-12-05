@@ -1,4 +1,4 @@
-// @implements WindowsFileActions
+// @implements windows-file-actions
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Xcmd.Core;

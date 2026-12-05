@@ -1,4 +1,4 @@
-// @tests JumpToName, FindFiles, FindFileText, InspectSearchScope, ControlSearch, RestoreWorkspace, ReportControl
+// @tests jump-to-name, find-files, find-file-text, inspect-search-scope, control-search, restore-workspace, report-control
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;

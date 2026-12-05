@@ -1,4 +1,4 @@
-// @tests NavigatePanels, JumpToName, ReadablePanels, MarkEntries, RestoreWorkspace
+// @tests navigate-panels, jump-to-name, readable-panels, mark-entries, restore-workspace
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;

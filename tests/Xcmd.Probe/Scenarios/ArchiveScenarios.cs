@@ -1,4 +1,4 @@
-// @tests OpenViewers, BrowseArchives, InspectArchives, ExtractEntries, OpenExternalTool, RunCommand, ReusePaths, RestoreWorkspace, ArchiveAccess
+// @tests open-viewers, browse-archives, inspect-archives, extract-entries, open-external-tool, run-command, reuse-paths, restore-workspace, archive-access
 using Avalonia.Input;
 using Xcmd.Core;
 using Xcmd.Infrastructure;

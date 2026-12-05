@@ -1,4 +1,4 @@
-// @tests InspectAgentSession, OpenViewers, ViewRecentAgentSessions
+// @tests inspect-agent-session, open-viewers, view-recent-agent-sessions
 using System.Collections.Concurrent;
 using System.Net;
 using System.Text.Json;

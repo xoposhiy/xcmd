@@ -1,4 +1,4 @@
-// @implements BrowseArchives, InspectArchives, ExtractEntries, ArchiveAccess
+// @implements browse-archives, inspect-archives, extract-entries, archive-access
 using System.Text;
 using SharpCompress.Archives;
 using SharpCompress.Common;

@@ -1,4 +1,4 @@
-// @tests RecoverOperations
+// @tests recover-operations
 using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.VisualTree;

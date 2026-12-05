@@ -1,4 +1,4 @@
-// @implements WorkspaceStorage
+// @implements workspace-storage
 using System.Text.Json.Serialization;
 using Xcmd.Core;
 

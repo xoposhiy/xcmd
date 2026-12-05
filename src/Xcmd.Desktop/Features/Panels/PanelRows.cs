@@ -1,4 +1,4 @@
-// @implements RecognizeFileTypes, MeasureFolders, RefreshEntries, JumpToName, ClipboardTransfer, RestoreWorkspace
+// @implements recognize-file-types, measure-folders, refresh-entries, jump-to-name, clipboard-transfer, restore-workspace
 using Avalonia.Media;
 using Xcmd.Core;
 

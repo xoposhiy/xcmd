@@ -1,4 +1,4 @@
-// @implements SeeRepositoryState
+// @implements see-repository-state
 using Xcmd.Infrastructure;
 
 namespace Xcmd.Desktop.Features.Panels.Git;

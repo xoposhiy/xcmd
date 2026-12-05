@@ -1,4 +1,4 @@
-// @tests ReadablePanels, ControlSearch, OpenSearchMatch, SearchResultPanel, RestoreWorkspace
+// @tests readable-panels, control-search, open-search-match, search-result-panel, restore-workspace
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;

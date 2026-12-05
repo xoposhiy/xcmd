@@ -1,4 +1,4 @@
-// @implements RecentLocations, RestoreWorkspace
+// @implements recent-locations, restore-workspace
 namespace Xcmd.Core;
 
 public sealed record DirectoryUsage(string Path, long Visits, double Weight, DateTimeOffset LastVisited);

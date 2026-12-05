@@ -1,4 +1,4 @@
-// @tests SeeRepositoryState
+// @tests see-repository-state
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;

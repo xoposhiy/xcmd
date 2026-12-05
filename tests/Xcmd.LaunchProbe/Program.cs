@@ -1,4 +1,4 @@
-// @implements IntegrationVerification
+// @implements integration-verification
 using System.Text.Json;
 
 if (args.FirstOrDefault() == "--session-reader") return await SessionReaderStub.RunAsync(args[1]);

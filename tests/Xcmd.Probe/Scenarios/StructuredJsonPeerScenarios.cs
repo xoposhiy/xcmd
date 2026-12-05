@@ -1,4 +1,4 @@
-// @tests ChooseViewMode
+// @tests choose-view-mode
 using System.Text;
 using Avalonia.Input;
 using Xcmd.Core;

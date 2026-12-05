@@ -1,4 +1,4 @@
-// @implements JumpToName
+// @implements jump-to-name
 namespace Xcmd.Core;
 
 public sealed class NameJump

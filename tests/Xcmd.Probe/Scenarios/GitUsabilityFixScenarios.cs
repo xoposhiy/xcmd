@@ -1,4 +1,4 @@
-// @tests OpenOtherPanel, RefreshEntries, DiscoverShortcuts, TransferEntries, DuplicateEntry, BrowseHistory, BrowseSnapshot, InspectWorkingChanges, ReadDiff, PanelReturnState, ViewSelectionSize
+// @tests open-other-panel, refresh-entries, discover-shortcuts, transfer-entries, duplicate-entry, browse-history, browse-snapshot, inspect-working-changes, read-diff, panel-return-state, view-selection-size
 using Avalonia.Controls;
 using Avalonia.Input;
 using Xcmd.Core;

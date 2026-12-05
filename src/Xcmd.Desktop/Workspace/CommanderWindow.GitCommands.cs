@@ -1,4 +1,4 @@
-// @implements RegisterShortcuts, BrowseHistory, InspectCommitChanges, BrowseSnapshot, ReadDiff
+// @implements register-shortcuts, browse-history, inspect-commit-changes, browse-snapshot, read-diff
 using Avalonia.Input;
 using Xcmd.Core;
 using Xcmd.Desktop.Features.Panels;

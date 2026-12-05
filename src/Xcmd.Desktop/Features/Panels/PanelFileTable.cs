@@ -1,4 +1,4 @@
-// @implements ReadablePanels, NavigatePanels, MarkEntries, SortEntries, RefreshEntries, RestoreWorkspace, RecentLocations
+// @implements readable-panels, navigate-panels, mark-entries, sort-entries, refresh-entries, restore-workspace, recent-locations
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;

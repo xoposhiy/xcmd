@@ -1,4 +1,4 @@
-// @implements DragFiles, ShellActions
+// @implements drag-files, shell-actions
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;

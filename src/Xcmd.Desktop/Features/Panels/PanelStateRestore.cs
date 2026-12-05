@@ -1,4 +1,4 @@
-// @implements RestoreWorkspace, PanelReturnState
+// @implements restore-workspace, panel-return-state
 using Avalonia;
 using Xcmd.Core;
 

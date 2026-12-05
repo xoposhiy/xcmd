@@ -1,4 +1,4 @@
-// @implements RegisterShortcuts, NavigatePanels, OpenOtherPanel, SortEntries, RefreshEntries, BrowseArchives, RecentLocations, FavoriteLocations, RunCommand, ViewRecentAgentSessions, MeasureFolders
+// @implements register-shortcuts, navigate-panels, open-other-panel, sort-entries, refresh-entries, browse-archives, recent-locations, favorite-locations, run-command, view-recent-agent-sessions, measure-folders
 using Avalonia.Input;
 using Xcmd.Core;
 using Xcmd.Desktop.Features.CommandLine;

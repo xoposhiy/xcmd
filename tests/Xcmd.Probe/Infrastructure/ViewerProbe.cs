@@ -1,4 +1,4 @@
-// @tests ChooseViewMode, ReadLargeFiles, FindViewerText, OpenExternalTool, ReportControl, ExternalLaunch, SharedControls
+// @tests choose-view-mode, read-large-files, find-viewer-text, open-external-tool, report-control, external-launch, shared-controls
 using System.Diagnostics;
 using System.Text;
 using SkiaSharp;

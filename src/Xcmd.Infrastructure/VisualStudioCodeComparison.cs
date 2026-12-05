@@ -1,4 +1,4 @@
-// @implements ComparePanelFiles, ExternalLaunch
+// @implements compare-panel-files, external-launch
 using Microsoft.Win32;
 using Xcmd.Core;
 

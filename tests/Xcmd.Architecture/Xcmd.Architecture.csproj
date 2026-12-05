@@ -1,4 +1,4 @@
-<!-- @implements QualityChecks -->
+<!-- @implements quality-checks -->
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>

@@ -1,4 +1,4 @@
-// @implements DiscoverShortcuts
+// @implements discover-shortcuts
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;

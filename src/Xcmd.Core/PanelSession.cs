@@ -1,4 +1,4 @@
-// @implements NavigatePanels, SortEntries, RecentLocations, RestoreWorkspace
+// @implements navigate-panels, sort-entries, recent-locations, restore-workspace
 namespace Xcmd.Core;
 
 public sealed class PanelSession(IFileSystem fileSystem)

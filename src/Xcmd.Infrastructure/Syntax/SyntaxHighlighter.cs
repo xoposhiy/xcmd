@@ -1,4 +1,4 @@
-// @implements HighlightSource, SyntaxSpans
+// @implements highlight-source, syntax-spans
 using System.Diagnostics;
 using System.Text;
 using TextMateSharp.Grammars;

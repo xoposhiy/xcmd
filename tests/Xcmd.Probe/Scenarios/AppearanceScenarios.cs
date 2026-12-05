@@ -1,4 +1,4 @@
-// @tests FindViewerText, ReaderThemes, RestoreWorkspace, ReportControl, KeepFeedback, SharedControls
+// @tests find-viewer-text, reader-themes, restore-workspace, report-control, keep-feedback, shared-controls
 using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Avalonia.Input;

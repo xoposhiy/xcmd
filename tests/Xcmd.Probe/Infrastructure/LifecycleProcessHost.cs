@@ -1,4 +1,4 @@
-// @tests RestoreWorkspace, HeadlessVerification, ReleaseHandoff, OpenViewers
+// @tests restore-workspace, headless-verification, release-handoff, open-viewers
 using System.Diagnostics;
 using System.Text.Json;
 using Avalonia;

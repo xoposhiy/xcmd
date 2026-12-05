@@ -1,4 +1,4 @@
-// @implements RecentLocations, FavoriteLocations, RecognizeFileTypes, ReaderThemes, RestoreWorkspace, KeepFeedback, TryLocalRelease, WorkspaceStorage, ReleaseHandoff
+// @implements recent-locations, favorite-locations, recognize-file-types, reader-themes, restore-workspace, keep-feedback, try-local-release, workspace-storage, release-handoff
 using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.Threading;

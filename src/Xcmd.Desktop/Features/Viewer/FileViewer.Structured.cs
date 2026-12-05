@@ -1,4 +1,4 @@
-// @implements ChooseViewMode, ReadLargeFiles
+// @implements choose-view-mode, read-large-files
 using Xcmd.Core;
 using Xcmd.Infrastructure;
 

@@ -1,4 +1,4 @@
-// @tests RefreshEntries, MarkEntries, QueueOperations, RecoverOperations, CreateArchive, ShellActions, ArchiveAccess
+// @tests refresh-entries, mark-entries, queue-operations, recover-operations, create-archive, shell-actions, archive-access
 using Avalonia.Input;
 using Xcmd.Core;
 using Xcmd.Infrastructure;

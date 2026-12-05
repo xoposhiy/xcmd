@@ -1,4 +1,4 @@
-// @tests NavigatePanels
+// @tests navigate-panels
 using Avalonia.Headless;
 using Avalonia.Input;
 

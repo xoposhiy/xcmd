@@ -1,4 +1,4 @@
-// @implements FileSystemAccess, WindowsFileActions
+// @implements file-system-access, windows-file-actions
 namespace Xcmd.Core;
 
 public sealed record FileUser(int ProcessId, string Name, string Path, DateTime StartedAtUtc)
