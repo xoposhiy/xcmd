@@ -15,7 +15,12 @@ an entry without scrolling through the list.
   then the first matching entry in panel order.
   Source: [2026-11-11T15-25-18-01a1caff-b568-7bf3-b0e2-452cad10d2ec.md → Turn 4](../../codex-sessions/2026-11-11T15-25-18-01a1caff-b568-7bf3-b0e2-452cad10d2ec.md#turn-4).
 
-- Highlight the matching part of the name. While a query is active, Up and Down visit
-  matching entries; Escape, Tab and other shortcuts clear it. This replaces the earlier
-  request to clear the query on all cursor movement.
+- Highlight the matching part of the name. While a query is active, use Up and Down to
+  visit matching entries. Clear the query on Escape, Tab or another shortcut.
   Source: [2026-11-11T15-25-18-01a1caff-b568-7bf3-b0e2-452cad10d2ec.md → Turn 5](../../codex-sessions/2026-11-11T15-25-18-01a1caff-b568-7bf3-b0e2-452cad10d2ec.md#turn-5).
+
+### Rejected Decisions
+
+- End name search on any cursor movement. Up and Down now move between matches while
+  the query is active.
+  [Codex turn 4](../../codex-sessions/2026-11-11T15-25-18-01a1caff-b568-7bf3-b0e2-452cad10d2ec.md#turn-4) [Codex turn 5](../../codex-sessions/2026-11-11T15-25-18-01a1caff-b568-7bf3-b0e2-452cad10d2ec.md#turn-5).

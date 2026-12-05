@@ -7,9 +7,8 @@ visible windows so that I can verify changes without human assistance.
 
 ### Implementation decisions
 
-- Make application features independently testable by the agent without visible windows
-  or human assistance. The panel prototype must exercise sorting, hotkeys, inline
-  renaming and subtle control behavior under that constraint.
+- Make application features testable by the agent without visible windows or human
+  assistance. Cover panel sorting, shortcuts, inline renaming and control behavior.
   Sources: [2026-11-09T15-27-39-01a1c0b5-21e4-7f52-b3b2-82ac18ad67bc.md → Turn 4](../../codex-sessions/2026-11-09T15-27-39-01a1c0b5-21e4-7f52-b3b2-82ac18ad67bc.md#turn-4); [2026-11-09T17-26-43-01a1c122-2779-74c3-a276-4a53a78726fd.md → Turn 3](../../codex-sessions/2026-11-09T17-26-43-01a1c122-2779-74c3-a276-4a53a78726fd.md#turn-3).
 
 - Builds, release preparation and tests must not flash console windows on the user's

@@ -27,3 +27,10 @@ that I can keep source and destination locations in view.
   starts command-line input. Focus left on another control must not silently change this
   routing.
   Source: [2026-11-16T09-54-18-01a1e390-7589-7560-87d3-1720ccec7f13.md → Turn 9](../../codex-sessions/2026-11-16T09-54-18-01a1e390-7589-7560-87d3-1720ccec7f13.md#turn-9).
+
+- When selecting a drive, return to its last directory in that panel.
+  Point Taken #41. Codex session ID `01a20024-3466-7680-b829-784bc0a74a0a`.
+
+- When the main window loses focus, show the current row in the active panel with the
+  same faint cursor as an inactive panel.
+  Point Taken #134. [Codex turn 1](../../codex-sessions/2026-12-01T09-50-35Z-01a23103-639c-7d00-a233-0f5d454c2f4a.md#turn-1).

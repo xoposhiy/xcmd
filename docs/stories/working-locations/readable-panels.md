@@ -7,8 +7,9 @@ so that I can see the information that fits.
 
 ### Implementation decisions
 
-- Resize one file column at a time and restore saved widths with the workspace.
-  Reset Columns restores compact widths for metadata and gives the remaining room to Name.
+- When the user drags a column boundary, change the width of the one column being
+  resized. Give columns readable default widths and give Name more room for long
+  names.
   Feedback 1b88afc. Codex session ID 01a1ef9b-ff1b-7082-83cc-e211650ce3de.
 
 - When the panel width changes, let Name fill the remaining space and keep a readable

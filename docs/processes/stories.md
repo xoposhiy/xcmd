@@ -57,12 +57,16 @@ the epic itself before adding it to the catalogue.
 
 ### Story decisions
 
-Record each implementation decision the user explicitly states or accepts under
-`### Implementation decisions` in the relevant story. Include the Codex session
-ID with each decision and enough context to explain what the user agreed to.
-These decisions can change through experiments. Do not treat an observed
-implementation or an archived description as proof of an agreement. Do not add
-empty decision sections or mandatory acceptance checklists.
+Keep current decisions the user explicitly requested or accepted under
+`### Implementation decisions` in the relevant story. Check the user’s words
+in the Codex session or the original Point Taken ticket, and check that the
+code still follows the decision. Include the Codex session ID when available
+and the ticket number when the request came from Point Taken. A working feature,
+an agent's summary, or silence after a proposal is insufficient evidence of approval.
+
+When a later decision replaces an earlier one, move the earlier decision to
+`### Rejected Decisions`. Keep its source and say which decision replaced it and
+why, when the reason is known. Omit empty sections.
 
 Run this PowerShell command from the current Codex session to get its ID.
 

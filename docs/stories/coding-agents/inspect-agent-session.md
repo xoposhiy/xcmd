@@ -6,37 +6,31 @@ As a user, I want to inspect what an agent did during a session so that I can un
 
 ### Implementation decisions
 
-- Press F3 on a selected agent session to open a session inspector based on
-  the session timeline prototype.
+- Press F3 on a selected agent session to open the session inspector.
   Codex session ID 01a20095-f346-7aa1-bffe-b63fc3b3d258.
 - Open the session timeline on API cost. Price each model response once with the
   2026-11-24 standard global API rates. Show messages without tool calls and mark
   missing costs. See the [API cost timeline specification](../../archive/session-inspector-api-cost.md).
   Codex session ID 01a20e2d-e2e4-7860-96b3-6f75fff6da43.
-- Place the Time and API cost links next to the timeline title. Keep the
-  action icons on the timelines and explain them in the reading guide.
-  Point Taken #84 and #85. Codex session ID 01a20d11-4e43-7ee0-bc64-0a73729ea0bb.
+- Place the Time and API cost controls next to the Session Timeline heading and
+  style them as links.
+  Point Taken #84. Codex session ID `01a20d11-4e43-7ee0-bc64-0a73729ea0bb`.
 - Keep Tasks and Work phases above the agent tracks. On the API cost axis, draw
   each response on all the tracks and resource rows it touches. Join adjacent
   responses by agent and task on each row. Hover to see the same response's
   boundaries in both timelines. Click to see its cost and calls below the
   session timeline. Use whole responses when selecting a cost range.
   Codex session ID 01a20e2d-e2e4-7860-96b3-6f75fff6da43.
-- Double-click a task or work phase to zoom to its range. Right-click a task
-  or work phase to reset zoom and keep the selected range. Point Taken #112.
-- Split the main agent into Source, Tests, Docs and Others. The Docs track
-  includes documentation, agent instructions and issue tracker activity.
-  Use the same target tracks for child agents on the API cost axis and one track
-  per child agent on the Time axis. Order activity tracks by their first event
-  on the selected axis. Fill the track height with colored blocks and show
-  the tool name, summary and icons for all target and action pairs on hover.
-  Draw a pencil on the block for an edit and a play icon for a run, aligned with
-  the call. Use one icon color
-  at every block width. Give edits and runs the same, more saturated version
-  of the target color.
-  Leave reads unmarked.
-  Codex session ID 01a20cd8-9aeb-7db2-896f-4640815be77a.
-  Point Taken #95. Codex session ID 01a20faa-fd7c-75e1-a059-002d7e87c8c7.
+- Double-click a task or work phase to zoom to its range. Right-click it to reset the
+  zoom.
+  Point Taken #112. Codex session ID `01a20faa-fd7c-75e1-a059-002d7e87c8c7`.
+- Split the main agent into Source, Tests, Docs and Others. Include documentation,
+  agent instructions and tracker work in Docs. Use target tracks for child agents on
+  the API cost axis and one track per child agent on the Time axis. Order tracks by
+  their first event. Draw a pencil for edits and a play icon for runs inside the
+  blocks. Use a stronger version of the target color for edits and runs. Show the tool
+  name and all target and action pairs with action icons on hover.
+  Point Taken #95. Codex session ID `01a20cd8-9aeb-7db2-896f-4640815be77a`. Codex session ID `01a20e2d-e2e4-7860-96b3-6f75fff6da43`. Codex session ID `01a20faa-fd7c-75e1-a059-002d7e87c8c7`.
 - Sort Activity breakdown by API cost in the selected range, highest first.
   Split each response's cost equally among its calls. Split each call's share
   equally among its targets, then among each target's actions.
@@ -48,23 +42,19 @@ As a user, I want to inspect what an agent did during a session so that I can un
 - Combine actions by target by default. Label and separate the completed tool
   call count from the API cost. Point Taken #80 and #82.
   Codex session ID 01a20d11-4e43-7ee0-bc64-0a73729ea0bb.
-- Filter touched resources by resource type, target and action. Include
-  Other with each action choice. Let users select and copy recorded tool call
-  text. Point Taken #75 and #77.
-  Codex session ID 01a20cd8-9aeb-7db2-896f-4640815be77a.
-- Show the call count for a selected span with several calls. List those calls
-  in order with a number and duration. Show the selected call's tool name,
-  timing, response cost and model on the left. Show its summary, actions and
-  resources on the right. Show all resources directly in their groups.
-  Separate resource names within each group with commas and wrap at the
-  available width. Select the tool name to open the selected
-  call's recorded input and output in a dialog. Show JavaScript in Input
-  when the tool received JavaScript as its input.
-  Point Taken #96, #109 and #110.
-- Use the same checkbox drop-down for resource type, target and action. Let
-  users select several options in each filter and apply each change while the
-  drop-down stays open. Match any selected option within a filter and require
-  a match in all three filters. Point Taken #79.
+- Filter touched resources by resource type, target and action. Include Other with
+  each action choice. Let users select and copy recorded tool call text.
+  Point Taken #75 and #77. Codex session ID `01a20cd8-9aeb-7db2-896f-4640815be77a`.
+- For a selected span with several calls, show the call count and list each call in
+  order with its number and duration. Show the selected call’s tool name, timing,
+  response cost and model on the left. Show its summary, actions and resources on the
+  right. Show all resource groups directly and wrap comma-separated names. Open
+  recorded input and output from the tool name. Use larger monospaced text for
+  recorded input and output and show JavaScript as input when the call received
+  JavaScript.
+  Point Taken #96, #109 and #110. Codex session ID `01a20faa-fd7c-75e1-a059-002d7e87c8c7`.
+- Use the same checkbox drop-down for resource type, target and action. Let users
+  select several options in each filter.
   Codex session ID 01a20d11-4e43-7ee0-bc64-0a73729ea0bb.
 - Use larger handles in the timeline's Range row for the start and end.
   Update the panels below the timeline while the user drags. Point Taken #66.
@@ -72,49 +62,78 @@ As a user, I want to inspect what an agent did during a session so that I can un
 - Keep each inspector in an independent window. Let users browse other sessions
   while it is open.
   Codex session ID 01a20095-f346-7aa1-bffe-b63fc3b3d258.
-- Open the local timeline and saved results immediately. Show the session date,
-  agent and recorded model at the top. Open a call's details
-  directly from the timeline. Start Luna only when the user chooses Analyze
-  with Luna. Point Taken #71 and #74.
+- Open the timeline and saved results immediately. Show the session date, agent and
+  recorded model at the top. Open call details from the timeline. Start Luna when the
+  user chooses Analyze with Luna.
   Codex session ID 01a20a89-fac7-7b33-abc9-9b1bfa8e7d25.
 - Show whole-session duration, API cost and completed calls at the top.
   Show range and agent totals beside the selected range. Point Taken #83.
   Codex session ID 01a20d11-4e43-7ee0-bc64-0a73729ea0bb.
 - Show the full session ID in the top summary with a borderless copy icon.
   Point Taken #94. Codex session ID 01a20ef4-bc33-7d01-ab23-94751e719902.
-- Keep the summary, target/action pairs and concrete objects for each call. Reuse saved
-  classifications when the session grows or the user opens it again.
-  See the [classification specification](../../archive/session-tool-call-classification.md).
-  Codex session ID 01a205bb-aa5d-7a91-b342-a1790338950d.
+- Save a summary, target and action pairs, and concrete objects for each call. Reuse
+  saved classifications when the session grows or the user opens it again.
+  Codex session IDs `01a205bb-aa5d-7a91-b342-a1790338950d` and `01a20cf0-8539-7331-a19d-25a416b17d90`.
 - Reuse saved classifications after a prompt change. Show that an update is
   available and refresh outdated results when the user chooses Update with Luna.
   Invalidate saved results when the cache format changes.
   Codex session ID 01a20cf0-8539-7331-a19d-25a416b17d90.
 - Ask Luna to write call descriptions in English for sessions in any language.
   Codex session ID 01a20cf0-8539-7331-a19d-25a416b17d90.
-- Ask Luna for each call's touched resources in the same classification request,
-  in batches of up to 20 calls with medium reasoning effort. Use the model's
-  resource lists to show files, directories, URLs, issues, repositories and other
-  identifiers for the selected range and agent. Open a resource to see its calls.
+- Ask Luna for each call’s touched resources in the same classification request, in
+  batches of up to 20 calls with medium reasoning effort. Use those resource lists in
+  the inspector.
   Codex session ID 01a207b3-4bb0-7eb1-9472-484dc54f9d5c.
-- Show touched resources in an expandable tree on the overview. Show files by
-  default and let users select other resource types. Color names by activity
-  target and show each resource's operations on the selected session axis.
-  Time and API cost switch both timelines together. In wide windows,
-  fit Activity breakdown to its headings and values on the left. Give Touched
-  resources all remaining width on the right.
-  Size the path column to the visible names and give the remaining width to the timeline.
-  Show a single-child directory chain as one path. Draw each action at full
-  height and show both colors where actions overlap. Point Taken #72 and #73.
-  Point Taken #65 and #67.
-  Codex session ID 01a20a89-fac7-7b33-abc9-9b1bfa8e7d25.
+- Show touched resources in an expandable tree. Show files by default and let users
+  select other resource types. Switch the session timeline and resource timelines
+  together between Time and API cost. In wide windows, size Activity breakdown to fit
+  its contents on the left and give Touched resources the remaining width on the
+  right. Size the path column to fit its names and give the timeline the remaining
+  width. Join single-child directory chains into one path. Draw each action at full
+  height.
+  Point Taken #65, #72 and #73. Codex session ID `01a20a89-fac7-7b33-abc9-9b1bfa8e7d25`. Codex session ID `01a20e2d-e2e4-7860-96b3-6f75fff6da43`.
 - Use compact, even rows for files and folders. Use the session timeline's
   target colors, brighter shades and icons for edits and runs in the resource
   timelines. Point Taken #81.
   Codex session ID 01a20d11-4e43-7ee0-bc64-0a73729ea0bb.
-- Order files in each folder by the start of their first matching call. Order
-  folders by the earliest matching file access in each folder tree. Use
-  directory calls when a folder tree has no matching file calls. Point Taken #78.
+- Within each folder, order files by the start of their first matching call. Order
+  folders by the earliest matching file access in each folder tree.
   Codex session ID 01a20d11-4e43-7ee0-bc64-0a73729ea0bb.
-- Keep the labelled tool calls in [the test suite](../../../tests/SessionClassification/README.md). Run the paid accuracy test against the Xcmd classifier only when a user explicitly requests it.
+- Keep the labelled tool calls in [the test suite](../../../tests/SessionClassification/README.md).
+  Run the paid accuracy test against the Xcmd classifier only on explicit request.
   Codex session ID 01a20850-692e-7061-abce-33820fe459e5.
+- Provide a separate C# classifier for offline review of recorded file actions by
+  agent message block. Count `locate`, `read`, `edit` and `execute`. Count separate
+  actions for the same file when they occur. Count creation and deletion as edits,
+  and only the entry point file as executed. Use synthetic cases in the shared test
+  suite and keep private sessions out of it.
+  [Codex turn 2](../../codex-sessions/2026-12-01T20-52-39Z-01a23361-86e2-7142-9b42-eba031ac0daf.md#turn-2) [Codex turn 9](../../codex-sessions/2026-12-01T20-52-39Z-01a23361-86e2-7142-9b42-eba031ac0daf.md#turn-9) [Codex turn 11](../../codex-sessions/2026-12-01T20-52-39Z-01a23361-86e2-7142-9b42-eba031ac0daf.md#turn-11).
+
+### Rejected Decisions
+
+- Use estimated tokens as the default timeline axis and the default activity sort
+  metric. The approved API cost specification replaced estimated tokens with API cost.
+  Point Taken #60, #68 and #76. Codex session ID `01a20e2d-e2e4-7860-96b3-6f75fff6da43`.
+
+- Use file detection rules first and call Luna only for uncertain tool calls in Files
+  Coverage. The user later asked for Luna to return resources for each call with its
+  classification.
+  Codex session IDs `01a20095-f346-7aa1-bffe-b63fc3b3d258` and `01a207b3-4bb0-7eb1-9472-484dc54f9d5c`.
+
+- Draw action icons in a separate row below the timeline blocks. The user moved the
+  icons onto the blocks.
+  Codex session ID `01a20cd8-9aeb-7db2-896f-4640815be77a`.
+
+- Darken the target color for edits and runs. The user chose a more saturated shade.
+  Codex session ID `01a20cd8-9aeb-7db2-896f-4640815be77a`.
+
+- Show a permanent legend beside the session timeline. The user removed the legend.
+  Point Taken #85. Codex session ID `01a20d11-4e43-7ee0-bc64-0a73729ea0bb`.
+
+- Show three resources directly and collapse larger lists. The user removed the
+  disclosure control and asked for comma-separated groups.
+  Point Taken #109 and #110. Codex session ID `01a20faa-fd7c-75e1-a059-002d7e87c8c7`.
+
+- Arrange Activity breakdown and Touched resources vertically in wide windows. The
+  user restored the side-by-side layout.
+  Codex session ID `01a20a89-fac7-7b33-abc9-9b1bfa8e7d25`.

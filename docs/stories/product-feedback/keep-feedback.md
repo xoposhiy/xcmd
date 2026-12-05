@@ -7,10 +7,10 @@ notes so that I can track refinement work without depending on the workspace sav
 
 ### Implementation decisions
 
-- Show open feedback separately from closed feedback; put closed items in their own tab.
+- In the standalone refinement list, show open feedback separately from closed
+  feedback. Put closed items in their own tab.
   Source: [2026-11-11T15-25-18-01a1caff-b568-7bf3-b0e2-452cad10d2ec.md → Turn 3](../../codex-sessions/2026-11-11T15-25-18-01a1caff-b568-7bf3-b0e2-452cad10d2ec.md#turn-3).
 
-- Let the user run Codex or Claude Code from the refinement list. Start the
-  selected CLI in the Xcmd repository with a prompt to fix one related batch
-  of issues that fits in one commit. Remember the selected agent.
+- In the standalone refinement list, let the user run Codex or Claude Code in the Xcmd
+  repository to work on one related batch. Remember the selected agent.
   Feedback a0d44a8. Codex session ID 01a1ef14-4083-7e53-915f-46aed5aab6cd.

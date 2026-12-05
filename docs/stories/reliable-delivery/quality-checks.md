@@ -24,9 +24,8 @@ can catch violations before delivering a change.
   acyclic.
   Codex session ID `01a1f5e2-3079-76e0-a7c6-63d59f6ad70e`.
 
-- Before a commit, run the scenarios affected by the feature and the static checks. Run
-  the full local regression suite only on explicit user request. This later decision
-  replaces the earlier all-tests-before-every-commit workflow.
+- Before committing code, run affected scenarios and static checks. Run the full local
+  regression suite on explicit request.
   Sources: [2026-11-13T16-48-41-01a1d598-c5c9-74b3-81b1-2d8998f63598.md → Turn 4](../../codex-sessions/2026-11-13T16-48-41-01a1d598-c5c9-74b3-81b1-2d8998f63598.md#turn-4); [2026-11-13T17-28-34-01a1d5bd-4601-7fb0-a4f5-3574d19f78e3.md → Turn 7](../../codex-sessions/2026-11-13T17-28-34-01a1d5bd-4601-7fb0-a4f5-3574d19f78e3.md#turn-7).
 
 - Use only `main`. Requested background regression work may use a separate copy or
@@ -49,3 +48,9 @@ can catch violations before delivering a change.
   task. Clear shared artifacts when the agent can confirm exclusive use and the
   remaining files are disposable.
   Source: Codex session ID 01a1ef26-c2a5-7c51-bcb2-a708c6a978a3.
+
+### Rejected Decisions
+
+- Run the full local test suite before every commit. The user later limited routine
+  local checks to affected scenarios and static checks.
+  [Codex turn 7](../../codex-sessions/2026-11-10T17-42-56-01a1c657-5941-7960-adcb-f3b2b3198e58.md#turn-7) [Codex turn 4](../../codex-sessions/2026-11-13T16-48-41-01a1d598-c5c9-74b3-81b1-2d8998f63598.md#turn-4) [Codex turn 7](../../codex-sessions/2026-11-13T17-28-34-01a1d5bd-4601-7fb0-a4f5-3574d19f78e3.md#turn-7).

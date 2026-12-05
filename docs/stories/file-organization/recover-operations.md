@@ -17,19 +17,15 @@ completed work and make the next decision explicitly.
   as other file operations.
   Sources: [2026-11-16T09-54-18-01a1e390-7589-7560-87d3-1720ccec7f13.md → Turn 8](../../codex-sessions/2026-11-16T09-54-18-01a1e390-7589-7560-87d3-1720ccec7f13.md#turn-8); [2026-11-16T09-54-18-01a1e390-7589-7560-87d3-1720ccec7f13.md → Turn 11](../../codex-sessions/2026-11-16T09-54-18-01a1e390-7589-7560-87d3-1720ccec7f13.md#turn-11); [2026-11-16T09-54-18-01a1e390-7589-7560-87d3-1720ccec7f13.md → Turn 12](../../codex-sessions/2026-11-16T09-54-18-01a1e390-7589-7560-87d3-1720ccec7f13.md#turn-12).
 
-- Include the requested name, the error, and a next step when a rename fails.
-  Check for processes using the source or destination when Windows denies access.
-  Keep the same dialog open if retrying fails and show the latest error.
-  Feedback 677755a. Codex session ID 01a1ef9b-ff1b-7082-83cc-e211650ce3de.
+- Open the recovery dialog when an inline rename fails. Keep the requested name so the
+  user can correct it and try again.
+  Codex session ID `01a1ef9b-ff1b-7082-83cc-e211650ce3de`. [Codex turn 11](../../codex-sessions/2026-11-16T09-54-18-01a1e390-7589-7560-87d3-1720ccec7f13.md#turn-11).
 
-- Show a window-activation link only for applications that have a window. Put the
-  process action beside the application instead of requiring radio-button selection. Use
-  `Kill` for forced termination; this replaces the earlier Close-only design.
+- Show a window-activation link only for applications with a window. Offer Kill beside
+  each application that can be stopped.
   Sources: [2026-11-16T09-54-18-01a1e390-7589-7560-87d3-1720ccec7f13.md → Turn 15](../../codex-sessions/2026-11-16T09-54-18-01a1e390-7589-7560-87d3-1720ccec7f13.md#turn-15); [2026-11-16T09-54-18-01a1e390-7589-7560-87d3-1720ccec7f13.md → Turn 17](../../codex-sessions/2026-11-16T09-54-18-01a1e390-7589-7560-87d3-1720ccec7f13.md#turn-17).
 
-- List process names and PIDs as plain text within their application row. Keep the
-  window-activation link, but remove PID links, the process-details window and Task
-  Manager selection through UI Automation. The user rejected that automation as fragile.
+- List process names and PIDs as plain text in each application row.
   Sources: [2026-11-16T09-54-18-01a1e390-7589-7560-87d3-1720ccec7f13.md → Turn 15](../../codex-sessions/2026-11-16T09-54-18-01a1e390-7589-7560-87d3-1720ccec7f13.md#turn-15); [2026-11-16T09-54-18-01a1e390-7589-7560-87d3-1720ccec7f13.md → Turn 17](../../codex-sessions/2026-11-16T09-54-18-01a1e390-7589-7560-87d3-1720ccec7f13.md#turn-17).
 
 - Retry automatically when the blocking process exits, including when the user closes it
@@ -37,3 +33,14 @@ completed work and make the next decision explicitly.
   compact: combine the error with `Used by`, mute the full path and omit a permanent
   automatic-retry explanation.
   Sources: [2026-11-16T09-54-18-01a1e390-7589-7560-87d3-1720ccec7f13.md → Turn 15](../../codex-sessions/2026-11-16T09-54-18-01a1e390-7589-7560-87d3-1720ccec7f13.md#turn-15); [2026-11-16T09-54-18-01a1e390-7589-7560-87d3-1720ccec7f13.md → Turn 17](../../codex-sessions/2026-11-16T09-54-18-01a1e390-7589-7560-87d3-1720ccec7f13.md#turn-17).
+
+### Rejected Decisions
+
+- Offer Close application with Alt+C and leave forced termination to Task Manager. The
+  user later chose a Kill action in each application row.
+  [Codex turn 11](../../codex-sessions/2026-11-16T09-54-18-01a1e390-7589-7560-87d3-1720ccec7f13.md#turn-11) [Codex turn 15](../../codex-sessions/2026-11-16T09-54-18-01a1e390-7589-7560-87d3-1720ccec7f13.md#turn-15) [Codex turn 17](../../codex-sessions/2026-11-16T09-54-18-01a1e390-7589-7560-87d3-1720ccec7f13.md#turn-17).
+
+- Link each PID to a process details window or to a selected process in Task Manager.
+  The user removed the PID links and kept the link that activates the application
+  window.
+  [Codex turn 11](../../codex-sessions/2026-11-16T09-54-18-01a1e390-7589-7560-87d3-1720ccec7f13.md#turn-11) [Codex turn 17](../../codex-sessions/2026-11-16T09-54-18-01a1e390-7589-7560-87d3-1720ccec7f13.md#turn-17).

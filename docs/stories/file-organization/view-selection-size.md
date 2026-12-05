@@ -16,3 +16,6 @@ its measurement is incomplete, the footer shows the total as a lower bound with 
 - Show the selection count and total size only while at least one entry has a check mark.
   Moving the cursor alone leaves the item count visible.
   Source: Point Taken #30, Codex session ID 01a20024-3466-7680-b829-784bc0a74a0a.
+
+- Use `≥` for an incomplete total and omit a separate incomplete label.
+  Point Taken #24. Commit `13a28be`.

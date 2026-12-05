@@ -19,12 +19,13 @@ my work and see what is ready to commit.
   tip with its change and stage state.
   Codex session ID 01a1ebfd-4ca2-75a2-b740-45c3c26055f6.
 
-- F3 on a tracked text file in Git history's Working tree opens the working
-  file read-only and offers the same diff toggle. Point Taken #113.
+- When F3 opens a tracked text file from Git history’s Working tree, let the user
+  switch between the file text and its working diff in the read-only viewer.
+  Point Taken #113. Codex session ID `01a214c8-6de9-7aa3-9350-5e9cd9dd2bd6`.
 
-- Use a stronger red or green background for changed text within paired
-  deleted and added lines that share enough text.
-  Feedback ff4d53b. Codex session ID 01a1ef14-4083-7e53-915f-46aed5aab6cd.
+- Use a stronger red or green background for changes inside paired lines that share
+  enough text.
+  Feedback ff4d53b. Codex session ID `01a1ef14-4083-7e53-915f-46aed5aab6cd`.
 
 - Keep scrolling responsive while the diff is open, including on large files.
   Feedback 0b9ef40. Codex session ID 01a1ef14-4083-7e53-915f-46aed5aab6cd.
@@ -39,12 +40,12 @@ my work and see what is ready to commit.
   to the file on disk. Report an empty text diff as `No changes`.
   Codex session ID 01a1ebfd-4ca2-75a2-b740-45c3c26055f6.
 
-- Click the Git status to switch between the diff and the working text when
-  the viewer offers a diff. Codex session ID 01a1eee1-a068-74a2-bc82-957994e5e017.
+- Click the Git status to switch between the diff and the working text when the viewer
+  offers a diff.
+  Feedback 89cec52. Codex session ID `01a1eee1-a068-74a2-bc82-957994e5e017`.
 
-- Keep all visible text searchable and copyable, including deleted and
-  intermediate lines. Keep change markers outside the copied text. Provide
-  menu commands and keys for switching the view and moving to the previous
-  or next block of adjacent changes. Stop at the first or last block. The
-  first version is read-only.
+- Keep visible text searchable and copyable, including deleted and intermediate lines.
+  Keep diff markers outside copied text. Provide menu commands and shortcuts to move
+  between adjacent change blocks. Stop at the first or last block. Keep the viewer
+  read-only.
   Codex session ID 01a1ebfd-4ca2-75a2-b740-45c3c26055f6.

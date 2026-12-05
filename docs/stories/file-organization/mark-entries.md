@@ -16,7 +16,6 @@ can apply one action to a chosen batch.
   Escape clears the marked batch.
   Sources: [2026-11-10T17-42-56-01a1c657-5941-7960-adcb-f3b2b3198e58.md → Turn 5](../../codex-sessions/2026-11-10T17-42-56-01a1c657-5941-7960-adcb-f3b2b3198e58.md#turn-5); [2026-11-10T17-42-56-01a1c657-5941-7960-adcb-f3b2b3198e58.md → Turn 6](../../codex-sessions/2026-11-10T17-42-56-01a1c657-5941-7960-adcb-f3b2b3198e58.md#turn-6).
 
-- Keep the current cursor appearance independent of whether entries are marked. Use a
-  separate yellow marked-name/check signal; the user explicitly agreed to try yellow
-  plus check marks.
+- Keep the current-row background independent of the file marks. Show marks with a
+  yellow file name and check mark.
   Source: [2026-11-10T17-42-56-01a1c657-5941-7960-adcb-f3b2b3198e58.md → Turn 6](../../codex-sessions/2026-11-10T17-42-56-01a1c657-5941-7960-adcb-f3b2b3198e58.md#turn-6).
