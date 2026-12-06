@@ -1,5 +1,7 @@
 ---
 title: "Read working file diff"
+depends_on:
+  - open-viewers
 ---
 
 As a user, I want to read Git changes in the file viewer so that I can inspect

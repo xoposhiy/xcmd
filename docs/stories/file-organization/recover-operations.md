@@ -1,5 +1,7 @@
 ---
 title: "Recover operations"
+depends_on:
+  - transfer-entries
 ---
 
 As a user, I want to retry, skip, or cancel work when an item fails so that I can keep

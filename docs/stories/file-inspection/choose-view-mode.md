@@ -1,5 +1,7 @@
 ---
 title: "Choose a view mode"
+depends_on:
+  - open-viewers
 ---
 
 As a user, I want to choose between general views and a view tailored to the file

@@ -1,5 +1,7 @@
 ---
 title: "Find file text"
+depends_on:
+  - find-files
 ---
 
 As a user, I want to search file contents with literal text or a regular expression so

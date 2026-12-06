@@ -1,5 +1,8 @@
 ---
 title: "Find a saved location"
+depends_on:
+  - favorite-locations
+  - recent-locations
 ---
 
 As a user, I want to search location names and paths and see when a location is missing

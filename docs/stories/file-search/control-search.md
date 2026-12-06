@@ -1,5 +1,7 @@
 ---
 title: "Control search"
+depends_on:
+  - find-files
 ---
 
 As a user, I want to stop a search, revise its query, and reuse earlier queries so that

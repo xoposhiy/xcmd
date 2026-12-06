@@ -1,5 +1,7 @@
 ---
 title: "Readable panels"
+depends_on:
+  - navigate-panels
 ---
 
 As a user, I want to adjust file columns and keep file names readable as the panel narrows

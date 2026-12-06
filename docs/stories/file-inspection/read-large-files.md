@@ -1,5 +1,7 @@
 ---
 title: "Read large files"
+depends_on:
+  - open-viewers
 ---
 
 As a user, I want to read and navigate large files without exhausting memory so that I

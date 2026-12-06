@@ -1,5 +1,7 @@
 ---
 title: "Refresh entries"
+depends_on:
+  - navigate-panels
 ---
 
 As a user, I want to refresh directory contents while keeping cursor, marks, and edits

@@ -1,5 +1,7 @@
 ---
 title: "Open other panel"
+depends_on:
+  - navigate-panels
 ---
 
 As a user, I want to show the current folder or the selected folder in the other panel

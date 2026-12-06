@@ -1,5 +1,7 @@
 ---
 title: "Reader themes"
+depends_on:
+  - open-viewers
 ---
 
 As a user, I want to choose a viewer theme shared across open viewers so that I can read

@@ -1,5 +1,7 @@
 ---
 title: "Prioritize search"
+depends_on:
+  - find-files
 ---
 
 As a user, I want to search ordinary files first and understand the search scope so that

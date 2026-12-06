@@ -1,5 +1,7 @@
 ---
 title: "Open search match"
+depends_on:
+  - find-files
 ---
 
 As a user, I want to open the matching file or locate it in a panel so that I can

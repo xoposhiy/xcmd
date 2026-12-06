@@ -1,5 +1,7 @@
 ---
 title: "Highlight source"
+depends_on:
+  - open-viewers
 ---
 
 As a user, I want to use automatic or manual syntax highlighting so that I can

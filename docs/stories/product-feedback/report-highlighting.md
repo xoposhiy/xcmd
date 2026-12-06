@@ -1,5 +1,7 @@
 ---
 title: "Report highlighting"
+depends_on:
+  - highlight-source
 ---
 
 As a user-developer, I want to attach the selected source sample and highlighting

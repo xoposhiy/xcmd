@@ -1,5 +1,7 @@
 ---
 title: "Jump to a name"
+depends_on:
+  - navigate-panels
 ---
 
 As a user, I want to type part of a visible name and cycle matches so that I can reach

@@ -1,5 +1,7 @@
 ---
 title: "Inspect search scope"
+depends_on:
+  - find-files
 ---
 
 As a user, I want to see skipped paths and failures and choose further locations to

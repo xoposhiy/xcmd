@@ -1,5 +1,7 @@
 ---
 title: "Queue operations"
+depends_on:
+  - transfer-entries
 ---
 
 As a user, I want to submit long file operations and inspect progress and results so

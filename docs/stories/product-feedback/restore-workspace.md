@@ -1,5 +1,7 @@
 ---
 title: "Restore workspace"
+depends_on:
+  - try-local-release
 ---
 
 As a user-developer, I want Xcmd to restore my workspace after an update so that

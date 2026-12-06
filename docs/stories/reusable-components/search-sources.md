@@ -1,5 +1,7 @@
 ---
 title: "Search sources"
+depends_on:
+  - archive-access
 ---
 
 As a developer, I want to search physical/archive text and explain Git ignore decisions

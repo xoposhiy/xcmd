@@ -1,5 +1,8 @@
 ---
 title: "Inspect code health"
+depends_on:
+  - headless-verification
+  - quality-checks
 ---
 
 As a developer, I want to inspect code measurements and their verification evidence so

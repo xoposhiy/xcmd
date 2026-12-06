@@ -1,5 +1,7 @@
 ---
 title: "Sort entries"
+depends_on:
+  - navigate-panels
 ---
 
 As a user, I want to sort the current list by name, extension, date, or size so that I

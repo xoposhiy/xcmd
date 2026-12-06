@@ -1,5 +1,7 @@
 ---
 title: "Sync repository"
+depends_on:
+  - see-repository-state
 ---
 
 As a user, I want to push and pull from the Git status menu so that I can

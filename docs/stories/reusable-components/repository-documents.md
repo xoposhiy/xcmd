@@ -1,5 +1,7 @@
 ---
 title: "Repository documents"
+depends_on:
+  - reusable-file-viewer
 ---
 
 As a developer, I want to present repository contents and changes in the existing viewer

@@ -1,5 +1,7 @@
 ---
 title: "Inspect working changes"
+depends_on:
+  - browse-history
 ---
 
 As a user, I want to open a scoped list of staged, working, and untracked changes so

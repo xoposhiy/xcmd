@@ -1,5 +1,7 @@
 ---
 title: "Recognize file types"
+depends_on:
+  - navigate-panels
 ---
 
 As a user, I want to recognize file types by color so that I can scan the file list quickly.

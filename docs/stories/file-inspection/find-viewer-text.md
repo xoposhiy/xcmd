@@ -1,5 +1,7 @@
 ---
 title: "Find viewer text"
+depends_on:
+  - open-viewers
 ---
 
 As a user, I want to find literal text and move to the next or previous match so that I

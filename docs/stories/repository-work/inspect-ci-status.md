@@ -1,5 +1,7 @@
 ---
 title: "Inspect CI status"
+depends_on:
+  - see-repository-state
 ---
 
 As a user, I want to see the CI status so that I know whether the checks have passed.

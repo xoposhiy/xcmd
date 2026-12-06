@@ -1,5 +1,7 @@
 ---
 title: "Search result panel"
+depends_on:
+  - find-files
 ---
 
 As a user, I want to send a result snapshot to a panel and act on its entries so that I

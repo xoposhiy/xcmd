@@ -1,5 +1,7 @@
 ---
 title: "Inspect agent session"
+depends_on:
+  - view-recent-agent-sessions
 ---
 
 As a user, I want to inspect what an agent did during a session so that I can understand how it spent time and which resources it used.
