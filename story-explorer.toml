@@ -1,5 +1,0 @@
-# @implements browse-stories, trace-story-files
-name = "Xcmd"
-stories_dir = "docs/stories"
-matrix_roots = ["src"]
-exclude_dirs = ["docs", "bin", "obj", "artifacts", "releases", "node_modules", "__pycache__"]

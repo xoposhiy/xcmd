@@ -132,7 +132,7 @@ Authored production code, tests, test helpers, scripts, build configuration and
 text assets have source annotations. Run `steller .` from the Xcmd root and open
 the printed local URL to browse epics, stories and their implementation and test
 files. Steller reads the current worktree and the source scope in
-[story-explorer.toml](../../story-explorer.toml). Source links open plain text in a
+[.storyteller.json](../../.storyteller.json). Source links open plain text in a
 new tab. Open **Setup guide** in Story Explorer to connect another repository.
 
 Use `steller . --check` or `./scripts/Explore-Stories.ps1 -Check` to validate
