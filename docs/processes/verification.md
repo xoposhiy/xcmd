@@ -80,10 +80,10 @@ State that limit; do not replace required integration evidence with a passing mo
 or silently turn automated verification into a manual task. Missing permissions or
 services are environment failures, not reasons to weaken checks.
 
-For finalization, use a fixed source snapshot and isolated outputs. If relevant
-inputs change after verification, rerun affected checks. Report what was selected,
-why it covers the change and what remains outside that evidence. Keep failure
-traces, fixtures and renders useful; keep successful output concise.
+Run pre-commit checks in the current working tree. If relevant inputs change
+during or after verification, rerun the affected checks before committing.
+Report which checks ran, what they cover and any gaps. Keep failure traces,
+fixtures and renders useful. Keep successful output concise.
 
 ## Static checks and reports
 

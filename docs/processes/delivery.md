@@ -34,10 +34,8 @@ For a requested feature commit, complete the
 [feature story review](stories.md#review-the-story-for-a-feature-commit).
 Finish code review, relevant regression coverage and story maintenance. For a
 changed user workflow, obtain the independent review described in [UI work](ui.md).
-Run affected scenarios, recent CI failures and static checks through the
-[verification process](verification.md).
-Keep evidence tied to a fixed source snapshot with isolated build outputs, so
-concurrent edits cannot silently invalidate a result.
+Run affected scenarios, recent CI failures and static checks in the current
+working tree. Follow the [verification process](verification.md).
 
 Commit after the selected checks pass. The user accepts that targeted checks can
 miss unrelated regressions. A commit or final release does not require a local
@@ -127,9 +125,8 @@ menu switch between text and diff without losing the reading position.
 Use Ctrl+Page Up and Ctrl+Page Down to jump between change blocks.
 
 Verification
-Passed 43 targeted scenarios and static checks on an isolated Release /
-Windows x64 snapshot. Verified Ctrl+D in the running F3 and Quick View
-readers.
+Passed 43 targeted scenarios and static checks in Release / Windows x64.
+Verified Ctrl+D in the running F3 and Quick View readers.
 ```
 
 ## Ready builds and release integrity
