@@ -47,7 +47,8 @@ public sealed partial class CommanderWindow
             item.Click += (_, _) =>
             {
                 window.ResetQuickJump();
-                if (window.ActivePanel.HasHistory && !place.History) { window.SetError("Git history is read-only. Close the log to use this command."); return; }
+                if (window.ActivePanel.HasHistory && !window.ActivePanel.ShowsAgentSessions && !place.History)
+                { window.SetError("Git history is read-only. Close the log to use this command."); return; }
                 command.Execute();
             };
             window.GitHistory.RegisterMenuItem(item, place.History, place.Sessions);

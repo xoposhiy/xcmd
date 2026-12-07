@@ -1,4 +1,4 @@
-// @implements navigate-panels, open-other-panel, sort-entries, recent-locations, favorite-locations, refresh-entries, mark-entries, rename-entry, create-folder, create-file, clipboard-transfer, delete-entries, search-result-panel, open-viewers, quick-view-file, browse-archives, open-external-tool, run-command, shell-actions, compare-panel-files, browse-history, inspect-ci-status
+// @implements navigate-panels, view-recent-agent-sessions, open-other-panel, sort-entries, recent-locations, favorite-locations, refresh-entries, mark-entries, rename-entry, create-folder, create-file, clipboard-transfer, delete-entries, search-result-panel, open-viewers, quick-view-file, browse-archives, open-external-tool, run-command, shell-actions, compare-panel-files, browse-history, inspect-ci-status
 using Avalonia.Input;
 using Xcmd.Core;
 using Xcmd.Desktop.Features.Navigation;
@@ -113,7 +113,15 @@ public sealed partial class CommanderWindow
         if (string.IsNullOrEmpty(destination)) return false;
         var panel = ActivePanel;
         ResetQuickJump();
-        Execute(async () => { if (await panel.LoadAsync(destination)) panel.FocusCurrent(); else SetError(panel.Session.Error); });
+        Execute(async () =>
+        {
+            if (!await panel.LoadAsync(destination)) { SetError(panel.Session.Error); return; }
+            var wasShowingSessions = panel.ShowsAgentSessions;
+            panel.LeaveAgentSessions();
+            if (panel != ActivePanel) return;
+            if (wasShowingSessions) Activate(panel);
+            panel.FocusCurrent();
+        });
         return true;
     }
 

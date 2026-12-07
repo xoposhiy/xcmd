@@ -21,9 +21,9 @@ public sealed partial class CommanderWindow
             commands.Bind(new("Alt+F1"), ShortcutCategory.Panels, chooseSource, () => window.panelSources.ChoosePanelSource(window.Left), new("Navigate", 1, "Choose left panel source", true, true), KeyScope.Source);
             commands.Bind(new("Alt+F2"), ShortcutCategory.Panels, chooseSource, () => window.panelSources.ChoosePanelSource(window.Right), new("Navigate", 2, "Choose right panel source", true, true), KeyScope.Source);
             commands.Bind(ParentKey, ShortcutCategory.Panels, "Open the parent folder", window.OpenParent, new("Navigate", 3, "Parent directory", true), KeyScope.PanelWithModifiers);
-            commands.Bind(HomeKey, ShortcutCategory.Panels, "Go to the home folder", () => window.OpenDirectoryDestination(PanelView.HomeDirectory), new("Navigate", 4, "Home folder"), KeyScope.Directory);
+            commands.Bind(HomeKey, ShortcutCategory.Panels, "Go to the home folder", () => window.OpenDirectoryDestination(PanelView.HomeDirectory), new("Navigate", 4, "Home folder", Sessions: true), KeyScope.Directory);
             commands.Bind(new("Ctrl+OemBackslash", matchPhysical: true), ShortcutCategory.Panels, "Go to the drive root",
-                () => window.OpenDirectoryDestination(Path.GetPathRoot(ArchivePath.PhysicalFile(window.ActivePanel.Session.DirectoryPath))), new("Navigate", 5, "Drive root"), KeyScope.Directory);
+                () => window.OpenDirectoryDestination(Path.GetPathRoot(ArchivePath.PhysicalFile(window.ActivePanel.Session.DirectoryPath))), new("Navigate", 5, "Drive root", Sessions: true), KeyScope.Directory);
             commands.Bind(new("Ctrl+PageDown"), ShortcutCategory.Archives, "Try opening a file as an archive, including installers and Office files",
                 () => window.Execute(() => window.OpenArchiveAsync(window.ActivePanel)), new("Navigate", 6, "Open as archive"), KeyScope.PanelWithModifiers);
             commands.Bind(LocationShortcuts.History, ShortcutCategory.History, "Open recent folders", () => window.OpenNavigation(window.ActivePanel, DirectoryList.History), new("Navigate", 7, "Go to directory"), KeyScope.History);

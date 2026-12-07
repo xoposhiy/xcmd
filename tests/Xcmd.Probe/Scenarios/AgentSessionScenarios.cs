@@ -59,6 +59,44 @@ public static class AgentSessionScenarios
             Check(!panel.ShowsAgentSessions && panel.Table.IsKeyboardFocusWithin, "Opening a favorite returns focus to files");
             Equal(c.LeftPath, c.Window.Left.Session.DirectoryPath, "The other panel keeps its directory");
         }),
+        new("agent-session-directory-shortcuts", "Home and drive root return the active session panel to files", async c =>
+        {
+            var panel = c.Window.Left;
+            var root = Path.GetPathRoot(c.LeftPath)!;
+            var navigate = c.Window.GetVisualDescendants().OfType<Menu>().Single().Items.OfType<MenuItem>()
+                .Single(item => item.Header as string == "Navigate");
+            var destinations = new[]
+            {
+                ("Home folder", UserDirectories.Home, Key.OemTilde, PhysicalKey.Backquote, "~", RawInputModifiers.Control | RawInputModifiers.Shift),
+                ("Drive root", root, Key.OemBackslash, PhysicalKey.Backslash, "\\", RawInputModifiers.Control)
+            };
+            c.Window.CommandLine.Editor.Text = "unfinished command";
+            foreach (var (title, path, key, physicalKey, symbol, modifiers) in destinations)
+            {
+                c.FileSystem.SupplyDirectory(path, []);
+                await ChooseAsync(c, Key.F1, "All Agent Sessions");
+                c.Input.KeyDown(key, modifiers, physicalKey, symbol);
+                c.Input.KeyUp(key, modifiers, physicalKey, symbol);
+                await c.SettleAsync();
+                Equal(path, panel.Session.DirectoryPath, "The shortcut opens its destination in the session panel");
+                Check(!panel.ShowsAgentSessions && panel.Table.IsKeyboardFocusWithin, "The shortcut returns focus to files");
+
+                await ChooseAsync(c, Key.F1, "All Agent Sessions");
+                await c.ClickAsync(navigate);
+                await c.ClickAsync(navigate.Items.OfType<MenuItem>().Single(item => item.Header as string == title));
+                Equal(path, panel.Session.DirectoryPath, "The menu opens the same destination");
+                Check(!panel.ShowsAgentSessions && panel.Table.IsKeyboardFocusWithin, "The menu returns focus to files");
+            }
+            Check(c.Window.CommandLine.IsEnabled, "Returning to files enables the command line");
+            Equal("unfinished command", c.Window.CommandLine.Editor.Text, "Directory navigation keeps the command draft");
+            Equal(c.RightPath, c.Window.Right.Session.DirectoryPath, "The other panel keeps its directory");
+
+            c.FileSystem.DenyRead(UserDirectories.Home);
+            await ChooseAsync(c, Key.F1, "All Agent Sessions");
+            await c.KeyAsync(Key.OemTilde, RawInputModifiers.Control);
+            Check(c.Window.LastError != null, "An inaccessible destination reports an error");
+            Check(panel.ShowsAgentSessions && Table(panel).IsKeyboardFocusWithin, "A failed load keeps focus on the session list");
+        }),
         new("agent-session-statistics", "The session list footer shows selected session tool calls, with exact token counts in the tooltip", async c =>
         {
             var codex = SessionStatisticsFixture.CodexTranscript(c.FixturePath, c.AgentSessions.Codex);

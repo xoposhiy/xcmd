@@ -11,6 +11,9 @@ folder so that I can find the work I am looking for.
   in History and show the panel’s current directory there while it shows sessions, so
   the user can return to files.
   Codex session ID 01a214c8-6de9-7aa3-9350-5e9cd9dd2bd6.
+- Keep the Home folder and Drive root shortcuts available in the session list.
+  Open the destination in the active panel and return focus to files.
+  Point Taken #149. Codex session ID `01a25044-90ee-7932-b7f2-6c1d8d6f3345`.
 - Use Ctrl+Left or Ctrl+Right on a session to open its project folder in the other
   panel.
   Point Taken #39. Codex session ID `01a20024-3466-7680-b829-784bc0a74a0a`.

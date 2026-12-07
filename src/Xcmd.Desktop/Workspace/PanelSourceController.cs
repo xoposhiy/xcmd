@@ -122,6 +122,7 @@ internal sealed class PanelSourceController
             e.Handled = true;
         }
         else e.Handled = window.HandleFavoritesShortcut(e) || window.HandleWorkspaceShortcut(KeyScope.History, e) ||
+            window.HandleWorkspaceShortcut(KeyScope.Directory, e) ||
             (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None) || panel.HandleCursorKey(e);
         return true;
     }
