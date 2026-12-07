@@ -28,6 +28,16 @@ can catch violations before delivering a change.
   regression suite on explicit request.
   Sources: [2026-11-13T16-48-41-01a1d598-c5c9-74b3-81b1-2d8998f63598.md → Turn 4](../../codex-sessions/2026-11-13T16-48-41-01a1d598-c5c9-74b3-81b1-2d8998f63598.md#turn-4); [2026-11-13T17-28-34-01a1d5bd-4601-7fb0-a4f5-3574d19f78e3.md → Turn 7](../../codex-sessions/2026-11-13T17-28-34-01a1d5bd-4601-7fb0-a4f5-3574d19f78e3.md#turn-7).
 
+- Check scenario filters and changed package references early. Share local build
+  outputs so MSBuild can reuse them. Run static checks alongside the selected
+  scenarios once the build is ready, and require both groups to pass.
+  Codex session ID 01a2507b-f6ea-7b53-98b2-2556f4fe4783.
+
+- List registered scenarios from the current source checkout before building.
+  Use the file's `@tests` story IDs to find candidates and choose specific IDs
+  for the verification filter.
+  Codex session ID 01a2507b-f6ea-7b53-98b2-2556f4fe4783.
+
 - Use only `main`. Requested background regression work may use a separate copy or
   detached worktree, but verified fixes return to the same main branch rather than a
   repair branch.

@@ -1,4 +1,25 @@
 # @implements code-health
+
+<#
+.SYNOPSIS
+Generate the Xcmd code health report.
+
+.DESCRIPTION
+Runs the full verification gate and measures code health. Run full verification
+locally only when requested. Use SkipVerification for a metrics-only report.
+
+.PARAMETER OutputPath
+Write the report to this directory. The default is a dated directory under
+artifacts/code-health.
+
+.PARAMETER SkipVerification
+Generate the report without rerunning the verification gate. Use separate
+verification results as evidence of behavior.
+
+.EXAMPLE
+./scripts/Report-CodeHealth.ps1 -SkipVerification
+Generate a metrics-only report.
+#>
 param(
     [string]$OutputPath,
     [switch]$SkipVerification

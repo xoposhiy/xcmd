@@ -24,37 +24,24 @@ path when it contains the pinned version.
 Run these commands from the repository root. Start background build/test helpers
 hidden with redirected logs, as required by [AGENTS.md](../../AGENTS.md).
 
-| Purpose | Command |
+| Step | Command |
 | --- | --- |
-| Smoke-check and publish a local feedback build | `./scripts/Test-Xcmd.ps1 -Filter '<targeted-scenario-filters>'` |
-| Verify a feature before committing without publishing | `./scripts/Test-Xcmd.ps1 -Filter '<affected-scenario-filters>' -CheckOnly` |
-| Run architecture, analyzer self-checks, formatting and metrics | `./scripts/Test-Architecture.ps1` |
-| List scenarios in a built probe | `dotnet tests/Xcmd.Probe/bin/Release/net10.0/win-x64/Xcmd.Probe.dll --list` |
-| Run selected built scenarios without the static stage | `dotnet tests/Xcmd.Probe/bin/Release/net10.0/win-x64/Xcmd.Probe.dll --filter '<filters>'` |
-| Format C# whitespace | `dotnet format whitespace Xcmd.slnx --no-restore` |
-| Inspect code health without a full regression run | `./scripts/Report-CodeHealth.ps1 -SkipVerification` |
+| Find candidates by story | `./scripts/Find-Scenarios.ps1 -Story choose-view-mode` |
+| Browse all scenarios | `./scripts/Find-Scenarios.ps1` |
+| Run pre-commit verification for the selected IDs | `./scripts/Test-Xcmd.ps1 -Filter '<scenario-ids>' -CheckOnly` |
+| Publish a local feedback build for the selected IDs | `./scripts/Test-Xcmd.ps1 -Filter '<scenario-ids>'` |
 
-Filters are comma-separated, case-insensitive parts of scenario IDs. Use the
-current scenario inventory and source to select coverage. The archived verification
-tables are historical evidence, not a maintained coverage index.
+Read the candidate descriptions and pass the relevant IDs as a comma-separated
+list. Pre-commit verification also runs static checks and includes recent CI
+failures. Run the full local suite only on request. Follow
+[regression work](regression.md).
 
-A local filtered `-CheckOnly` run adds scenarios that failed in the last eight
-completed `Verify` runs on `main`. Choose the affected filters for the change.
-Failures from earlier attempts count even when a retry passes. The probe
-runs each selected scenario once and reports historical IDs missing
-from the current checkout. Feedback builds still use only their requested filters.
+For options, examples and related commands, run `Get-Help <script> -Full`.
 
-Run `python scripts/code-health/recent_failures.py` to list each scenario and
-the number of runs in which it failed. The first lookup uses the GitHub CLI
-with read access to Actions. Completed run results are cached in the shared Git
-directory. Offline checks use the last saved run list. Read the history message
-for the number of runs with available results. A missing report leaves a gap
-in the history and the affected scenarios still run.
-
-The unfiltered `Test-Xcmd.ps1`, `Release-Xcmd.ps1` and `Report-CodeHealth.ps1`
-without `-SkipVerification` run the full gate. Use them locally only for an
-explicit full-regression request and follow [regression work](regression.md).
-CI runs the full gate on pushes and pull requests to `main` and on manual runs.
+```powershell
+Get-Help ./scripts/Find-Scenarios.ps1 -Full
+Get-Help ./scripts/Test-Xcmd.ps1 -Full
+```
 
 ## Startup timing
 
@@ -98,11 +85,10 @@ The Desktop compiler analyzer checks module ownership and allowed dependencies.
 Find the allowed directions in [DesktopModules.cs](../../tools/UiChecks/DesktopModules.cs).
 The architecture test checks project boundaries and cycles between assemblies.
 
-The code-health command prints the generated report path under
-`artifacts/code-health`. Inspect measurements in context: partial classes span
-files, coupling is not additive, and static metrics do not establish usability or
-runtime correctness. A report made with `-SkipVerification` is not fresh behavioral
-evidence. CI retains reports and failure diagnostics in its artifacts.
+The code-health command prints the generated report path. Inspect measurements
+in context: partial classes span files, coupling is not additive, and static
+metrics do not establish usability or runtime correctness. CI retains reports
+and failure diagnostics in its artifacts.
 
 ### Refactoring comparisons
 
@@ -110,27 +96,12 @@ Record the baseline commit before editing. For a refactor that starts from a
 clean worktree, use the starting `HEAD`. Use an isolated copy when unrelated
 changes would affect the comparison.
 
-Run the filtered check with the baseline to generate an HTML comparison after
-the checks pass.
+Use `-RefactoringBaseline` with pre-commit verification to compare after the
+checks pass. If the checks already passed, use `Compare-Refactoring.ps1`.
+See `Get-Help ./scripts/Compare-Refactoring.ps1 -Full` for options.
 
-```powershell
-./scripts/Test-Xcmd.ps1 -Filter '<affected-scenario-filters>' -CheckOnly -RefactoringBaseline '<baseline-commit>'
-```
-
-If the checks already passed, generate the comparison directly. The target is
-the current worktree, including new source files. Pass `-Target <commit>` to
-compare two commits.
-
-```powershell
-./scripts/Compare-Refactoring.ps1 -Baseline '<baseline-commit>' -Title '<refactor name>'
-```
-
-Share the printed `index.html` link when handing off the refactor. Keep the
-baseline and target JSON files beside the report. Comparisons use isolated
-source snapshots and report branching, weighted complexity, story links and
-scattering. Every C# file contributes separately, including partial class
-files. Review the changed files and stories alongside the project totals.
-The comparison command measures source and does not run behavioral checks.
+Review the changed files and stories alongside the project totals. Share the
+printed `index.html` link and keep both snapshot JSON files beside the report.
 
 Documentation-only changes need checks of their links, structure and consistency.
 They do not require application scenarios or a new release. Changes to a check or
@@ -138,6 +109,3 @@ report tool need its relevant checks, not an unrelated application regression ru
 
 For the story map, run `steller . --check` or `./scripts/Explore-Stories.ps1 -Check`.
 Run the parser, HTTP and browser scenarios from Steller when changing the explorer.
-The refactoring report reads the current catalogue with Steller and can compare it
-with the flat catalogue in an older commit. Install Steller or pass the path to
-its checkout with `./scripts/Compare-Refactoring.ps1 -StellerPath`.

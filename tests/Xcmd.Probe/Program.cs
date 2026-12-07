@@ -84,11 +84,6 @@ internal static class Program
         scenarios = scenarios.Concat(IssueStoreScenarios.All).ToArray();
         scenarios = scenarios.Concat(AccumulatedFeedbackScenarios.All).ToArray();
         scenarios = scenarios.Concat(NavigationFeedbackScenarios.All).ToArray();
-        if (args.Contains("--list"))
-        {
-            foreach (var scenario in scenarios) Console.WriteLine($"{scenario.Id}: {scenario.Requirement}");
-            return 0;
-        }
         var filter = Option(args, "--filter");
         var filters = filter?.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         var selected = scenarios.Where(scenario => filters == null || filters.Any(value => scenario.Id.Contains(value, StringComparison.OrdinalIgnoreCase))).ToArray();
@@ -100,6 +95,11 @@ internal static class Program
             foreach (var missing in ids.Except(scenarios.Select(scenario => scenario.Id), StringComparer.OrdinalIgnoreCase))
                 Console.Error.WriteLine($"Recent CI scenario is missing from this checkout: {missing}");
             selected = selected.Concat(scenarios.Where(scenario => ids.Contains(scenario.Id))).Distinct().ToArray();
+        }
+        if (args.Contains("--list"))
+        {
+            foreach (var scenario in selected) Console.WriteLine($"{scenario.Id}: {scenario.Requirement}");
+            return 0;
         }
         var output = Path.GetFullPath(Option(args, "--output") ?? Path.Combine("artifacts", "probe", DateTime.UtcNow.ToString("yyyyMMdd-HHmmss")));
         Directory.CreateDirectory(output);

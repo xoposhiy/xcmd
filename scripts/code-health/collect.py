@@ -59,7 +59,7 @@ def fingerprint(root):
             paths.update(path for path in (root / folder).rglob(pattern)
                          if not {"bin", "obj"}.intersection(path.relative_to(root).parts))
     paths.update(root.glob("config/BannedSymbols.*.txt"))
-    paths.add(root / "config/metrics.json")
+    paths.update(root / name for name in ("config/metrics.json", "config/project-packages.json"))
     paths.update(root.glob("scripts/*.ps1"))
     for name in (".editorconfig", "Directory.Build.props", "Directory.Build.targets", "global.json", "CodeMetricsConfig.txt", "Xcmd.slnx", "NuGet.Config"):
         paths.add(root / name)

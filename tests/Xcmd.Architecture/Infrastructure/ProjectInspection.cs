@@ -17,18 +17,11 @@ internal static class ProjectInspection
         ["Xcmd.Architecture"] = ["Xcmd.Core", "Xcmd.Infrastructure", "Xcmd.Desktop", "Xcmd.Probe"]
     };
 
-    private static readonly Dictionary<string, string[]> Packages = new(StringComparer.Ordinal)
-    {
-        ["Xcmd.Core"] = ["Microsoft.CodeAnalysis.BannedApiAnalyzers"],
-        ["Xcmd.Infrastructure"] = ["Microsoft.CodeAnalysis.BannedApiAnalyzers", "UTF.Unknown", "SharpCompress", "TextMateSharp", "TextMateSharp.Grammars"],
-        ["Xcmd.Desktop"] = ["Microsoft.CodeAnalysis.BannedApiAnalyzers", "Avalonia.Desktop", "Avalonia.Themes.Fluent", "Svg.Skia"],
-        ["Xcmd.Probe"] = ["Avalonia.Headless", "Avalonia.Skia"],
-        ["Xcmd.LaunchProbe"] = [],
-        ["Xcmd.Architecture"] = ["TngTech.ArchUnitNET"]
-    };
-
     public static async Task CheckAsync(string root)
     {
+        var policy = await File.ReadAllTextAsync(Path.Combine(root, "config", "project-packages.json"));
+        var allowedPackages = JsonSerializer.Deserialize<Dictionary<string, string[]>>(policy)!;
+        RequireSame("Package policy", "projects", allowedPackages.Keys, References.Keys);
         var projects = new[] { "src", "tests" }.SelectMany(folder => Directory.EnumerateFiles(Path.Combine(root, folder), "*.csproj", SearchOption.AllDirectories)).ToArray();
         if (projects.Length != References.Count) throw new InvalidOperationException("Every project must have an explicit architecture policy.");
         foreach (var project in projects)
@@ -45,7 +38,7 @@ internal static class ProjectInspection
             var references = items.GetProperty("ProjectReference").EnumerateArray().Select(item => Path.GetFileNameWithoutExtension(item.GetProperty("FullPath").GetString()!));
             RequireSame(project, "project references", references!, References[name]);
             var packages = items.GetProperty("PackageReference").EnumerateArray().ToArray();
-            RequireSame(project, "package references", packages.Select(item => item.GetProperty("Identity").GetString()!), Packages[name]);
+            RequireSame(project, "package references", packages.Select(item => item.GetProperty("Identity").GetString()!), allowedPackages[name]);
             if (packages.Any(item => !Version.TryParse(item.GetProperty("Version").GetString(), out _))) throw new InvalidOperationException("Package versions must be pinned: " + project);
         }
         await CheckLauncherAsync(Path.Combine(root, "src", "Xcmd.Infrastructure", "Xcmd.Infrastructure.csproj"));

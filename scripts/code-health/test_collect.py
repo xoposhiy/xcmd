@@ -60,12 +60,14 @@ class SourceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             root = Path(folder)
             for name in (".editorconfig", "Directory.Build.props", "Directory.Build.targets", "global.json", "CodeMetricsConfig.txt", "Xcmd.slnx", "NuGet.Config",
-                         "config/metrics.json", "src/Xcmd.Infrastructure/packages.launcher.lock.json", "scripts/Build-Launcher.ps1", "scripts/Install-Launcher.ps1", "scripts/Release-Xcmd.ps1"):
+                         "config/metrics.json", "config/project-packages.json", "src/Xcmd.Infrastructure/packages.launcher.lock.json",
+                         "scripts/Build-Launcher.ps1", "scripts/Install-Launcher.ps1", "scripts/Release-Xcmd.ps1"):
                 target = root / name
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text("fixture")
             before = fingerprint(root)
-            for name in ("Directory.Build.targets", "src/Xcmd.Infrastructure/packages.launcher.lock.json", "scripts/Build-Launcher.ps1", "scripts/Install-Launcher.ps1", "scripts/Release-Xcmd.ps1"):
+            for name in ("Directory.Build.targets", "config/project-packages.json", "src/Xcmd.Infrastructure/packages.launcher.lock.json",
+                         "scripts/Build-Launcher.ps1", "scripts/Install-Launcher.ps1", "scripts/Release-Xcmd.ps1"):
                 (root / name).write_text("changed")
                 after = fingerprint(root)
                 self.assertNotEqual(before, after)
