@@ -82,6 +82,7 @@ internal sealed class KeyboardHelpPane : Border
         var panel = window.ActivePanel;
         if (quickView.IsKeyboardFocusWithin) return ShortcutCategory.Reader;
         if (window.CommandLine.HasKeyboardFocus) return ShortcutCategory.Command;
+        if (panel.ShowsAgentSkills) return ShortcutCategory.Skills;
         if (panel.ShowsAgentSessions) return ShortcutCategory.Sessions;
         if (panel.HasHistory) return ShortcutCategory.Git;
         if (panel.IsSearchResults) return ShortcutCategory.Search;

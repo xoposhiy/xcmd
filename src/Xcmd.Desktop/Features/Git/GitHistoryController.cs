@@ -51,9 +51,9 @@ public sealed partial class GitHistoryController
             var enabled = !panel.HasHistory || allowed;
             if (sortItems.Contains(item) && kind == "log") enabled = false;
             if (commitViewItems.TryGetValue(item, out var view)) enabled = kind == view.Kind;
-            if (panel.ShowsAgentSessions) enabled = sessionsAllowed;
+            if (panel.ShowsSpecialSource) enabled = sessionsAllowed;
             item.IsEnabled = enabled;
-            ToolTip.SetTip(item, enabled ? null : panel.ShowsAgentSessions ? "Choose a file panel to use this command." : sortItems.Contains(item) ? "Git history is ordered newest first. File sorting is unchanged."
+            ToolTip.SetTip(item, enabled ? null : panel.ShowsSpecialSource ? "Choose a file panel to use this command." : sortItems.Contains(item) ? "Git history is ordered newest first. File sorting is unchanged."
                 : view.Hint ?? "Unavailable in Git history. Choose a regular folder.");
         }
     }
@@ -71,7 +71,7 @@ public sealed partial class GitHistoryController
             token.ThrowIfCancellationRequested();
             if (!await destination.OpenHistoryAsync(log, token)) { if (!token.IsCancellationRequested) ui.SetError(destination.Session.Error); return; }
             token.ThrowIfCancellationRequested();
-            destination.LeaveAgentSessions();
+            destination.LeaveSpecialSource();
             activate(destination); destination.FocusCurrent();
         });
     }
@@ -101,7 +101,7 @@ public sealed partial class GitHistoryController
             ui.SetError(destination.Session.Error);
             return;
         }
-        destination.LeaveAgentSessions();
+        destination.LeaveSpecialSource();
         if (fileName != null)
         {
             if (!string.Equals(destination.Current?.Entry.FullPath, path, StringComparison.OrdinalIgnoreCase))

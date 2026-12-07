@@ -47,7 +47,7 @@ public sealed partial class CommanderWindow
             item.Click += (_, _) =>
             {
                 window.ResetQuickJump();
-                if (window.ActivePanel.HasHistory && !window.ActivePanel.ShowsAgentSessions && !place.History)
+                if (window.ActivePanel.HasHistory && !window.ActivePanel.ShowsSpecialSource && !place.History)
                 { window.SetError("Git history is read-only. Close the log to use this command."); return; }
                 command.Execute();
             };
@@ -60,7 +60,11 @@ public sealed partial class CommanderWindow
 
         private void RegisterHelpCommands()
         {
-            commands.Bind(new("Ctrl+H", matchPhysical: true), ShortcutCategory.Help, "Search keyboard shortcuts in the other panel", () => window.keyboardHelp.Toggle(),
+            commands.Bind(new("Ctrl+H", matchPhysical: true), ShortcutCategory.Help, "Search keyboard shortcuts in the other panel", () =>
+            {
+                window.panelSources.CloseSkillFilter(restoreFocus: true);
+                window.keyboardHelp.Toggle();
+            },
                 new("Help", 1, "Keyboard help", true, true), KeyScope.Help, once: true);
             commands.Help.Add(new(ShortcutCategory.Help, KeyboardHelpPane.Dismiss.Keys, "Close keyboard help"));
             var report = window.Feedback.ReportKey;

@@ -1,4 +1,4 @@
-// @implements reusable-file-viewer, create-file, open-search-match, open-viewers, quick-view-file, find-viewer-text, reader-themes, open-viewed-file, inspect-archives, open-external-tool, compare-panel-files, restore-workspace, release-handoff
+// @implements reusable-file-viewer, create-file, open-search-match, open-viewers, quick-view-file, find-viewer-text, reader-themes, open-viewed-file, inspect-archives, open-external-tool, compare-panel-files, restore-workspace, release-handoff, browse-agentic-skills
 using Avalonia.Controls;
 using Xcmd.Core;
 using Xcmd.Infrastructure;
@@ -90,6 +90,7 @@ internal sealed class FileViewingController
     }
 
     public void ViewDocument(ViewerDocument document) => OpenViewer([document.Path], 0, Path.GetDirectoryName(document.Path)!, document: document);
+    internal void ViewFile(string path) => OpenViewer([path], 0, Path.GetDirectoryName(path)!);
 
     public void ViewSearchResults(IReadOnlyList<FileSearchResult> results, int index, string text)
     {

@@ -17,6 +17,7 @@ public sealed partial class CommanderWindow
     {
         ResetQuickJump();
         CommandLine.Completions.Close();
+        if (panelSources.FocusSkillFilter()) return;
         Activate(OppositePanel);
         ActivePanel.FocusCurrent();
     }
@@ -116,10 +117,10 @@ public sealed partial class CommanderWindow
         Execute(async () =>
         {
             if (!await panel.LoadAsync(destination)) { SetError(panel.Session.Error); return; }
-            var wasShowingSessions = panel.ShowsAgentSessions;
-            panel.LeaveAgentSessions();
+            var wasShowingSpecialSource = panel.ShowsSpecialSource;
+            panel.LeaveSpecialSource();
             if (panel != ActivePanel) return;
-            if (wasShowingSessions) Activate(panel);
+            if (wasShowingSpecialSource) Activate(panel);
             panel.FocusCurrent();
         });
         return true;
@@ -155,7 +156,7 @@ public sealed partial class CommanderWindow
             var locate = source.IsSearchResults && entry != null;
             var directory = locate ? ArchivePath.Parent(entry!.FullPath)! : entry?.IsDirectory == true ? entry.FullPath : source.Session.DirectoryPath;
             if (!await destination.LoadAsync(directory, selectName: locate ? entry!.Name : null)) SetError(destination.Session.Error);
-            else destination.LeaveAgentSessions();
+            else destination.LeaveSpecialSource();
             source.FocusCurrent();
         });
     }

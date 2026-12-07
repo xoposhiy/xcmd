@@ -1,4 +1,4 @@
-// @implements open-search-match, search-result-panel, open-viewers, quick-view-file, compare-panel-files, report-control, browse-history, inspect-agent-session, recent-locations
+// @implements open-search-match, search-result-panel, open-viewers, quick-view-file, compare-panel-files, report-control, browse-history, inspect-agent-session, recent-locations, browse-agentic-skills
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using Xcmd.Core;
@@ -43,15 +43,23 @@ public sealed partial class CommanderWindow
         });
     }
 
-    private void ViewCurrent()
+    internal void ViewCurrent()
     {
         if (ActivePanel.ShowsAgentSessions) panelSources.Inspect(ActivePanel);
+        else if (ActivePanel.ShowsAgentSkills) ViewSkill(ActivePanel);
         else if (ActivePanel.HasHistory) GitHistory.ViewCurrent();
         else if (!HasOpenDialog)
         {
             RememberFileDirectory();
             viewing.ViewCurrent(ActivePanel);
         }
+    }
+
+    private void ViewSkill(PanelView panel)
+    {
+        if (HasOpenDialog) return;
+        if (panel.SelectedSkillPath is { } path) viewing.ViewFile(path);
+        else SetError("Select a skill to view.");
     }
 
     private void ToggleQuickView()
@@ -89,7 +97,7 @@ public sealed partial class CommanderWindow
 
     private void RestoreFeedbackFocus(Control? previousFocus)
     {
-        if (previousFocus != null && (previousFocus == CommandLine.Editor ||
+        if (previousFocus != null && (previousFocus == CommandLine.Editor || panelSources.IsFilterControl(previousFocus) ||
             previousFocus.FindAncestorOfType<FileViewer>(includeSelf: true) != null) && previousFocus.Focus()) return;
         ActivePanel.FocusCurrent();
     }

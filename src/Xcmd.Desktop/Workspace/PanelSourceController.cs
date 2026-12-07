@@ -1,4 +1,4 @@
-// @implements navigate-panels, view-recent-agent-sessions, resume-agent-session, inspect-agent-session, recent-locations, favorite-locations
+// @implements navigate-panels, view-recent-agent-sessions, resume-agent-session, inspect-agent-session, recent-locations, favorite-locations, browse-agentic-skills
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -11,14 +11,15 @@ using Xcmd.Infrastructure;
 
 namespace Xcmd.Desktop.Workspace;
 
-internal sealed class PanelSourceController
+internal sealed partial class PanelSourceController
 {
     private readonly CommanderWindow window;
     private readonly IAgentSessions agentSessions;
+    private readonly IAgentSkills agentSkills;
     private ContextMenu? sourceMenu;
     private readonly List<SessionInspectorWindow> inspectors = [];
 
-    internal PanelSourceController(CommanderWindow window, IAgentSessions? source)
+    internal PanelSourceController(CommanderWindow window, IAgentSessions? source, IAgentSkills? skills)
     {
         this.window = window;
         if (source == null)
@@ -28,6 +29,7 @@ internal sealed class PanelSourceController
             source = readers;
         }
         agentSessions = source;
+        agentSkills = skills ?? new AgentSkills();
         window.Closed += (_, _) =>
         {
             foreach (var viewer in inspectors.ToArray()) viewer.Close();
@@ -57,11 +59,11 @@ internal sealed class PanelSourceController
         if (!string.IsNullOrEmpty(root))
             drives = drives.Where(drive => !drive.Equals(root, StringComparison.OrdinalIgnoreCase)).Append(root);
         foreach (var drive in drives)
-            AddItem(drive, !panel.ShowsAgentSessions && drive == root, () => window.Execute(async () =>
+            AddItem(drive, !panel.ShowsSpecialSource && drive == root, () => window.Execute(async () =>
             {
                 if (!await panel.LoadAsync(panel.Session.DirectoryForDrive(drive), nearestExistingParent: true))
                 { window.SetError(panel.Session.Error); return; }
-                panel.LeaveAgentSessions();
+                panel.LeaveSpecialSource();
                 window.Activate(panel);
                 panel.FocusCurrent();
             }));
@@ -72,6 +74,8 @@ internal sealed class PanelSourceController
             var item = AddSessions(agent == SessionAgent.ClaudeCode ? "_Claude Code" : "Code_x", agent);
             item.Padding += new Thickness(16, 0, 0, 0);
         }
+        menu.Items.Add(new Separator().WithFeedbackId("PanelSource.skillsSeparator"));
+        AddItem("A_gentic Skills", panel.ShowsAgentSkills, () => ShowSkills(panel));
         sourceMenu = menu;
         menu.Closed += (_, _) => { if (sourceMenu == menu) sourceMenu = null; };
         menu.Open(panel.SourceMenuAnchor);
@@ -103,7 +107,8 @@ internal sealed class PanelSourceController
     internal bool RouteKey(KeyEventArgs e)
     {
         var panel = window.ActivePanel;
-        if (!panel.ShowsAgentSessions || !panel.IsKeyboardFocusWithin || CommanderWindow.SwitchKey.IsKey(e)) return false;
+        if (!panel.ShowsSpecialSource || !panel.IsKeyboardFocusWithin || CommanderWindow.SwitchKey.IsKey(e)) return false;
+        if (panel.ShowsAgentSkills) return RouteSkillsKey(panel, e);
         if (PanelShortcuts.LocateLeft.Matches(e) || PanelShortcuts.LocateRight.Matches(e))
         {
             var target = PanelShortcuts.LocateLeft.Matches(e) ? window.Left : window.Right;
@@ -121,8 +126,7 @@ internal sealed class PanelSourceController
             if (window.BeginLaunchKey(e.Key)) window.Execute(() => ResumeAsync(panel));
             e.Handled = true;
         }
-        else e.Handled = window.HandleFavoritesShortcut(e) || window.HandleWorkspaceShortcut(KeyScope.History, e) ||
-            window.HandleWorkspaceShortcut(KeyScope.Directory, e) ||
+        else e.Handled = RouteLocationKey(e) ||
             (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None) || panel.HandleCursorKey(e);
         return true;
     }
@@ -130,9 +134,12 @@ internal sealed class PanelSourceController
     private async Task OpenProjectAsync(PanelView target, AgentSession session)
     {
         if (!Path.IsPathFullyQualified(session.ProjectDirectory)) { window.SetError("The session has no local project folder."); return; }
-        if (await target.LoadAsync(session.ProjectDirectory)) target.LeaveAgentSessions();
+        if (await target.LoadAsync(session.ProjectDirectory)) target.LeaveSpecialSource();
         else window.SetError(target.Session.Error);
     }
+
+    private bool RouteLocationKey(KeyEventArgs e) => window.HandleFavoritesShortcut(e) ||
+        window.HandleWorkspaceShortcut(KeyScope.History, e) || window.HandleWorkspaceShortcut(KeyScope.Directory, e);
 
     internal void Inspect(PanelView panel)
     {

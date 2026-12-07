@@ -62,7 +62,7 @@ internal sealed class CommanderFrame
         Grid.SetColumn(notes, 2); StatusBar.Children.Add(notes);
     }
 
-    internal Grid BuildLayout(CommanderWindow window, Control quickView, Control help)
+    internal Grid BuildLayout(CommanderWindow window, Control quickView, Control help, Control skillsFilter)
     {
         var layout = new Grid { RowDefinitions = new RowDefinitions("*,Auto,Auto,20"), Margin = new Thickness(12, 0, 12, 6) }.WithFeedbackId("CommanderWindow.layout");
         var panels = new Grid { ColumnDefinitions = new ColumnDefinitions("*,8,*") }.WithFeedbackId("CommanderWindow.panels");
@@ -70,6 +70,7 @@ internal sealed class CommanderFrame
         Grid.SetColumn(window.Right, 2); panels.Children.Add(window.Right);
         panels.Children.Add(quickView);
         panels.Children.Add(help);
+        panels.Children.Add(skillsFilter);
         layout.Children.Add(panels);
         Grid.SetRow(window.OperationsView, 1); layout.Children.Add(window.OperationsView);
         Grid.SetRow(window.CommandLine, 2); layout.Children.Add(window.CommandLine);

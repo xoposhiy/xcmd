@@ -1,4 +1,4 @@
-// @implements jump-to-name
+// @implements jump-to-name, browse-agentic-skills
 namespace Xcmd.Core;
 
 public sealed class NameJump
@@ -21,9 +21,9 @@ public sealed class NameJump
         return best;
     }
 
-    public string? Move(string? current, bool down, IEnumerable<string> names)
+    public T? Move<T>(T? current, bool down, IEnumerable<T> entries, Func<T, string> name) where T : class
     {
-        var matches = names.Where(name => Match(name) != null).ToArray();
+        var matches = entries.Where(entry => Match(name(entry)) != null).ToArray();
         if (matches.Length == 0) return null;
         var index = Array.IndexOf(matches, current);
         return matches[(index + (down ? 1 : matches.Length - 1) + matches.Length) % matches.Length];

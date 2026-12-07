@@ -14,7 +14,7 @@ public sealed partial class CommanderWindow
             commands.Bind(PanelShortcuts.ViewKey, ShortcutCategory.Files, "View the file in a window", window.ViewCurrent, new("File", 1, "View file, commit or session", true, true));
             commands.Bind(Features.Viewer.FileViewer.QuickViewToggle, ShortcutCategory.Files, "Preview the file in the other panel", window.ToggleQuickView,
                 new("File", 2, "Quick view in other panel"), KeyScope.QuickView, once: true);
-            commands.Bind(new("Alt+F7"), ShortcutCategory.Search, "Find files by name, contents or both", window.FileSearch.Open, new("File", 3, "Find files"), KeyScope.Find);
+            commands.Bind(PanelShortcuts.FindKey, ShortcutCategory.Search, "Find files by name, contents or both", window.FileSearch.Open, new("File", 3, "Find files"), KeyScope.Find);
             commands.Bind(new("F4"), ShortcutCategory.Files, "Edit the file in Notepad++", () => window.Execute(window.EditCurrentAsync), new("File", 4, "Edit in Notepad++", KeyPolicy: HistoryKey.ReadOnly), once: true);
             commands.Bind(new("Ctrl+Shift+C"), ShortcutCategory.Files, "Compare files in VS Code", () => window.Execute(window.CompareCurrentFilesAsync),
                 new("File", 5, "Compare files in VS Code", true), once: true, when: FileListFocused);

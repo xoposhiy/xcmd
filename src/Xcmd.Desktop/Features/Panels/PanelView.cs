@@ -1,4 +1,4 @@
-// @implements readable-panels, navigate-panels, recent-locations, sort-entries, rename-entry, quick-view-file, view-recent-agent-sessions, resume-agent-session, report-control
+// @implements readable-panels, navigate-panels, recent-locations, sort-entries, rename-entry, quick-view-file, view-recent-agent-sessions, resume-agent-session, browse-agentic-skills, report-control
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -11,7 +11,7 @@ using Xcmd.Desktop.Features.Panels.Git;
 
 namespace Xcmd.Desktop.Features.Panels;
 
-public sealed class PanelView : Border
+public sealed partial class PanelView : Border
 {
     private readonly PanelFileTable fileTable;
     private readonly PanelLocationHeader header;
@@ -30,8 +30,9 @@ public sealed class PanelView : Border
     private AgentSessionView? sessions;
     private bool panelActive;
     public bool ShowsAgentSessions => sessions?.IsVisible == true;
+    public bool ShowsSpecialSource => ShowsAgentSessions || ShowsAgentSkills;
     internal SessionAgent? AgentFilter { get; private set; }
-    internal Control SourceMenuAnchor => ShowsAgentSessions ? sessions!.Heading : header.Border;
+    internal Control SourceMenuAnchor => ShowsAgentSkills ? skills!.Heading : ShowsAgentSessions ? sessions!.Heading : header.Border;
     internal AgentSession? SelectedSession => sessions?.Table.SelectedItem as AgentSession;
 
     public PanelSession Session { get; }
@@ -40,7 +41,7 @@ public sealed class PanelView : Border
     public List<FileRow> Rows => fileTable.Rows;
     public FileRow? EditingRow => rename.EditingRow;
     public bool IsCommitting => rename.IsCommitting;
-    public FileRow? Current => ShowsAgentSessions ? null : Selection.Current;
+    public FileRow? Current => ShowsSpecialSource ? null : Selection.Current;
     public string Id { get; }
     public FileIconCache Icons { get; }
     public GitStatusView Git { get; }
@@ -141,9 +142,13 @@ public sealed class PanelView : Border
 
     private void Activate() => Activated?.Invoke(this);
 
-    private object? ReadFeedbackContext() => !ShowsAgentSessions && HasHistory
-        ? new { panelMode = "git", gitView = GitPath.Parse(Session.DirectoryPath).Kind }
-        : null;
+    private object? ReadFeedbackContext()
+    {
+        if (ShowsAgentSkills) return new { panelMode = "agentSkills" };
+        return !ShowsSpecialSource && HasHistory
+            ? new { panelMode = "git", gitView = GitPath.Parse(Session.DirectoryPath).Kind }
+            : null;
+    }
 
     public PanelState CaptureState() => stateRestore.CaptureState();
     private PanelReturnPoint CaptureReturnPoint() => stateRestore.CaptureReturnPoint();
@@ -197,16 +202,14 @@ public sealed class PanelView : Border
     public string[] SelectedNames() => Selection.SelectedNames();
     public void FocusCurrent(bool scrollIntoView = true)
     {
-        if (ShowsAgentSessions) sessions!.Table.FocusRow(sessions.Table.SelectedIndex, scrollIntoView);
+        if (SpecialTable is { } table) table.FocusRow(table.SelectedIndex, scrollIntoView);
         else Selection.FocusCurrent(scrollIntoView);
     }
 
     internal Task ShowAgentSessionsAsync(IAgentSessions source, SessionAgent? filter)
     {
         AgentFilter = filter;
-        CancelRename();
-        loader.InvalidateNavigation();
-        Session.CancelLoad();
+        PrepareSpecialSource();
         if (sessions == null)
         {
             sessions = new AgentSessionView().WithFeedbackId("PanelView.agentSessions");
@@ -223,14 +226,32 @@ public sealed class PanelView : Border
 
     internal void WindowActivationChanged(bool active) => UpdateFocus(active, windowReturned: active);
 
-    internal void LeaveAgentSessions()
+    internal void LeaveSpecialSource()
     {
-        if (!ShowsAgentSessions) return;
-        sessions!.Cancel();
-        sessions.IsVisible = false;
+        if (ShowsAgentSessions)
+        {
+            sessions!.Cancel();
+            sessions.IsVisible = false;
+        }
+        if (ShowsAgentSkills)
+        {
+            skills!.Cancel();
+            skills.IsVisible = false;
+            SkillsClosed?.Invoke();
+        }
         files.IsVisible = true;
     }
-    internal bool HandleCursorKey(KeyEventArgs e) => (ShowsAgentSessions ? sessions!.Table : fileTable.Table).HandleCursorKey(e);
+
+    private void PrepareSpecialSource()
+    {
+        LeaveSpecialSource();
+        CancelRename();
+        loader.InvalidateNavigation();
+        Session.CancelLoad();
+    }
+
+    private PanelTable? SpecialTable => ShowsAgentSkills ? skills!.Table : ShowsAgentSessions ? sessions!.Table : null;
+    internal bool HandleCursorKey(KeyEventArgs e) => (SpecialTable ?? fileTable.Table).HandleCursorKey(e);
     public void SelectRow(FileRow row) => Selection.SelectRow(row);
     internal bool TryRevealFile(string path)
     {
@@ -278,13 +299,18 @@ public sealed class PanelView : Border
         var active = panelActive && windowActive;
         Selection.SetActive(active);
         sessions?.Table.Classes.Set("active-panel", active);
+        skills?.Table.Classes.Set("active-panel", active);
         if (ShowsAgentSessions) sessions!.SetRefreshFocus(active, windowReturned);
         BorderBrush = active ? UiPalette.Focus : Brushes.Transparent;
     }
 
     public void SetCutPaths(IEnumerable<string> paths) => panelRows.SetCutPaths(paths);
     public void SetFileTypes(FileTypes types) => panelRows.SetFileTypes(types);
-    public void ShowNameMatches(NameJump? search) => panelRows.ShowNameMatches(search);
+    public void ShowNameMatches(NameJump? search)
+    {
+        if (search == null || ShowsAgentSkills) skills?.ShowNameMatches(search);
+        if (search == null || !ShowsAgentSkills) panelRows.ShowNameMatches(search);
+    }
 
     public void SetDirectorySize(DirectoryMeasurement measurement)
     {

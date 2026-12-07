@@ -119,9 +119,10 @@ internal static class ShortcutCategory
     public const string Transfers = "Copy, move and delete", History = "History and favorites", Command = "Command line";
     public const string Search = "Find files and search results", Reader = "File viewer and Quick View", FindText = "Search inside the viewer";
     public const string Json = "Structured JSON", Archives = "Archives", Git = "Git history and changes", Sessions = "Agent sessions";
+    public const string Skills = "Agentic Skills";
     public const string Dialogs = "File operation dialogs", Help = "Help and feedback";
 
-    private static readonly string[] order = [Files, Panels, Selection, Transfers, History, Command, Search, Reader, FindText, Json, Archives, Git, Sessions, Dialogs, Help];
+    private static readonly string[] order = [Files, Panels, Selection, Transfers, History, Command, Search, Reader, FindText, Json, Archives, Git, Sessions, Skills, Dialogs, Help];
     public static int Position(string topic)
     {
         var index = Array.IndexOf(order, topic);

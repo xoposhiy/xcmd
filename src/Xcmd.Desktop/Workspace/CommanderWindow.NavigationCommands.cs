@@ -1,4 +1,4 @@
-// @implements register-shortcuts, navigate-panels, open-other-panel, sort-entries, refresh-entries, browse-archives, recent-locations, favorite-locations, run-command, view-recent-agent-sessions, measure-folders
+// @implements register-shortcuts, navigate-panels, open-other-panel, sort-entries, refresh-entries, browse-archives, recent-locations, favorite-locations, run-command, view-recent-agent-sessions, measure-folders, browse-agentic-skills
 using Avalonia.Input;
 using Xcmd.Core;
 using Xcmd.Desktop.Features.CommandLine;
@@ -17,7 +17,7 @@ public sealed partial class CommanderWindow
     {
         private void RegisterNavigationCommands()
         {
-            const string chooseSource = "Choose a drive or agent sessions for the left or right panel";
+            const string chooseSource = "Choose a drive, agent sessions, or Agentic Skills for a panel";
             commands.Bind(new("Alt+F1"), ShortcutCategory.Panels, chooseSource, () => window.panelSources.ChoosePanelSource(window.Left), new("Navigate", 1, "Choose left panel source", true, true), KeyScope.Source);
             commands.Bind(new("Alt+F2"), ShortcutCategory.Panels, chooseSource, () => window.panelSources.ChoosePanelSource(window.Right), new("Navigate", 2, "Choose right panel source", true, true), KeyScope.Source);
             commands.Bind(ParentKey, ShortcutCategory.Panels, "Open the parent folder", window.OpenParent, new("Navigate", 3, "Parent directory", true), KeyScope.PanelWithModifiers);
@@ -38,6 +38,12 @@ public sealed partial class CommanderWindow
             commands.Help.Add(new(ShortcutCategory.Search, locateKeys, "Locate a panel result in the other panel"));
             commands.Help.Add(new(ShortcutCategory.Git, locateKeys, "Locate the entry on disk in the other panel"));
             commands.Help.Add(new(ShortcutCategory.Sessions, locateKeys, "Open the session’s project in the other panel"));
+            commands.Help.Add(new(ShortcutCategory.Skills, locateKeys, "Locate the skill’s instructions in the other panel"));
+            commands.Help.Add(WindowShortcuts.NameSearchHelp with { Topic = ShortcutCategory.Skills, Description = "Find a skill by name. Use ↑ or ↓ to visit other matches" });
+            commands.Help.Add(new(ShortcutCategory.Skills, PanelShortcuts.FindKey.Keys, "Open or close live filters in the other panel"));
+            commands.Help.Add(new(ShortcutCategory.Skills, PanelShortcuts.ViewKey.Keys + " / " + OpenKey.Keys, "Read the skill’s instructions"));
+            commands.Help.Add(new(ShortcutCategory.Skills, PanelShortcuts.RefreshKey.Keys, "Find installed skills again"));
+            commands.Help.Add(new(ShortcutCategory.Skills, PanelShortcuts.EscapeKey.Keys, "Clear the skill filter or return to the file panel"));
             commands.Help.Add(new(ShortcutCategory.Search, PanelShortcuts.RefreshKey.Keys, "Refresh the results panel"));
             commands.Help.Add(new(ShortcutCategory.Git, PanelShortcuts.RefreshKey.Keys, "Refresh the log or snapshot"));
             commands.Help.Add(new(ShortcutCategory.Archives, ParentKey.Keys, "Go up one level or leave the archive"));

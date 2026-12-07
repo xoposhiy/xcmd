@@ -1,4 +1,4 @@
-// @implements jump-to-name, recent-locations
+// @implements jump-to-name, recent-locations, browse-agentic-skills
 using Avalonia.Input;
 using Xcmd.Core;
 using Xcmd.Infrastructure;
@@ -12,7 +12,7 @@ public sealed partial class CommanderWindow
         internal static readonly ShortcutHelp NameSearchHelp = new(ShortcutCategory.Panels, "Alt, then type", "Find a name in the panel. Use ↑ or ↓ to visit other matches");
     }
 
-    private bool HandleNameSearchKey(KeyEventArgs e, bool ctrl)
+    internal bool HandleNameSearchKey(KeyEventArgs e)
     {
         if (e.Key is Key.LeftAlt or Key.RightAlt)
         {
@@ -24,13 +24,13 @@ public sealed partial class CommanderWindow
         }
         if (nameJump.Active && e.KeyModifiers == KeyModifiers.None && e.Key is Key.Up or Key.Down)
         {
-            var match = nameJump.Move(ActivePanel.Current?.Name, e.Key == Key.Down, ActivePanel.Rows.Where(row => !row.Entry.IsParent).Select(row => row.Name));
-            if (match != null) SelectNameMatch(match);
+            if (ActivePanel.MoveNameMatch(nameJump, e.Key == Key.Down)) RememberDirectory(ActivePanel);
             e.Handled = true;
             return true;
         }
         suppressQuickText = false;
-        if ((nameJump.Active || altInput) && !ctrl && JumpPhysical(e))
+        if ((nameJump.Active || e.KeyModifiers.HasFlag(KeyModifiers.Alt)) &&
+            !e.KeyModifiers.HasFlag(KeyModifiers.Control) && JumpPhysical(e))
         {
             e.Handled = true;
             return true;
@@ -72,16 +72,15 @@ public sealed partial class CommanderWindow
 
     private bool ApplyQuickJump(string text, IEnumerable<string> prefixes)
     {
-        var match = nameJump.Append(text, prefixes, ActivePanel.Rows.Where(row => !row.Entry.IsParent).Select(row => row.Name));
-        if (match != null) { ActivePanel.ShowNameMatches(nameJump); SelectNameMatch(match); }
+        var match = nameJump.Append(text, prefixes, ActivePanel.SearchableNames);
+        if (match != null)
+        {
+            ActivePanel.ShowNameMatches(nameJump);
+            ActivePanel.SelectNameMatch(match);
+            RememberDirectory(ActivePanel);
+        }
         status.Text = nameJump.Prefix.Length == 0 ? "Name search · type part of a name · Esc exits" : "Jump to: " + nameJump.Prefix + " · ↑/↓ matches · Esc exits";
         return match != null;
-    }
-
-    private void SelectNameMatch(string name)
-    {
-        ActivePanel.SelectRow(ActivePanel.Rows.First(row => row.Name == name));
-        RememberDirectory(ActivePanel);
     }
 
     private void JumpText(string text)

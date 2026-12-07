@@ -26,7 +26,6 @@ public sealed record ExternalToolPaths(string? Editor, string? Claude, string? C
 public sealed partial class CommanderWindow : Window
 {
     private readonly TextBlock status = new TextBlock() { Text = "Ready", FontSize = UiPalette.MetaSize, Foreground = UiPalette.Secondary }.WithFeedbackId("CommanderWindow.status");
-    private bool altInput;
     private int pendingActions;
     private readonly TextBlock updateMessage = new TextBlock() { FontSize = UiPalette.MetaSize }.WithFeedbackId("CommanderWindow.updateMessage");
     private long lastInput = Stopwatch.GetTimestamp();
@@ -61,6 +60,7 @@ public sealed partial class CommanderWindow : Window
     public DirectoryNavigationDialog? ActiveNavigationDialog { get; private set; }
     public IReadOnlyList<Window> SessionInspectors => panelSources?.Inspectors ?? [];
     public Window? SessionInspector => SessionInspectors.LastOrDefault();
+    public Control? ActiveSkillFilter => panelSources.ActiveSkillFilter;
     public bool HasOpenDialog => ActiveDialog != null || ActiveNavigationDialog != null || OperationDialog != null;
     public FavoriteDirectories Favorites { get; } = new();
     public event Func<Task>? FavoritesChanged;
@@ -109,9 +109,9 @@ public sealed partial class CommanderWindow : Window
         : this(fileSystem, externalLauncher, new ExternalToolPaths(editorPath, claudeExecutable, comparisonExecutable), archiveCacheRoot, archiveContents, shellInteraction, null) { }
 
     public CommanderWindow(IFileSystem? fileSystem, IExternalLauncher? externalLauncher, ExternalToolPaths tools, string? archiveCacheRoot,
-        IArchiveContents? archiveContents, ShellInteractionController? shellInteraction, IAgentSessions? agentSessions)
+        IArchiveContents? archiveContents, ShellInteractionController? shellInteraction, IAgentSessions? agentSessions, IAgentSkills? agentSkills = null)
     {
-        panelSources = new PanelSourceController(this, agentSessions);
+        panelSources = new PanelSourceController(this, agentSessions, agentSkills);
         var ui = new UiActions(Execute, SetStatusMessage, SetError, Trace.Add);
         shell = shellInteraction ?? new ShellInteractionController();
         archives = new ArchiveController(archiveCacheRoot, archiveContents, ui, LaunchExternalAsync,
@@ -153,7 +153,7 @@ public sealed partial class CommanderWindow : Window
         frame = new CommanderFrame(this, mainMenu = shortcuts.BuildMenu(), status, updateMessage);
         keyboardHelp = new KeyboardHelpPane(this, viewing.QuickViewControl).WithFeedbackId("CommanderFrame.help");
         CommandLine.Focused += () => { Left.SetActive(false); Right.SetActive(false); };
-        root.Children.Add(frame.BuildLayout(this, viewing.QuickViewControl, keyboardHelp));
+        root.Children.Add(frame.BuildLayout(this, viewing.QuickViewControl, keyboardHelp, panelSources.FilterHost));
         Content = root;
         WorkspaceGitActions.Attach(this, operationDialogs, ui, RestoreFocusAfterGitAction, LaunchExternalAsync, tools.Claude);
         var shellContext = new ShellInteractionContext(this, [Left, Right], Activate, ui, RecordActivity);
@@ -172,6 +172,7 @@ public sealed partial class CommanderWindow : Window
         foreach (var panel in new[] { Left, Right })
         {
             panel.Activated += Activate;
+            panel.SkillsFilterRequested += panelSources.OpenSkillFilter;
             panel.OpenRequested += source => Execute(() => OpenCurrentAsync(source));
             panel.HistoryRequested += panel => OpenNavigation(panel, DirectoryList.History);
             panel.WorkedInDirectory += RememberDirectory;
@@ -187,7 +188,7 @@ public sealed partial class CommanderWindow : Window
 
     private void RememberDirectory(PanelView panel)
     {
-        if (!restoringVisits && !panel.ShowsAgentSessions && !panel.IsSearchResults && !panel.HasHistory)
+        if (!restoringVisits && !panel.ShowsSpecialSource && !panel.IsSearchResults && !panel.HasHistory)
             DirectoryUsage.RecordWork(panel.Session.DirectoryPath);
     }
 
@@ -200,7 +201,7 @@ public sealed partial class CommanderWindow : Window
         Activated += (_, _) => { lastInput = Stopwatch.GetTimestamp(); viewing.RefreshQuickViewAfterActivation(); };
         AddHandler(PointerWheelChangedEvent, (_, _) => { RecordActivity(); ResetQuickJump(); }, RoutingStrategies.Tunnel);
         Deactivated += (_, _) => { pointerHeld = false; launchKeysHeld.Clear(); favoritesKeyHeld = false; viewing.ResetQuickViewKeys(); ResetQuickJump(); };
-        Closing += (_, _) => { Left.LeaveAgentSessions(); Right.LeaveAgentSessions(); CancelDirectorySizes(); archives.CancelOpening(); Operations.CancelAll(); OperationDialog?.Close(); FileSearch.Close(); viewing.CloseAll(); };
+        Closing += (_, _) => { Left.LeaveSpecialSource(); Right.LeaveSpecialSource(); CancelDirectorySizes(); archives.CancelOpening(); Operations.CancelAll(); OperationDialog?.Close(); FileSearch.Close(); viewing.CloseAll(); };
         Closed += async (_, _) => { await Operations.Completion; await Task.Run(archives.Dispose); };
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, OnKeyUp, RoutingStrategies.Tunnel);
@@ -218,9 +219,16 @@ public sealed partial class CommanderWindow : Window
 
     public void Activate(PanelView panel)
     {
-        if (ActivePanel != panel) { keyboardHelp.HideHelp(); viewing.CloseQuickView(); ActivePanel.CancelRename(); ResetQuickJump(); }
+        if (ActivePanel != panel)
+        {
+            panelSources.CloseSkillFilter();
+            keyboardHelp.HideHelp();
+            viewing.CloseQuickView();
+            ActivePanel.CancelRename();
+            ResetQuickJump();
+        }
         ActivePanel = panel;
-        CommandLine.IsEnabled = !panel.ShowsAgentSessions;
+        CommandLine.IsEnabled = !panel.ShowsSpecialSource;
         Left.SetActive(panel == Left);
         Right.SetActive(panel == Right);
         CommandLine.SetDirectory(ArchivePath.WorkingDirectory(panel.Session.DirectoryPath));
@@ -269,12 +277,10 @@ public sealed partial class CommanderWindow : Window
         { ResetQuickJump(); e.Handled = true; return; }
         if (HandleFocusedInput(e)) return;
         if (shortcuts.HandleGitKey(e)) { ResetQuickJump(); e.Handled = true; return; }
-        altInput = e.KeyModifiers.HasFlag(KeyModifiers.Alt) || e.Key is Key.LeftAlt or Key.RightAlt;
         if (ActivePanel.EditingRow != null) { HandleRenameKey(e); return; }
         if (HandleQuickViewKey(e)) { e.Handled = true; return; }
         if (HandlePanelShortcut(e)) { e.Handled = true; return; }
-        var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
-        if (HandleNameSearchKey(e, ctrl)) return;
+        if (HandleNameSearchKey(e)) return;
         if (!HandlePanelKey(e)) return;
         Trace.Add($"key: {e.KeyModifiers}+{e.Key}; panel: {ActivePanel.Id}");
         e.Handled = true;
@@ -282,7 +288,7 @@ public sealed partial class CommanderWindow : Window
 
     private bool RouteWorkspaceInput(KeyEventArgs e) =>
         IsMenuOpen || HasOpenDialog || HandleWorkspaceShortcut(KeyScope.Help, e) || keyboardHelp.RouteKey(e) || HandleWorkspaceShortcut(KeyScope.Source, e) ||
-        panelSources.RouteKey(e) || RouteQuickViewInput(e) || HandleWorkspaceShortcut(KeyScope.PanelSwitch, e);
+        panelSources.RouteSkillFilterKey(e) || panelSources.RouteKey(e) || RouteQuickViewInput(e) || HandleWorkspaceShortcut(KeyScope.PanelSwitch, e);
 
     internal bool HandleWorkspaceShortcut(KeyScope scope, KeyEventArgs e)
     {
@@ -295,18 +301,20 @@ public sealed partial class CommanderWindow : Window
 
     internal void PreparePanelSource(PanelView panel)
     {
+        panelSources.CloseSkillFilter();
         ResetQuickJump();
         panel.CancelRename();
         viewing.CloseQuickView();
         Activate(panel);
     }
 
+    internal void HideKeyboardHelp() => keyboardHelp.HideHelp();
+
     private void OnKeyUp(object? sender, KeyEventArgs e)
     {
         launchKeysHeld.Remove(e.Key);
         if (ReleaseFavoritesKey(e)) { e.Handled = true; return; }
         if (e.Key is not (Key.LeftAlt or Key.RightAlt)) return;
-        altInput = false;
         suppressQuickText = false;
         if (!viewing.IsQuickViewFocused) e.Handled = true;
     }
@@ -330,6 +338,7 @@ public sealed partial class CommanderWindow : Window
     private async Task OpenCurrentAsync(PanelView panel)
     {
         if (panel.ShowsAgentSessions) { await panelSources.ResumeAsync(panel); return; }
+        if (panel.ShowsAgentSkills) { ViewSkill(panel); return; }
         if (panel.HasHistory) { await GitHistory.OpenCurrentAsync(panel); return; }
         if (panel.Current is not { } row) return;
         if (row.Entry.IsParent) { await OpenParentAsync(panel); return; }
@@ -344,8 +353,9 @@ public sealed partial class CommanderWindow : Window
 
     private void OnTextInput(object? sender, TextInputEventArgs e)
     {
-        if (restarting || Feedback.IsActive || keyboardHelp.IsKeyboardFocusWithin) return;
-        if (ActivePanel.ShowsAgentSessions || ActivePanel.EditingRow != null || HasOpenDialog || IsMenuOpen || viewing.IsQuickViewFocused || CommandLine.HasKeyboardFocus || string.IsNullOrEmpty(e.Text)) return;
+        if (restarting || Feedback.IsActive || keyboardHelp.IsKeyboardFocusWithin || ActiveSkillFilter?.IsKeyboardFocusWithin == true) return;
+        if (ActivePanel.EditingRow != null || HasOpenDialog || IsMenuOpen || viewing.IsQuickViewFocused || CommandLine.HasKeyboardFocus || string.IsNullOrEmpty(e.Text)) return;
+        if (ActivePanel.ShowsSpecialSource && (!ActivePanel.ShowsAgentSkills || !nameJump.Active || !ActivePanel.IsKeyboardFocusWithin)) return;
         if (!nameJump.Active)
         { CommandLine.InsertText(e.Text); e.Handled = true; return; }
         if (suppressQuickText) { suppressQuickText = false; e.Handled = true; return; }
@@ -385,9 +395,8 @@ public sealed partial class CommanderWindow : Window
         if (HasOpenDialog) return;
         panel.CancelRename();
         ResetQuickJump();
-        altInput = false;
         var current = panel.Session.DirectoryPath;
-        var history = DirectoryUsage.HistoryFor(current, panel.ShowsAgentSessions);
+        var history = DirectoryUsage.HistoryFor(current, panel.ShowsSpecialSource);
         var suggestions = DirectoryUsage.Suggest(current, DateTimeOffset.UtcNow);
         var dialog = new DirectoryNavigationDialog(history, suggestions, Favorites, current, initial, Feedback) { Background = Background }.WithFeedbackId("CommanderWindow.dialog.2");
         Feedback.Attach(dialog);
@@ -409,9 +418,9 @@ public sealed partial class CommanderWindow : Window
             if (!dialog.IsVisible) return;
             if (loaded)
             {
-                if (panel.ShowsAgentSessions)
+                if (panel.ShowsSpecialSource)
                 {
-                    panel.LeaveAgentSessions();
+                    panel.LeaveSpecialSource();
                     Activate(panel);
                 }
                 SetError(null); dialog.Close();
