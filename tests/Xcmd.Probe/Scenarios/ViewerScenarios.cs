@@ -281,6 +281,30 @@ public static class ViewerScenarios
                 await c.KeyAsync(Key.Escape, target: viewer);
             }
         }),
+        new("viewer-svg-preview", "F3 renders SVG and keeps the XML source accessible", async c =>
+        {
+            PrepareSvgSamples(c);
+            await c.Window.Left.LoadAsync(c.LeftPath);
+            await c.SelectAsync("diagram.SVG"); await c.KeyAsync(Key.F3);
+            var viewer = c.Window.Viewer!;
+            Equal(FileViewMode.Image, viewer.Reader.Mode, "F3 opens SVG as an image");
+            Check(viewer.Reader.ReadingStatus.Contains("SVG", StringComparison.Ordinal), "Status identifies SVG");
+            CheckSvgImage(viewer);
+            await c.ScreenshotAsync("svg-viewer", viewer);
+            viewer.SetScaleForTest(1.5);
+            await c.ScreenshotAsync("svg-viewer-150-percent", viewer);
+            await c.KeyAsync(Key.D1, target: viewer);
+            Equal(FileViewMode.Text, viewer.Reader.Mode, "1 opens the SVG source");
+            Check(viewer.Reader.TextContent.Text!.Contains("viewBox", StringComparison.Ordinal), "The SVG source is readable");
+            await c.KeyAsync(Key.D4, target: viewer);
+            Equal(FileViewMode.Image, viewer.Reader.Mode, "4 returns to the SVG image");
+            await c.KeyAsync(Key.Escape, target: viewer);
+
+            await c.SelectAsync("broken.svg"); await c.KeyAsync(Key.F3);
+            viewer = c.Window.Viewer!;
+            Equal(FileViewMode.Text, viewer.Reader.Mode, "Broken SVG opens as text");
+            Check(viewer.Reader.Error == null && !Command(viewer, "viewer.mode.specialized").IsEnabled, "Broken SVG source remains usable");
+        }),
         new("viewer-feedback-independent-windows", "UC09; independent viewers and concurrent panel navigation", async c =>
         {
             await c.SelectAsync("alpha.txt"); await c.KeyAsync(Key.F3);

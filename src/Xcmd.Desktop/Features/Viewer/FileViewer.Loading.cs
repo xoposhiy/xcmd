@@ -77,12 +77,11 @@ public sealed partial class FileViewer
         IsArchiveReport = files.IsArchiveReport(path);
         if (IsArchiveReport) UpdateDocumentTitle();
         slice = page; detected = encoding;
-        imageSignature = ViewerText.IsImage(page.Bytes);
-        if (imageSignature && page.Length > ViewerFiles.MaximumImageBytes)
-            imageUnavailable = "Image preview is limited to 32 MiB. Use Open externally for this image.";
+        var rasterImage = ViewerText.IsImage(page.Bytes);
+        SetImageAvailability(path, page.Length, rasterImage);
         var imageReady = CanUseImage && await PrepareImageAsync(token);
         token.ThrowIfCancellationRequested();
-        binaryFile = imageSignature || ViewerText.IsBinary(page.Bytes, encoding.Encoding);
+        binaryFile = rasterImage || ViewerText.IsBinary(page.Bytes, encoding.Encoding);
         jsonCandidate = !binaryFile && !IsArchiveReport && ViewerText.IsStructuredJsonCandidate(path, page, encoding.Encoding);
         Mode = imageReady ? FileViewMode.Image : binaryFile ? FileViewMode.Hex : FileViewMode.Text;
         automaticMode = true;
@@ -100,7 +99,7 @@ public sealed partial class FileViewer
         ReleaseImage();
         TextContent.SetSyntax(null); syntaxLanguage = null;
         FirstVisibleByte = 0; VisibleEnd = 0;
-        imageUnavailable = null; imageSignature = false; binaryFile = false; jsonCandidate = false;
+        imageUnavailable = null; imageCandidate = false; binaryFile = false; jsonCandidate = false;
         IsArchiveReport = false;
         Mode = FileViewMode.Text;
         selectedEncoding = EncodingChoice.All[0];
@@ -199,15 +198,23 @@ public sealed partial class FileViewer
         Progress.Text = "100%";
     }
 
-    private bool CanUseImage => imageSignature && imageUnavailable == null && slice?.Length <= ViewerFiles.MaximumImageBytes;
+    private void SetImageAvailability(string path, long length, bool rasterImage)
+    {
+        imageCandidate = rasterImage || (!IsArchiveReport && ViewerImage.IsSvgPath(path));
+        if (imageCandidate && length > ViewerFiles.MaximumImageBytes)
+            imageUnavailable = "Image preview is limited to 32 MiB. Use Open externally for this image.";
+    }
+
+    private bool CanUseImage => imageCandidate && imageUnavailable == null && slice?.Length <= ViewerFiles.MaximumImageBytes;
 
     private async Task<bool> PrepareImageAsync(CancellationToken token)
     {
         if (decodedImage != null) return true;
         try
         {
-            var bytes = await files.ReadImageAsync(CurrentPath, token);
-            var decoded = await Task.Run(() => ViewerImage.Decode(bytes), token);
+            var path = CurrentPath;
+            var bytes = await files.ReadImageAsync(path, token);
+            var decoded = await Task.Run(() => ViewerImage.Decode(path, bytes), token);
             if (token.IsCancellationRequested) { decoded.Bitmap.Dispose(); token.ThrowIfCancellationRequested(); }
             decodedImage = decoded;
             return true;

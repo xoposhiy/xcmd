@@ -1,12 +1,18 @@
 // @implements image-decoding
 using Avalonia.Media.Imaging;
 using SkiaSharp;
+using Xcmd.Infrastructure;
 
 namespace Xcmd.Desktop.Features.Viewer;
 
 internal sealed record ViewerImage(Bitmap Bitmap, string Description)
 {
-    public static ViewerImage Decode(byte[] bytes)
+    public static bool IsSvgPath(string path) => Path.GetExtension(path).Equals(".svg", StringComparison.OrdinalIgnoreCase);
+
+    public static ViewerImage Decode(string path, byte[] bytes) =>
+        IsSvgPath(path) && !ViewerText.IsImage(bytes) ? ViewerSvg.Decode(bytes) : DecodeRaster(bytes);
+
+    private static ViewerImage DecodeRaster(byte[] bytes)
     {
         using var stream = new MemoryStream(bytes, writable: false);
         using var codec = SKCodec.Create(stream) ?? throw new IOException("This image format is not supported. Try Hex or Open externally.");

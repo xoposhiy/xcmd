@@ -23,6 +23,9 @@ format so that I can inspect the file in the form I need.
   text and keep the reading position.
   Codex session ID 01a1f62d-0874-7502-b876-7ae1605fa773.
 
+- Show SVG images in the file viewer.
+  Point Taken #150. Codex session ID 01a2507b-f6ea-7b53-98b2-2556f4fe4783.
+
 - In Structured view, use Alt+Up and Alt+Down for siblings, Alt+Left for the parent,
   Alt+Right for the first child and Space to fold or unfold a container. Parent
   navigation keeps its fold state. Sibling navigation skips descendants and stops at

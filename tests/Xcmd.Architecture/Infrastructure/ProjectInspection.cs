@@ -21,7 +21,7 @@ internal static class ProjectInspection
     {
         ["Xcmd.Core"] = ["Microsoft.CodeAnalysis.BannedApiAnalyzers"],
         ["Xcmd.Infrastructure"] = ["Microsoft.CodeAnalysis.BannedApiAnalyzers", "UTF.Unknown", "SharpCompress", "TextMateSharp", "TextMateSharp.Grammars"],
-        ["Xcmd.Desktop"] = ["Microsoft.CodeAnalysis.BannedApiAnalyzers", "Avalonia.Desktop", "Avalonia.Themes.Fluent"],
+        ["Xcmd.Desktop"] = ["Microsoft.CodeAnalysis.BannedApiAnalyzers", "Avalonia.Desktop", "Avalonia.Themes.Fluent", "Svg.Skia"],
         ["Xcmd.Probe"] = ["Avalonia.Headless", "Avalonia.Skia"],
         ["Xcmd.LaunchProbe"] = [],
         ["Xcmd.Architecture"] = ["TngTech.ArchUnitNET"]

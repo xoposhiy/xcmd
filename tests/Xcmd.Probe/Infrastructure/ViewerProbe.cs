@@ -6,6 +6,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia;
 using Avalonia.Headless;
+using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using Xcmd.Core;
 using Xcmd.Desktop.Features.Viewer;
@@ -87,6 +88,33 @@ public static class ViewerProbe
     {
         using var stream = File.Create(path);
         stream.Write(ImageSample()); stream.SetLength(ViewerFiles.MaximumImageBytes + 1L);
+    }
+
+    public static void PrepareSvgSamples(ProbeContext context)
+    {
+        var imageUri = new Uri(Path.Combine(context.LeftPath, "external.png")).AbsoluteUri;
+        File.WriteAllBytes(Path.Combine(context.LeftPath, "external.png"), ImageSample());
+        context.AddFile("diagram.SVG", $"""
+            <svg xmlns="http://www.w3.org/2000/svg" width="100%" viewBox="0 0 160 90" style="color:rgb(40, 160, 80)">
+              <rect x="10" y="12" width="30" height="22" rx="2" fill="currentColor"/>
+              <text x="50" y="32" fill="#da782e" font-family="Segoe UI" font-size="24">SVG</text>
+              <image href="{imageUri}" x="100" y="60" width="40" height="20"/>
+            </svg>
+            """);
+        context.AddFile("broken.svg", "<svg><rect></svg>");
+    }
+
+    public static void CheckSvgImage(FileViewerWindow viewer)
+    {
+        var image = viewer.GetVisualDescendants().OfType<Image>().Single(control => control.IsVisible);
+        using var buffer = new MemoryStream();
+        ((Bitmap)image.Source!).Save(buffer, PngBitmapEncoderOptions.Default);
+        buffer.Position = 0;
+        using var pixels = SKBitmap.Decode(buffer);
+        ProbeContext.Equal(16 * pixels.Height, 9 * pixels.Width, "SVG keeps the viewBox aspect ratio");
+        ProbeContext.Equal(new SKColor(40, 160, 80), pixels.GetPixel(pixels.Width / 8, pixels.Height / 4), "SVG shapes use the document color");
+        ProbeContext.Check(pixels.Pixels.Contains(new SKColor(218, 120, 46)), "SVG text paints visible pixels");
+        ProbeContext.Equal(new SKColor(0, 0, 0, 0), pixels.GetPixel(pixels.Width * 3 / 4, pixels.Height * 3 / 4), "SVG preview blocks linked files");
     }
 
     public static byte[] ImageSample()

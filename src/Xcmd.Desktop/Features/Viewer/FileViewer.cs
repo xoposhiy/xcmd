@@ -57,7 +57,7 @@ public sealed partial class FileViewer : UserControl
     private bool closed;
     private IDisposable? feedbackNotice;
     private bool automaticMode = true;
-    private bool imageSignature;
+    private bool imageCandidate;
     private bool binaryFile;
     private string? imageUnavailable;
     public FileViewMode Mode { get; private set; }
