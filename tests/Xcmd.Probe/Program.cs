@@ -73,6 +73,7 @@ internal static class Program
         scenarios = scenarios.Concat(AgentSessionScenarios.All).ToArray();
         scenarios = scenarios.Concat(AgentSkillsScenarios.All).ToArray();
         scenarios = scenarios.Concat(SessionInspectorScenarios.All).ToArray();
+        scenarios = scenarios.Concat(SessionActivityScenarios.All).ToArray();
         scenarios = scenarios.Concat(FileActionScenarios.All).ToArray();
         scenarios = scenarios.Concat(GitCommitScenarios.All).ToArray();
         scenarios = scenarios.Concat(GitHistoryScenarios.All).ToArray();

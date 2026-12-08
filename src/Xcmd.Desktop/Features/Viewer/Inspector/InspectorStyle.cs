@@ -2,8 +2,10 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Xcmd.Core;
 
 namespace Xcmd.Desktop.Features.Viewer;
@@ -16,6 +18,7 @@ internal static class InspectorStyle
     internal static readonly IBrush GridLine = Brush.Parse("#303546");
     internal static readonly IBrush Subtle = Brush.Parse("#202433");
     internal static readonly IBrush MessageFill = Brush.Parse("#68528E");
+    internal static readonly IBrush FailedCallSurface = Brush.Parse("#4B242C");
     private static readonly Dictionary<string, (IBrush Base, IBrush Vivid)> TargetColors = new()
     {
         ["source"] = (Brush.Parse("#87BCE5"), Brush.Parse("#39C5FF")),
@@ -74,6 +77,60 @@ internal static class InspectorStyle
         button.Click += (_, _) => click();
         if (tip != null) ToolTip.SetTip(button, tip);
         return button;
+    }
+
+    internal static Button CopySessionId([FeedbackId] string buttonId, [FeedbackId] string iconId, string sessionId)
+    {
+        const string copyLabel = "Copy session ID";
+        var copyGlyph = Geometry.Parse("M 1,1 H 10 V 2.5 H 2.5 V 11 H 1 Z M 5,4 H 15 V 15 H 5 Z M 6.5,5.5 V 13.5 H 13.5 V 5.5 Z");
+        var copiedGlyph = Geometry.Parse("M 1,7 L 2.5,5.5 L 6,9 L 13,2 L 14.5,3.5 L 6,12 Z");
+        var errorGlyph = Geometry.Parse("M 6,1 H 8 V 10 H 6 Z M 6,12 H 8 V 14 H 6 Z");
+        var icon = new PathIcon { Data = copyGlyph, Width = 14, Height = 14 }.WithFeedbackId(iconId);
+        var copy = new Button
+        {
+            Content = icon,
+            Width = 24,
+            Height = 22,
+            MinHeight = 0,
+            MinWidth = 0,
+            Padding = default,
+            HorizontalContentAlignment = HorizontalAlignment.Center,
+            VerticalContentAlignment = VerticalAlignment.Center
+        }.WithFeedbackId(buttonId);
+        copy.Classes.Add("quiet");
+        AutomationProperties.SetName(copy, copyLabel);
+        ToolTip.SetTip(copy, copyLabel);
+        IDisposable? resetIcon = null;
+        copy.Click += async (_, _) =>
+        {
+            try
+            {
+                var clipboard = TopLevel.GetTopLevel(copy)?.Clipboard ?? throw new InvalidOperationException();
+                await clipboard.SetTextAsync(sessionId);
+                await clipboard.FlushAsync();
+                ShowResult(copiedGlyph, "Session ID copied");
+            }
+            catch (Exception error) when (error is System.Runtime.InteropServices.COMException or InvalidOperationException or NotSupportedException)
+            {
+                ShowResult(errorGlyph, "Could not copy the session ID");
+            }
+        };
+        return copy;
+
+        void ShowResult(Geometry glyph, string message)
+        {
+            icon.Data = glyph;
+            AutomationProperties.SetItemStatus(copy, message);
+            ToolTip.SetTip(copy, message);
+            resetIcon?.Dispose();
+            resetIcon = DispatcherTimer.RunOnce(() =>
+            {
+                resetIcon = null;
+                icon.Data = copyGlyph;
+                AutomationProperties.SetItemStatus(copy, "");
+                ToolTip.SetTip(copy, copyLabel);
+            }, TimeSpan.FromSeconds(1.2));
+        }
     }
 
     internal static Grid Grid([FeedbackId] string id, string columns, string rows = "*") =>

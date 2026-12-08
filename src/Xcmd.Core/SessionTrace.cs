@@ -15,6 +15,10 @@ public sealed record TraceCall(string Agent, string Title, long Start, long End,
     public string? ToolName { get; init; }
     public string? RecordType { get; init; }
     public string? Shell { get; init; }
+    public string? McpServer { get; init; }
+    public IReadOnlyList<string> LinkedAgents { get; init; } = [];
+    public bool HasMedia { get; init; }
+    public string? InvokedSkill { get; init; }
     public string? WorkingDirectory { get; init; }
     public ResponseKey? Response { get; init; }
     public int EmissionOrder { get; init; }
@@ -29,6 +33,7 @@ public sealed record TraceCall(string Agent, string Title, long Start, long End,
 }
 public sealed record TraceSpan(string Title, long Start, long End);
 public sealed record TraceMarker(string Title, long At);
+public sealed record SessionDialogue(string Agent, string Text, bool IsUser, long At, int Order);
 
 public sealed class SessionTrace
 {
@@ -43,6 +48,8 @@ public sealed class SessionTrace
     public string? ClassificationError { get; init; }
     public bool HasOutdatedClassifications { get; init; }
     public string? Model { get; init; }
+    public IReadOnlyList<SessionDialogue> Dialogue { get; init; } = [];
+    public IReadOnlyDictionary<string, string> AgentStreams { get; init; } = new Dictionary<string, string>();
     private readonly bool caseSensitivePaths;
     public string FileKey(string path)
     {
@@ -76,7 +83,11 @@ public sealed class SessionTrace
         foreach (var group in byResponse)
         {
             var first = group.MinBy(call => call.Start)!;
-            recorded.TryAdd(group.Key, new(group.Key, first.Agent, first.Start, null, ResponseCost.Missing()));
+            recorded.TryAdd(group.Key, new(group.Key, first.Agent, first.Start, null, ResponseCost.Missing())
+            {
+                IsRecorded = false,
+                EmissionOrder = first.EmissionOrder
+            });
         }
         var task = -1;
         Responses = recorded.Values.OrderBy(response => response.At).Select((response, index) =>

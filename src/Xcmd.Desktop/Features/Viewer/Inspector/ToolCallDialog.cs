@@ -1,4 +1,8 @@
 // @implements inspect-agent-session
+using System.Buffers;
+using System.Text;
+using System.Text.Encodings.Web;
+using System.Text.Json;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -13,7 +17,7 @@ using static InspectorStyle;
 
 internal sealed class ToolCallDialog : Window
 {
-    internal ToolCallDialog(TraceCall call)
+    internal ToolCallDialog(TraceCall call, Control? details = null)
     {
         Title = "Tool call";
         Width = 820;
@@ -21,15 +25,43 @@ internal sealed class ToolCallDialog : Window
         MinWidth = 360;
         MinHeight = 280;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        if (details != null) PlaceBesideDetails(details);
 
         var layout = Grid("SessionInspector.toolCallDialogContent", "*", "Auto,*");
         layout.Margin = UiPalette.FormMargin;
         layout.RowSpacing = 10;
         Put(layout, TechnicalInfo(call));
-        var tabs = BuildTabs(call);
+        var tabs = BuildTabs(call, openInput: details != null);
         Put(layout, tabs, 0, 1);
         Content = layout;
         Opened += (_, _) => (tabs.SelectedItem as TabItem)?.Focus();
+    }
+
+    private void PlaceBesideDetails(Control details)
+    {
+        Width = 1100;
+        Height = 720;
+        if (GetTopLevel(details) is not Window owner) return;
+        var anchor = details.PointToScreen(default);
+        var screen = owner.Screens.ScreenFromPoint(anchor) ?? owner.Screens.ScreenFromWindow(owner);
+        if (screen == null) return;
+
+        var area = screen.WorkingArea;
+        var scale = screen.Scaling;
+        var inset = (int)Math.Ceiling(16 * scale);
+        var left = Math.Clamp(owner.PointToScreen(default).X + inset, area.X, area.Right);
+        var spaceBesideDetails = (anchor.X - left - inset) / scale;
+        var maxWidth = area.Width / scale - 32;
+        Width = Math.Min(Width, Math.Min(Math.Max(850, spaceBesideDetails), maxWidth));
+        Height = Math.Min(Height, area.Height / scale - 32);
+        Width = Math.Max(Width, MinWidth);
+        Height = Math.Max(Height, MinHeight);
+
+        var right = area.Right - (int)Math.Ceiling(Width * scale) - inset;
+        var bottom = area.Bottom - (int)Math.Ceiling(Height * scale) - inset;
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        Position = new PixelPoint(Math.Clamp(left, area.X, Math.Max(area.X, right)),
+            Math.Clamp(anchor.Y, area.Y, Math.Max(area.Y, bottom)));
     }
 
     private static Control TechnicalInfo(TraceCall call)
@@ -93,15 +125,33 @@ internal sealed class ToolCallDialog : Window
             executable.Equals("powershell", StringComparison.OrdinalIgnoreCase) ? $"PowerShell ({shell})" : shell;
     }
 
-    private static TabControl BuildTabs(TraceCall call)
+    private static TabControl BuildTabs(TraceCall call, bool openInput)
     {
-        var input = Payload("SessionInspector.toolCallInputTab", "SessionInspector.toolCallInput", "Input", call.Input);
+        var inputText = openInput && !call.IsStandaloneJavaScript ? FormatJson(call.Input) : call.Input;
+        var input = Payload("SessionInspector.toolCallInputTab", "SessionInspector.toolCallInput", "Input", inputText);
         var output = Payload("SessionInspector.toolCallOutputTab", "SessionInspector.toolCallOutput", "Output", call.Output);
         var tabs = new TabControl().WithFeedbackId("SessionInspector.toolCallTabs");
         tabs.Items.Add(input);
         tabs.Items.Add(output);
-        tabs.SelectedItem = string.IsNullOrEmpty(call.Output) ? input : output;
+        tabs.SelectedItem = openInput || string.IsNullOrEmpty(call.Output) ? input : output;
         return tabs;
+    }
+
+    private static string? FormatJson(string? text)
+    {
+        if (text == null || text.AsSpan().TrimStart() is not ['{' or '[', ..]) return text;
+        try
+        {
+            using var document = JsonDocument.Parse(text);
+            var buffer = new ArrayBufferWriter<byte>();
+            using (var writer = new Utf8JsonWriter(buffer, new JsonWriterOptions { Indented = true, Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }))
+                document.RootElement.WriteTo(writer);
+            return Encoding.UTF8.GetString(buffer.WrittenSpan);
+        }
+        catch (JsonException)
+        {
+            return text;
+        }
     }
 
     private static TabItem Payload([FeedbackId] string tabId, [FeedbackId] string fieldId, string label, string? value)

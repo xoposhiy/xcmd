@@ -37,7 +37,9 @@ internal sealed partial class AgentSessionView
                 var ready = await source.IsClassificationReadyAsync(row, request.Token);
                 if (request.IsCancellationRequested) return;
                 text.Text = ready ? name + " ✓" : name;
-                ToolTip.SetTip(text, ready ? $"{PanelShortcuts.ViewKey.Keys} uses saved Luna results" : $"Press {PanelShortcuts.ViewKey.Keys} to inspect the session. Choose Analyze with Luna to classify calls.");
+                ToolTip.SetTip(text, ready
+                    ? $"{PanelShortcuts.LegacyInspectorKey.Keys} opens the Legacy Inspector with saved Luna results"
+                    : $"{PanelShortcuts.ViewKey.Keys} opens the session inspector. {PanelShortcuts.LegacyInspectorKey.Keys} opens the Legacy Inspector.");
             }
             catch (OperationCanceledException) when (request.IsCancellationRequested) { }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)

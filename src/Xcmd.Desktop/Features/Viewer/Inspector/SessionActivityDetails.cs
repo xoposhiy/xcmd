@@ -1,0 +1,248 @@
+// @implements inspect-agent-session
+using Avalonia;
+using Avalonia.Automation;
+using Avalonia.Controls;
+using Avalonia.Controls.Documents;
+using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
+using Avalonia.Layout;
+using Avalonia.Media;
+using Xcmd.Core;
+
+namespace Xcmd.Desktop.Features.Viewer;
+
+using static InspectorStyle;
+
+internal sealed class SessionActivityDetails : UserControl
+{
+    private const int CallCostWidth = 128;
+    private sealed record CallLine(string Number, TraceCall Call, SessionResponse Response);
+    private enum Section { Message, Tree, ReadOrder, Calls }
+
+    private readonly SessionTrace trace;
+    private readonly Action<TraceCall, Control> showCall;
+    private readonly Border panel;
+    private readonly TextBlock totals = Text("SessionActivity.scopeMetrics", "", 16);
+    private readonly Run scopeContext = new() { Foreground = UiPalette.Focus };
+    private readonly Run scopeContextLabel = new();
+    private readonly Run scopeCost = new() { Foreground = UiPalette.Mark };
+    private readonly Run scopeCostLabel = new();
+    private readonly Run scopeCounts = new() { Foreground = UiPalette.Secondary };
+    private readonly SessionActivityFileList files;
+    private readonly TabControl modes = new TabControl().WithFeedbackId("SessionActivity.detailTabs");
+    private readonly ListBox calls = new ListBox { Background = Brushes.Transparent }.WithFeedbackId("SessionActivity.calls");
+    private readonly Grid callTable = Grid("SessionActivity.callTable", "*", "Auto,*");
+    private readonly ContentControl detail = new ContentControl().WithFeedbackId("SessionActivity.detailContent");
+    private readonly TextBlock messageHeading = Text("SessionActivity.messageTitle", "", 18, strong: true);
+    private readonly TextBox messageText = new TextBox
+    {
+        FontSize = 17,
+        AcceptsReturn = true,
+        IsReadOnly = true,
+        TextWrapping = TextWrapping.Wrap,
+        VerticalContentAlignment = VerticalAlignment.Top,
+        Padding = new Thickness(12, 10)
+    }.WithFeedbackId("SessionActivity.messageText");
+    private readonly Grid message = Grid("SessionActivity.message", "*", "Auto,*");
+    private IReadOnlyList<SessionResponseActivity> current = [];
+    private string? messageKey;
+
+    internal SessionActivityDetails(AgentSession session, SessionTrace trace, Action<TraceCall, Control> showCall,
+        Action<string, SessionFileCommand> useFile)
+    {
+        this.trace = trace;
+        this.showCall = showCall;
+        files = new SessionActivityFileList(session, useFile).WithFeedbackId("SessionActivity.fileList");
+        var body = Grid("SessionActivity.detailLayout", "*", "Auto,Auto,*");
+        body.RowSpacing = 8;
+        Put(body, Text("SessionActivity.detailsTitle", "Details", 23, strong: true));
+        totals.TextWrapping = TextWrapping.Wrap;
+        totals.TextTrimming = TextTrimming.None;
+        totals.Inlines!.AddRange([scopeContext, scopeContextLabel, new Run("  ·  ") { Foreground = UiPalette.Secondary }, scopeCost, scopeCostLabel, scopeCounts]);
+        Put(body, totals, 0, 1);
+        calls.ItemTemplate = new FuncDataTemplate<CallLine>((line, _) => line == null ? null : CallRow(line));
+        ScrollViewer.SetHorizontalScrollBarVisibility(calls, ScrollBarVisibility.Disabled);
+        Put(callTable, CallHeadings());
+        Put(callTable, calls, 0, 1);
+        AddTab("SessionActivity.messageTab", "Message");
+        AddTab("SessionActivity.treeTab", "File tree");
+        AddTab("SessionActivity.readOrderTab", "Read order");
+        AddTab("SessionActivity.callsTab", "Calls");
+
+        message.RowSpacing = 8;
+        message.Margin = new Thickness(0, 4, 0, 0);
+        ScrollViewer.SetVerticalScrollBarVisibility(messageText, ScrollBarVisibility.Auto);
+        AutomationProperties.SetName(messageText, "Full message text");
+        Put(message, messageHeading);
+        Put(message, messageText, 0, 1);
+
+        var layout = Grid("SessionActivity.detailModes", "*", "Auto,*");
+        Put(layout, modes);
+        Put(layout, detail, 0, 1);
+        Put(body, layout, 0, 2);
+        modes.SelectedIndex = (int)Section.Tree;
+        modes.SelectionChanged += (_, e) => { if (ReferenceEquals(e.Source, modes)) ShowMode(); };
+        panel = Box("SessionActivity.detailSurface", body, UiPalette.Surface, new Thickness(16, 12));
+        Content = panel;
+    }
+
+    private void AddTab([FeedbackId] string id, string title) =>
+        modes.Items.Add(new TabItem { Header = title, FontSize = 16 }.WithFeedbackId(id));
+
+    internal int SelectedTab { get => modes.SelectedIndex; set => modes.SelectedIndex = value; }
+
+    internal void SetIgnoredFiles(IReadOnlySet<string> paths) => files.SetIgnored(paths);
+
+    internal void Update(IReadOnlyList<SessionResponseActivity> selection, SessionActivityMetrics metrics, SessionActivityRow[] rows)
+    {
+        current = selection;
+        panel.Background = rows.Length > 0 ? AccentSurface : UiPalette.Surface;
+        panel.BorderBrush = rows.Length > 0 ? AccentEdge : UiPalette.Divider;
+        var context = SessionActivityHeader.SetMetric(scopeContext, scopeContextLabel, SessionActivityHeader.ContextAmount(metrics), "Context");
+        var cost = SessionActivityHeader.SetMetric(scopeCost, scopeCostLabel, SessionActivityHeader.CostAmount(metrics), "API cost");
+        scopeCounts.Text = "  ·  " +
+            $"{Count(metrics.Responses, "API call")}  ·  {Count(metrics.ToolCalls, "tool call")}";
+        var summary = $"{context}  ·  {cost}{scopeCounts.Text}";
+        AutomationProperties.SetName(totals, summary);
+        ToolTip.SetTip(totals, summary + "\nContext follows recorded activity. API cost is counted where each response starts.");
+        files.SetFiles(SessionActivityFiles.For(trace, selection));
+        SetMessage(rows.Length == 1 ? rows[0] : null);
+        ShowMode();
+    }
+
+    private void SetMessage(SessionActivityRow? row)
+    {
+        if (row?.Message is { } text)
+        {
+            if (messageKey == row.Key) return;
+            messageKey = row.Key;
+            messageHeading.Text = $"{row.Number}  {(text.IsUser ? "User prompt" : "Agent reply")}";
+            messageText.IsVisible = true;
+            messageText.Text = text.Text;
+            messageText.CaretIndex = 0;
+            messageText.SelectionStart = 0;
+            messageText.SelectionEnd = 0;
+            return;
+        }
+
+        messageKey = null;
+        messageHeading.Text = "Select one row in Trace to read its message.";
+        messageText.IsVisible = false;
+        messageText.Text = "";
+    }
+
+    private static string Count(int count, string label) => $"{count:N0} {label}{(count == 1 ? "" : "s")}";
+
+    private void ShowMode()
+    {
+        switch ((Section)modes.SelectedIndex)
+        {
+            case Section.Message:
+                detail.Content = message;
+                break;
+            case Section.Calls:
+                ShowCalls();
+                break;
+            default:
+                files.UseReadOrder(modes.SelectedIndex == (int)Section.ReadOrder);
+                detail.Content = files;
+                break;
+        }
+    }
+
+    private void ShowCalls()
+    {
+        calls.ItemsSource = current.SelectMany(entry => entry.Calls.Select(call => new CallLine(entry.ToolBatchNumber ?? entry.Number, call, entry.Response)))
+            .OrderBy(line => line.Call.Start).ThenBy(line => line.Call.EmissionOrder).ToArray();
+        detail.Content = callTable;
+    }
+
+    private static Grid CallHeadings()
+    {
+        var headings = Grid("SessionActivity.callHeadings", $"*,{CallCostWidth}");
+        headings.Margin = new Thickness(24, 0, 16, 2);
+        Put(headings, Text("SessionActivity.callHeading", "Tool call", 13, UiPalette.Secondary));
+        var cost = Text("SessionActivity.callCostHeading", "API cost", 13, UiPalette.Secondary);
+        cost.TextAlignment = TextAlignment.Right;
+        ToolTip.SetTip(cost, "An API response shared by several tool calls is split evenly among those calls.");
+        Put(headings, cost, 1);
+        return headings;
+    }
+
+    private Control CallRow(CallLine line)
+    {
+        var call = line.Call;
+        var status = call.Completed ? "" : "Pending";
+        var tool = ToolCallName(call);
+        var showSummary = !string.IsNullOrWhiteSpace(call.Title) && !tool.Equals(call.Title, StringComparison.OrdinalIgnoreCase);
+        var actions = CallActions(call);
+        var actionNames = string.Join(", ", actions.Select(action => action.Name));
+        var caption = line.Number + "  " + tool + (showSummary ? "  ·  " + call.Title : "") + (status.Length > 0 ? "  ·  " + status : "");
+        var color = call.Failed ? UiPalette.Error : actions.Count == 1 ? actions[0].Color : UiPalette.Text;
+        var label = Text("SessionActivity.callText",
+            string.Join(' ', caption.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)), 16, color);
+        var summary = Grid("SessionActivity.callSummary", "4,*");
+        summary.ColumnSpacing = 4;
+        Put(summary, ActionStripe(actions));
+        Put(summary, label, 1);
+        var button = new Button
+        {
+            Content = summary,
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Stretch,
+            Padding = new Thickness(8, 2)
+        }.WithFeedbackId("SessionActivity.call");
+        button.Classes.Add("quiet");
+        AutomationProperties.SetName(button, (line.Number + " " + tool + (showSummary ? " " + call.Title : "") + " " + status).TrimEnd());
+        AutomationProperties.SetHelpText(button, actionNames);
+        if (call.Failed) AutomationProperties.SetItemStatus(button, "Failed");
+        ToolTip.SetTip(button, (call.Failed ? "Failed\n" : "") + actionNames + "\n" + (call.Evidence ?? call.Title));
+        button.Click += (_, _) => showCall(call, this);
+
+        var row = Grid("SessionActivity.callRow", $"*,{CallCostWidth}");
+        if (call.Failed) row.Background = FailedCallSurface;
+        Put(row, button);
+        Put(row, CallCost(line), 1);
+        return row;
+    }
+
+    private static List<(string Name, IBrush Color)> CallActions(TraceCall call)
+    {
+        var counts = SessionActionCounts.For(call);
+        var actions = new List<(string Name, IBrush Color)>(3);
+        if (counts.Reads > 0) actions.Add(("Read", SessionActionGlyph.Read));
+        if (counts.Writes > 0) actions.Add(("Write", SessionActionGlyph.Write));
+        if (counts.Runs > 0) actions.Add(("Execute", SessionActionGlyph.Run));
+        if (actions.Count == 0) actions.Add(("Other", UiPalette.Secondary));
+        return actions;
+    }
+
+    private static Control ActionStripe(List<(string Name, IBrush Color)> actions)
+    {
+        var stripe = new UniformGrid { Columns = 1, Margin = new Thickness(0, 2), IsHitTestVisible = false }
+            .WithFeedbackId("SessionActivity.callActionStripe");
+        foreach (var action in actions)
+        {
+            stripe.Children.Add(new Border { Background = action.Color }.WithFeedbackId("SessionActivity.callActionColor"));
+        }
+        return stripe;
+    }
+
+    private static Control CallCost(CallLine line)
+    {
+        var count = line.Response.Calls.Count;
+        var cost = line.Response.Cost;
+        var amount = cost.Usd;
+        var share = count > 1;
+        var value = amount is { } total ? (share ? "≈" : "") + Usd(total / count) : "—";
+        var price = Text("SessionActivity.callCost", value, 15, amount.HasValue ? UiPalette.Mark : UiPalette.Secondary);
+        price.TextAlignment = TextAlignment.Right;
+        var description = amount == null ? cost.Unavailable ?? "API cost unavailable"
+            : share ? $"{value} estimated share across {count} tool calls"
+            : $"{value} API cost";
+        AutomationProperties.SetName(price, description);
+        ToolTip.SetTip(price, description);
+        price.Margin = new Thickness(0, 0, 8, 0);
+        return price;
+    }
+}

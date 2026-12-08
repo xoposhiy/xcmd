@@ -17,7 +17,7 @@ internal sealed partial class PanelSourceController
     private readonly IAgentSessions agentSessions;
     private readonly IAgentSkills agentSkills;
     private ContextMenu? sourceMenu;
-    private readonly List<SessionInspectorWindow> inspectors = [];
+    private readonly List<Window> inspectors = [];
 
     internal PanelSourceController(CommanderWindow window, IAgentSessions? source, IAgentSkills? skills)
     {
@@ -46,7 +46,8 @@ internal sealed partial class PanelSourceController
 
     internal bool IsOpen => sourceMenu?.IsOpen == true;
     internal IReadOnlyList<Window> Inspectors => inspectors;
-    internal InspectorHandoff[] CaptureInspectors() => inspectors.Select(v => v.Capture()).ToArray();
+    internal InspectorHandoff[] CaptureInspectors() => inspectors.Select(v => v is SessionActivityWindow activity
+        ? activity.Capture() : ((LegacySessionInspectorWindow)v).Capture()).ToArray();
 
     internal void ChoosePanelSource(PanelView panel)
     {
@@ -121,6 +122,11 @@ internal sealed partial class PanelSourceController
             Inspect(panel);
             e.Handled = true;
         }
+        else if (PanelShortcuts.LegacyInspectorKey.Matches(e))
+        {
+            Inspect(panel, legacy: true);
+            e.Handled = true;
+        }
         else if (CommanderWindow.OpenKey.Matches(e))
         {
             if (window.BeginLaunchKey(e.Key)) window.Execute(() => ResumeAsync(panel));
@@ -141,15 +147,50 @@ internal sealed partial class PanelSourceController
     private bool RouteLocationKey(KeyEventArgs e) => window.HandleFavoritesShortcut(e) ||
         window.HandleWorkspaceShortcut(KeyScope.History, e) || window.HandleWorkspaceShortcut(KeyScope.Directory, e);
 
-    internal void Inspect(PanelView panel)
+    internal void Inspect(PanelView panel, bool legacy = false)
     {
         if (panel.SelectedSession is not { } session) { window.SetError("Select a session to inspect."); return; }
-        OpenInspector(session);
+        if (legacy) OpenLegacyInspector(session);
+        else OpenInspector(session);
     }
 
     internal void OpenInspector(AgentSession session, InspectorHandoff? saved = null)
     {
-        var viewer = new SessionInspectorWindow(session, agentSessions, window.Feedback).WithFeedbackId("PanelSource.inspector");
+        if (saved is { ActivityView: false }) { OpenLegacyInspector(session, saved); return; }
+        var viewer = new SessionActivityWindow(session, agentSessions, window.Feedback, () => OpenLegacyInspector(session), UseSessionFile)
+            .WithFeedbackId("PanelSource.activityInspector");
+        TrackInspector(viewer);
+        viewer.OpenFor(window, saved);
+    }
+
+    private void UseSessionFile(string path, SessionFileCommand command)
+    {
+        if (command == SessionFileCommand.Open)
+        {
+            window.ViewLocalFile(path);
+            return;
+        }
+        window.Execute(async () =>
+        {
+            var panel = command == SessionFileCommand.LocateLeft ? window.Left : window.Right;
+            var loaded = await panel.LoadAsync(Path.GetDirectoryName(path)!, selectName: Path.GetFileName(path));
+            window.Activate();
+            if (!loaded) { window.SetError(panel.Session.Error); return; }
+            panel.LeaveSpecialSource();
+            window.Activate(panel);
+            panel.FocusCurrent();
+        });
+    }
+
+    private void OpenLegacyInspector(AgentSession session, InspectorHandoff? saved = null)
+    {
+        var viewer = new LegacySessionInspectorWindow(session, agentSessions, window.Feedback).WithFeedbackId("PanelSource.inspector");
+        TrackInspector(viewer);
+        viewer.OpenFor(window, saved);
+    }
+
+    private void TrackInspector(Window viewer)
+    {
         inspectors.Add(viewer);
         viewer.Opened += (_, _) => TaskbarIdentity.Configure(viewer, window.Trace.Add);
         window.Feedback.Attach(viewer);
@@ -159,7 +200,6 @@ internal sealed partial class PanelSourceController
             window.RecordActivity();
             if (window.IsActive) window.ActivePanel.FocusCurrent();
         };
-        viewer.OpenFor(window, saved);
     }
 
     internal Task ResumeAsync(PanelView panel) => panel.SelectedSession is { } session

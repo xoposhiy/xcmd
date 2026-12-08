@@ -25,7 +25,7 @@ internal sealed partial class InspectorOverview : UserControl
     private readonly TextBlock hint = Text("SessionInspector.timelineHint", "", 12, UiPalette.Secondary);
     private readonly TextBlock rangeTotals = Text("SessionInspector.rangeTotals", "", 12, UiPalette.Secondary);
     private readonly Button analyze;
-    private readonly TextBlock analysisStatus = SessionInspectorWindow.Paragraph("SessionInspector.analysisStatus", "");
+    private readonly TextBlock analysisStatus = LegacySessionInspectorWindow.Paragraph("SessionInspector.analysisStatus", "");
     private readonly StackPanel resources = Stack("SessionInspector.resourceContent");
     private readonly StackPanel activities = Stack("SessionInspector.activityContent");
     private readonly string projectName;
@@ -54,7 +54,7 @@ internal sealed partial class InspectorOverview : UserControl
         fromStart = Action("SessionInspector.rangeFromStart", "From start", SelectFromStart);
         var content = Stack("SessionInspector.overviewContent", 12); content.Margin = new Thickness(18, 12, 18, 16);
         content.Children.Add(BuildInfo(session, trace));
-        if (trace.Note != null) content.Children.Add(SessionInspectorWindow.Paragraph("SessionInspector.transcriptNote", trace.Note));
+        if (trace.Note != null) content.Children.Add(LegacySessionInspectorWindow.Paragraph("SessionInspector.transcriptNote", trace.Note));
         var analysisAction = trace.ClassificationError != null ? "Retry analysis" :
             trace.HasOutdatedClassifications ? "Update with Luna" : "Analyze with Luna";
         analyze = Action("SessionInspector.analyzeCalls", analysisAction, startAnalysis);

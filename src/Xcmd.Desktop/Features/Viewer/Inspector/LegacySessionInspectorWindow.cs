@@ -14,7 +14,7 @@ namespace Xcmd.Desktop.Features.Viewer;
 
 using static InspectorStyle;
 
-internal sealed class SessionInspectorWindow : Window
+internal sealed class LegacySessionInspectorWindow : Window
 {
     internal static readonly ShortcutGroup Keys = new(ShortcutCategory.Sessions);
     internal static readonly Shortcut BackKey = Keys.Define("Escape", "Go back or close the inspector");
@@ -36,13 +36,13 @@ internal sealed class SessionInspectorWindow : Window
     private readonly WorkspaceWindowPlacement placement;
     private InspectorRange? savedRange;
 
-    internal SessionInspectorWindow(AgentSession session, IAgentSessions source, FeedbackController feedback)
+    internal LegacySessionInspectorWindow(AgentSession session, IAgentSessions source, FeedbackController feedback)
     {
         this.session = session;
         this.source = source;
         this.feedback = feedback;
         placement = new(this);
-        Title = session.DisplayTopic + " — Session inspector";
+        Title = session.DisplayTopic + " — Legacy Session Inspector";
         Width = 1120; Height = 800; MinWidth = 480; MinHeight = 320;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         WindowHeader.Configure(this);
@@ -56,12 +56,12 @@ internal sealed class SessionInspectorWindow : Window
         guide.Classes.Add("quiet");
         foreach (var b in new[] { back, guide }) WindowDecorationProperties.SetElementRole(b, WindowDecorationsElementRole.User);
         Put(chrome, back);
-        var title = Text("SessionInspector.windowTitle", "  " + session.ProjectName + "   /   " + session.DisplayTopic, 13, UiPalette.Secondary);
+        var title = Text("SessionInspector.windowTitle", "  Legacy Session Inspector   /   " + session.DisplayTopic, 13, UiPalette.Secondary);
         ToolTip.SetTip(title, Title);
         Put(chrome, title, 1); Put(chrome, guide, 2); Put(chrome, WindowHeader.CaptionButtons(this, "Inspector"), 3);
         var layout = Grid("SessionInspector.windowLayout", "*", "Auto,*");
         Put(layout, chrome); Put(layout, page, 0, 1); Content = layout;
-        AutomationProperties.SetName(this, "Session inspector");
+        AutomationProperties.SetName(this, "Legacy Session Inspector");
         overview = Message("Reading session…", session.DisplayTopic);
         page.Content = overview;
         Opened += async (_, _) => await LoadAsync();

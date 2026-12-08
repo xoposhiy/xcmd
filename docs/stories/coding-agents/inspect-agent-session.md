@@ -8,11 +8,14 @@ As a user, I want to inspect what an agent did during a session so that I can un
 
 ### Implementation decisions
 
-- Press F3 on a selected agent session to open the session inspector.
-  Codex session ID 01a20095-f346-7aa1-bffe-b63fc3b3d258.
-- Open the session timeline on API cost. Price each model response once with the
-  2026-11-24 standard global API rates. Show messages without tool calls and mark
-  missing costs. See the [API cost timeline specification](../../archive/session-inspector-api-cost.md).
+- Press F3 on a selected agent session to open the default inspector. Build Trace,
+  file views, and Calls from the local transcript. Open Legacy Inspector with
+  Shift+F3 from the session list or with the title bar button in the default inspector.
+  Point Taken #175. Codex session ID 01a20095-f346-7aa1-bffe-b63fc3b3d258.
+- Open the Legacy Inspector timeline on API cost. Price each model response once
+  with the [configured standard global API rates](../../../src/Xcmd.Desktop/config/session-api-prices.json).
+  Show messages without tool calls and mark missing costs.
+  See the [API cost timeline specification](../../archive/session-inspector-api-cost.md).
   Codex session ID 01a20e2d-e2e4-7860-96b3-6f75fff6da43.
 - Place the Time and API cost controls next to the Session Timeline heading and
   style them as links.
@@ -64,14 +67,77 @@ As a user, I want to inspect what an agent did during a session so that I can un
 - Keep each inspector in an independent window. Let users browse other sessions
   while it is open.
   Codex session ID 01a20095-f346-7aa1-bffe-b63fc3b3d258.
-- Open the timeline and saved results immediately. Show the session date, agent and
-  recorded model at the top. Open call details from the timeline. Start Luna when the
-  user chooses Analyze with Luna.
+- Open the default inspector maximized. Press F5 or click Refresh in the title
+  bar to reread the session and Git ignore rules. Keep the selected Trace rows
+  and Details tab when the session reloads successfully. Point Taken #167 and #175.
+- In the default inspector, show user and agent icons and place message numbers
+  before the text. Show user text in blue and agent text in white. Replace line
+  breaks with spaces in Trace. Let one selected message use up to three lines.
+  Drag over Trace rows to select a range. Give failed calls a red row and keep the
+  failure status in the tooltip and accessible description.
+  Point Taken #153 and #159–#161. Codex session ID `01a25699-bffa-7022-812c-48a67282a6a1`.
+- Show API cost on the right of each message in Trace. Count each response in
+  the row where it starts. Show linked agent costs in their own rows. Show known
+  amounts in dollars with two decimal places.
+  Point Taken #174.
+- In the default inspector, open the first two folder levels of the repository
+  tree and open single-file folders by default. Place the disclosure triangle
+  next to the folder name and indent child names from their parent name. Click
+  either the triangle or the folder name to toggle the folder. In Read order,
+  use the first edit number for files with no reads. Offer Hide ignored when the
+  local project's Git ignore rules match recorded files.
+  Point Taken #152, #165 and #166. Codex session ID `01a25699-bffa-7022-812c-48a67282a6a1`.
+- In File tree, show folders before files at each level. Put folder names in
+  square brackets and omit the trailing slash. In both file views, use the
+  inspector's target colors for source, test and documentation files. Show
+  ignored files in gray. Use a checkbox for Hide ignored.
+  Point Taken #169 and #170.
+- Order the file filters as Docs, Source, Tests, Other and Hide ignored. In the
+  File tree headings, count each visible file once for reads and once for writes
+  when it has the corresponding action. Point Taken #172 and #173.
+- Use the same color for each file type filter label and its file names.
+  Show a check in each active filter and keep the labels visible when filters
+  are off.
+- In Read order, append the API tool batch number to the Trace block number.
+  Use reply number zero before the first reply and keep the Trace prefix for
+  linked agents. Number tool batches within the block where their first tool
+  call starts. Keep the same number across later blocks and selections. Use a
+  question mark when the log does not identify the API response.
+  Codex session ID `01a25699-bffa-7022-812c-48a67282a6a1`.
+- In Calls, show the same API tool batch number as in Read order.
+  Point Taken #176.
+- In Calls, show useful arguments for standard Claude tools, such as a Grep
+  pattern and search path or a Read file path. Show the tool name once.
+  Point Taken #177.
+- In Calls, keep each tool call on one line. Use row colors for Read, Write,
+  Execute and Other. Show all the matching colors when a call has several
+  actions. Show API cost on the right. When several calls share one API
+  response, show an equal share for each call and mark it with `≈`.
+  Point Taken #179. Codex session ID `01a257ff-6c59-7fc0-91e0-94a5fed23e30`.
+- Open Tool call in a larger dialog on the left side of the default inspector.
+  Select Input first and indent recorded JSON input. Point Taken #178.
+- Use F3 or Open in the file menu to view an available file in the standard
+  viewer. Use Ctrl+Left, Ctrl+Right or the matching menu item to select the file
+  and focus that file panel.
+  Point Taken #162. Codex session ID `01a25699-bffa-7022-812c-48a67282a6a1`.
+- In Legacy Inspector, open the timeline and saved results immediately. Show the
+  session date, agent and recorded model at the top. Open call details from the
+  timeline. Start Luna when the user chooses Analyze with Luna.
   Codex session ID 01a20a89-fac7-7b33-abc9-9b1bfa8e7d25.
 - Show whole-session duration, API cost and completed calls at the top.
   Show range and agent totals beside the selected range. Point Taken #83.
   Codex session ID 01a20d11-4e43-7ee0-bc64-0a73729ea0bb.
-- Show the full session ID in the top summary with a borderless copy icon.
+- In the default inspector, place purple selection values next to their totals
+  with a thin divider. Use the same text size for selected context and its total.
+  Use a decimal point for context and API cost. Round the displayed amount to
+  a whole number when it has two or more digits before the decimal point. Use
+  up to three significant digits for smaller amounts. In Info and Details, show
+  the context number in blue and the API cost number in gold, with white labels.
+  In Info, place action totals before their bars and keep the Skills and MCP
+  headings. Point Taken #154–#158, #163 and #171.
+- Show the session ID in the top summary with a borderless copy icon. In the
+  default inspector, put the ID in small text below elapsed time in the same
+  column. Copy the full ID even when the visible text is shortened.
   Point Taken #94. Codex session ID 01a20ef4-bc33-7d01-ab23-94751e719902.
 - Save a summary, target and action pairs, and concrete objects for each call. Reuse
   saved classifications when the session grows or the user opens it again.
@@ -112,6 +178,10 @@ As a user, I want to inspect what an agent did during a session so that I can un
   [Codex turn 2](../../codex-sessions/2026-12-01T20-52-39Z-01a23361-86e2-7142-9b42-eba031ac0daf.md#turn-2) [Codex turn 9](../../codex-sessions/2026-12-01T20-52-39Z-01a23361-86e2-7142-9b42-eba031ac0daf.md#turn-9) [Codex turn 11](../../codex-sessions/2026-12-01T20-52-39Z-01a23361-86e2-7142-9b42-eba031ac0daf.md#turn-11).
 
 ### Rejected Decisions
+
+- Put action names and the total API batch cost on a second line in Calls.
+  The user asked for row colors and one line per call.
+  Point Taken #179. Codex session ID `01a257ff-6c59-7fc0-91e0-94a5fed23e30`.
 
 - Use estimated tokens as the default timeline axis and the default activity sort
   metric. The approved API cost specification replaced estimated tokens with API cost.

@@ -29,6 +29,10 @@ internal sealed class AgentSessionFixture : IAgentSessions
     internal Func<AgentSession, CancellationToken, Task<SessionTrace>> Inspector { get; set; } =
         (_, _) => throw new FileNotFoundException("The local transcript is missing.");
     public Task<SessionTrace> InspectAsync(AgentSession session, CancellationToken token) => Inspector(session, token);
+    internal Func<AgentSession, CancellationToken, Task<SessionActivityReport>>? ActivityReader { get; set; }
+    public Task<SessionActivityReport> ReadActivityAsync(AgentSession session, CancellationToken token) =>
+        ActivityReader?.Invoke(session, token) ?? Task.FromResult(new SessionActivityReport(
+            new SessionTrace(session.Updated.ToUnixTimeMilliseconds(), session.Updated.ToUnixTimeMilliseconds(), [], [], []), token));
     internal Func<AgentSession, CancellationToken, Task<SessionTrace>>? Analyzer { get; set; }
     public Task<SessionTrace> AnalyzeAsync(AgentSession session, CancellationToken token, IProgress<string>? progress = null) =>
         (Analyzer ?? Inspector)(session, token);

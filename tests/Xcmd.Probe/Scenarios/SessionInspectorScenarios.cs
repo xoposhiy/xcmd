@@ -82,7 +82,7 @@ public static class SessionInspectorScenarios
             fixture.UseOlderPrompt();
             Check(await fixture.ReadyAsync(), "Complete saved results keep the ready mark after a prompt change");
             await ChooseAsync(c, Key.F2, "Codex");
-            await c.KeyAsync(Key.F3);
+            await c.KeyAsync(Key.F3, RawInputModifiers.Shift);
             var probe = new InspectorProbe(c);
             await probe.Ready("Update with Luna");
             Check(probe.HasText("The classification prompt changed.") && probe.HasText("Touched resources"),
@@ -147,7 +147,7 @@ public static class SessionInspectorScenarios
             Check(summary.Activities.All(a => a.Calls == 3), "Both activities include every relevant call");
             fixture.Offline = true;
             await ChooseAsync(c, Key.F2, "Codex");
-            await c.KeyAsync(Key.F3);
+            await c.KeyAsync(Key.F3, RawInputModifiers.Shift);
             var probe = new InspectorProbe(c);
             await probe.Ready("Session timeline");
             await probe.Screenshot("classified-overview");
@@ -182,7 +182,7 @@ public static class SessionInspectorScenarios
             fixture.Reset();
             fixture.Offline = true;
             await ChooseAsync(c, Key.F2, "Codex");
-            await c.KeyAsync(Key.F3);
+            await c.KeyAsync(Key.F3, RawInputModifiers.Shift);
             var probe = new InspectorProbe(c);
             await probe.Ready("Touched resources");
             Check(!probe.HasText("tracker#49"), "Issue rows start hidden");
@@ -201,7 +201,7 @@ public static class SessionInspectorScenarios
             fixture.Write(3);
             await ChooseAsync(c, Key.F2, "Codex");
             var probe = new InspectorProbe(c);
-            await c.KeyAsync(Key.F3);
+            await c.KeyAsync(Key.F3, RawInputModifiers.Shift);
             await probe.Ready("Analyze with Luna");
             Equal(0, fixture.Packets.Length, "Opening an uncached session sends no Luna requests");
             Check(!probe.HasText("Touched resources") && probe.HasText("Started"), "The session information appears before analysis");
@@ -231,7 +231,7 @@ public static class SessionInspectorScenarios
             await probe.Key(Key.Escape);
             fixture.Append(4);
             fixture.Reset();
-            await c.KeyAsync(Key.F3);
+            await c.KeyAsync(Key.F3, RawInputModifiers.Shift);
             await probe.Ready("Analyze with Luna");
             Check(probe.HasText("Component03.cs") && !probe.HasText("Component06.cs"), "A partial cache opens with its saved resources");
             Equal(0, fixture.Packets.Length, "The appended call waits for the user to start analysis");
@@ -244,7 +244,7 @@ public static class SessionInspectorScenarios
         {
             c.AgentSessions.UseActivityBreakdownTrace();
             await ChooseAsync(c, Key.F2, "Codex");
-            await c.KeyAsync(Key.F3);
+            await c.KeyAsync(Key.F3, RawInputModifiers.Shift);
             var probe = new InspectorProbe(c);
             await probe.Ready("Activity breakdown");
             Check(probe.CombineActionsOption.IsChecked == true, "The inspector combines actions by target by default");
@@ -302,13 +302,13 @@ public static class SessionInspectorScenarios
             selection.Select(trace.Start + 9000, trace.End);
             Equal(1, selection.Summarize().Results.Count, "A result at the left edge belongs to the preceding range");
         }),
-        new("session-inspector-window", "F3 opens the selected session and supports range, zoom, agent and call inspection", async c =>
+        new("session-inspector-window", "Shift+F3 opens the Legacy Inspector for range, zoom, agent and call inspection", async c =>
         {
             var fixture = new InspectorTranscripts(c);
             fixture.Codex();
             await ChooseAsync(c, Key.F2, "Codex");
             var probe = new InspectorProbe(c);
-            await c.KeyAsync(Key.F3);
+            await c.KeyAsync(Key.F3, RawInputModifiers.Shift);
             await probe.Ready("Session timeline");
             Check(probe.HasText(fixture.Session.DisplayTopic), "The selected session's topic is visible");
             Check(probe.HasText("codex-fixture") && !probe.HasText("outside tools"), "The top information panel shows the recorded model");
@@ -378,7 +378,7 @@ public static class SessionInspectorScenarios
             Check(trace.Responses.Skip(1).All(response => response.Calls.Single().IsStandaloneJavaScript),
                 "The four loads appear as individual calls");
             await ChooseAsync(c, Key.F2, "Codex");
-            await c.KeyAsync(Key.F3);
+            await c.KeyAsync(Key.F3, RawInputModifiers.Shift);
             var probe = new InspectorProbe(c);
             await probe.Ready("Session timeline");
             await probe.OpenTimelineCall(0.10);
@@ -417,7 +417,7 @@ public static class SessionInspectorScenarios
             fixture.CodexCost();
             var trace = await fixture.Reader.ReadAsync(fixture.Session, default);
             Equal(5, trace.Responses.Count, "Each thread has its own response IDs and repeated usage adds no interval");
-            Equal(1.045m, trace.TotalCost, "The session counts the long-context response, child response and final answer");
+            Equal(1.065m, trace.TotalCost, "The session counts the long-context response, child response and final answer");
             var first = trace.Responses[0];
             Equal(0.955m, first.Cost.Usd, "Long context applies to uncached input, cache reads and writes, and output");
             Equal(800L, first.Cost.Usage?.Reasoning, "Reasoning is included in output");
@@ -468,7 +468,7 @@ public static class SessionInspectorScenarios
             Equal("1,2,3", string.Join(',', trace.Responses[0].Calls.Select(call => call.Id)), "Calls retain emission order");
 
             await ChooseAsync(c, Key.F2, "Codex");
-            await c.KeyAsync(Key.F3);
+            await c.KeyAsync(Key.F3, RawInputModifiers.Shift);
             var probe = new InspectorProbe(c);
             await probe.Ready("Session timeline");
             probe.CheckTimelineHeader();
@@ -541,7 +541,7 @@ public static class SessionInspectorScenarios
         {
             SessionTimelineFixture.UseReleaseTrace(c.AgentSessions);
             await ChooseAsync(c, Key.F2, "Codex");
-            await c.KeyAsync(Key.F3);
+            await c.KeyAsync(Key.F3, RawInputModifiers.Shift);
             var probe = new InspectorProbe(c);
             await probe.Ready("Session timeline");
             await CheckReleaseAsync("release-activity-cost");
@@ -572,7 +572,7 @@ public static class SessionInspectorScenarios
         {
             SessionTimelineFixture.UseResourceLists(c.AgentSessions);
             await ChooseAsync(c, Key.F2, "Codex");
-            await c.KeyAsync(Key.F3);
+            await c.KeyAsync(Key.F3, RawInputModifiers.Shift);
             var probe = new InspectorProbe(c);
             await probe.Ready("Session timeline");
             await probe.OpenTimelineCall(0.15);
@@ -600,7 +600,7 @@ public static class SessionInspectorScenarios
         {
             SessionTimelineFixture.UseZoomSpans(c.AgentSessions);
             await ChooseAsync(c, Key.F2, "Codex");
-            await c.KeyAsync(Key.F3);
+            await c.KeyAsync(Key.F3, RawInputModifiers.Shift);
             var probe = new InspectorProbe(c);
             await probe.Ready("Session timeline");
             await CheckSpanZoom();
@@ -625,7 +625,7 @@ public static class SessionInspectorScenarios
             using var fixture = new ClassificationFixture(c);
             fixture.Write(3);
             await ChooseAsync(c, Key.F2, "Codex");
-            await c.KeyAsync(Key.F3);
+            await c.KeyAsync(Key.F3, RawInputModifiers.Shift);
             var probe = new InspectorProbe(c);
             await probe.Ready("Analyze with Luna");
             await probe.Click("Analyze with Luna");
@@ -651,7 +651,7 @@ public static class SessionInspectorScenarios
             fixture.Codex();
             fixture.Claude(c.AgentSessions.Claude);
             await ChooseAsync(c, Key.F1, "All Agent Sessions");
-            await c.KeyAsync(Key.F3);
+            await c.KeyAsync(Key.F3, RawInputModifiers.Shift);
             var probe = new InspectorProbe(c);
             await probe.Ready("Session timeline");
             var first = probe.Window;
@@ -659,7 +659,7 @@ public static class SessionInspectorScenarios
             c.Window.Activate();
             await c.KeyAsync(Key.End);
             Equal(c.AgentSessions.Claude, Table(c.Window.Left).SelectedItem, "The workspace still accepts cursor keys");
-            await c.KeyAsync(Key.F3);
+            await c.KeyAsync(Key.F3, RawInputModifiers.Shift);
             await probe.Ready("Session timeline");
             Check(probe.HasText(c.AgentSessions.Claude.DisplayTopic), "The second window shows the newly selected session");
             Equal(2, c.Window.SessionInspectors.Count, "Both sessions remain open");
@@ -679,8 +679,8 @@ public static class SessionInspectorScenarios
             await probe.Ready("Cannot read this session");
             fixture.EmptyClaude(c.AgentSessions.Claude);
             await probe.Click("Read again");
-            await probe.Ready("No model responses");
-            Check(probe.AxisSelected("API cost"), "An empty session opens on API cost");
+            await probe.Ready("No user prompts or agent replies");
+            Check(probe.HasText("No recorded file reads or writes"), "An empty session explains the empty timeline and file tree");
             await probe.Key(Key.Escape);
             Check(c.Window.SessionInspector == null, "A session without events can close normally");
         }),
@@ -688,7 +688,7 @@ public static class SessionInspectorScenarios
         {
             var cancelled = InspectorProbe.WaitForCancelledRead(c.AgentSessions);
             await ChooseAsync(c, Key.F1, "All Agent Sessions");
-            await c.KeyAsync(Key.F3);
+            await c.KeyAsync(Key.F3, RawInputModifiers.Shift);
             var probe = new InspectorProbe(c);
             await probe.Ready("Reading session");
             await probe.Key(Key.Escape);
@@ -701,7 +701,7 @@ public static class SessionInspectorScenarios
             using var fixture = new ClassificationFixture(c);
             fixture.Write(35);
             await ChooseAsync(c, Key.F2, "Codex");
-            await c.KeyAsync(Key.F3);
+            await c.KeyAsync(Key.F3, RawInputModifiers.Shift);
             var probe = new InspectorProbe(c);
             await probe.Ready("Analyze with Luna");
             await probe.Click("Analyze with Luna");
@@ -737,7 +737,7 @@ public static class SessionInspectorScenarios
         {
             ResourceTimelineProbe.UseOrderingTrace(c.AgentSessions);
             await ChooseAsync(c, Key.F2, "Codex");
-            await c.KeyAsync(Key.F3);
+            await c.KeyAsync(Key.F3, RawInputModifiers.Shift);
             var probe = new InspectorProbe(c);
             await probe.Ready("z-last.cs");
             await probe.ToggleKind("Directories");
@@ -756,7 +756,7 @@ public static class SessionInspectorScenarios
         {
             ResourceTimelineProbe.UseTrace(c.AgentSessions);
             await ChooseAsync(c, Key.F2, "Codex");
-            await c.KeyAsync(Key.F3);
+            await c.KeyAsync(Key.F3, RawInputModifiers.Shift);
             var probe = new InspectorProbe(c);
             await probe.Ready("project-guide.md");
             await probe.ToggleGroup("Collapse docs/d/e");
@@ -789,7 +789,7 @@ public static class SessionInspectorScenarios
         {
             ResourceTimelineProbe.UseTrace(c.AgentSessions);
             await ChooseAsync(c, Key.F2, "Codex");
-            await c.KeyAsync(Key.F3);
+            await c.KeyAsync(Key.F3, RawInputModifiers.Shift);
             var probe = new InspectorProbe(c);
             await probe.Ready("main.cs");
             await probe.OpenResourceFilter("type");

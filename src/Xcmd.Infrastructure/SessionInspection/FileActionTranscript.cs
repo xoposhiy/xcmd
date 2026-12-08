@@ -21,6 +21,25 @@ public sealed record FileActionTranscript(string Root, IReadOnlyList<FileActionC
         return reader.Finish();
     }
 
+    internal static FileChange[] PatchChanges(FileActionCall call, string output, bool failed)
+    {
+        if (failed || call.Tool != "apply_patch" || !Regex.IsMatch(output, @"^Success\.|successfully", RegexOptions.IgnoreCase)) return [];
+        var changes = Regex.Matches(output, @"(?m)^([AMD]) (.+?)\r?$").Select(m => new FileChange(m.Groups[2].Value, m.Groups[1].Value switch
+        {
+            "A" => "add",
+            "D" => "delete",
+            _ => "update"
+        })).ToList();
+        foreach (Match move in Regex.Matches(call.Patch, @"(?m)^\*\*\* Update File: ([^\r\n]+)\r?\n\*\*\* Move to: ([^\r\n]+)"))
+        {
+            var from = move.Groups[1].Value;
+            var to = move.Groups[2].Value;
+            changes.RemoveAll(c => c.Path == from || c.Path == to);
+            changes.Add(new(from, "update", to));
+        }
+        return changes.ToArray();
+    }
+
     private sealed class Reader
     {
         private string root = ".", cwd = ".", owner = "";
@@ -93,25 +112,6 @@ public sealed record FileActionTranscript(string Root, IReadOnlyList<FileActionC
                 var failed = exit.HasValue ? exit != 0 : Regex.IsMatch(output, @"^(failed|error|apply_patch verification failed)", RegexOptions.IgnoreCase);
                 legacy.Add(call with { End = line, Output = output, Succeeded = !failed, Changes = PatchChanges(call, output, failed) });
             }
-        }
-
-        private static FileChange[] PatchChanges(FileActionCall call, string output, bool failed)
-        {
-            if (failed || call.Tool != "apply_patch" || !Regex.IsMatch(output, @"^Success\.|successfully", RegexOptions.IgnoreCase)) return [];
-            var changes = Regex.Matches(output, @"(?m)^([AMD]) (.+?)\r?$").Select(m => new FileChange(m.Groups[2].Value, m.Groups[1].Value switch
-            {
-                "A" => "add",
-                "D" => "delete",
-                _ => "update"
-            })).ToList();
-            foreach (Match move in Regex.Matches(call.Patch, @"(?m)^\*\*\* Update File: ([^\r\n]+)\r?\n\*\*\* Move to: ([^\r\n]+)"))
-            {
-                var from = move.Groups[1].Value;
-                var to = move.Groups[2].Value;
-                changes.RemoveAll(c => c.Path == from || c.Path == to);
-                changes.Add(new(from, "update", to));
-            }
-            return changes.ToArray();
         }
 
         private void Claude(JsonElement row, int line)

@@ -18,7 +18,8 @@ internal static class ShortcutTopics
         IEnumerable<ShortcutHelp> entries =
         [
             .. window.shortcuts.ShortcutHelp, CommanderWindow.WindowShortcuts.NameSearchHelp, DirectoryNavigationDialog.NameSearchHelp,
-            SessionTimeline.ZoomHelp, FeedbackSurface.UseControlHelp, .. SessionTimeline.TimelineKeys.Entries, .. SessionInspectorWindow.Keys.Entries,
+            SessionActivityWindow.RefreshHelp, SessionTimeline.ZoomHelp, FeedbackSurface.UseControlHelp,
+            .. SessionTimeline.TimelineKeys.Entries, .. LegacySessionInspectorWindow.Keys.Entries,
             .. PanelTable.MarkKeys.Entries,
             .. DirectoryNavigationDialog.Keys.Entries, .. DirectoryNavigationDialog.FavoriteKeys.Entries,
             .. CommandLineController.SharedKeys.Entries, .. CommandLineController.EditorKeys.Entries, .. CommandLineController.PanelKeys.Entries,

@@ -1,0 +1,313 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Session Inspector · Three Wireframes</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f7f8f6;
+      --ink: #222c33;
+      --muted: #4b5a64;
+      --line: #b7c1c6;
+      --rule: #75838d;
+      --wash: #edf0f1;
+      --accent: #244e73;
+      --selected: #e2eef8;
+      --failed: #8d3e2d;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font: 16px/1.5 system-ui, sans-serif;
+    }
+    main { width: min(1120px, calc(100% - 48px)); margin: 0 auto; padding: 48px 0; }
+    h1, h2, h3, p { margin: 0; }
+    h1 { font-size: clamp(2.2rem, 5vw, 4rem); line-height: 1.05; letter-spacing: -.045em; }
+    h2 { font-size: clamp(1.55rem, 3vw, 2.2rem); line-height: 1.15; letter-spacing: -.025em; }
+    h3 { font-size: 1rem; margin-bottom: 5px; }
+    header > p { margin-top: 12px; color: var(--muted); }
+    nav { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-top: 18px; }
+    a { color: var(--accent); text-underline-offset: .18em; }
+    section { scroll-margin-top: 16px; }
+    .concept { margin-top: 32px; padding-top: 23px; border-top: 1px solid var(--line); }
+    .mockup { margin-top: 14px; border: 2px solid var(--rule); background: white; }
+    .mock-head, .phase-row, .evidence-grid, .compare-body { display: grid; }
+    .mock-head {
+      grid-template-columns: 1fr auto;
+      align-items: baseline;
+      gap: 4px 16px;
+      padding: 12px 16px;
+      background: var(--wash);
+      border-bottom: 1px solid var(--line);
+    }
+    .mock-head span, .detail p, .notes p { color: var(--muted); }
+    .mock-head span, .detail p { font-size: .9rem; }
+    .phase-row { grid-template-columns: 4fr 6fr 8fr; gap: 4px; padding: 12px 16px 16px; }
+    button {
+      border: 1px solid var(--line);
+      border-radius: 0;
+      color: var(--ink);
+      background: var(--paper);
+      cursor: pointer;
+      font: inherit;
+      text-align: left;
+    }
+    button:hover { border-color: var(--accent); }
+    button[aria-pressed="true"] { border-color: var(--accent); background: var(--selected); }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    .phase, .evidence { padding: 10px 12px; }
+    .phase { min-height: 76px; }
+    .phase > *, .evidence > * { display: block; }
+    .phase small, .evidence small { color: var(--muted); }
+    .evidence-grid { grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 16px; }
+    .evidence { min-height: 82px; }
+    .detail { padding: 10px 16px 13px; border-top: 1px solid var(--line); }
+    .detail p { margin-top: 2px; overflow-wrap: anywhere; }
+    .mock-label { display: block; padding: 12px 16px 0; font-size: .9rem; }
+    .failed { color: var(--failed); }
+    .compare-body { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+    .compare-body .detail { border-top: 0; border-left: 1px solid var(--line); padding-top: 16px; }
+    .session-table { width: calc(100% - 32px); margin: 9px 16px 12px; border-collapse: collapse; }
+    .session-table th, .session-table td { padding: 4px 5px; text-align: left; }
+    .session-table thead th { font-size: .85rem; color: var(--muted); }
+    .session-table tbody tr + tr { border-top: 1px solid var(--wash); }
+    .session-table tbody th { width: 40%; font-weight: normal; }
+    .session-table button { display: block; width: 100%; padding: 3px 6px; font-size: .85rem; }
+    .session-table td { width: 20%; }
+    .bar-value {
+      display: grid;
+      grid-template-columns: 1fr 2ch;
+      align-items: center;
+      gap: 4px;
+      font-size: .8rem;
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+    .bar-track { height: 8px; background: var(--wash); }
+    .bar { display: block; height: 100%; width: var(--length); background: #647d92; }
+    .notes {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px 32px;
+      margin-top: 12px;
+      font-size: .94rem;
+    }
+    .notes p + p { margin-top: 5px; }
+    .shared { margin-top: 32px; border-top: 1px solid var(--line); padding-top: 18px; }
+    .shared p { max-width: 80ch; color: var(--muted); margin-top: 5px; font-size: .94rem; }
+    @media (max-width: 640px) {
+      main { width: calc(100% - 28px); padding-top: 28px; }
+      .mock-head, .notes, .compare-body { grid-template-columns: 1fr; }
+      .phase-row { grid-template-columns: 1fr; }
+      .evidence-grid { grid-template-columns: repeat(2, 1fr); }
+      .phase, .evidence { min-height: 0; }
+      .compare-body .detail { border-left: 0; border-top: 1px solid var(--line); }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Session Inspector</h1>
+      <p>Three wireframes with example data. Each starts from the recorded session log.</p>
+      <nav aria-label="Wireframes">
+        <a href="#timeline">Timeline</a>
+        <a href="#evidence">Evidence board</a>
+        <a href="#comparison">Session comparison</a>
+      </nav>
+    </header>
+
+    <section class="concept" id="timeline" aria-labelledby="timeline-heading">
+      <h2 id="timeline-heading">1. Timeline</h2>
+      <div class="mockup" data-preview role="group" aria-labelledby="timeline-heading">
+        <div class="mock-head">
+          <strong>Fix key binding</strong>
+          <span>18 min · 42k tokens</span>
+        </div>
+        <strong class="mock-label">Session timeline</strong>
+        <div class="phase-row" role="group" aria-label="Activity ranges">
+          <button type="button" class="phase" data-review="activity range" aria-pressed="false"
+            data-title="Explore · 00:00–04:00"
+            data-detail="The agent opened AGENTS.md first, then docs/ui.md and src/KeyMap.cs.">
+            <strong>Explore</strong>
+            <small>4 min · 9k tokens</small>
+          </button>
+          <button type="button" class="phase" data-review="activity range" aria-pressed="false"
+            data-title="Implement · 04:00–10:00"
+            data-detail="The agent read src/ShortcutHandler.cs and edited src/KeyMap.cs.">
+            <strong>Implement</strong>
+            <small>6 min · 13k tokens</small>
+          </button>
+          <button type="button" class="phase" data-review="activity range" aria-pressed="true"
+            data-title="Verify · 10:00–18:00"
+            data-detail="dotnet test failed twice and passed on the third run. The lint check passed.">
+            <strong>Verify</strong>
+            <small>8 min · 20k tokens</small>
+            <small><span class="failed">2 failed runs</span></small>
+          </button>
+        </div>
+        <div class="detail" aria-live="polite">
+          <strong data-detail-title>Verify · 10:00–18:00</strong>
+          <p data-detail-text>dotnet test failed twice and passed on the third run. The lint check passed.</p>
+        </div>
+      </div>
+      <div class="notes">
+        <div>
+          <h3 id="timeline-characteristics">Characteristics</h3>
+          <p>Best for tracing how the agent worked and where it spent time and tokens. On a wide screen, block width shows elapsed time.</p>
+        </div>
+        <div>
+          <h3 id="timeline-behavior">How it works</h3>
+          <p>Select a block to see its calls in order, from the first files read to the last test. Open a call to check its input and result.</p>
+          <p>Show failures and retries near the events. Use activity labels where the log supports them. Keep other events in the timeline and leave uncertain activity totals unassigned.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="concept" id="evidence" aria-labelledby="evidence-heading">
+      <h2 id="evidence-heading">2. Evidence board</h2>
+      <div class="mockup" data-preview role="group" aria-labelledby="evidence-heading">
+        <div class="mock-head">
+          <strong>Fix key binding</strong>
+          <span>18 min · 42k tokens</span>
+        </div>
+        <div class="evidence-grid" role="group" aria-label="Evidence groups">
+          <button type="button" class="evidence" data-review="evidence group" aria-pressed="true"
+            data-title="Tests and checks"
+            data-detail="dotnet test failed twice and passed on the third run. The lint check passed.">
+            <strong>Tests and checks</strong>
+            <small><span class="failed">2 failed runs</span> · 2 retries</small>
+          </button>
+          <button type="button" class="evidence" data-review="evidence group" aria-pressed="false"
+            data-title="Docs and instructions"
+            data-detail="The agent opened AGENTS.md first, then docs/ui.md.">
+            <strong>Docs and instructions</strong>
+            <small>2 files opened</small>
+          </button>
+          <button type="button" class="evidence" data-review="evidence group" aria-pressed="false"
+            data-title="Source and examples"
+            data-detail="The first source read was src/KeyMap.cs. The agent also opened src/ShortcutHandler.cs.">
+            <strong>Source and examples</strong>
+            <small>First reads and related code</small>
+          </button>
+          <button type="button" class="evidence" data-review="evidence group" aria-pressed="false"
+            data-title="Skills"
+            data-detail="The log shows a read of watch-git/SKILL.md. The subsequent tool calls are available for inspection.">
+            <strong>Skills</strong>
+            <small>1 skill opened</small>
+          </button>
+          <button type="button" class="evidence" data-review="evidence group" aria-pressed="false"
+            data-title="Tool calls and file reads"
+            data-detail="One file search failed. The agent read src/KeyMap.cs three times.">
+            <strong>Tool calls and file reads</strong>
+            <small>Failed calls and repeated reads</small>
+          </button>
+          <button type="button" class="evidence" data-review="evidence group" aria-pressed="false"
+            data-title="Time and tokens"
+            data-detail="Exploration took 4 min and 9k tokens. Implementation took 6 min and 13k tokens. Verification took 8 min and 20k tokens.">
+            <strong>Time and tokens</strong>
+            <small>Verify took 8 min and 20k tokens</small>
+          </button>
+        </div>
+        <div class="detail" aria-live="polite">
+          <strong data-detail-title>Tests and checks</strong>
+          <p data-detail-text>dotnet test failed twice and passed on the third run. The lint check passed.</p>
+        </div>
+      </div>
+      <div class="notes">
+        <div>
+          <h3 id="evidence-characteristics">Characteristics</h3>
+          <p>Best for checking the agent's work or learning the project. Each group answers a question about tests, files, skills or effort.</p>
+        </div>
+        <div>
+          <h3 id="evidence-behavior">How it works</h3>
+          <p>Select a group to see the recorded commands, results or paths. Sort file reads by first access to follow how the agent found its way around the project.</p>
+          <p>Check expected docs and similar code against the recorded reads. Open the related calls to see how the agent applied a skill or to judge whether a repeated read helped.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="concept" id="comparison" aria-labelledby="comparison-heading">
+      <h2 id="comparison-heading">3. Session comparison</h2>
+      <div class="mockup" data-preview role="group" aria-labelledby="comparison-heading">
+        <div class="mock-head">
+          <strong>Recent sessions</strong>
+          <span>Recorded action counts</span>
+        </div>
+        <div class="compare-body">
+          <table class="session-table" aria-label="Recorded actions by session">
+            <thead>
+              <tr><th scope="col">Session</th><th scope="col">Edit</th><th scope="col">Run</th><th scope="col">Read</th></tr>
+            </thead>
+            <tbody>
+              <tr data-review="session row">
+                <th scope="row"><button type="button" aria-pressed="true" data-title="Fix key binding"
+                  data-detail="18 min · 42k tokens. Two failed test runs, then a pass. The agent opened AGENTS.md first.">Fix key binding</button></th>
+                <td><span class="bar-value"><span class="bar-track" aria-hidden="true"><span class="bar" style="--length: 33.33%"></span></span><span>8</span></span></td>
+                <td><span class="bar-value"><span class="bar-track" aria-hidden="true"><span class="bar" style="--length: 25%"></span></span><span>6</span></span></td>
+                <td><span class="bar-value"><span class="bar-track" aria-hidden="true"><span class="bar" style="--length: 100%"></span></span><span>24</span></span></td>
+              </tr>
+              <tr data-review="session row">
+                <th scope="row"><button type="button" aria-pressed="false" data-title="Update file search"
+                  data-detail="22 min · 51k tokens. Five test runs, with one failure. The first doc read was docs/search.md.">Update file search</button></th>
+                <td><span class="bar-value"><span class="bar-track" aria-hidden="true"><span class="bar" style="--length: 58.33%"></span></span><span>14</span></span></td>
+                <td><span class="bar-value"><span class="bar-track" aria-hidden="true"><span class="bar" style="--length: 41.67%"></span></span><span>10</span></span></td>
+                <td><span class="bar-value"><span class="bar-track" aria-hidden="true"><span class="bar" style="--length: 54.17%"></span></span><span>13</span></span></td>
+              </tr>
+              <tr data-review="session row">
+                <th scope="row"><button type="button" aria-pressed="false" data-title="Trace settings load"
+                  data-detail="9 min · 17k tokens. Three search commands. The first doc read was docs/settings.md.">Trace settings load</button></th>
+                <td><span class="bar-value"><span class="bar-track" aria-hidden="true"><span class="bar" style="--length: 0%"></span></span><span>0</span></span></td>
+                <td><span class="bar-value"><span class="bar-track" aria-hidden="true"><span class="bar" style="--length: 12.5%"></span></span><span>3</span></span></td>
+                <td><span class="bar-value"><span class="bar-track" aria-hidden="true"><span class="bar" style="--length: 75%"></span></span><span>18</span></span></td>
+              </tr>
+            </tbody>
+          </table>
+          <div class="detail" aria-live="polite">
+            <strong data-detail-title>Fix key binding</strong>
+            <p data-detail-text>18 min · 42k tokens. Two failed test runs, then a pass. The agent opened AGENTS.md first.</p>
+          </div>
+        </div>
+      </div>
+      <div class="notes">
+        <div>
+          <h3 id="comparison-characteristics">Characteristics</h3>
+          <p>Best for deciding which session to inspect. Edit, Run and Read counts share a scale so differences are easy to spot.</p>
+        </div>
+        <div>
+          <h3 id="comparison-behavior">How it works</h3>
+          <p>Select a session to see duration, tokens, test outcomes and where the agent started. Open its recorded calls to check what drove the counts.</p>
+          <p>Compare sessions with similar goals to investigate differences in repeated reads, retries or checks.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="shared" id="shared-behavior" aria-labelledby="shared-heading">
+      <h3 id="shared-heading">What opens immediately</h3>
+      <p>All three layouts show available events, timings, token counts, commands and paths from the log. They show unknown values as unknown. Luna can add explanations later.</p>
+    </section>
+  </main>
+  <script>
+    for (const preview of document.querySelectorAll('[data-preview]')) {
+      const buttons = preview.querySelectorAll('button[data-detail]');
+      const title = preview.querySelector('[data-detail-title]');
+      const detail = preview.querySelector('[data-detail-text]');
+
+      for (const button of buttons) {
+        button.addEventListener('click', () => {
+          for (const choice of buttons) {
+            choice.setAttribute('aria-pressed', String(choice === button));
+          }
+          title.textContent = button.dataset.title;
+          detail.textContent = button.dataset.detail;
+        });
+      }
+    }
+  </script>
+</body>
+</html>

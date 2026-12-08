@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reading guide | Xcmd inspector prototype</title>
+  <link rel="stylesheet" href="inspector.css">
+  <script src="inspector.js" defer></script>
+</head>
+<body>
+  <main>
+    <section class="frame" id="inspector" aria-labelledby="inspector-title" data-view="guide">
+      <header class="titlebar">
+        <h1 id="inspector-title">Agent session inspector</h1>
+        <button type="button" data-close>Close <kbd>Esc</kbd></button>
+      </header>
+      <div class="session">
+        <p class="task">Trace how Xcmd opens the session inspector</p>
+        <p class="muted">Sample session · Codex · xcmd</p>
+      </div>
+      <div class="work">
+        <div class="guide">
+          <section class="pane" id="start" aria-labelledby="start-title">
+            <h2 id="start-title">Where did the agent start?</h2>
+            <ul id="start-steps" class="guide-list"></ul>
+          </section>
+          <section class="pane" id="docs" aria-labelledby="docs-title">
+            <h2 id="docs-title">What docs did it read?</h2>
+            <ul id="doc-steps" class="guide-list"></ul>
+          </section>
+          <section class="pane" id="source" aria-labelledby="source-title">
+            <h2 id="source-title">What source did it read?</h2>
+            <ul id="source-steps" class="guide-list"></ul>
+          </section>
+        </div>
+        <section class="pane guide-evidence" id="guide-evidence" aria-labelledby="guide-evidence-title">
+          <h2 id="guide-evidence-title">Selected step</h2>
+          <div data-evidence aria-live="polite"></div>
+        </section>
+      </div>
+    </section>
+    <section class="frame session-picker" id="session-list" aria-labelledby="session-list-title" hidden>
+      <header class="titlebar"><h2 id="session-list-title">Agent sessions</h2></header>
+      <div class="session picker-row">
+        <div><p class="task">Trace how Xcmd opens the session inspector</p><p class="muted">Sample session · Codex · xcmd</p></div>
+        <button type="button" data-open>Inspect <kbd>F3</kbd></button>
+      </div>
+    </section>
+
+    <section class="notes" id="design" aria-labelledby="design-title">
+      <p class="story">User story · Learn how the project is organized</p>
+      <h2 id="design-title">B. Reading guide</h2>
+      <p class="summary">Find the starting point, the project docs and the source files from one screen.</p>
+      <section id="how">
+        <h3>How it works</h3>
+        <p>Press F3 to see three lists. The first shows the opening actions. The other two list paths seen in explicit reads, in order of first read. Select a row to see that step below.</p>
+        <p>Try <strong>List repository root</strong>, then <strong>inspect-agent-session.md</strong>, then <strong>SessionInspectorWindow.cs</strong>. The elapsed time shows when each step happened. For the window file, a later note shows what the agent learned from the source.</p>
+      </section>
+      <section id="why">
+        <h3>Why this layout</h3>
+        <p>The three questions match what someone new to the project wants to find. You can jump to the docs or source as soon as the window opens. Showing each file once keeps repeat reads from crowding the lists.</p>
+        <p>The opening actions come from the event order. File lists use known folders and extensions from explicit read commands. A read may be missing if the command does not expose a path.</p>
+      </section>
+      <nav class="alternatives" aria-label="Prototype variants">
+        <a href="read-history.html">A. Read history</a>
+        <span aria-current="page">B. Reading guide</span>
+        <a href="file-map.html">C. File map</a>
+      </nav>
+    </section>
+  </main>
+</body>
+</html>

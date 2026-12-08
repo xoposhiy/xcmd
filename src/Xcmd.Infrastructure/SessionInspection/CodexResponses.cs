@@ -14,6 +14,7 @@ internal sealed class CodexResponses(TraceRecords trace, string agent, Guid thre
     private readonly List<(long At, ResponseKey Key)> emitted = [];
     private ResponseKey? current;
     private long started;
+    private int startedOrder;
     private string? message;
     private string? model;
     private string retention = "";
@@ -38,9 +39,10 @@ internal sealed class CodexResponses(TraceRecords trace, string agent, Guid thre
         {
             current = new(stream, "line:" + line.ToString(CultureInfo.InvariantCulture));
             started = at;
+            startedOrder = line;
             emitted.Add((at, current.Value));
         }
-        if (!string.IsNullOrWhiteSpace(title)) message ??= TraceJson.Caption(title);
+        if (!string.IsNullOrWhiteSpace(title)) message ??= trace.Offline ? title.Trim() : TraceJson.Caption(title);
         if (!string.IsNullOrEmpty(call)) calls.TryAdd(call, (current.Value, line));
         return current.Value;
     }
@@ -89,7 +91,7 @@ internal sealed class CodexResponses(TraceRecords trace, string agent, Guid thre
         var provisional = current ?? Output(at, line);
         var actual = key ?? provisional;
         resolved[provisional] = actual;
-        trace.Responses[actual] = new(actual, agent, started, message, cost);
+        trace.Responses[actual] = new(actual, agent, started, message, cost) { EmissionOrder = startedOrder };
         current = null;
         message = null;
         toolReturned = false;
@@ -102,7 +104,11 @@ internal sealed class CodexResponses(TraceRecords trace, string agent, Guid thre
     internal ResponseKey Missing(long at, int line)
     {
         var key = new ResponseKey(stream, "runtime:" + line.ToString(CultureInfo.InvariantCulture));
-        trace.Responses.TryAdd(key, new(key, agent, at, null, ResponseCost.Missing(snapshot: SessionApiPrices.Snapshot)));
+        trace.Responses.TryAdd(key, new(key, agent, at, null, ResponseCost.Missing(snapshot: SessionApiPrices.Snapshot))
+        {
+            IsRecorded = false,
+            EmissionOrder = line
+        });
         return key;
     }
 

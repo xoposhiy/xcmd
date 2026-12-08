@@ -27,9 +27,9 @@ internal sealed class InspectorProbe(ProbeContext c)
     internal Task Key(Key key) => c.KeyAsync(key, target: Window);
     internal Task Screenshot(string file) => c.ScreenshotAsync(file, Window);
 
-    internal async Task CheckSessionId(Guid sessionId)
+    internal async Task CheckSessionId(Guid sessionId, string valueId = "SessionInspector.sessionIdValue")
     {
-        var value = Find<TextBlock>(text => text.GetValue(FeedbackTarget.IdProperty) == "SessionInspector.sessionIdValue");
+        var value = Find<TextBlock>(text => text.GetValue(FeedbackTarget.IdProperty) == valueId);
         var copy = Find<Button>(button => AutomationProperties.GetName(button) == "Copy session ID");
         var icon = (PathIcon)copy.Content!;
         var copyGlyph = icon.Data;
@@ -38,7 +38,7 @@ internal sealed class InspectorProbe(ProbeContext c)
         Check(copy.Bounds.Width <= 24 && copy.BorderThickness == default && Equals(copy.Background, Brushes.Transparent),
             "The copy button shows a compact icon without a border or background");
         var right = copy.TranslatePoint(new Point(copy.Bounds.Width, 0), Window)!.Value.X;
-        Check(right <= Window.Bounds.Width && value.Bounds.Right <= copy.Bounds.Left, "The full ID and copy action fit in the window");
+        Check(right <= Window.Bounds.Width && value.Bounds.Right <= copy.Bounds.Left, "The ID and copy action stay within the window");
         var clipboard = Window.Clipboard!;
         await clipboard.SetTextAsync("Previous clipboard text");
         await ClickVisible(copy);
@@ -48,13 +48,13 @@ internal sealed class InspectorProbe(ProbeContext c)
         await WorkspaceProbe.WaitAsync(() => icon.Data == copyGlyph);
     }
 
-    internal async Task CheckSessionIdFeedback()
+    internal async Task CheckSessionIdFeedback(string buttonId = "SessionInspector.copySessionId")
     {
         var copy = Find<Button>(button => AutomationProperties.GetName(button) == "Copy session ID");
         copy.BringIntoView();
         await c.SettleAsync();
         var note = await FeedbackProbe.CommentAsync(c, Window, copy, Window.Title + ": Copy session ID");
-        Equal("SessionInspector.copySessionId", note.Target.Id, "Feedback identifies the session ID copy button");
+        Equal(buttonId, note.Target.Id, "Feedback identifies the session ID copy button");
     }
 
     internal async Task CheckSummaryFeedback()

@@ -20,17 +20,18 @@ public sealed record FileActionBlock(int Boundary, IReadOnlyDictionary<string, F
 
 public sealed class FileActionSession(string root, string? home = null, string? gitRoot = null)
 {
-    public IReadOnlyList<FileActionBlock> Analyze(IEnumerable<FileActionCall> calls)
+    public IReadOnlyList<FileActionBlock> Analyze(IEnumerable<FileActionCall> calls, CancellationToken token = default)
     {
         var paths = new RecordedPaths(root, home);
         var lifetime = new FileLifetimes(paths);
         var shell = new ShellFileActions(paths, gitRoot);
         foreach (var call in calls.OrderBy(c => c.Line))
         {
+            token.ThrowIfCancellationRequested();
             var cwd = paths.Absolute(call.Directory, paths.Root) ?? paths.Root;
             var evidence = new FileEvidence(paths, cwd);
             var kind = call.Tool.ToLowerInvariant();
-            if (kind is "bash" or "commandexecution" or "exec_command" or "shell_command" or "grep" or "glob")
+            if (kind is "bash" or "powershell" or "commandexecution" or "exec_command" or "shell_command" or "grep" or "glob")
                 shell.Observe(call, evidence);
             else ObserveTool(call, kind, evidence);
             shell.InvalidateEditedScripts(evidence);

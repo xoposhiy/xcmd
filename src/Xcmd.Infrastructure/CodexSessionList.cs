@@ -34,25 +34,32 @@ internal sealed class CodexSessionList(Process process, CancellationToken token)
         {
             var name = row.TryGetProperty("name", out var title) ? title.GetString() : null;
             var path = row.Str("path") is { Length: > 0 } transcript ? transcript : null;
+            var (bytes, lastWrite) = TranscriptInfo(path);
+            var updated = DateTimeOffset.FromUnixTimeSeconds(row.GetProperty("updatedAt").GetInt64());
             return new AgentSession(SessionAgent.Codex, row.GetProperty("id").GetGuid(), string.IsNullOrWhiteSpace(name) ? row.GetProperty("preview").GetString() ?? "" : name,
-                row.GetProperty("cwd").GetString() ?? "", DateTimeOffset.FromUnixTimeSeconds(row.GetProperty("updatedAt").GetInt64()))
-            { Activity = Activity(row), TranscriptPath = path, TranscriptBytes = TranscriptSize(path) };
+                row.GetProperty("cwd").GetString() ?? "", lastWrite > updated ? lastWrite.Value : updated)
+            { Activity = Activity(row), TranscriptPath = path, TranscriptBytes = bytes };
         }).ToArray();
         if (rows.Length != 0) await showPage(rows).ConfigureAwait(false);
         var next = page.GetProperty("nextCursor").GetString();
         return string.IsNullOrEmpty(next) ? null : next;
     }
 
-    private static long? TranscriptSize(string? path)
+    private static (long? Bytes, DateTimeOffset? LastWrite) TranscriptInfo(string? path)
     {
-        if (path == null) return null;
+        if (path == null) return default;
         try
         {
             var file = new FileInfo(path);
-            if (!file.Exists) file = new FileInfo(path + ".zst");
-            return file.Exists ? file.Length : null;
+            if (file.Exists)
+            {
+                var modified = path.EndsWith(".zst", StringComparison.OrdinalIgnoreCase) ? (DateTimeOffset?)null : file.LastWriteTimeUtc;
+                return (file.Length, modified);
+            }
+            var compressed = new FileInfo(path + ".zst");
+            return (compressed.Exists ? compressed.Length : null, null);
         }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException) { return null; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException) { return default; }
     }
 
     private static SessionActivity Activity(JsonElement row)

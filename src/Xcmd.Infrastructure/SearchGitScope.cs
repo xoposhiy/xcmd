@@ -1,4 +1,4 @@
-// @implements prioritize-search, search-sources
+// @implements prioritize-search, search-sources, inspect-agent-session
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
@@ -20,6 +20,14 @@ internal sealed class SearchGitScope
             return ignored.Length > 0;
         }
         catch (Win32Exception error) { throw new IOException("Git ignore rules could not be read. " + error.Message, error); }
+    }
+
+    internal async Task<HashSet<string>> IgnoredPathsAsync(string root, string[] paths, CancellationToken token)
+    {
+        if (paths.Length == 0 || !IsWorkTreeRoot(root)) return new(StringComparer.OrdinalIgnoreCase);
+        var ignored = await RunAsync(root, ["check-ignore", "--no-index", "--stdin", "-z"],
+            string.Join('\0', paths) + '\0', token).ConfigureAwait(false);
+        return ignored.Split('\0', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 
     public async Task<(Dictionary<string, string> Ignored, HashSet<string> Tracked)> ClassifyAsync(string directory, string[] paths, CancellationToken token)
@@ -54,10 +62,16 @@ internal sealed class SearchGitScope
     private string? FindRoot(string directory)
     {
         if (roots.TryGetValue(directory, out var cached)) return cached;
-        var root = File.Exists(Path.Combine(directory, ".git")) || Directory.Exists(Path.Combine(directory, ".git")) ? directory
+        var root = IsWorkTreeRoot(directory) ? directory
             : Path.GetDirectoryName(directory) is { } parent ? FindRoot(parent) : null;
         roots[directory] = root;
         return root;
+    }
+
+    private static bool IsWorkTreeRoot(string directory)
+    {
+        var marker = Path.Combine(directory, ".git");
+        return File.Exists(marker) || Directory.Exists(marker);
     }
 
     private static async Task<string> RunAsync(string root, string[] arguments, string? input, CancellationToken token)

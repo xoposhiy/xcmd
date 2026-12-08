@@ -11,6 +11,7 @@ internal sealed record PendingTool(string Name, string Input, long Start, string
     internal string? JavaScript { get; init; }
     internal string? RecordType { get; init; }
     internal string? Shell { get; init; }
+    internal string? Summary { get; init; }
 }
 
 internal sealed class TraceRecords(string project, bool fileCoverageStudy)
@@ -21,6 +22,7 @@ internal sealed class TraceRecords(string project, bool fileCoverageStudy)
     internal List<TraceCall> PendingCalls { get; } = [];
     internal Dictionary<ResponseKey, ResponseRecord> Responses { get; } = [];
     internal List<TraceMarker> Tasks { get; } = [];
+    internal List<SessionDialogue> Dialogue { get; } = [];
     internal List<TraceMarker> Steps { get; } = [];
     internal List<TraceMarker> Progress { get; } = [];
     internal Dictionary<Guid, string> Children { get; } = [];
@@ -29,13 +31,14 @@ internal sealed class TraceRecords(string project, bool fileCoverageStudy)
     internal int MissingAgents { get; set; }
     internal string Project { get; } = project;
     internal bool FileCoverageStudy { get; } = fileCoverageStudy;
+    internal bool Offline { get; init; }
     internal ClassificationStatus? Status { get; init; }
     internal Dictionary<string, ClassificationEvidence> Evidence { get; } = [];
     internal string? ClassificationError { get; set; }
     internal bool HasOutdatedClassifications { get; set; }
     internal string? Model { get; set; }
 
-    internal ClassificationEvidence ForAgent(string name, string stream) => Evidence[name] = new(Project, stream);
+    internal ClassificationEvidence ForAgent(string name, string stream) => Evidence[name] = new(Project, stream, Offline);
 
     internal void Observe(long at) { First = Math.Min(First, at); Last = Math.Max(Last, at); }
 
@@ -52,6 +55,8 @@ internal sealed class TraceRecords(string project, bool fileCoverageStudy)
             Note = notes.Count == 0 ? null : string.Join(" ", notes),
             ClassificationError = ClassificationError,
             HasOutdatedClassifications = HasOutdatedClassifications,
+            Dialogue = Dialogue,
+            AgentStreams = Offline ? Evidence.ToDictionary(pair => pair.Key, pair => pair.Value.Stream) : new Dictionary<string, string>(),
             Model = Model
         };
     }
@@ -67,7 +72,7 @@ internal sealed class TraceRecords(string project, bool fileCoverageStudy)
         TraceFile[] files, bool failed)
     {
         var title = tool.JavaScript is { } script ? "JavaScript · " + TraceJson.Caption(script)
-            : TraceJson.Caption(command.Length == 0 ? tool.Name : command);
+            : TraceJson.Caption(command.Length == 0 ? tool.Summary ?? tool.Name : command);
         return new(agent, title, Math.Min(tool.Start, end), end, failed ? [] : files, failed,
             FileEvidence(tool, command))
         {
@@ -91,7 +96,7 @@ internal sealed class TraceRecords(string project, bool fileCoverageStudy)
 
     private static string FileEvidence(PendingTool tool, string command)
     {
-        var label = command;
+        var label = command.Length > 0 ? command : tool.Summary ?? "";
         if (label.Length == 0)
         {
             var input = TraceJson.Object(tool.Input);
@@ -103,11 +108,16 @@ internal sealed class TraceRecords(string project, bool fileCoverageStudy)
 
     internal void MarkTask(string agent, string text, long at)
     {
-        if (agent != SessionTrace.MainAgent || string.IsNullOrWhiteSpace(text)) return;
+        if (agent != SessionTrace.MainAgent || !IsUserText(text)) return;
+        Tasks.Add(new(Offline ? text.Trim() : TraceJson.Caption(text), at));
+    }
+
+    internal static bool IsUserText(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return false;
         var line = text.TrimStart();
-        if (line.StartsWith("<environment_context>", StringComparison.Ordinal) || line.StartsWith("<turn_aborted>", StringComparison.Ordinal) ||
-            line.StartsWith("# AGENTS.md instructions", StringComparison.Ordinal) || line.StartsWith("<local-command-caveat>", StringComparison.Ordinal)) return;
-        Tasks.Add(new(TraceJson.Caption(text), at));
+        return !line.StartsWith("<environment_context>", StringComparison.Ordinal) && !line.StartsWith("<turn_aborted>", StringComparison.Ordinal) &&
+            !line.StartsWith("# AGENTS.md instructions", StringComparison.Ordinal) && !line.StartsWith("<local-command-caveat>", StringComparison.Ordinal);
     }
 
     internal void MarkStep(string agent, JsonElement plans, long at)

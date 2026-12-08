@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Session Inspector Sketches</title>
+<style>
+  :root {
+    --bg: #f4f3ef;
+    --paper: #ffffff;
+    --ink: #222;
+    --muted: #777;
+    --line: #444;
+    --box: #e6e4dd;
+    --box2: #d6d3ca;
+    --edit: #df974b;
+    --run: #9473cb;
+    --read: #568dce;
+    --bad: #d0473b;
+    --luna: #3a9a6a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.5 "Segoe UI", system-ui, sans-serif;
+  }
+  main { max-width: 1180px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 22px; margin: 56px 0 12px; border-top: 3px solid var(--ink); padding-top: 16px; }
+  h3 { font-size: 16px; margin: 20px 0 6px; }
+  p.lead { color: var(--muted); margin: 0 0 8px; max-width: 820px; }
+  ul { margin: 4px 0; padding-left: 20px; }
+  li { margin: 2px 0; }
+  code { background: var(--box); padding: 0 4px; border-radius: 3px; }
+
+  /* Frame for the prototype */
+  .frame {
+    background: var(--paper);
+    border: 3px solid var(--line);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+  .titlebar {
+    border-bottom: 2px solid var(--line);
+    padding: 6px 12px;
+    font-weight: 600;
+    display: flex; justify-content: space-between; gap: 12px;
+    background: var(--box);
+  }
+  .titlebar span { color: var(--muted); font-weight: 400; }
+  .canvas { padding: 12px; display: grid; gap: 12px; min-height: 520px; }
+
+  .blk {
+    border: 2px dashed var(--line);
+    border-radius: 4px;
+    padding: 10px 12px;
+    background: var(--paper);
+    min-width: 0;
+  }
+  .blk.solid { border-style: solid; }
+  .blk.fill { background: var(--box); }
+  .blk h4 { margin: 0 0 6px; font-size: 14px; text-transform: uppercase; letter-spacing: .04em; }
+  .blk .hint { color: var(--muted); font-size: 13px; }
+  .luna { border-color: var(--luna); color: var(--luna); }
+  .luna h4::after { content: "  · optional, Luna"; font-weight: 400; text-transform: none; letter-spacing: 0; }
+
+  .bar { height: 14px; border-radius: 2px; background: var(--box2); margin: 4px 0; }
+  .row { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .row > b { min-width: 0; font-weight: 600; }
+  .tag { display: inline-block; font-size: 12px; border: 1.5px solid var(--line); border-radius: 10px; padding: 0 8px; margin: 2px 2px 2px 0; }
+  .tag.bad { border-color: var(--bad); color: var(--bad); }
+  .num { font-size: 26px; font-weight: 700; line-height: 1.1; }
+  .bad { color: var(--bad); }
+  .line { height: 10px; background: var(--box); border-radius: 2px; margin: 6px 0; }
+  .line.s { width: 55%; } .line.m { width: 75%; }
+
+  /* Variant A */
+  .a-grid { grid-template-columns: 1fr 1fr 1fr; grid-template-rows: auto 1fr auto; }
+  .a-head { grid-column: 1 / -1; display: flex; gap: 12px; flex-wrap: wrap; }
+  .a-head .blk { flex: 1 1 140px; }
+  .a-foot { grid-column: 1 / -1; }
+
+  /* Variant B */
+  .b-grid { grid-template-columns: 1fr 280px; grid-template-rows: auto auto 1fr; }
+  .b-time { grid-column: 1 / 2; }
+  .lane { display: grid; grid-template-columns: 56px 1fr; align-items: center; gap: 8px; margin: 6px 0; font-size: 13px; }
+  .track { position: relative; height: 18px; background: var(--box); border-radius: 2px; }
+  .track i { position: absolute; top: 2px; height: 14px; border-radius: 2px; }
+  .track i.x { background: var(--bad) !important; }
+  .phases { display: grid; grid-template-columns: 56px 1fr; gap: 8px; font-size: 12px; }
+  .phases .ph { display: flex; height: 22px; }
+  .phases .ph div { border: 1.5px solid var(--line); display: flex; align-items: center; justify-content: center; margin-right: -1.5px; background: var(--paper); }
+  .brush { position: absolute; top: -4px; bottom: -4px; border: 2px solid var(--ink); background: rgba(0,0,0,.05); }
+  .b-side { grid-row: 1 / 4; grid-column: 2; display: grid; gap: 12px; align-content: start; }
+
+  /* Variant C */
+  .c-grid { grid-template-columns: 1fr 1.3fr; grid-template-rows: auto 1fr; }
+  .c-top { grid-column: 1 / -1; }
+  .cmp { display: grid; grid-template-columns: 90px 1fr 24px 1fr 60px; gap: 6px; align-items: center; font-size: 13px; }
+  .cmp .e { justify-self: end; height: 14px; background: var(--edit); border-radius: 2px; }
+  .cmp .r { height: 14px; background: var(--read); border-radius: 2px; }
+  .cmp .u { justify-self: center; border-radius: 50%; background: var(--run); }
+  .cmp .sel { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .tree { font: 13px/1.7 Consolas, monospace; }
+  .tree .n { display: flex; gap: 6px; align-items: center; }
+  .tree .heat { display: inline-flex; gap: 2px; margin-left: auto; }
+  .tree .heat i { width: 10px; height: 10px; display: inline-block; border-radius: 2px; }
+  .order { font-weight: 700; min-width: 22px; text-align: right; color: var(--muted); }
+
+  .desc { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 32px; margin-top: 16px; }
+  .desc section { min-width: 0; }
+  .wide { grid-column: 1 / -1; }
+  table.cov { border-collapse: collapse; width: 100%; font-size: 14px; }
+  table.cov td, table.cov th { border: 1px solid var(--box2); padding: 4px 8px; text-align: left; vertical-align: top; }
+  table.cov th { background: var(--box); }
+
+  @media (max-width: 860px) {
+    .a-grid, .b-grid, .c-grid { grid-template-columns: 1fr; grid-template-rows: none; }
+    .b-side, .b-time, .c-top { grid-column: auto; grid-row: auto; }
+    .desc { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Agent session inspector — three low-fidelity sketches</h1>
+  <p class="lead">
+    Each sketch shows only large blocks. Text inside the blocks names the content,
+    not the final wording. All sketches follow one rule: the first screen is useful
+    from raw session data only (tool calls, exit codes, file paths, tokens, time).
+    Blocks with a green border show what Luna can add later. The inspector stays
+    useful when these blocks are empty.
+  </p>
+  <p class="lead">
+    Colors: <b style="color:var(--read)">Read</b>,
+    <b style="color:var(--edit)">Edit</b>,
+    <b style="color:var(--run)">Run</b>,
+    <b class="bad">failed or repeated</b>,
+    <b style="color:var(--luna)">Luna (optional)</b>.
+  </p>
+
+  <h3>Shared rules without classification</h3>
+  <ul>
+    <li><b>Phase by position.</b> Orientation = from the start to the first Edit. Development = from the first Edit to the last Edit. Verification = Run calls after the last Edit. Runs between edits count as debugging inside Development.</li>
+    <li><b>Failed call</b> = the tool returned an error or a non-zero exit code.</li>
+    <li><b>Repeated call</b> = the same tool with the same arguments (same file, same command) again, with no Edit of that file in between.</li>
+    <li><b>Test or check</b> = a Run command that matches a project list of known commands (test script, build, linter). The list is editable.</li>
+    <li><b>Unused read</b> = a file the agent read, but never edited, never read again, and never named later in agent messages. This is a candidate, not a verdict.</li>
+    <li><b>Doc</b> = a file under <code>docs/</code>, <code>*.md</code>, <code>AGENTS.md</code>, <code>CLAUDE.md</code>. <b>Skill</b> = a Skill tool call or a read of <code>SKILL.md</code>.</li>
+  </ul>
+
+  <!-- ================= VARIANT A ================= -->
+  <h2>Variant A — Question report</h2>
+  <p class="lead">The inspector opens as a one-page report. Each block answers one question from the user stories. The raw transcript is one click away.</p>
+
+  <div class="frame">
+    <div class="titlebar">Session inspector — fix login redirect <span>F3 · 42 min · 1.8M tokens · $3.10</span></div>
+    <div class="canvas a-grid">
+      <div class="a-head">
+        <div class="blk solid fill"><h4>Time</h4><div class="num">42 min</div></div>
+        <div class="blk solid fill"><h4>Tokens / cost</h4><div class="num">1.8M · $3.10</div></div>
+        <div class="blk solid fill"><h4>Tool calls</h4><div class="num">137</div><span class="hint">Read 81 · Edit 19 · Run 37</span></div>
+        <div class="blk solid fill"><h4>Waste</h4><div class="num bad">23 calls · 18%</div><span class="hint">failed + repeated + unused reads</span></div>
+        <div class="blk solid fill" style="flex:2 1 280px"><h4>Where time went</h4>
+          <div style="display:flex;height:26px;border:1.5px solid var(--line)">
+            <div style="flex:3;background:var(--read)"></div>
+            <div style="flex:4;background:var(--edit)"></div>
+            <div style="flex:3;background:var(--run)"></div>
+          </div>
+          <span class="hint">Orientation 30% · Development 40% · Verification 30% (time / tokens switch)</span>
+        </div>
+      </div>
+
+      <div class="blk">
+        <h4>1. Inefficiency</h4>
+        <div class="row"><span class="tag bad">failed</span><b>dotnet test … ×4 (3 failed)</b></div>
+        <div class="row"><span class="tag bad">repeat</span><b>Read Program.cs ×3</b></div>
+        <div class="row"><span class="tag bad">failed</span><b>Edit — old text not found ×2</b></div>
+        <div class="row"><span class="tag">unused</span><b>11 files read, not used</b></div>
+        <div class="line m"></div><div class="line s"></div>
+        <p class="hint">Sorted by cost. Each line expands to the exact calls.</p>
+      </div>
+
+      <div class="blk">
+        <h4>2. Quality</h4>
+        <div class="row"><b>Checks run:</b> tests ×4, build ×2, lint ×0</div>
+        <div class="row"><b>Last check:</b> <span class="tag">passed</span></div>
+        <div class="row"><b>Skills:</b> <span class="tag">tdd</span><span class="tag">run</span></div>
+        <div class="row"><b>Docs read:</b> 2 of 9 linked from AGENTS.md</div>
+        <div class="row"><b>Similar code read:</b> <span class="tag">none found</span></div>
+        <div class="line m"></div>
+        <p class="hint">"Not read" lists docs that AGENTS.md links to but the agent never opened.</p>
+      </div>
+
+      <div class="blk">
+        <h4>3. Project structure</h4>
+        <div class="row"><b>First 5 steps:</b></div>
+        <div class="line m"></div><div class="line"></div><div class="line s"></div><div class="line m"></div><div class="line s"></div>
+        <div class="row"><b>Docs found:</b> docs/stories/…, AGENTS.md</div>
+        <div class="row"><b>Sources that led to edits:</b> 4 files</div>
+        <p class="hint">"Led to edits" = read shortly before an Edit in the same folder.</p>
+      </div>
+
+      <div class="blk luna a-foot">
+        <h4>Luna summary</h4>
+        <div class="line m"></div><div class="line s"></div>
+        <span class="hint">Empty until the user runs Luna. Adds a short story of the session and labels for unclear calls.</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="desc">
+    <section>
+      <h3>Characteristics</h3>
+      <ul>
+        <li>One screen, three question blocks: Inefficiency, Quality, Project structure.</li>
+        <li>Top strip with numbers: time, tokens, calls, waste, phase split.</li>
+        <li>Lists, not charts. Each line is a fact with a count.</li>
+        <li>No timeline on the first screen.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>How it works</h3>
+      <ul>
+        <li>F3 on a session opens the report. The report builds from the transcript in one pass.</li>
+        <li>Click a line (for example "Read Program.cs ×3") to expand the calls. Each call shows its input, output size, tokens and a link to the transcript position.</li>
+        <li>Click a phase in "Where time went" to filter all three blocks to that phase.</li>
+        <li>Luna is a button at the bottom. The result fills the Luna block and adds labels. Nothing else moves.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>Strengths</h3>
+      <ul>
+        <li>Fastest answer: the user reads the problem list in seconds.</li>
+        <li>Maps one-to-one to the user stories, so it is easy to check coverage.</li>
+        <li>Simple to build and to test in Core: each block is a query over calls.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>Weaknesses</h3>
+      <ul>
+        <li>The user does not see the order of events, so causes ("why did it read this file?") are hard to find.</li>
+        <li>Fixed questions. A new question needs a new block.</li>
+        <li>Compares only with itself; no view of other sessions.</li>
+      </ul>
+    </section>
+  </div>
+
+  <!-- ================= VARIANT B ================= -->
+  <h2>Variant B — Timeline with lanes</h2>
+  <p class="lead">The inspector opens on the session timeline. Three lanes (Read, Edit, Run) show every call in order. The user selects a range, and the side panels and the call list show only that range.</p>
+
+  <div class="frame">
+    <div class="titlebar">Session inspector — fix login redirect <span>axis: [time] tokens · filter: [all] failed repeated</span></div>
+    <div class="canvas b-grid">
+      <div class="blk solid b-time">
+        <h4>Timeline</h4>
+        <div class="phases"><span></span>
+          <div class="ph">
+            <div style="flex:3">Orientation</div>
+            <div style="flex:4">Development</div>
+            <div style="flex:3">Verification</div>
+          </div>
+        </div>
+        <div class="lane"><b style="color:var(--read)">Read</b>
+          <div class="track">
+            <i style="left:1%;width:22%;background:var(--read)"></i>
+            <i class="x" style="left:12%;width:2%"></i>
+            <i style="left:35%;width:6%;background:var(--read)"></i>
+            <i style="left:52%;width:4%;background:var(--read)"></i>
+            <i class="x" style="left:54%;width:1.5%"></i>
+            <i style="left:80%;width:3%;background:var(--read)"></i>
+            <div class="brush" style="left:44%;width:20%"></div>
+          </div>
+        </div>
+        <div class="lane"><b style="color:var(--edit)">Edit</b>
+          <div class="track">
+            <i style="left:30%;width:5%;background:var(--edit)"></i>
+            <i style="left:42%;width:8%;background:var(--edit)"></i>
+            <i class="x" style="left:50%;width:1.5%"></i>
+            <i style="left:58%;width:10%;background:var(--edit)"></i>
+            <div class="brush" style="left:44%;width:20%"></div>
+          </div>
+        </div>
+        <div class="lane"><b style="color:var(--run)">Run</b>
+          <div class="track">
+            <i style="left:24%;width:3%;background:var(--run)"></i>
+            <i class="x" style="left:47%;width:4%"></i>
+            <i class="x" style="left:62%;width:4%"></i>
+            <i style="left:72%;width:24%;background:var(--run)"></i>
+            <i class="x" style="left:78%;width:3%"></i>
+            <div class="brush" style="left:44%;width:20%"></div>
+          </div>
+        </div>
+        <p class="hint">Red = failed or repeated. Framed area = selected range (drag to select, double-click a phase to select it).</p>
+      </div>
+
+      <div class="blk b-time">
+        <h4>Calls in range (34)</h4>
+        <div class="row"><span class="tag">Read</span><b>src/Auth/Login.cs</b><span class="hint">2.1k tok</span></div>
+        <div class="row"><span class="tag">Edit</span><b>src/Auth/Login.cs</b><span class="hint">+12 −3</span></div>
+        <div class="row"><span class="tag bad">Run</span><b>dotnet test — exit 1, 3 failed</b><span class="hint">48 s</span></div>
+        <div class="row"><span class="tag bad">Read</span><b>Program.cs — repeat #3</b></div>
+        <div class="line m"></div><div class="line"></div><div class="line s"></div><div class="line m"></div>
+        <p class="hint">Click a call to see full input and output. Same list scrolls with the timeline.</p>
+      </div>
+
+      <div class="b-side">
+        <div class="blk solid fill">
+          <h4>Range totals</h4>
+          <div class="row"><b>9 min · 410k tokens</b></div>
+          <div class="row">Read 14 · Edit 8 · Run 12</div>
+          <div class="row bad">Failed 5 · Repeated 3</div>
+        </div>
+        <div class="blk">
+          <h4>Files in range</h4>
+          <div class="row"><span class="tag">R E</span>Login.cs</div>
+          <div class="row"><span class="tag">R</span>Program.cs ×3</div>
+          <div class="row"><span class="tag">R</span>docs/auth.md</div>
+          <div class="row"><span class="tag">unused</span>Startup.cs</div>
+          <div class="line s"></div>
+        </div>
+        <div class="blk">
+          <h4>Checks in range</h4>
+          <div class="row"><span class="tag bad">fail</span>dotnet test</div>
+          <div class="row"><span class="tag bad">fail</span>dotnet test</div>
+          <div class="row"><span class="tag">pass</span>dotnet build</div>
+        </div>
+        <div class="blk">
+          <h4>Docs & skills</h4>
+          <div class="row">Skills: tdd</div>
+          <div class="row">Docs: 1 read in range</div>
+        </div>
+        <div class="blk luna">
+          <h4>Luna</h4>
+          <span class="hint">Names the steps on the timeline ("trying to fix the redirect test") and explains failures.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="desc">
+    <section>
+      <h3>Characteristics</h3>
+      <ul>
+        <li>The main element is a timeline with three fixed lanes: Read, Edit, Run.</li>
+        <li>Phases above the lanes come from position rules, not from classification.</li>
+        <li>A selected range drives all other panels: totals, files, checks, docs and skills.</li>
+        <li>Axis switch: time or tokens. On the token axis, big reads become wide.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>How it works</h3>
+      <ul>
+        <li>F3 opens the whole session as the range. Side panels show totals for the whole session.</li>
+        <li>Drag on the timeline to select a range. Double-click a phase to select the phase.</li>
+        <li>The filter "failed" or "repeated" dims all other calls, so problem clusters stand out.</li>
+        <li>Click a call on a lane or in the list to open input and output below.</li>
+        <li>After Luna runs, step names appear as a fourth row above the phases.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>Strengths</h3>
+      <ul>
+        <li>Shows cause and effect: a failed test, then three reads, then an edit.</li>
+        <li>One mechanism (range selection) answers all three stories.</li>
+        <li>"Where did the agent start" is the left edge of the timeline.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>Weaknesses</h3>
+      <ul>
+        <li>The user must look and search; problems are not listed first.</li>
+        <li>Long sessions with hundreds of calls need zoom, otherwise the lanes are dense.</li>
+        <li>No comparison between sessions.</li>
+      </ul>
+    </section>
+  </div>
+
+  <!-- ================= VARIANT C ================= -->
+  <h2>Variant C — Session comparison and file map</h2>
+  <p class="lead">The inspector opens on several sessions at once, as in the 3-bars sketch. The user picks one session, and the file map below shows which parts of the project the agent touched and in which order.</p>
+
+  <div class="frame">
+    <div class="titlebar">Session inspector — 6 sessions of this project <span>compare by: [calls] tokens time</span></div>
+    <div class="canvas c-grid">
+      <div class="blk solid c-top">
+        <h4>Sessions</h4>
+        <div class="cmp" style="margin-bottom:4px">
+          <span></span><b style="justify-self:end;color:var(--edit)">Edit ←</b><b style="color:var(--run);justify-self:center">Run</b><b style="color:var(--read)">→ Read</b><b class="hint">waste</b>
+        </div>
+        <div class="cmp"><span>Session 1</span><div class="e" style="width:15%"></div><div class="u" style="width:6px;height:6px"></div><div class="r" style="width:80%"></div><span class="bad">31%</span></div>
+        <div class="cmp"><span>Session 2</span><div class="e" style="width:42%"></div><div class="u" style="width:16px;height:16px"></div><div class="r" style="width:45%"></div><span>12%</span></div>
+        <div class="cmp"><span><b>Session 3</b></span><div class="e sel" style="width:6%"></div><div class="u" style="width:4px;height:4px"></div><div class="r sel" style="width:100%"></div><span class="bad">44%</span></div>
+        <div class="cmp"><span>Session 4</span><div class="e" style="width:75%"></div><div class="u" style="width:10px;height:10px"></div><div class="r" style="width:18%"></div><span>9%</span></div>
+        <div class="cmp"><span>Session 5</span><div class="e" style="width:0"></div><div class="u" style="width:20px;height:20px"></div><div class="r" style="width:0"></div><span class="bad">60%</span></div>
+        <div class="cmp"><span>Session 6</span><div class="e" style="width:54%"></div><div class="u" style="width:14px;height:14px"></div><div class="r" style="width:62%"></div><span>15%</span></div>
+        <p class="hint">Bar length = calls (or tokens, or time). Run circle size = number of Run calls. Session 3 is selected.</p>
+      </div>
+
+      <div class="blk">
+        <h4>Session 3 — findings</h4>
+        <div class="row"><span class="tag bad">44% waste</span> 38 reads not used</div>
+        <div class="row"><span class="tag bad">0 tests</span> no checks after edits</div>
+        <div class="row"><span class="tag">2 skills</span> tdd, run</div>
+        <div class="row"><span class="tag">docs</span> 1 of 9 linked docs read</div>
+        <div class="row"><span class="tag">similar</span> no read in sibling folders</div>
+        <div class="line m"></div>
+        <p class="hint">Compared with the median of the listed sessions.</p>
+        <div class="blk luna" style="margin-top:8px"><h4>Luna</h4><span class="hint">Groups the sessions by task type and explains the outliers.</span></div>
+      </div>
+
+      <div class="blk solid">
+        <h4>File map — order of first touch</h4>
+        <div class="tree">
+          <div class="n"><span class="order">1</span>AGENTS.md<span class="heat"><i style="background:var(--read)"></i></span></div>
+          <div class="n"><span class="order">2</span>docs/stories/README.md<span class="heat"><i style="background:var(--read)"></i></span></div>
+          <div class="n"><span class="order">3</span>src/Auth/<span class="heat"><i style="background:var(--read)"></i><i style="background:var(--read)"></i><i style="background:var(--edit)"></i></span></div>
+          <div class="n">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Login.cs<span class="heat"><i style="background:var(--read)"></i><i style="background:var(--edit)"></i><i style="background:var(--edit)"></i></span></div>
+          <div class="n">&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Session.cs<span class="heat"><i style="background:var(--read)"></i></span></div>
+          <div class="n"><span class="order">4</span>src/Web/Program.cs<span class="heat"><i style="background:var(--bad)"></i><i style="background:var(--bad)"></i><i style="background:var(--read)"></i></span></div>
+          <div class="n"><span class="order">5</span>src/Legacy/ (12 files)<span class="heat"><i style="background:var(--box2)"></i><i style="background:var(--box2)"></i></span> <span class="tag">unused</span></div>
+          <div class="n"><span class="order">6</span>tests/Auth/LoginTests.cs<span class="heat"><i style="background:var(--read)"></i><i style="background:var(--edit)"></i></span></div>
+        </div>
+        <p class="hint">Numbers = order of first touch. Squares = reads, edits, red = repeats. Grey = read and not used. Click a file to see every call on that file.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="desc">
+    <section>
+      <h3>Characteristics</h3>
+      <ul>
+        <li>Top block: many sessions side by side with Edit / Run / Read bars and a waste percent.</li>
+        <li>Bottom left: findings for the selected session, compared with the other sessions.</li>
+        <li>Bottom right: a file map in the order the agent first touched each file.</li>
+        <li>The project, not one session, is the center of the view.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>How it works</h3>
+      <ul>
+        <li>F3 on a session opens the inspector with this session selected and the recent sessions of the same project above it.</li>
+        <li>Up / Down in the session list changes the selected session; findings and file map update.</li>
+        <li>Switch "compare by" to calls, tokens or time.</li>
+        <li>Click a folder or file in the map to see calls on that path. Click "unused" to see the reads the agent did not use.</li>
+        <li>The order numbers answer "where did the agent start" and "where did it find docs".</li>
+      </ul>
+    </section>
+    <section>
+      <h3>Strengths</h3>
+      <ul>
+        <li>Shows outliers: a session with 44% waste stands out next to sessions with 10%.</li>
+        <li>The file map teaches the project structure: which docs and sources matter.</li>
+        <li>Works well for the "improve agent quality" story: patterns across sessions, not one case.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>Weaknesses</h3>
+      <ul>
+        <li>No order of events inside a session beyond first touch; hard to see why a test failed.</li>
+        <li>Comparison is fair only for similar tasks; without Luna the user must judge which sessions are similar.</li>
+        <li>Needs the list of sessions to be loaded, so the first screen is slower.</li>
+      </ul>
+    </section>
+  </div>
+
+  <!-- ================= COVERAGE ================= -->
+  <h2>Coverage of the user stories</h2>
+  <table class="cov">
+    <tr><th>Need</th><th>A — Question report</th><th>B — Timeline</th><th>C — Comparison + file map</th></tr>
+    <tr><td>Failed or repeated tool calls</td><td>List, sorted by cost</td><td>Red marks on lanes, filter</td><td>Red squares in file map, waste %</td></tr>
+    <tr><td>Failed or repeated tests</td><td>Quality block, check counts</td><td>Run lane, Checks panel</td><td>Findings ("0 tests")</td></tr>
+    <tr><td>Unused reads</td><td>Count + list</td><td>Files panel per range</td><td>Grey files in map</td></tr>
+    <tr><td>Time and tokens per phase</td><td>Phase strip</td><td>Phase row, range totals</td><td>Bars per session only</td></tr>
+    <tr><td>Tests and checks run</td><td>Quality block</td><td>Checks panel</td><td>Findings</td></tr>
+    <tr><td>Docs not read</td><td>Linked docs not opened</td><td>Docs panel</td><td>Findings vs other sessions</td></tr>
+    <tr><td>Similar solutions looked at</td><td>Sibling folder rule</td><td>Weak: user searches</td><td>Findings + file map</td></tr>
+    <tr><td>Skills loaded</td><td>Tags</td><td>Docs & skills panel</td><td>Findings</td></tr>
+    <tr><td>Where docs were found</td><td>Docs found list</td><td>Files panel</td><td>File map order</td></tr>
+    <tr><td>Sources that helped</td><td>"Led to edits" rule</td><td>Read just before Edit, visible on lanes</td><td>Folder with reads and edits</td></tr>
+    <tr><td>Where the agent started</td><td>First 5 steps</td><td>Left edge of timeline</td><td>Order numbers 1…5</td></tr>
+  </table>
+  <p class="lead" style="margin-top:12px">
+    The variants can combine: A as the first screen, B one click away for causes, C as a separate
+    project-level view.
+  </p>
+  <p class="lead">Turn-based variants D and E: <a href="turns.html">turns.html</a>.</p>
+</main>
+</body>
+</html>

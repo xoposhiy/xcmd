@@ -4,10 +4,8 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
-using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Threading;
 using Xcmd.Core;
 
 namespace Xcmd.Desktop.Features.Viewer;
@@ -68,62 +66,13 @@ internal sealed partial class InspectorOverview
 
     private static Control BuildSessionId(Guid sessionId)
     {
-        const string copyLabel = "Copy session ID";
         var id = sessionId.ToString("D");
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 3 }
             .WithFeedbackId("SessionInspector.sessionId");
         row.Children.Add(new TextBlock { Text = id, FontSize = 14, VerticalAlignment = VerticalAlignment.Center }
             .WithFeedbackId("SessionInspector.sessionIdValue"));
-        var copyGlyph = Geometry.Parse("M 1,1 H 10 V 2.5 H 2.5 V 11 H 1 Z M 5,4 H 15 V 15 H 5 Z M 6.5,5.5 V 13.5 H 13.5 V 5.5 Z");
-        var copiedGlyph = Geometry.Parse("M 1,7 L 2.5,5.5 L 6,9 L 13,2 L 14.5,3.5 L 6,12 Z");
-        var errorGlyph = Geometry.Parse("M 6,1 H 8 V 10 H 6 Z M 6,12 H 8 V 14 H 6 Z");
-        var icon = new PathIcon { Data = copyGlyph, Width = 14, Height = 14 }.WithFeedbackId("SessionInspector.copySessionIdIcon");
-        var copy = new Button
-        {
-            Content = icon,
-            Width = 24,
-            Height = 22,
-            MinHeight = 0,
-            MinWidth = 0,
-            Padding = default,
-            HorizontalContentAlignment = HorizontalAlignment.Center,
-            VerticalContentAlignment = VerticalAlignment.Center
-        }.WithFeedbackId("SessionInspector.copySessionId");
-        copy.Classes.Add("quiet");
-        AutomationProperties.SetName(copy, copyLabel);
-        ToolTip.SetTip(copy, copyLabel);
-        IDisposable? resetIcon = null;
-        copy.Click += async (_, _) =>
-        {
-            try
-            {
-                var clipboard = TopLevel.GetTopLevel(copy)?.Clipboard ?? throw new InvalidOperationException();
-                await clipboard.SetTextAsync(id);
-                await clipboard.FlushAsync();
-                ShowResult(copiedGlyph, "Session ID copied");
-            }
-            catch (Exception error) when (error is System.Runtime.InteropServices.COMException or InvalidOperationException or NotSupportedException)
-            {
-                ShowResult(errorGlyph, "Could not copy the session ID");
-            }
-        };
-        row.Children.Add(copy);
+        row.Children.Add(CopySessionId("SessionInspector.copySessionId", "SessionInspector.copySessionIdIcon", id));
         return row;
-
-        void ShowResult(Geometry glyph, string message)
-        {
-            icon.Data = glyph;
-            AutomationProperties.SetItemStatus(copy, message);
-            ToolTip.SetTip(copy, message);
-            resetIcon?.Dispose();
-            resetIcon = DispatcherTimer.RunOnce(() =>
-            {
-                resetIcon = null;
-                icon.Data = copyGlyph;
-                AutomationProperties.SetItemStatus(copy, "");
-                ToolTip.SetTip(copy, copyLabel);
-            }, TimeSpan.FromSeconds(1.2));
-        }
     }
 
     private static Control SectionTitle([FeedbackId] string id, TextBlock title, TextBlock? count = null)
@@ -183,7 +132,7 @@ internal sealed partial class InspectorOverview
 
     private static TextBlock Note([FeedbackId] string id, string value)
     {
-        var note = SessionInspectorWindow.Paragraph(id, value);
+        var note = LegacySessionInspectorWindow.Paragraph(id, value);
         note.Margin = new Thickness(11, 8); return note;
     }
 
@@ -308,18 +257,18 @@ internal sealed partial class InspectorOverview
         var row = Stack("SessionInspector.callRow", 2); row.Margin = new Thickness(6, 4);
         row.Children.Add(Text("SessionInspector.callRowStatus", $"{Time(selection.Trace, call.End)}   ·   {call.Agent}   ·   #{call.Id}" +
             (call.Completed && !call.Failed ? "" : "   ·   " + CallStatus(call)), 12, Color(call.Labels.First().Target)));
-        row.Children.Add(SessionInspectorWindow.Paragraph("SessionInspector.callRowSummary", call.Classification?.Summary ?? "Unclassified"));
+        row.Children.Add(LegacySessionInspectorWindow.Paragraph("SessionInspector.callRowSummary", call.Classification?.Summary ?? "Unclassified"));
         if (call.Classification is { } classification)
         {
             foreach (var pair in classification.Pairs)
-                row.Children.Add(SessionInspectorWindow.Paragraph("SessionInspector.callRowClassification", pair.Label + "   ·   " + string.Join(", ", pair.Objects)));
+                row.Children.Add(LegacySessionInspectorWindow.Paragraph("SessionInspector.callRowClassification", pair.Label + "   ·   " + string.Join(", ", pair.Objects)));
         }
         var title = Text("SessionInspector.callRowOperationTitle", call.Title, 13, UiPalette.Secondary);
         if (call.Evidence is { } evidence && evidence != call.Title)
             row.Children.Add(new Expander
             {
                 Header = title,
-                Content = SessionInspectorWindow.Paragraph("SessionInspector.callRowOperationEvidence", evidence),
+                Content = LegacySessionInspectorWindow.Paragraph("SessionInspector.callRowOperationEvidence", evidence),
                 HorizontalAlignment = HorizontalAlignment.Stretch
             }.WithFeedbackId("SessionInspector.recordedOperation"));
         else row.Children.Add(title);

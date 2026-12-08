@@ -1,0 +1,508 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Session Inspector Prototype</title>
+<style>
+/* Colors, fonts and sizes follow the Desktop design: src/Xcmd.Desktop/Shared/Ui/UiPalette.cs,
+   UiStyles.cs and Features/Viewer/Inspector/InspectorStyle.cs. */
+:root {
+  --canvas: #0E1420; --surface: #171E2B; --raised: #263247; --subtle: #202433;
+  --ink: #F1F5FA; --muted: #B5C0D0; --faint: #354157; --grid: #303546; --quiet: #7B8DA5;
+  --focus: #65B8FF; --error: #FFB4AB; --success: #95D5A6; --mark: #FFD278;
+  /* the R · × · W marks of 3-bars.svg, lightened for the dark surface */
+  --read: #6FA6E4; --run: #B496EA; --edit: #E8A660; --fail: #FF7B72;
+  /* the selection uses the inspector accent */
+  --sel: #39314E; --sel-mark: #C7B6FF; --sel-edge: #8774B6;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--canvas); color: var(--ink);
+  font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
+main { max-width: 1180px; margin: 0 auto; padding: 24px 16px 80px; }
+h1 { font-size: 20px; font-weight: 600; margin: 0 0 4px; }
+h2 { font-size: 17px; font-weight: 600; margin: 40px 0 12px; }
+h3 { font-size: 15px; font-weight: 600; margin: 0 0 6px; }
+p { margin: 0 0 8px; }
+b { font-weight: 600; }
+.muted { color: var(--muted); }
+.mono { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; }
+.lead { color: var(--muted); margin-bottom: 18px; }
+
+/* window */
+.win { background: var(--surface); border: 1px solid var(--faint); overflow: hidden; }
+.win-bar { height: 32px; display: flex; align-items: center; gap: 6px; padding: 0 12px;
+  background: var(--raised); color: var(--muted); font-size: 12px; }
+.win-bar i { width: 9px; height: 9px; background: var(--quiet); display: inline-block; }
+.win-body { padding: 16px 20px 20px; }
+
+/* header */
+.head { display: grid; grid-template-columns: 1.2fr .8fr 1fr 1fr; gap: 24px; padding-bottom: 14px;
+  border-bottom: 1px solid var(--faint); }
+.big { font-size: 26px; font-weight: 600; letter-spacing: -.5px; }
+.big span { margin-right: 18px; }
+.kind { display: grid; grid-template-columns: 16px 1fr 120px; align-items: center; gap: 6px; margin-top: 4px;
+  font-size: 12px; color: var(--muted); }
+.kind b { height: 9px; display: block; position: relative; box-shadow: inset 0 0 0 9px rgba(23,30,43,.55); }
+/* the part of the session total that belongs to the selection: the bar at full colour, underlined with the accent */
+.kind b i { position: absolute; left: 0; top: 0; bottom: 0; background: inherit; box-shadow: 0 3px 0 var(--sel-mark); }
+.in-sel { background: var(--sel); color: var(--sel-mark); padding: 0 4px; }
+.list .in-sel .n { color: var(--sel-mark); }
+.meta div { line-height: 1.6; }
+.list-h { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 4px; }
+.list div { line-height: 1.6; }
+.list .n { color: var(--muted); font-size: 12px; margin-left: 6px; font-family: Consolas, monospace; }
+
+/* panes */
+.panes { display: grid; grid-template-columns: 1.15fr 1fr; gap: 24px; margin-top: 14px; align-items: start; }
+@media (max-width: 860px) { .panes, .head { grid-template-columns: 1fr; } }
+.tabs { display: flex; gap: 18px; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--faint);
+  margin-bottom: 8px; }
+.tabs span { padding: 4px 0; }
+.tabs .on { color: var(--ink); font-weight: 600; border-bottom: 2px solid var(--focus); }
+.tabs .later { font-style: italic; }
+
+/* R · × · W glyph: the run circle sits on the center axis; both bars start 10px from the axis to leave room for the circle */
+.g { position: relative; display: inline-block; width: 132px; height: 14px; flex: none; }
+.g::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; border-left: 1px solid var(--grid); }
+.g .r, .g .w { position: absolute; top: 2px; height: 10px; }
+.g .r { right: calc(50% + 10px); background: var(--read); }
+.g .w { left: calc(50% + 10px); background: var(--edit); }
+.g .x { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  background: var(--run); border-radius: 50%; box-shadow: 0 0 0 1.5px var(--surface); }
+.row.sel .g .x { box-shadow: 0 0 0 1.5px var(--sel); }
+.g .x.fail { background: var(--fail); }
+.g.ghost .r, .g.ghost .w { opacity: .35; }
+.g.ghost .cut { position: absolute; top: 0; font-size: 10px; line-height: 14px; color: var(--muted); }
+.legend { display: grid; grid-template-columns: 132px 1fr; font-size: 11px; color: var(--muted); padding: 0 6px; }
+.legend .g { height: 12px; }
+.legend .g::before { display: none; }
+.legend .g span { position: absolute; top: -1px; }
+
+/* timeline */
+.row { display: grid; grid-template-columns: 132px 1fr; gap: 0 10px; align-items: center; padding: 3px 6px; }
+.row .no { font-family: Consolas, monospace; font-size: 12px; color: var(--muted); margin-right: 6px; font-weight: 400; }
+.row .t { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.row.user .t { font-weight: 600; }
+.row.user .no { color: var(--ink); }
+.row.resp .t { color: var(--muted); padding-left: 14px; position: relative; }
+.row.resp .t::before { content: "└"; position: absolute; left: 0; color: var(--quiet); }
+.row.resp .g .r, .row.resp .g .w { top: 3px; height: 8px; }
+.row.sel { background: var(--sel); box-shadow: inset 2px 0 0 var(--sel-edge); }
+.row.sel.resp .t { color: var(--ink); }
+.row.more { color: var(--quiet); }
+.wait { display: grid; grid-template-columns: 132px 1fr; gap: 0 10px; align-items: center; margin: 4px 0; padding: 5px 6px;
+  font-size: 12px; color: var(--muted); font-style: italic;
+  background: repeating-linear-gradient(-45deg, var(--subtle) 0 6px, var(--surface) 6px 12px); }
+/* waiting time in the glyph column: a thin bar centred on the axis, 1 px per minute, cut at 2 hours */
+.g .idle { position: absolute; top: 5px; height: 4px; transform: translateX(-50%); left: 50%;
+  border: 1px solid var(--muted); background: var(--canvas); }
+.g .idle-cut { position: absolute; right: 0; top: 0; font-size: 10px; line-height: 14px; color: var(--muted); font-style: normal; }
+
+/* right pane: the selection colour links it to the selected rows */
+.sel-box { background: var(--sel); border: 1px solid var(--sel-edge); padding: 10px 12px 12px; }
+.sel-stats { display: flex; gap: 18px; flex-wrap: wrap; font-size: 15px; margin-bottom: 10px; }
+.sel-stats b { font-weight: 600; color: var(--sel-mark); }
+.sel-box .tabs { border-bottom-color: var(--sel-edge); }
+.filters { display: flex; gap: 6px; flex-wrap: wrap; margin: 2px 0 8px; }
+.filters button { font: inherit; font-size: 12px; border: 1px solid var(--quiet); background: transparent; color: var(--muted);
+  padding: 0 9px; min-height: 22px; cursor: pointer; }
+.filters button.on { background: #185B92; border-color: #185B92; color: var(--ink); }
+#detail-tabs span[data-mode] { cursor: pointer; }
+.tree .at { display: inline-block; min-width: 30px; color: var(--muted); }
+.tree .node { display: grid; grid-template-columns: 132px 1fr; gap: 10px; align-items: center; padding: 1px 0; }
+.tree .name { font-family: Consolas, "Cascadia Mono", monospace; font-size: 12.5px; white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; cursor: default; }
+.tree .name.dir { cursor: pointer; }
+.tree .name .tw { display: inline-block; width: 14px; color: var(--muted); }
+.tree .root { font-weight: 600; font-size: 13px; margin-top: 6px; }
+.tree .root .n { font-weight: 400; color: var(--muted); font-size: 12px; margin-left: 6px; }
+.tree .hint { font-size: 11px; color: var(--muted); padding-left: 142px; }
+.sel-box .g::before { border-left-color: var(--sel-edge); }
+
+/* notes */
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px 28px; }
+.notes > div { padding-left: 10px; border-left: 3px solid var(--faint); }
+.notes > div > span { color: var(--muted); }
+.notes b { display: block; margin-bottom: 2px; }
+
+/* improvements */
+.imp { display: grid; grid-template-columns: 1fr 1.1fr; gap: 24px; padding: 22px 0; border-top: 1px solid var(--faint); }
+@media (max-width: 860px) { .imp { grid-template-columns: 1fr; } }
+.imp .num { display: inline-block; min-width: 26px; height: 22px; line-height: 22px; text-align: center;
+  background: var(--raised); color: var(--ink); font-size: 12px; font-weight: 600; margin-right: 6px; }
+.imp .block { font-size: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; }
+.imp .lbl { font-size: 12px; color: var(--muted); font-weight: 600; }
+.score { display: flex; gap: 6px; flex-wrap: wrap; margin: 4px 0 8px; font-size: 12px; }
+.score span { background: var(--raised); color: var(--muted); padding: 0 8px; }
+.score .rank { background: var(--mark); color: var(--canvas); font-weight: 600; }
+.nollm { font-size: 13px; background: var(--surface); color: var(--muted); border-left: 3px solid var(--read); padding: 6px 10px; margin-top: 8px; }
+.mock { background: var(--surface); border: 1px solid var(--faint); padding: 12px 14px; align-self: start; }
+.chip { display: inline-block; font-size: 11px; padding: 0 6px; background: var(--raised); color: var(--muted); }
+.chip.fail { background: #4A2A2E; color: var(--error); }
+.chip.warn { background: #322B21; color: var(--mark); }
+.bar { height: 10px; display: inline-block; vertical-align: middle; }
+.stack { display: flex; height: 14px; overflow: hidden; }
+.stack span { display: block; }
+.grid2 { display: grid; grid-template-columns: 110px 1fr 70px; gap: 4px 10px; align-items: center; font-size: 13px; }
+.unused { color: var(--quiet); }
+.tick { display: inline-block; width: 3px; height: 12px; background: var(--fail); vertical-align: middle; margin-left: 2px; }
+.sub { cursor: pointer; }
+.subrows { display: none; }
+.subrows.open { display: block; }
+.subrows .row .t { padding-left: 28px; }
+.subrows .row .t::before { left: 14px; }
+</style>
+</head>
+<body>
+<main>
+
+<section id="prototype">
+  <h1>Agent session inspector — low-fidelity prototype</h1>
+  <p class="lead">Based on the paper sketch and <span class="mono">3-bars.svg</span>. All data is placeholder data.</p>
+
+  <div class="win">
+    <div class="win-bar"><i></i><i></i><i></i><span>Session · feat(viewer): preview SVG files</span></div>
+    <div class="win-body">
+
+      <div class="head" id="session-header">
+        <div id="totals">
+          <div class="big"><span>2.01M t</span><span>$5.01</span></div>
+          <div class="kind" data-review="kind"><span>R</span><b style="width:100%;background:var(--read)"><i style="width:7.5%"></i></b><span>1.20M · 60% <span class="in-sel">90K</span></span></div>
+          <div class="kind" data-review="kind"><span>W</span><b style="width:35%;background:var(--edit)"><i style="width:10%"></i></b><span>0.41M · 20% <span class="in-sel">40K</span></span></div>
+          <div class="kind" data-review="kind"><span>*</span><b style="width:30%;background:var(--run)"><i style="width:17.5%"></i></b><span>0.40M · 20% <span class="in-sel">70K</span></span></div>
+        </div>
+        <div class="meta" id="session-meta">
+          <div>21 Dec 2026</div>
+          <div>4 hours <span class="in-sel">41 m</span></div>
+          <div>Claude Code</div>
+          <div>Opus 5.5</div>
+        </div>
+        <div class="list" id="skills">
+          <div class="list-h">Skills</div>
+          <div data-review="skill"><span class="in-sel">tdd<span class="n">(1.1, 2.1)</span></span></div>
+          <div data-review="skill">human-review<span class="n">(1.4, 3.1)</span></div>
+          <div data-review="skill">code-review<span class="n">(3.1)</span></div>
+          <div data-review="skill">point-taken<span class="n">(3.2)</span></div>
+        </div>
+        <div class="list" id="mcp">
+          <div class="list-h">MCP</div>
+          <div data-review="mcp"><span class="in-sel">context7<span class="n">(1.1, 2.1)</span></span></div>
+          <div data-review="mcp">github<span class="n">(3.1, 3.2, …)</span></div>
+          <div data-review="mcp">excalidraw<span class="n">(1.4)</span></div>
+          <div data-review="mcp">slack<span class="n">(3.2)</span></div>
+        </div>
+      </div>
+
+      <div class="panes">
+        <div id="timeline">
+          <div class="tabs" id="agent-tabs">
+            <span class="on">MAIN</span><span>Explore · 3</span><span>Plan</span><span>Review</span>
+          </div>
+          <div class="legend"><span class="g"><span style="right:76px">R</span><span style="left:62px">×</span><span style="left:76px">W</span></span><span></span></div>
+
+          <div class="row user" data-review="turn"><span class="g" data-r="18" data-x="5" data-w="0"></span><span class="t"><span class="no">1</span>Add an SVG preview to the file viewer</span></div>
+          <div class="row resp" data-review="turn"><span class="g" data-r="46" data-x="4" data-w="0"></span><span class="t"><span class="no">1.1</span>Read AGENTS.md and the stories index…</span></div>
+          <div class="row resp sub" data-review="subagent" onclick="toggleSub(this)"><span class="g" data-r="54" data-x="3" data-w="0"></span><span class="t"><span class="no">1.2</span><span class="tw">▸</span> <b>Explore</b> “find image preview code”</span></div>
+          <div class="subrows">
+            <div class="row resp" data-review="turn"><span class="g" data-r="30" data-x="3" data-w="0"></span><span class="t"><span class="no">1.2.1</span>Grep for ImagePreview, Glob viewer files…</span></div>
+            <div class="row resp" data-review="turn"><span class="g" data-r="24" data-x="0" data-w="0"></span><span class="t"><span class="no">1.2.2</span>Read 6 viewer files, reported the preview path</span></div>
+          </div>
+          <div class="row resp" data-review="turn"><span class="g" data-r="22" data-x="8" data-w="6"></span><span class="t"><span class="no">1.3</span>Wrote a failing scenario for SVG files…</span></div>
+          <div class="row resp" data-review="turn"><span class="g" data-r="10" data-x="11" data-w="40"></span><span class="t"><span class="no">1.4</span>Added SvgPreview, ran the viewer tests…</span></div>
+
+          <div class="wait" data-review="wait"><span class="g" data-wait="110"></span><span>waiting for the user · 1 h 50 m</span></div>
+
+          <div class="row user sel first" data-review="turn"><span class="g" data-r="6" data-x="4" data-w="0"></span><span class="t"><span class="no">2</span>Tests fail on dark theme, fix it</span></div>
+          <div class="row resp sel" data-review="turn"><span class="g" data-r="30" data-x="16" data-w="10" data-fail="1"></span><span class="t"><span class="no">2.1</span>Re-ran tests 4 times, changed color handling…</span></div>
+          <div class="row resp sel last" data-review="turn"><span class="g" data-r="4" data-x="7" data-w="20"></span><span class="t"><span class="no">2.2</span>Fixed theme tokens, all tests pass</span></div>
+
+          <div class="wait" data-review="wait"><span class="g" data-wait="35"></span><span>waiting for the user · 35 m</span></div>
+
+          <div class="row user" data-review="turn"><span class="g" data-r="0" data-x="3" data-w="0"></span><span class="t"><span class="no">3</span>Review and commit it</span></div>
+          <div class="row resp" data-review="turn"><span class="g" data-r="26" data-x="6" data-w="0"></span><span class="t"><span class="no">3.1</span>Loaded code-review, read the diff…</span></div>
+          <div class="row resp" data-review="turn"><span class="g" data-r="8" data-x="9" data-w="4"></span><span class="t"><span class="no">3.2</span>Ran Test-Xcmd -CheckOnly, committed 502dba0</span></div>
+          <div class="row more"><span></span><span>⋯</span></div>
+        </div>
+
+        <div class="sel-box" id="selection">
+          <div class="sel-stats" id="selection-stats">
+            <span><b>200K</b> t</span><span><b>$1.00</b></span><span><b>5</b> API calls</span><span><b>10</b> tool calls</span>
+          </div>
+          <div class="tabs" id="detail-tabs">
+            <span class="on" data-mode="tree">File tree</span><span data-mode="first">Read order</span><span class="later">more later…</span>
+          </div>
+          <div class="filters" id="file-filters">
+            <button class="on" data-cat="src">Source</button>
+            <button class="on" data-cat="test">Tests</button>
+            <button class="on" data-cat="doc">Docs</button>
+            <button class="on" data-cat="other">Other</button>
+          </div>
+          <div class="tree" id="files-tree"></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<section id="notes">
+  <h2>Non-obvious parts</h2>
+  <div class="notes">
+    <div data-review="note"><b>R · × · W glyph</b><span>Same marks as in <span class="mono">3-bars.svg</span>. The purple Run circle sits on one vertical axis; blue Read grows to the left and orange Write/Edit grows to the right, both from a fixed gap around the circle (size = number of runs, red = a run failed). The axis is the same in every row, so a column of rows reads like one chart.</span></div>
+    <div data-review="note"><b>R / W / * in the header</b><span>The same kinds for the whole session. <span class="mono">*</span> is everything that is not a read or a write: shell runs, MCP calls, model text.</span></div>
+    <div data-review="note"><b>Turn numbers</b><span>Each user prompt is a turn (<span class="mono">1</span>, <span class="mono">2</span>). Each model response inside it is a sub-turn (<span class="mono">1.1</span>, <span class="mono">1.2</span>). Skills and MCP in the header refer to these numbers, and people can use them in notes.</span></div>
+    <div data-review="note"><b>Subagents in place</b><span>A subagent run is one row of the main timeline, at the sub-turn that started it, with a glyph for all its work. Click the row to open its own rows (<span class="mono">1.2.1</span>, <span class="mono">1.2.2</span>) in place. The tabs above show one subagent alone.</span></div>
+    <div data-review="note"><b>Waiting rows</b><span>When more than 20 minutes pass between the last response of a turn and the next user prompt, the timeline shows a hatched row with the waiting time. In the glyph column, a thin hollow bar centred on the axis shows the waiting time: 1 px per minute, cut at 2 hours (›). A hatched row is never agent work.</span></div>
+    <div data-review="note"><b>Selection colour</b><span>The selected rows and the right pane have the same violet background, the inspector accent of Xcmd. In the header, violet marks the share of the selection: the R / W / * bars stay at full colour and get a violet underline for the selected share, and the rest of each bar is dimmed, the selected tokens and active time next to the totals, and the skills and MCP servers used in the selected turns. The numbers and the File tree and Read order tabs on the right show only the selected rows. With no selection the right pane has the normal surface colour and shows the whole session.</span></div>
+    <div data-review="note"><b>Files glyph and scale</b><span>Each file and folder has the R · W glyph: reads to the left, writes to the right. <span class="mono">repo</span> and <span class="mono">external</span> are headers without a glyph. The scale is set by the largest row that is not expanded. An open folder is shown pale and cut at the scale limit (›), because its children already show its volume.</span></div>
+    <div data-review="note"><b>Files filters</b><span>Source, Tests, Docs and Other switch on and off in any combination. Folder bars count only the files that pass the filter. The category comes from the path and the file extension.</span></div>
+    <div data-review="note"><b>Read order tab</b><span>The "Read order" tab shows the same files as "File tree" as a flat list in the order of their first read, with the sub-turn of that read. The first entries show how the agent learned the project. The filters work in both tabs.</span></div>
+    <div data-review="note"><b>Default depth</b><span>The tree opens one level under <span class="mono">repo</span> and under <span class="mono">external</span>. Click a folder to open it. A folder with only one subfolder shares a row with it, for example <span class="mono">tests/Xcmd.Probe/</span>.</span></div>
+  </div>
+</section>
+
+<section id="improvements">
+  <h2>Ideas for the future</h2>
+  <p class="muted"><b>Out of scope for this change.</b> These ideas are not part of the current prototype or the user stories. They are options for later. The list is sorted by score = problem importance × feasibility without an LLM (each 1–5). "Without LLM 5" means the data comes straight from tool calls, their inputs, results and timestamps.</p>
+
+  <div class="imp" id="i1" data-review="improvement">
+    <div>
+      <div class="block">Timeline · row glyph</div>
+      <h3><span class="num">1</span>Mark failed and repeated calls in the row</h3>
+      <div class="score"><span>Problem 5</span><span>Without LLM 5</span><span>Score 25</span></div>
+      <p><span class="lbl">Problem.</span> The glyph shows volume, but the main signal of waste is failed and repeated tool calls, and the glyph does not show them.</p>
+      <p><span class="lbl">Solution.</span> Add one red tick per failed call after the glyph and a "↻N" chip when the same call runs again. The user scans the column for red.</p>
+      <div class="nollm">Fully deterministic. A tool result has an error flag; a shell result has the exit code. A repeat is the same tool with the same input: the same command line, or the same file and line range. Edge case: a re-run after a real fix is also a repeat, which is correct for the "find inefficiency" story.</div>
+    </div>
+    <div class="mock">
+      <div class="row user"><span class="g" data-r="6" data-x="4" data-w="0"></span><span class="t"><span class="no">2</span>Tests fail on dark theme, fix it</span></div>
+      <div class="row resp"><span class="g" data-r="30" data-x="16" data-w="10" data-fail="1"></span><span class="t"><span class="no">2.1</span>Re-ran tests… <span class="tick"></span><span class="tick"></span><span class="tick"></span> <span class="chip warn">↻4 Test-Xcmd</span></span></div>
+      <div class="row resp"><span class="g" data-r="4" data-x="7" data-w="20"></span><span class="t"><span class="no">2.2</span>Fixed theme tokens <span class="tick"></span> <span class="chip warn">↻2 Edit Tokens.cs</span></span></div>
+    </div>
+  </div>
+
+  <div class="imp" id="i2" data-review="improvement">
+    <div>
+      <div class="block">Header · totals</div>
+      <h3><span class="num">2</span>Show where time and tokens went by phase</h3>
+      <div class="score"><span>Problem 5</span><span>Without LLM 3</span><span>Score 15</span></div>
+      <p><span class="lbl">Problem.</span> R / W / * tells which tools used tokens, but not which work: getting to know the project, development or checks.</p>
+      <p><span class="lbl">Solution.</span> One stacked bar for tokens and one for time, split by three phases.</p>
+      <div class="nollm">Partly deterministic. Orientation = reads and searches before the first edit of a turn; this is rough, because the agent also reads during development. Checks = runs that match a list of command patterns per project (<span class="mono">dotnet test</span>, <span class="mono">Test-Xcmd</span>, <span class="mono">npm test</span>, <span class="mono">eslint</span>, …); pass or fail comes from the exit code. Someone must keep this list. Debugging cannot be separated from development without meaning, so debugging goes to development. Result: three phases, not four.</div>
+    </div>
+    <div class="mock">
+      <div class="grid2">
+        <span>Tokens 2.01M</span>
+        <div class="stack"><span style="width:38%;background:var(--read)"></span><span style="width:27%;background:var(--edit)"></span><span style="width:35%;background:var(--run)"></span></div><span class="muted">$5.01</span>
+        <span>Time 1 h 35 m</span>
+        <div class="stack"><span style="width:20%;background:var(--read)"></span><span style="width:30%;background:var(--edit)"></span><span style="width:50%;background:var(--run)"></span></div><span class="muted">active</span>
+      </div>
+      <div style="display:flex;gap:14px;font-size:12px;margin-top:8px" class="muted">
+        <span><b class="bar" style="width:10px;background:var(--read)"></b> orientation</span>
+        <span><b class="bar" style="width:10px;background:var(--edit)"></b> development</span>
+        <span><b class="bar" style="width:10px;background:var(--run)"></b> checks</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="imp" id="i3" data-review="improvement">
+    <div>
+      <div class="block">Timeline · model responses</div>
+      <h3><span class="num">3</span>Summarize a response by its tool calls, not its text</h3>
+      <div class="score"><span>Problem 3</span><span>Without LLM 5</span><span>Score 15</span></div>
+      <p><span class="lbl">Problem.</span> The first words of a model response rarely say what the agent did, so many rows look the same.</p>
+      <p><span class="lbl">Solution.</span> Show the tool calls of the response as short counted chips. The model text opens on click.</p>
+      <div class="nollm">Deterministic: count tool names per API call; the error flag gives "failed".</div>
+    </div>
+    <div class="mock">
+      <div class="row resp"><span class="g" data-r="46" data-x="4" data-w="0"></span><span class="t"><span class="no">1.1</span><span class="chip">Read ×9</span> <span class="chip">Grep ×3</span> <span class="chip">Glob</span></span></div>
+      <div class="row resp"><span class="g" data-r="10" data-x="11" data-w="40"></span><span class="t"><span class="no">1.2</span><span class="chip">Edit ×4</span> <span class="chip">Write</span> <span class="chip fail">Bash ×2 · 1 failed</span></span></div>
+      <div class="row resp"><span class="g" data-r="0" data-x="3" data-w="0"></span><span class="t"><span class="no">1.3</span><span class="chip">Skill: tdd</span> <span class="chip">Agent: Explore</span></span></div>
+    </div>
+  </div>
+
+  <div class="imp" id="i4" data-review="improvement">
+    <div>
+      <div class="block">Right pane · File tree</div>
+      <h3><span class="num">4</span>Mark reads with no later use</h3>
+      <div class="score"><span>Problem 5</span><span>Without LLM 2</span><span>Score 10</span></div>
+      <p><span class="lbl">Problem.</span> The glyph does not show extra reads: a file that was read and never used looks the same as a key file.</p>
+      <p><span class="lbl">Solution.</span> Gray a file that was read but has no later trace of use, and add a "no later use" chip.</p>
+      <div class="nollm">Weak without an LLM. Possible signals: the file was never edited; its path, its name and its symbols do not appear in later tool inputs. These signals miss knowledge that the agent used only in its reasoning. Name the mark as a fact ("no later use"), not as a verdict ("extra").</div>
+    </div>
+    <div class="mock tree">
+      <div class="node"><span class="g" data-r="40" data-w="0" data-x="0"></span><span class="name">ImagePreview.cs</span></div>
+      <div class="node"><span class="g" data-r="26" data-w="34" data-x="0"></span><span class="name">SvgPreview.cs</span></div>
+      <div class="node unused"><span class="g ghost" data-r="20" data-w="0" data-x="0"></span><span class="name">ViewerHost.cs <span class="chip">no later use</span></span></div>
+      <div class="node unused"><span class="g ghost" data-r="8" data-w="0" data-x="0"></span><span class="name">TextPreview.cs <span class="chip">no later use</span></span></div>
+    </div>
+  </div>
+
+  <div class="imp" id="i5" data-review="improvement">
+    <div>
+      <div class="block">Timeline · time</div>
+      <h3><span class="num">5</span>Add an active time column to user turns</h3>
+      <div class="score"><span>Problem 2</span><span>Without LLM 5</span><span>Score 10</span></div>
+      <p><span class="lbl">Problem.</span> Waiting rows show pauses, but the user still cannot see how long each turn of agent work took.</p>
+      <p><span class="lbl">Solution.</span> A narrow column with the active time of each turn, in every user row.</p>
+      <div class="nollm">Deterministic: timestamps of the first and the last message of the turn.</div>
+    </div>
+    <div class="mock">
+      <div class="row user" style="grid-template-columns:44px 132px 1fr"><span class="muted mono">12 m</span><span class="g" data-r="18" data-x="5" data-w="0"></span><span class="t"><span class="no">1</span>Add an SVG preview…</span></div>
+      <div class="row user" style="grid-template-columns:44px 132px 1fr"><span class="muted mono">41 m</span><span class="g" data-r="6" data-x="4" data-w="0"></span><span class="t"><span class="no">2</span>Tests fail on dark theme…</span></div>
+      <div class="row user" style="grid-template-columns:44px 132px 1fr"><span class="muted mono">8 m</span><span class="g" data-r="0" data-x="3" data-w="0"></span><span class="t"><span class="no">3</span>Review and commit it</span></div>
+    </div>
+  </div>
+
+</section>
+
+</main>
+<script>
+// R · × · W glyph from data attributes: r and w are bar lengths in px from the axis, x is the run circle diameter.
+function drawGlyph(g) {
+  const r = +g.dataset.r || 0, x = +g.dataset.x || 0, w = +g.dataset.w || 0;
+  g.innerHTML = `<span class="r" style="width:${r}px"></span><span class="w" style="width:${w}px"></span>` +
+    (x ? `<span class="x${g.dataset.fail ? ' fail' : ''}" style="width:${x}px;height:${x}px"></span>` : '');
+}
+document.querySelectorAll('.g[data-r]').forEach(drawGlyph);
+// Waiting time glyph: data-wait is minutes; 1 px per minute, cut at 120 px (2 hours) with a "›" mark.
+document.querySelectorAll('.g[data-wait]').forEach(g => {
+  const min = +g.dataset.wait;
+  g.innerHTML = `<span class="idle" style="width:${Math.min(120, min)}px"></span>` + (min > 120 ? '<span class="idle-cut">›</span>' : '');
+});
+
+function toggleSub(row) {
+  const open = row.nextElementSibling.classList.toggle('open');
+  row.querySelector('.tw').textContent = open ? '▾' : '▸';
+}
+
+// Files of the selection. r / w = number of reads / writes; cat = file category;
+// first = order of the first read; at = sub-turn of the first read.
+const F = (name, cat, r, w, first, at) => ({ name, cat, r, w, first, at });
+const D = (name, ...children) => ({ name, children });
+const roots = [
+  D('repo',
+    D('src',
+      D('Xcmd.Desktop',
+        D('Viewer', F('SvgPreview.cs', 'src', 4, 5, 5, '2.1'), F('ImagePreview.cs', 'src', 6, 0, 7, '2.1'), F('ViewerHost.cs', 'src', 1, 0, 9, '2.2')),
+        D('Theme', F('Tokens.cs', 'src', 3, 2, 4, '2.1'))),
+      D('Xcmd.Core', F('FileKind.cs', 'src', 2, 0, 11, '2.2'))),
+    D('tests', D('Xcmd.Probe',
+      D('Scenarios', F('ViewerScenarios.cs', 'test', 5, 3, 6, '2.1')),
+      D('Infrastructure', F('ViewerDriver.cs', 'test', 3, 0, 10, '2.2')))),
+    D('docs', D('processes', F('ui.md', 'doc', 1, 0, 3, '2.1'), F('verification.md', 'doc', 2, 0, 12, '2.2')),
+      F('stories/README.md', 'doc', 2, 0, 2, '2.1')),
+    F('AGENTS.md', 'doc', 1, 0, 1, '2.1'),
+    F('Directory.Build.props', 'other', 1, 0, 13, '2.2')),
+  D('external',
+    D('~/.claude/skills', F('tdd/SKILL.md', 'doc', 1, 0, 14, '2.2'), F('human-review/PAGES.md', 'doc', 2, 0, 15, '2.2')),
+    D('%TEMP%', F('test-run.log', 'other', 3, 1, 8, '2.1')),
+    D('~/.nuget/packages', F('svg.skia.xml', 'other', 1, 0, 16, '2.2'))),
+];
+const on = new Set(['src', 'test', 'doc', 'other']);
+const open = new Set(['repo', 'external']);
+let order = 'tree';
+
+function sum(n, path) {
+  n.path = path;
+  if (!n.children) { n.R = on.has(n.cat) ? n.r : 0; n.W = on.has(n.cat) ? n.w : 0; n.vis = on.has(n.cat); return; }
+  n.children.forEach(c => sum(c, path + '/' + c.name));
+  n.R = n.children.reduce((s, c) => s + c.R, 0);
+  n.W = n.children.reduce((s, c) => s + c.W, 0);
+  n.vis = n.children.some(c => c.vis);
+}
+function visibleRows(n, depth, out) {
+  if (!n.vis) return out;
+  // A folder whose only visible child is a folder shares one row with it: "tests/Xcmd.Probe/".
+  let node = n, label = n.name;
+  while (depth > 0 && node.children) {
+    const shown = node.children.filter(c => c.vis);
+    if (shown.length !== 1 || !shown[0].children) break;
+    node = shown[0];
+    label += '/' + node.name;
+  }
+  out.push({ n: node, depth, label });
+  if (node.children && open.has(node.path)) node.children.forEach(c => visibleRows(c, depth + 1, out));
+  return out;
+}
+function filesInReadOrder() {
+  const out = [];
+  const walk = n => n.children ? n.children.forEach(walk) : n.vis && out.push(n);
+  roots.forEach(walk);
+  return out.sort((a, b) => a.first - b.first);
+}
+function renderFirstRead(el) {
+  const files = filesInReadOrder();
+  const max = Math.max(1, ...files.map(f => Math.max(f.R, f.W)));
+  const px = v => Math.round(v / max * 54);
+  files.forEach(f => {
+    const row = document.createElement('div');
+    row.className = 'node';
+    row.dataset.review = 'file';
+    const g = document.createElement('span');
+    g.className = 'g';
+    g.dataset.r = px(f.R); g.dataset.w = px(f.W);
+    drawGlyph(g);
+    g.title = `${f.R} reads · ${f.W} writes`;
+    const name = document.createElement('span');
+    name.className = 'name';
+    name.innerHTML = `<span class="at">${f.at}</span>${f.path.replace(/^repo\//, '')}`;
+    row.append(g, name);
+    el.append(row);
+  });
+}
+function renderTree() {
+  roots.forEach(r => sum(r, r.name));
+  const el = document.getElementById('files-tree');
+  el.innerHTML = '';
+  if (order === 'first') return renderFirstRead(el);
+  const rows = roots.flatMap(r => visibleRows(r, 0, []));
+  // The scale comes from rows that are not expanded; roots and open folders do not set it.
+  const leaves = rows.filter(x => x.depth > 0 && !(x.n.children && open.has(x.n.path)));
+  const max = Math.max(1, ...leaves.map(x => Math.max(x.n.R, x.n.W)));
+  const px = v => Math.min(54, Math.round(v / max * 54));
+  rows.forEach(({ n, depth, label }) => {
+    const row = document.createElement('div');
+    if (depth === 0) {
+      row.className = 'root';
+      row.dataset.review = 'files-root';
+      row.innerHTML = `${n.name}<span class="n">${n.R} reads · ${n.W} writes</span>`;
+      el.append(row);
+      return;
+    }
+    const isDir = !!n.children, isOpen = isDir && open.has(n.path);
+    row.className = 'node';
+    row.dataset.review = isDir ? 'folder' : 'file';
+    const g = document.createElement('span');
+    g.className = 'g' + (isOpen ? ' ghost' : '');
+    g.dataset.r = px(n.R); g.dataset.w = px(n.W);
+    drawGlyph(g);
+    if (isOpen && n.R > max) g.insertAdjacentHTML('beforeend', '<span class="cut" style="left:0">‹</span>');
+    if (isOpen && n.W > max) g.insertAdjacentHTML('beforeend', '<span class="cut" style="right:0">›</span>');
+    g.title = `${n.R} reads · ${n.W} writes`;
+    const name = document.createElement('span');
+    name.className = 'name' + (isDir ? ' dir' : '');
+    name.style.paddingLeft = (depth - 1) * 16 + 'px';
+    name.innerHTML = `<span class="tw">${isDir ? (isOpen ? '▾' : '▸') : ''}</span>${label}${isDir ? '/' : ''}`;
+    if (isDir) name.onclick = () => { isOpen ? open.delete(n.path) : open.add(n.path); renderTree(); };
+    row.append(g, name);
+    el.append(row);
+  });
+  el.insertAdjacentHTML('beforeend', '<div class="hint">▸ click a folder to open it</div>');
+}
+document.querySelectorAll('#file-filters button').forEach(b => b.onclick = () => {
+  const c = b.dataset.cat;
+  on.has(c) ? on.delete(c) : on.add(c);
+  b.classList.toggle('on', on.has(c));
+  renderTree();
+});
+document.querySelectorAll('#detail-tabs span[data-mode]').forEach(tab => tab.onclick = () => {
+  order = tab.dataset.mode;
+  document.querySelectorAll('#detail-tabs span[data-mode]').forEach(x => x.classList.toggle('on', x === tab));
+  renderTree();
+});
+renderTree();
+</script>
+</body>
+</html>

@@ -36,6 +36,9 @@ public sealed class AgentSessions : IAgentSessions, IAsyncDisposable
     public Task<SessionTrace> InspectAsync(AgentSession session, CancellationToken token) =>
         transcripts.ReadAsync(session, token);
 
+    public Task<SessionActivityReport> ReadActivityAsync(AgentSession session, CancellationToken token) =>
+        transcripts.ReadActivityAsync(session, token);
+
     public Task<SessionTrace> AnalyzeAsync(AgentSession session, CancellationToken token, IProgress<string>? progress = null) =>
         transcripts.AnalyzeAsync(session, token, progress);
 

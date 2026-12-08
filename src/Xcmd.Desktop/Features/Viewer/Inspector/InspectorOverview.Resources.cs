@@ -184,7 +184,7 @@ internal sealed partial class InspectorOverview
     private void ShowResource(TouchedResource row)
     {
         var body = Grid("SessionInspector.resourceDetailContent", "*", "Auto,Auto,*");
-        Put(body, SessionInspectorWindow.Paragraph("SessionInspector.resourceDetailPath", row.Resource.Value));
+        Put(body, LegacySessionInspectorWindow.Paragraph("SessionInspector.resourceDetailPath", row.Resource.Value));
         Put(body, SectionTitle("SessionInspector.resourceDetailCallsHeader",
             Text("SessionInspector.resourceDetailCallsTitle", "Tool calls", 16, strong: true),
             Text("SessionInspector.resourceDetailCallCount", $"{row.Resource.Kind}   ·   {Number(row.Calls.Count)}", 12, UiPalette.Secondary)), 0, 1);

@@ -9,7 +9,7 @@ internal sealed record CallEvidence(int Id, int Line, string Digest, string Tool
 internal sealed record SessionMessage(int Line, string Speaker, EvidenceLine Data);
 internal sealed record ToolOutcome(string Output, string Status, bool Failed, int? Exit, JsonElement Details = default);
 
-internal sealed class ClassificationEvidence(string project, string stream)
+internal sealed class ClassificationEvidence(string project, string stream, bool offline = false)
 {
     internal string Stream { get; } = stream;
     internal int Line { get; set; }
@@ -19,7 +19,7 @@ internal sealed class ClassificationEvidence(string project, string stream)
 
     internal void Message(string speaker, string value)
     {
-        if (string.IsNullOrWhiteSpace(value)) return;
+        if (offline || string.IsNullOrWhiteSpace(value)) return;
         var clean = text.Clean(value);
         string Row(int limit) => JsonSerializer.Serialize(new { speaker, text = ClassificationText.Clip(clean, limit) });
         var data = new EvidenceLine(Row(720), Row(ClassificationText.Expanded));
@@ -29,6 +29,7 @@ internal sealed class ClassificationEvidence(string project, string stream)
 
     internal void Record(int id, JsonElement item, string directory, bool failed)
     {
+        if (offline) return;
         var brief = new JsonObject { ["id"] = id };
         var detail = new JsonObject { ["id"] = id };
         void Field(string name, string value, int limit = 720)
@@ -70,6 +71,7 @@ internal sealed class ClassificationEvidence(string project, string stream)
 
     internal void Result(int id, PendingTool tool, string command, ToolOutcome result, string identity)
     {
+        if (offline) return;
         var args = TraceJson.Object(tool.Input);
         var item = new JsonObject
         {

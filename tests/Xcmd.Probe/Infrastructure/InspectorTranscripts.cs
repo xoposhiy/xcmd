@@ -19,6 +19,7 @@ internal sealed partial class InspectorTranscripts
         Reader = new(root, root);
         Session = c.AgentSessions.AddCodexSession("Keep selection after panel refresh", c.LeftPath, DateTimeOffset.UtcNow);
         c.AgentSessions.Inspector = Reader.ReadAsync;
+        c.AgentSessions.ActivityReader = Reader.ReadActivityAsync;
     }
 
     internal void Codex()

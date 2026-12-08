@@ -70,9 +70,16 @@ internal static class CodexToolItem
         return TraceRecords.Call(agent, tool, end, command, output, files, failed) with
         {
             Review = review,
-            ToolName = item.Str("tool")
+            ToolName = item.Str("tool"),
+            McpServer = type == "McpToolCall" ? item.Str("server") : null,
+            LinkedAgents = SpawnedAgents(item)
         };
     }
+
+    internal static string[] SpawnedAgents(JsonElement item) =>
+        item.Str("type") == "CollabAgentToolCall" && item.Str("tool").Contains("spawn", StringComparison.OrdinalIgnoreCase)
+            ? item.Field("receiver_thread_ids").Items().Select(id => id.Words()).Where(id => id.Length > 0).ToArray()
+            : [];
 
     private static TraceFile[] ImageReads(JsonElement item, string cwd, string project) =>
         item.Str("status") is "" or "completed" && TranscriptPath.Resolve(item.Str("path"), cwd, project) is { Length: > 0 } path

@@ -36,3 +36,6 @@ folder so that I can find the work I am looking for.
 - Show relative times for updates within the last 24 hours and the date and time for
   older updates. Let the user sort the session list by its columns.
   Point Taken #36 and #37. Commit `f04f656`.
+- Use the local Codex transcript's modification time when a live transcript is
+  newer than the update time reported by Codex.
+  Point Taken #164. Codex session ID `01a25699-bffa-7022-812c-48a67282a6a1`.

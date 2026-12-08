@@ -58,9 +58,11 @@ public sealed partial class CommanderWindow
     private void ViewSkill(PanelView panel)
     {
         if (HasOpenDialog) return;
-        if (panel.SelectedSkillPath is { } path) viewing.ViewFile(path);
+        if (panel.SelectedSkillPath is { } path) ViewLocalFile(path);
         else SetError("Select a skill to view.");
     }
+
+    internal void ViewLocalFile(string path) => viewing.ViewFile(path);
 
     private void ToggleQuickView()
     {

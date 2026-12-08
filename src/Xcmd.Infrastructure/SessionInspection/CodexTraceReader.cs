@@ -16,6 +16,7 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
     private readonly Dictionary<int, string> scripts = [];
     private readonly List<(long Start, long End, int Order, ResponseKey? Key)> envelopes = [];
     private readonly CodexResponses responses = new(trace, agent, thread);
+    private readonly CodexDialogue dialogue = new(trace, agent);
     private string cwd = directory;
 
     internal void Record(JsonElement record, long at, int line)
@@ -51,6 +52,10 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
                 responses.Boundary(at, line);
                 userEvents.Add(new(p.Str("message"), at));
                 evidence.Message("UserMessage", p.Str("message"));
+                dialogue.Add(p.Str("message"), true, at, line, DialogueSource.Event);
+                break;
+            case "event_msg" when p.Str("type") == "agent_message" && p.Str("phase") != "analysis":
+                dialogue.Add(p.Str("message"), false, at, line, DialogueSource.Event);
                 break;
         }
     }
@@ -90,10 +95,12 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
                 responses.Boundary(at, evidence.Line);
                 legacyMessages.Add(new(p.Field("content").Words(), at));
                 evidence.Message("UserMessage", p.Field("content").Words());
+                dialogue.Add(p.Field("content").Words(), true, at, evidence.Line, DialogueSource.Response);
                 break;
             case "message" when p.Str("role") == "assistant":
                 var title = p.Field("content").Words();
                 responses.Output(at, evidence.Line, title);
+                if (p.Str("phase") != "analysis") dialogue.Add(title, false, at, evidence.Line, DialogueSource.Response);
                 evidence.Message("AgentMessage", p.Field("content").Words());
                 if (p.Str("phase") == "commentary") trace.MarkProgress(agent, p.Field("content").Words(), at);
                 break;
@@ -119,10 +126,11 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
             "exec_command" or "shell_command" when exit == 0 => ShellReadEvidence.Read(shell, command, captured, location, trace.Project),
             _ => []
         };
+        var spawnedId = "";
         if (tool.Name.EndsWith("spawn_agent", StringComparison.Ordinal))
         {
-            var spawned = TraceJson.Object(output);
-            Child(spawned.Str("agent_id"), args.Str("task_name"));
+            spawnedId = TraceJson.Object(output).Str("agent_id");
+            Child(spawnedId, args.Str("task_name"));
         }
         var failed = exit is not (null or 0) || output.StartsWith("Failed", StringComparison.OrdinalIgnoreCase) ||
             output.StartsWith("apply_patch verification failed", StringComparison.OrdinalIgnoreCase);
@@ -133,7 +141,7 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
         var details = envelope.ValueKind == JsonValueKind.Object && envelope.Field("output").ValueKind == JsonValueKind.Undefined ? envelope : default;
         evidence.Result(line, tool with { Directory = location }, command, new(captured, outcome, failed, exit, details), id);
         var call = TraceRecords.Call(agent, tool with { Directory = location }, at, command, output, files, failed);
-        raw.Add((id, toolName, call with { Review = review, Id = line }));
+        raw.Add((id, toolName, call with { Review = review, Id = line, LinkedAgents = spawnedId.Length > 0 ? [spawnedId] : [] }));
     }
 
     private void Child(string id, string name)
@@ -151,6 +159,7 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
         if (type is "UserMessage" or "AgentMessage")
         {
             var words = item.Field("content").Words();
+            if (item.Str("phase") != "analysis") dialogue.Add(words, type == "UserMessage", end, evidence.Line, DialogueSource.Item);
             evidence.Message(type, words);
             if (type == "UserMessage")
             {
@@ -169,9 +178,8 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
             if (item.Str("kind") is "spawned" or "started") Child(item.Str("agent_thread_id"), item.Str("agent_path"));
             return;
         }
-        if (type == "CollabAgentToolCall" && item.Str("tool").Contains("spawn", StringComparison.OrdinalIgnoreCase))
-            foreach (var receiver in item.Field("receiver_thread_ids").Items()) Child(receiver.Words(), "");
         if (CodexToolItem.Read(item, agent, cwd, trace, start, end) is not { } call) return;
+        foreach (var child in call.LinkedAgents) Child(child, "");
         trace.Observe(start);
         trace.Observe(end);
         runtimeIds.Add(item.Str("id"));
@@ -206,37 +214,45 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
 
     private HashSet<int> AddStructuredCalls()
     {
-        var names = raw.ToLookup(row => row.Id, row => row.Call.ToolName);
+        var rawCalls = raw.ToLookup(row => row.Id, row => row.Call);
         var windows = envelopes.OrderBy(window => window.Start).ToArray();
         var expanded = new HashSet<int>();
         var active = new PriorityQueue<(long Start, long End, int Order, ResponseKey? Key), (long, int)>();
         var next = 0;
         foreach (var (id, call) in structured.OrderBy(row => row.Call.Start).ThenBy(row => row.Call.EmissionOrder))
         {
-            while (next < windows.Length && windows[next].Start <= call.Start)
+            var rawCall = rawCalls[id].FirstOrDefault();
+            var pendingCall = pending.GetValueOrDefault(id);
+            var start = RecordedStart(call, rawCall, pendingCall);
+            while (next < windows.Length && windows[next].Start <= start)
             {
                 var window = windows[next++];
                 active.Enqueue(window, (-window.Start, -window.Order));
             }
-            while (active.TryPeek(out var candidate, out _) && candidate.End < call.Start) active.Dequeue();
+            while (active.TryPeek(out var candidate, out _) && candidate.End < start) active.Dequeue();
             var (response, order) = responses.Tool(id);
             if (response == null && active.TryPeek(out var envelope, out _))
             {
                 (response, order) = (envelope.Key, envelope.Order);
                 expanded.Add(order);
             }
-            response ??= responses.Runtime(call.Start);
+            response ??= responses.Runtime(start);
             var toolName = call.ToolName;
             if (string.IsNullOrEmpty(toolName))
-                toolName = names[id].FirstOrDefault() ?? pending.GetValueOrDefault(id)?.Name;
+                toolName = rawCall?.ToolName ?? pendingCall?.Name;
             trace.Calls.Add(call with
             {
-                Response = responses.Resolve(response) ?? responses.Missing(call.Start, call.Id),
+                Start = start,
+                Response = responses.Resolve(response) ?? responses.Missing(start, call.Id),
                 EmissionOrder = order == 0 ? call.EmissionOrder : order,
                 JavaScript = scripts.GetValueOrDefault(order),
-                ToolName = toolName
+                ToolName = toolName,
+                LinkedAgents = call.LinkedAgents.Count > 0 ? call.LinkedAgents : rawCall?.LinkedAgents ?? []
             });
         }
         return expanded;
     }
+
+    private long RecordedStart(TraceCall call, TraceCall? rawCall, PendingTool? pendingCall) =>
+        trace.Offline ? Math.Min(call.Start, rawCall?.Start ?? pendingCall?.Start ?? call.Start) : call.Start;
 }

@@ -250,6 +250,8 @@ public static class WorkspaceScenarios
                 Equal(2, inspectors.GetArrayLength(), "Both independent session inspectors survive process replacement");
                 Check(inspectors[0].GetProperty("Title").GetString()!.Contains("First inspection") &&
                     inspectors[1].GetProperty("Title").GetString()!.Contains("Second inspection"), "Each inspector keeps its session");
+                Check(!inspectors[0].GetProperty("Title").GetString()!.Contains("Legacy") &&
+                    inspectors[1].GetProperty("Title").GetString()!.Contains("Legacy"), "The current and Legacy inspector modes survive replacement");
                 Equal(720d, inspectors[0].GetProperty("Width").GetDouble(), "The first inspector keeps its placement");
                 Equal((int)WindowState.Minimized, inspectors[1].GetProperty("WindowState").GetInt32(), "The second inspector stays minimized");
                 Check(inspectors.EnumerateArray().All(i => !i.GetProperty("ShowActivated").GetBoolean()), "Restored inspectors leave focus with the user");

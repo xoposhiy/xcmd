@@ -18,6 +18,13 @@ public sealed class SessionTranscriptReader(string codexHome, string claudeHome,
     public Task<SessionTrace> ReadAsync(AgentSession session, CancellationToken token) =>
         ReadAsync(session, token, null, analyze: false);
 
+    public Task<SessionActivityReport> ReadActivityAsync(AgentSession session, CancellationToken token) => Task.Run(() =>
+    {
+        var records = ReadRecords(session, null, token, offline: true);
+        ActivityFileEvidence.Apply(records, token);
+        return new SessionActivityReport(records.Finish(session), token);
+    }, token);
+
     public Task<SessionTrace> AnalyzeAsync(AgentSession session, CancellationToken token, IProgress<string>? progress = null) =>
         ReadAsync(session, token, progress, analyze: true);
 
@@ -43,9 +50,9 @@ public sealed class SessionTranscriptReader(string codexHome, string claudeHome,
         finally { statusReads.Release(); }
     }, token);
 
-    private TraceRecords ReadRecords(AgentSession session, ClassificationStatus? status, CancellationToken token)
+    private TraceRecords ReadRecords(AgentSession session, ClassificationStatus? status, CancellationToken token, bool offline = false)
     {
-        var trace = new TraceRecords(session.ProjectDirectory, FileCoverageStudy) { Status = status };
+        var trace = new TraceRecords(session.ProjectDirectory, FileCoverageStudy) { Status = status, Offline = offline };
         if (session.Agent == SessionAgent.ClaudeCode) ReadClaude(session, trace, token);
         else ReadCodex(session, trace, token);
         return trace;
@@ -107,8 +114,9 @@ public sealed class SessionTranscriptReader(string codexHome, string claudeHome,
     private void ReadClaude(AgentSession session, TraceRecords trace, CancellationToken token)
     {
         var root = Path.Combine(claudeHome, "projects");
-        if (!Directory.Exists(root)) throw Missing();
-        var path = Directory.EnumerateDirectories(root).Select(dir => Path.Combine(dir, session.Id.ToString("D") + ".jsonl")).FirstOrDefault(File.Exists);
+        var path = ExistingTranscript(session.TranscriptPath);
+        if (path == null && Directory.Exists(root))
+            path = Directory.EnumerateDirectories(root).Select(dir => Path.Combine(dir, session.Id.ToString("D") + ".jsonl")).FirstOrDefault(File.Exists);
         if (path == null) throw Missing();
         Parse(path, SessionTrace.MainAgent);
         var children = Path.Combine(Path.GetDirectoryName(path)!, session.Id.ToString("D"), "subagents");

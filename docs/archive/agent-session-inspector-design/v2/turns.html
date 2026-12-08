@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Session Inspector Turns</title>
+<style>
+  :root {
+    --bg: #f4f3ef;
+    --paper: #ffffff;
+    --ink: #222;
+    --muted: #777;
+    --line: #444;
+    --box: #e6e4dd;
+    --box2: #d6d3ca;
+    --user: #8a8a8a;
+    --think: #c9b458;
+    --read: #568dce;
+    --run: #9473cb;
+    --edit: #df974b;
+    --answer: #5aa37a;
+    --bad: #d0473b;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+  main { max-width: 1180px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 26px; margin: 0 0 4px; }
+  h2 { font-size: 22px; margin: 56px 0 12px; border-top: 3px solid var(--ink); padding-top: 16px; }
+  h3 { font-size: 16px; margin: 20px 0 6px; }
+  p.lead { color: var(--muted); margin: 0 0 8px; max-width: 860px; }
+  ul { margin: 4px 0; padding-left: 20px; }
+  li { margin: 2px 0; }
+  code { background: var(--box); padding: 0 4px; border-radius: 3px; }
+  a { color: inherit; }
+
+  .frame { background: var(--paper); border: 3px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .titlebar { border-bottom: 2px solid var(--line); padding: 6px 12px; font-weight: 600; display: flex; justify-content: space-between; gap: 12px; background: var(--box); flex-wrap: wrap; }
+  .titlebar span { color: var(--muted); font-weight: 400; }
+  .canvas { padding: 12px; display: grid; gap: 12px; }
+
+  .blk { border: 2px dashed var(--line); border-radius: 4px; padding: 10px 12px; background: var(--paper); min-width: 0; }
+  .blk.solid { border-style: solid; }
+  .blk.fill { background: var(--box); }
+  .blk h4 { margin: 0 0 6px; font-size: 14px; text-transform: uppercase; letter-spacing: .04em; }
+  .hint { color: var(--muted); font-size: 13px; }
+  .bad { color: var(--bad); }
+  .tag { display: inline-block; font-size: 12px; border: 1.5px solid var(--line); border-radius: 10px; padding: 0 8px; margin: 1px 2px 1px 0; white-space: nowrap; }
+  .tag.bad { border-color: var(--bad); color: var(--bad); }
+  .num { font-size: 26px; font-weight: 700; line-height: 1.1; }
+  .line { height: 10px; background: var(--box); border-radius: 2px; margin: 6px 0; }
+  .line.s { width: 55%; } .line.m { width: 75%; }
+
+  /* Mandatory top stats */
+  .stats { display: grid; grid-template-columns: 2.2fr repeat(4, 1fr); gap: 12px; }
+  .stats .main { border-width: 3px; }
+  .spark { display: flex; align-items: flex-end; gap: 3px; height: 48px; margin-top: 6px; }
+  .spark i { flex: 1; background: var(--ink); opacity: .75; border-radius: 1px; }
+  .mix { display: flex; height: 14px; margin-top: 6px; border: 1.5px solid var(--line); }
+  .mix i { display: block; height: 100%; }
+
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; margin: 4px 0 0; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; background: var(--c); vertical-align: -1px; }
+
+  /* Variant D: turn list */
+  .turn { display: grid; grid-template-columns: 46px minmax(140px, 1.3fr) 2fr 1.6fr; gap: 10px; align-items: center; padding: 6px 4px; border-bottom: 1px solid var(--box2); font-size: 13px; }
+  .turn.head { font-weight: 600; color: var(--muted); border-bottom: 2px solid var(--line); }
+  .turn .id { font-weight: 700; }
+  .turn .prompt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stack { display: flex; height: 16px; }
+  .stack i { display: block; height: 100%; }
+  .counts { display: flex; flex-wrap: wrap; gap: 2px; }
+  .turn.open { background: #f7f5ee; border: 2px solid var(--ink); border-radius: 4px; }
+  .drill { margin: 0 0 8px 56px; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 8px; }
+  .tabs b { border: 1.5px solid var(--line); border-radius: 3px; padding: 0 10px; font-size: 13px; }
+  .tabs b.on { background: var(--ink); color: var(--paper); }
+  .r { display: flex; gap: 8px; align-items: center; font-size: 13px; padding: 2px 0; }
+  .r .p { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: Consolas, monospace; }
+  .r .k { color: var(--muted); white-space: nowrap; }
+  .r.sel { outline: 2px solid var(--ink); outline-offset: 1px; border-radius: 2px; }
+
+  /* Variant E: turn strip */
+  .strip { display: flex; align-items: flex-end; gap: 4px; height: 150px; border-bottom: 2px solid var(--line); padding-bottom: 2px; }
+  .col { display: flex; flex-direction: column-reverse; min-width: 6px; position: relative; }
+  .col i { display: block; width: 100%; }
+  .col.sel { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .col .f { position: absolute; top: -18px; left: 50%; transform: translateX(-50%); color: var(--bad); font-weight: 700; font-size: 12px; }
+  .axis { display: flex; gap: 4px; font-size: 11px; color: var(--muted); }
+  .e-grid { display: grid; grid-template-columns: 1fr 1.2fr; gap: 12px; }
+  .e-detail { grid-column: 1 / -1; }
+
+  .desc { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 32px; margin-top: 16px; }
+  .desc section { min-width: 0; }
+  table.cov { border-collapse: collapse; width: 100%; font-size: 14px; }
+  table.cov td, table.cov th { border: 1px solid var(--box2); padding: 4px 8px; text-align: left; vertical-align: top; }
+  table.cov th { background: var(--box); }
+
+  @media (max-width: 860px) {
+    .stats { grid-template-columns: 1fr 1fr; }
+    .stats .main { grid-column: 1 / -1; }
+    .turn { grid-template-columns: 36px 1fr; }
+    .turn .stack, .turn .counts { grid-column: 2; }
+    .drill, .e-grid, .desc { grid-template-columns: 1fr; margin-left: 0; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1>Agent session inspector — turn-based sketches (D, E)</h1>
+  <p class="lead">
+    These two sketches continue <a href="index.html">variants A–C</a>. Sessions have more than 100 tool
+    calls, so the first screen does not show single tool calls. The first screen shows <b>turns</b>.
+    The user opens a turn to see its files or its tool calls, and opens a tool call to see its input and output.
+  </p>
+
+  <h3>Turn rules</h3>
+  <ul>
+    <li>A <b>turn</b> starts with a user prompt and ends with the final model answer before the next user prompt.</li>
+    <li>Several user prompts in a row belong to one turn. A turn boundary is "model answer, then user prompt".</li>
+    <li>All numbers come from the transcript. The inspector does not need Luna or another LLM.</li>
+  </ul>
+
+  <h3>Turn size and counters</h3>
+  <ul>
+    <li><b>Turn size</b> = context added to the history in this turn, in tokens. The size has parts:
+      user prompt, thinking, Read output, Run output, Edit input, model answers.</li>
+    <li><b>Counters per turn:</b> thinking tokens, files read, Run calls, files edited, failed calls, repeated calls, time.</li>
+    <li><b>Failed call</b> = error from the tool or non-zero exit code. <b>Repeated call</b> = same tool and same
+      arguments again, with no Edit of that file in between.</li>
+  </ul>
+  <div class="legend">
+    <span style="--c:var(--user)">User prompt</span>
+    <span style="--c:var(--think)">Thinking</span>
+    <span style="--c:var(--read)">Read</span>
+    <span style="--c:var(--run)">Run</span>
+    <span style="--c:var(--edit)">Edit</span>
+    <span style="--c:var(--answer)">Model answer</span>
+    <span style="--c:var(--bad)">Failed or repeated</span>
+  </div>
+
+  <h3>Top statistics block (both variants)</h3>
+  <p class="lead">
+    The block is always visible above the turns. The main number is the <b>accumulated context</b>:
+    the sum of all context added to the history during the session. A small chart shows how the
+    context grows turn by turn, so the user sees which turns made the history large.
+  </p>
+
+  <!-- ================= VARIANT D ================= -->
+  <h2>Variant D — Turn list with drill-down</h2>
+  <p class="lead">Turns are rows in a table. Each row shows the turn size as a stacked bar and the counters as tags. Open a row to see the Files tab or the Tool calls tab of that turn.</p>
+
+  <div class="frame">
+    <div class="titlebar">Session inspector — fix login redirect <span>sort: [order] size fails · show: [all] with fails</span></div>
+    <div class="canvas">
+
+      <div class="stats">
+        <div class="blk solid fill main">
+          <h4>Accumulated context</h4>
+          <div class="num">1.84M tokens</div>
+          <div class="mix">
+            <i style="flex:2;background:var(--user)"></i>
+            <i style="flex:6;background:var(--think)"></i>
+            <i style="flex:38;background:var(--read)"></i>
+            <i style="flex:30;background:var(--run)"></i>
+            <i style="flex:14;background:var(--edit)"></i>
+            <i style="flex:10;background:var(--answer)"></i>
+          </div>
+          <span class="hint">Read 38% · Run 30% · Edit 14% · answers 10% · thinking 6% · prompts 2%</span>
+          <div class="spark">
+            <i style="height:6%"></i><i style="height:22%"></i><i style="height:30%"></i><i style="height:52%"></i><i style="height:58%"></i><i style="height:60%"></i><i style="height:81%"></i><i style="height:88%"></i><i style="height:100%"></i>
+          </div>
+          <span class="hint">Growth by turn: turns 2, 4 and 7 added the most.</span>
+        </div>
+        <div class="blk solid fill"><h4>Turns</h4><div class="num">9</div><span class="hint">14 user prompts</span></div>
+        <div class="blk solid fill"><h4>Tool calls</h4><div class="num">137</div><span class="hint">Read 81 · Run 37 · Edit 19</span></div>
+        <div class="blk solid fill"><h4>Failed / repeated</h4><div class="num bad">14 / 9</div><span class="hint">in 5 of 9 turns</span></div>
+        <div class="blk solid fill"><h4>Time · cost</h4><div class="num">42 min</div><span class="hint">$3.10 · thinking 110k</span></div>
+      </div>
+
+      <div class="blk solid">
+        <div class="turn head"><span>#</span><span>User prompt</span><span>Turn size (context added)</span><span>Counters</span></div>
+
+        <div class="turn"><span class="id">1</span><span class="prompt">"Fix the login redirect after timeout"</span>
+          <div class="stack" style="width:12%"><i style="flex:1;background:var(--user)"></i><i style="flex:1;background:var(--think)"></i><i style="flex:5;background:var(--read)"></i><i style="flex:1;background:var(--answer)"></i></div>
+          <div class="counts"><span class="tag">read 9</span><span class="tag">run 1</span></div></div>
+
+        <div class="turn"><span class="id">2</span><span class="prompt">"Go ahead"</span>
+          <div class="stack" style="width:70%"><i style="flex:1;background:var(--think)"></i><i style="flex:12;background:var(--read)"></i><i style="flex:6;background:var(--run)"></i><i style="flex:4;background:var(--edit)"></i><i style="flex:1;background:var(--answer)"></i></div>
+          <div class="counts"><span class="tag">read 24</span><span class="tag">run 8</span><span class="tag">edit 5</span><span class="tag bad">fail 4</span><span class="tag bad">repeat 3</span></div></div>
+
+        <div class="turn open"><span class="id">3</span><span class="prompt">"Tests still fail, see output"</span>
+          <div class="stack" style="width:45%"><i style="flex:1;background:var(--user)"></i><i style="flex:1;background:var(--think)"></i><i style="flex:3;background:var(--read)"></i><i style="flex:6;background:var(--run)"></i><i style="flex:2;background:var(--edit)"></i><i style="flex:1;background:var(--answer)"></i></div>
+          <div class="counts"><span class="tag">read 7</span><span class="tag">run 9</span><span class="tag">edit 3</span><span class="tag bad">fail 5</span><span class="tag bad">repeat 2</span></div></div>
+
+        <div class="drill">
+          <div class="blk">
+            <div class="tabs"><b class="on">Files (8)</b><b>Tool calls (19)</b></div>
+            <div class="r"><span class="p">src/Auth/Login.cs</span><span class="tag">R 2</span><span class="tag">E 3</span><span class="k">+14 −5</span></div>
+            <div class="r"><span class="p">src/Web/Program.cs</span><span class="tag bad">R 3 · repeat</span><span class="k">6k tok</span></div>
+            <div class="r sel"><span class="p">tests/Auth/LoginTests.cs</span><span class="tag">R 1</span><span class="tag">E 1</span><span class="k">+4 −1</span></div>
+            <div class="r"><span class="p">docs/auth.md</span><span class="tag">R 1</span><span class="k">2k tok</span></div>
+            <div class="line m"></div><div class="line s"></div>
+            <p class="hint">One row per file. R = reads, E = edits, size = context the file added.</p>
+          </div>
+          <div class="blk">
+            <h4>tests/Auth/LoginTests.cs in turn 3</h4>
+            <div class="r"><span class="tag">Read</span><span class="p">lines 1–120</span><span class="k">1.8k tok</span></div>
+            <div class="r"><span class="tag bad">Run</span><span class="p">dotnet test --filter Login — exit 1</span><span class="k">48 s</span></div>
+            <div class="r"><span class="tag">Edit</span><span class="p">+4 −1 at line 57</span><span class="k">0.3k tok</span></div>
+            <div class="r"><span class="tag">Run</span><span class="p">dotnet test --filter Login — exit 0</span><span class="k">41 s</span></div>
+            <p class="hint">Calls that touched the selected file, in order. Click a call to open its input and output.</p>
+          </div>
+        </div>
+
+        <div class="turn"><span class="id">4</span><span class="prompt">"Also handle the remember-me cookie"</span>
+          <div class="stack" style="width:62%"><i style="flex:1;background:var(--user)"></i><i style="flex:2;background:var(--think)"></i><i style="flex:9;background:var(--read)"></i><i style="flex:5;background:var(--run)"></i><i style="flex:3;background:var(--edit)"></i><i style="flex:1;background:var(--answer)"></i></div>
+          <div class="counts"><span class="tag">read 19</span><span class="tag">run 6</span><span class="tag">edit 4</span><span class="tag bad">fail 2</span></div></div>
+
+        <div class="turn"><span class="id">5</span><span class="prompt">"Commit"</span>
+          <div class="stack" style="width:6%"><i style="flex:1;background:var(--run)"></i><i style="flex:1;background:var(--answer)"></i></div>
+          <div class="counts"><span class="tag">run 3</span></div></div>
+
+        <div class="turn"><span class="id">…</span><span class="hint">4 more turns</span><span></span><span></span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="desc">
+    <section>
+      <h3>Characteristics</h3>
+      <ul>
+        <li>The top statistics block is always on top. The main number is the accumulated context, with a split by kind and a growth chart by turn.</li>
+        <li>One row per turn: number, first user prompt, stacked size bar, counter tags.</li>
+        <li>Bar length = context added in the turn. All rows use the same scale.</li>
+        <li>Three levels: turn → file or tool call → input and output.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>How it works</h3>
+      <ul>
+        <li>F3 opens the session with all turns closed.</li>
+        <li>Enter or click opens a turn in place. The turn has two tabs: <b>Files</b> and <b>Tool calls</b>.</li>
+        <li>Files tab: one row per file with read and edit counts and the context the file added. Select a file to see the calls on that file, in order.</li>
+        <li>Tool calls tab: all calls of the turn in order, grouped when the same call repeats ("Read Program.cs ×3"). Select a call to see input and output.</li>
+        <li>Sort by size or by failures to find the expensive turns first. "With fails" hides clean turns.</li>
+        <li>Click a bar in the growth chart to jump to that turn.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>Strengths</h3>
+      <ul>
+        <li>Familiar list, keyboard friendly, fits the commander style of Xcmd.</li>
+        <li>A session of 150 calls becomes 5–15 rows.</li>
+        <li>The prompt text in each row tells the user what the turn was about, without Luna.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>Weaknesses</h3>
+      <ul>
+        <li>A session with one long turn (autonomous run) gives one row; the user must open it at once.</li>
+        <li>The order of calls inside a turn is visible only after opening the turn.</li>
+      </ul>
+    </section>
+  </div>
+
+  <!-- ================= VARIANT E ================= -->
+  <h2>Variant E — Turn columns with side-by-side drill-down</h2>
+  <p class="lead">Turns are columns in a chart. Column height = context added, column width = time. The selected turn opens below in two panels: files on the left and tool calls on the right. A selected item opens its details at the bottom.</p>
+
+  <div class="frame">
+    <div class="titlebar">Session inspector — fix login redirect <span>height: [context] tokens · width: [time] equal</span></div>
+    <div class="canvas">
+
+      <div class="stats">
+        <div class="blk solid fill main">
+          <h4>Accumulated context</h4>
+          <div class="num">1.84M tokens</div>
+          <span class="hint">largest turn: #2 · 610k (33%)</span>
+          <div class="spark">
+            <i style="height:6%"></i><i style="height:22%"></i><i style="height:30%"></i><i style="height:52%"></i><i style="height:58%"></i><i style="height:60%"></i><i style="height:81%"></i><i style="height:88%"></i><i style="height:100%"></i>
+          </div>
+        </div>
+        <div class="blk solid fill"><h4>Turns</h4><div class="num">9</div></div>
+        <div class="blk solid fill"><h4>Tool calls</h4><div class="num">137</div></div>
+        <div class="blk solid fill"><h4>Failed / repeated</h4><div class="num bad">14 / 9</div></div>
+        <div class="blk solid fill"><h4>Time · cost</h4><div class="num">42 min</div><span class="hint">$3.10</span></div>
+      </div>
+
+      <div class="blk solid">
+        <h4>Turns</h4>
+        <div class="strip">
+          <div class="col" style="flex:2"><i style="height:3px;background:var(--user)"></i><i style="height:4px;background:var(--think)"></i><i style="height:16px;background:var(--read)"></i><i style="height:3px;background:var(--answer)"></i></div>
+          <div class="col" style="flex:9"><span class="f">4</span><i style="height:4px;background:var(--think)"></i><i style="height:52px;background:var(--read)"></i><i style="height:28px;background:var(--run)"></i><i style="height:18px;background:var(--edit)"></i><i style="height:4px;background:var(--answer)"></i></div>
+          <div class="col sel" style="flex:6"><span class="f">5</span><i style="height:3px;background:var(--user)"></i><i style="height:4px;background:var(--think)"></i><i style="height:14px;background:var(--read)"></i><i style="height:34px;background:var(--run)"></i><i style="height:10px;background:var(--edit)"></i><i style="height:3px;background:var(--answer)"></i></div>
+          <div class="col" style="flex:8"><span class="f">2</span><i style="height:3px;background:var(--user)"></i><i style="height:8px;background:var(--think)"></i><i style="height:40px;background:var(--read)"></i><i style="height:22px;background:var(--run)"></i><i style="height:14px;background:var(--edit)"></i><i style="height:3px;background:var(--answer)"></i></div>
+          <div class="col" style="flex:1"><i style="height:6px;background:var(--run)"></i><i style="height:3px;background:var(--answer)"></i></div>
+          <div class="col" style="flex:2"><i style="height:3px;background:var(--user)"></i><i style="height:10px;background:var(--read)"></i><i style="height:3px;background:var(--answer)"></i></div>
+          <div class="col" style="flex:7"><span class="f">3</span><i style="height:6px;background:var(--think)"></i><i style="height:30px;background:var(--read)"></i><i style="height:30px;background:var(--run)"></i><i style="height:12px;background:var(--edit)"></i><i style="height:3px;background:var(--answer)"></i></div>
+          <div class="col" style="flex:4"><i style="height:3px;background:var(--user)"></i><i style="height:12px;background:var(--read)"></i><i style="height:16px;background:var(--run)"></i><i style="height:4px;background:var(--edit)"></i></div>
+          <div class="col" style="flex:3"><i style="height:3px;background:var(--user)"></i><i style="height:26px;background:var(--run)"></i><i style="height:3px;background:var(--answer)"></i></div>
+        </div>
+        <div class="axis">
+          <span style="flex:2">1</span><span style="flex:9">2</span><span style="flex:6"><b>3</b></span><span style="flex:8">4</span><span style="flex:1">5</span><span style="flex:2">6</span><span style="flex:7">7</span><span style="flex:4">8</span><span style="flex:3">9</span>
+        </div>
+        <p class="hint">Red number above a column = failed calls in the turn. Hover a column to see the prompt and all counters.</p>
+      </div>
+
+      <div class="e-grid">
+        <div class="blk">
+          <h4>Turn 3 — "Tests still fail, see output"</h4>
+          <div class="r"><span class="tag">think 9k</span><span class="tag">read 7</span><span class="tag">run 9</span><span class="tag">edit 3</span><span class="tag bad">fail 5</span><span class="tag bad">repeat 2</span></div>
+          <h4 style="margin-top:10px">Files</h4>
+          <div class="r"><span class="p">src/Auth/Login.cs</span><span class="tag">R 2</span><span class="tag">E 3</span></div>
+          <div class="r"><span class="p">src/Web/Program.cs</span><span class="tag bad">R 3</span></div>
+          <div class="r"><span class="p">tests/Auth/LoginTests.cs</span><span class="tag">R 1</span><span class="tag">E 1</span></div>
+          <div class="r"><span class="p">docs/auth.md</span><span class="tag">R 1</span></div>
+          <div class="line m"></div>
+          <p class="hint">Select a file to filter the tool calls on the right to that file.</p>
+        </div>
+        <div class="blk">
+          <h4>Tool calls (19)</h4>
+          <div class="r"><span class="tag">Read</span><span class="p">Login.cs</span><span class="k">2.1k</span></div>
+          <div class="r"><span class="tag bad">Run</span><span class="p">dotnet test — exit 1</span><span class="k">12k</span></div>
+          <div class="r"><span class="tag bad">Read ×3</span><span class="p">Program.cs</span><span class="k">6k</span></div>
+          <div class="r sel"><span class="tag bad">Run</span><span class="p">dotnet test — exit 1</span><span class="k">11k</span></div>
+          <div class="r"><span class="tag">Edit</span><span class="p">Login.cs +10 −4</span><span class="k">0.8k</span></div>
+          <div class="r"><span class="tag">Run</span><span class="p">dotnet test — exit 0</span><span class="k">3k</span></div>
+          <div class="line m"></div><div class="line s"></div>
+          <p class="hint">Calls in order. The same call repeated in a row is one row with ×N. The number on the right = context the call added.</p>
+        </div>
+        <div class="blk e-detail">
+          <h4>Call detail — Run "dotnet test" (exit 1, 48 s, 11k tokens)</h4>
+          <div class="line"></div><div class="line m"></div><div class="line s"></div><div class="line m"></div>
+          <p class="hint">Full input and output. Failed test names are found in the output and listed on top.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="desc">
+    <section>
+      <h3>Characteristics</h3>
+      <ul>
+        <li>The same top statistics block as in D, with accumulated context as the main number.</li>
+        <li>One chart for the whole session: one column per turn. Height = context added, width = time (or equal width).</li>
+        <li>Each column is stacked by kind: prompt, thinking, Read, Run, Edit, answer.</li>
+        <li>Three panels below for the selected turn: Files, Tool calls, Call detail.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>How it works</h3>
+      <ul>
+        <li>F3 opens the session with the largest turn selected.</li>
+        <li>Left / Right or click selects a turn. The panels below update.</li>
+        <li>Select a file on the left to filter the tool calls to that file. Select the file again to clear the filter.</li>
+        <li>Select a tool call to see its input and output in the bottom panel.</li>
+        <li>Switch the height to time or tokens and the width to time or equal, when the user looks for slow turns instead of large turns.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>Strengths</h3>
+      <ul>
+        <li>The shape of the whole session is visible at once: where the context grew and which turns had failures.</li>
+        <li>All three levels are on screen together, so the user does not lose the turn while reading a call.</li>
+        <li>Compares well across sessions later: the same column chart works for several sessions.</li>
+      </ul>
+    </section>
+    <section>
+      <h3>Weaknesses</h3>
+      <ul>
+        <li>Needs more screen space than D.</li>
+        <li>The prompt text is visible only for the selected turn or on hover.</li>
+        <li>Small turns (for example "Commit") become thin columns that are hard to click.</li>
+      </ul>
+    </section>
+  </div>
+
+  <h2>D and E compared</h2>
+  <table class="cov">
+    <tr><th>Property</th><th>D — Turn list</th><th>E — Turn columns</th></tr>
+    <tr><td>Turn shown as</td><td>Row with horizontal stacked bar</td><td>Column with vertical stack</td></tr>
+    <tr><td>Prompt text</td><td>Visible in every row</td><td>Visible for the selected turn</td></tr>
+    <tr><td>Drill-down</td><td>Opens in place under the row</td><td>Fixed panels under the chart</td></tr>
+    <tr><td>Files → calls</td><td>Select file, see its calls in the next panel</td><td>Select file, filter the call list</td></tr>
+    <tr><td>Shape of the whole session</td><td>Growth chart in the top block</td><td>Chart of columns plus growth chart</td></tr>
+    <tr><td>Keyboard</td><td>Up / Down, Enter, Tab between tabs</td><td>Left / Right for turns, Tab between panels</td></tr>
+    <tr><td>Needs Luna</td><td>No</td><td>No</td></tr>
+  </table>
+</main>
+</body>
+</html>
