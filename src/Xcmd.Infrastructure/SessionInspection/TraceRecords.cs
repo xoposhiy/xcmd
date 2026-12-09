@@ -26,6 +26,8 @@ internal sealed class TraceRecords(string project, bool fileCoverageStudy)
     internal List<TraceMarker> Steps { get; } = [];
     internal List<TraceMarker> Progress { get; } = [];
     internal Dictionary<Guid, string> Children { get; } = [];
+    internal List<SessionContextReset> ContextResets { get; } = [];
+    internal HashSet<string> ForkedAgents { get; } = [];
     internal int Skipped { get; set; }
     internal int Unfinished { get; set; }
     internal int MissingAgents { get; set; }
@@ -56,6 +58,8 @@ internal sealed class TraceRecords(string project, bool fileCoverageStudy)
             ClassificationError = ClassificationError,
             HasOutdatedClassifications = HasOutdatedClassifications,
             Dialogue = Dialogue,
+            ContextResets = ContextResets,
+            ForkedAgents = ForkedAgents,
             AgentStreams = Offline ? Evidence.ToDictionary(pair => pair.Key, pair => pair.Value.Stream) : new Dictionary<string, string>(),
             Model = Model
         };

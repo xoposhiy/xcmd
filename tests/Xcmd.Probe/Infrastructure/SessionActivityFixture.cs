@@ -120,6 +120,82 @@ internal sealed class SessionActivityFixture(ProbeContext context) : IDisposable
         return session;
     }
 
+    /// <summary>
+    /// A Codex session with a forked agent and a compaction. The fork's file repeats the parent's first records,
+    /// and only the spawn event links the call to the fork's thread.
+    /// </summary>
+    internal AgentSession CodexHistories()
+    {
+        var path = Path.Combine(context.FixturePath, "histories.jsonl");
+        var child = Guid.NewGuid();
+        var children = Path.Combine(context.FixturePath, "sessions");
+        Directory.CreateDirectory(children);
+        File.WriteAllLines(Path.Combine(children, child.ToString("D") + ".jsonl"), [
+            Row(3, "session_meta", new { cwd = context.LeftPath, model = "gpt-5.4", forked_from_id = Guid.NewGuid(), subagent_history_start_ordinal = 3 }),
+            Message(1, "user", FirstPrompt),
+            Command(1, "Get-Content 'docs/Copied.md'", "Parent read", 0),
+            Message(4, "assistant", ChildCaption),
+            Usage(4, "fork-first", 145),
+            Usage(5, "fork-next", 160)
+        ]);
+        File.WriteAllLines(path, [
+            Meta(0), Message(1, "user", FirstPrompt),
+            Usage(2, "first", 100),
+            Command(2, "Get-Content 'docs/Copied.md'", "Parent read", 0),
+            Row(3, "response_item", new
+            {
+                type = "function_call", name = "spawn_agent", call_id = "spawn", arguments = JsonSerializer.Serialize(new { task_name = "review" })
+            }),
+            Usage(3, "spawn", 130),
+            Item(3, new { type = "SubAgentActivity", id = "spawn", kind = "started", agent_thread_id = child, agent_path = "/root/review" }),
+            Row(3, "response_item", new { type = "function_call_output", call_id = "spawn", output = "{\"task_name\":\"/root/review\"}" }),
+            Row(6, "compacted", new { message = "Summary of the earlier work" }),
+            Usage(7, "after-compaction", 50),
+            Usage(8, "later", 70)
+        ]);
+        var session = context.AgentSessions.AddCodexSession("Review compacted work", context.LeftPath, DateTimeOffset.UtcNow) with
+        {
+            TranscriptPath = path
+        };
+        context.AgentSessions.ActivityReader = (_, token) => Reader().ReadActivityAsync(session, token);
+        return session;
+    }
+
+    /// <summary>A Claude session with a fork and a compaction. The fork's file starts with a copy of the spawning response.</summary>
+    internal AgentSession ClaudeHistories()
+    {
+        var path = Path.Combine(context.FixturePath, "claude-histories.jsonl");
+        var session = context.AgentSessions.Claude with { Directory = context.LeftPath, ProjectDirectory = context.LeftPath, TranscriptPath = path };
+        var children = Path.Combine(context.FixturePath, session.Id.ToString("D"), "subagents");
+        Directory.CreateDirectory(children);
+        var spawn = ClaudeRecord(2, "assistant", new
+        {
+            id = "spawn",
+            model = "claude-opus-4-5",
+            usage = new { input_tokens = 100, output_tokens = 10 },
+            content = new[] { new { type = "tool_use", id = "fork", name = "Agent", input = new { subagent_type = "fork" } } }
+        });
+        File.WriteAllText(Path.Combine(children, "agent-forked.meta.json"),
+            JsonSerializer.Serialize(new { agentType = "fork", isFork = true, toolUseId = "fork" }));
+        File.WriteAllLines(Path.Combine(children, "agent-forked.jsonl"), [
+            spawn,
+            ClaudeResult(3, "fork", "Fork started"),
+            ClaudeUsage(4, "fork-first", 108, 4),
+            ClaudeUsage(5, "fork-next", 130, 6)
+        ]);
+        File.WriteAllLines(path, [
+            ClaudeRecord(1, "user", new { content = FirstPrompt }),
+            spawn,
+            ClaudeResult(6, "fork", "Fork finished", new { agentId = "forked" }),
+            ClaudeUsage(7, "before-compaction", 130, 10),
+            JsonSerializer.Serialize(new { timestamp = Time(8), type = "system", subtype = "compact_boundary", cwd = context.LeftPath }),
+            ClaudeUsage(9, "after-compaction", 60, 10),
+            ClaudeUsage(10, "later", 80, 5)
+        ]);
+        context.AgentSessions.ActivityReader = (_, token) => Reader().ReadActivityAsync(session, token);
+        return session;
+    }
+
     internal AgentSession MixedCalls()
     {
         var path = Path.Combine(context.FixturePath, "mixed-calls.jsonl");
@@ -200,6 +276,14 @@ internal sealed class SessionActivityFixture(ProbeContext context) : IDisposable
     private string ClaudeRecord(int at, string type, object message) =>
         JsonSerializer.Serialize(new { timestamp = Time(at), type, cwd = context.LeftPath, message });
 
+    private string ClaudeUsage(int at, string id, int input, int output) => ClaudeRecord(at, "assistant", new
+    {
+        id,
+        model = "claude-opus-4-5",
+        usage = new { input_tokens = input, output_tokens = output },
+        content = "Working on it."
+    });
+
     private string ClaudeResult(int at, string tool_use_id, string content, object? toolUseResult = null) =>
         JsonSerializer.Serialize(new
         {
@@ -269,6 +353,25 @@ internal sealed class SessionActivityProbe(ProbeContext context)
                 "The action total fits before a visible bar");
             if (row.Children.OfType<Border>().SingleOrDefault() is { Child: TextBlock selected } frame)
                 Check(frame.BorderThickness.Left == 1 && !selected.Text!.Contains('('), "The selected action amount follows a divider");
+        }
+    }
+
+    internal async Task CheckContextTooltipsAsync(params (string Label, string Expected)[] rows)
+    {
+        foreach (var (label, expected) in rows)
+        {
+            var name = Control<StackPanel>("tokenSplit").GetVisualDescendants().OfType<TextBlock>().Single(item => item.Text == label);
+            var row = (Grid)name.GetVisualParent()!;
+            var bar = row.Children.OfType<Grid>().Single().Children.OfType<Grid>().Single();
+            Check(ToolTip.GetTip(row) is TextBlock { Text: var text } && text!.Contains(expected, StringComparison.Ordinal),
+                $"{label} explains how it counts context");
+            foreach (var target in new Control[] { name, bar })
+            {
+                Window.MouseMove(target.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), Window)!.Value);
+                await FileOperationProbe.WaitUntilAsync(() => ToolTip.GetIsOpen(row));
+                Window.MouseMove(new Point(8, 8));
+                await FileOperationProbe.WaitUntilAsync(() => !ToolTip.GetIsOpen(row));
+            }
         }
     }
 

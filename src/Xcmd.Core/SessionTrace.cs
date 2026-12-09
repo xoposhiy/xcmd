@@ -34,6 +34,8 @@ public sealed record TraceCall(string Agent, string Title, long Start, long End,
 public sealed record TraceSpan(string Title, long Start, long End);
 public sealed record TraceMarker(string Title, long At);
 public sealed record SessionDialogue(string Agent, string Text, bool IsUser, long At, int Order);
+/// <summary>A point after which the agent sends a new, shorter history, for example after compaction.</summary>
+public readonly record struct SessionContextReset(string Agent, long At, int Order);
 
 public sealed class SessionTrace
 {
@@ -50,6 +52,9 @@ public sealed class SessionTrace
     public string? Model { get; init; }
     public IReadOnlyList<SessionDialogue> Dialogue { get; init; } = [];
     public IReadOnlyDictionary<string, string> AgentStreams { get; init; } = new Dictionary<string, string>();
+    public IReadOnlyList<SessionContextReset> ContextResets { get; init; } = [];
+    /// <summary>Agents whose first request includes the parent's history up to the spawning call.</summary>
+    public IReadOnlySet<string> ForkedAgents { get; init; } = new HashSet<string>();
     private readonly bool caseSensitivePaths;
     public string FileKey(string path)
     {

@@ -4,7 +4,8 @@ using Xcmd.Core;
 
 namespace Xcmd.Infrastructure;
 
-internal sealed class ClaudeTraceReader(TraceRecords trace, string agent, string directory, ClassificationEvidence evidence)
+internal sealed class ClaudeTraceReader(TraceRecords trace, string agent, string directory, ClassificationEvidence evidence,
+    string? forkCall = null)
 {
     private readonly Dictionary<string, PendingTool> pending = [];
     private readonly HashSet<string> tools = [];
@@ -20,7 +21,11 @@ internal sealed class ClaudeTraceReader(TraceRecords trace, string agent, string
         evidence.Line = line;
         var kind = record.Str("type");
         if (kind is not ("assistant" or "user" or "system")) return;
+        if (kind == "system" && record.Str("subtype") == "compact_boundary") trace.ContextResets.Add(new(agent, at, line));
         var message = record.Field("message");
+        // A fork's file starts with a copy of the parent's response that spawned it; the parent reader already reads it.
+        if (kind == "assistant" && forkCall != null &&
+            message.Field("content").Items().Any(part => part.Str("type") == "tool_use" && part.Str("id") == forkCall)) return;
         trace.Observe(at);
         var cwd = record.Str("cwd") is { Length: > 0 } location ? location : directory;
         var content = message.Field("content");

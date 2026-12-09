@@ -18,15 +18,20 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
     private readonly CodexResponses responses = new(trace, agent, thread);
     private readonly CodexDialogue dialogue = new(trace, agent);
     private string cwd = directory;
+    private int copiedHistoryEnd;
+    private readonly Dictionary<string, string> spawnedThreads = [];
 
     internal void Record(JsonElement record, long at, int line)
     {
         evidence.Line = line;
         var p = record.Field("payload");
-        if (Guid.TryParse(p.Str("thread_id"), out var owner) && owner != thread) return;
+        if (!IsOwn(record, p, line)) return;
         trace.Observe(at);
         switch (record.Str("type"))
         {
+            case "compacted":
+                trace.ContextResets.Add(new(agent, at, line));
+                break;
             case "session_meta":
             case "turn_context":
                 responses.Context(p);
@@ -58,6 +63,18 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
                 dialogue.Add(p.Str("message"), false, at, line, DialogueSource.Event);
                 break;
         }
+    }
+
+    // A spawned agent's file repeats records from the parent's file; the parent reader already reads them.
+    private bool IsOwn(JsonElement record, JsonElement payload, int line)
+    {
+        if (Guid.TryParse(payload.Str("thread_id"), out var owner) && owner != thread) return false;
+        if (line > 1) return line > copiedHistoryEnd;
+        if (record.Str("type") != "session_meta") return true;
+        // The ordinal is the zero-based line of the agent's own first record.
+        if (ResponseUsageReader.Count(payload, "subagent_history_start_ordinal") is { } start) copiedHistoryEnd = (int)Math.Min(start, int.MaxValue);
+        if (payload.Str("forked_from_id").Length > 0) trace.ForkedAgents.Add(agent);
+        return true;
     }
 
     private void Response(JsonElement p, long at)
@@ -129,7 +146,7 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
         var spawnedId = "";
         if (tool.Name.EndsWith("spawn_agent", StringComparison.Ordinal))
         {
-            spawnedId = TraceJson.Object(output).Str("agent_id");
+            spawnedId = TraceJson.Object(output).Str("agent_id") is { Length: > 0 } agentId ? agentId : spawnedThreads.GetValueOrDefault(id, "");
             Child(spawnedId, args.Str("task_name"));
         }
         var failed = exit is not (null or 0) || output.StartsWith("Failed", StringComparison.OrdinalIgnoreCase) ||
@@ -175,7 +192,10 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
         }
         if (type == "SubAgentActivity")
         {
-            if (item.Str("kind") is "spawned" or "started") Child(item.Str("agent_thread_id"), item.Str("agent_path"));
+            if (item.Str("kind") is not ("spawned" or "started")) return;
+            Child(item.Str("agent_thread_id"), item.Str("agent_path"));
+            // A newer spawn result has only the task name; this event links the call to the agent's thread.
+            spawnedThreads.TryAdd(item.Str("id"), item.Str("agent_thread_id"));
             return;
         }
         if (CodexToolItem.Read(item, agent, cwd, trace, start, end) is not { } call) return;

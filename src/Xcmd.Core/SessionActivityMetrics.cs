@@ -21,11 +21,12 @@ public sealed record SessionActivityMetrics(decimal AddedInputTokens, decimal Mo
     int Responses, int ToolCalls, decimal ApiCost, int MissingCosts, int IncompleteContext)
 {
     public decimal ContextTokensAdded => AddedInputTokens + ModelOutputTokens;
+    public decimal StartupContextTokens { get; init; }
     public SessionContextByAction ContextByAction { get; init; }
 
     internal static SessionActivityMetrics For(IEnumerable<SessionResponseActivity> responses)
     {
-        decimal input = 0, output = 0, cost = 0;
+        decimal input = 0, output = 0, startup = 0, cost = 0;
         var actions = new SessionContextByAction();
         int api = 0, calls = 0, missingCost = 0, incompleteContext = 0;
         foreach (var entry in responses)
@@ -33,6 +34,7 @@ public sealed record SessionActivityMetrics(decimal AddedInputTokens, decimal Mo
             calls += entry.Calls.Count;
             input += entry.Context.Input;
             output += entry.Context.Output;
+            startup += entry.Context.StartupInput;
             actions += entry.Context.ByAction;
             if (!entry.OwnsUsage) continue;
             var response = entry.Response;
@@ -41,21 +43,42 @@ public sealed record SessionActivityMetrics(decimal AddedInputTokens, decimal Mo
             missingCost += response.Cost.Usd == null ? 1 : 0;
             if (!entry.Context.Complete) incompleteContext++;
         }
-        return new(input, output, api, calls, cost, missingCost, incompleteContext) { ContextByAction = actions };
+        return new(input, output, api, calls, cost, missingCost, incompleteContext)
+        {
+            StartupContextTokens = startup,
+            ContextByAction = actions
+        };
     }
 }
 
 public readonly record struct SessionContextAddition(decimal Input, decimal Output, bool Complete)
 {
+    public decimal StartupInput { get; init; }
     public SessionContextByAction ByAction { get; init; }
 }
 
-internal sealed class SessionContextGrowth
+/// <summary>
+/// Measures how much one agent's history grows. A history starts empty, after a reset,
+/// or with an inherited history whose size the parent agent already counted.
+/// </summary>
+internal sealed class SessionContextGrowth(decimal? inherited = 0)
 {
-    private decimal? previousSize = 0;
+    private decimal? previousSize = inherited;
+    private bool starting = true;
+
+    /// <summary>The history size after the last request: its input plus its output.</summary>
+    internal decimal? Size => previousSize;
+
+    internal void Reset()
+    {
+        previousSize = 0;
+        starting = true;
+    }
 
     internal SessionContextAddition Add(ResponseUsage? usage)
     {
+        var start = starting;
+        starting = false;
         if (usage == null)
         {
             previousSize = null;
@@ -65,8 +88,9 @@ internal sealed class SessionContextGrowth
         var input = (decimal)usage.Input + usage.CacheRead + usage.CacheWrites.Values.Sum(value => (decimal)value);
         // The next input can include the previous input and the model's previous output.
         // A drop in size or a gap can hide new input, so only count the part we can see.
-        var complete = previousSize is { } size && input >= size;
-        var added = complete ? input - previousSize!.Value : 0;
+        // An inherited history can lose a little, for example old reasoning, so its first request counts only growth.
+        var complete = previousSize is { } size && (input >= size || start);
+        var added = complete ? Math.Max(0, input - previousSize!.Value) : 0;
         previousSize = input + usage.Output;
         return new(added, usage.Output, complete);
     }

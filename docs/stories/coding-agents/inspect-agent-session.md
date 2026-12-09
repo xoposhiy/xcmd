@@ -135,6 +135,18 @@ As a user, I want to inspect what an agent did during a session so that I can un
   the context number in blue and the API cost number in gold, with white labels.
   In Info, place action totals before their bars and keep the Skills and MCP
   headings. Point Taken #154–#158, #163 and #171.
+- In Info, show Startup context as the first bar above Read, Write and Other.
+  Count the full recorded input of the first request in each history, including
+  setup and the first user prompt. For a fork, count only the input it adds to the
+  parent history. Keep startup input in the Context total and show the selected
+  amount. Explain each category when the pointer is over its bar or label.
+  Point Taken #180. Codex session ID `01a25a5e-5678-7731-8e65-8d0af62e661a`.
+- Show an info icon after the Context total. Its tooltip gives a short definition
+  of Context. Count the first request after a compaction marker in full as a new
+  history. Count a forked agent only from the parent's history size at the spawn.
+  Read the parent's records copied into a fork's file only once, and link a Codex
+  spawn call to its agent through the spawn event.
+  Claude Code session ID `c7d35818-b6e8-46fe-85c3-924d4af231e2`.
 - Show the session ID in the top summary with a borderless copy icon. In the
   default inspector, put the ID in small text below elapsed time in the same
   column. Copy the full ID even when the visible text is shortened.

@@ -26,9 +26,14 @@ internal sealed class SessionContextAttribution(IEnumerable<TraceCall> calls, IE
 {
     private readonly Queue<TraceCall> results = new(calls.Where(call => call.Completed).OrderBy(call => call.End).ThenBy(call => call.Id));
     private readonly Queue<SessionDialogue> prompts = new(messages.Where(message => message.IsUser));
+    private bool firstResponse = true;
+
+    internal void Reset() => firstResponse = true;
 
     internal Dictionary<int, SessionContextAddition> For(SessionResponse response, SessionContextAddition addition, int owner)
     {
+        var startup = firstResponse ? addition.Input : 0;
+        firstResponse = false;
         var input = new Dictionary<int, SessionContextByAction>();
         while (results.TryPeek(out var call) && Before(call.End, call.Id, response))
             AddWeight(input, segmentAt(call.Start, call.EmissionOrder), SessionContextByAction.For(results.Dequeue(), call.Output));
@@ -40,7 +45,7 @@ internal sealed class SessionContextAttribution(IEnumerable<TraceCall> calls, IE
             AddWeight(output, segmentAt(call.Start, call.EmissionOrder), SessionContextByAction.For(call, call.Input));
         var reasoning = Math.Clamp((decimal)(response.Cost.Usage?.Reasoning ?? 0), 0, addition.Output);
         var allocations = new Dictionary<int, SessionContextAddition>();
-        foreach (var (segment, tokens) in Allocate(input, addition.Input, owner))
+        foreach (var (segment, tokens) in Allocate(input, addition.Input - startup, owner))
             allocations[segment] = new(tokens.Total, 0, false) { ByAction = tokens };
         foreach (var (segment, tokens) in Allocate(output, addition.Output - reasoning, owner))
         {
@@ -50,6 +55,8 @@ internal sealed class SessionContextAttribution(IEnumerable<TraceCall> calls, IE
         var own = allocations.GetValueOrDefault(owner);
         allocations[owner] = own with
         {
+            Input = own.Input + startup,
+            StartupInput = startup,
             Output = own.Output + reasoning,
             ByAction = own.ByAction + new SessionContextByAction(0, 0, reasoning),
             Complete = addition.Complete

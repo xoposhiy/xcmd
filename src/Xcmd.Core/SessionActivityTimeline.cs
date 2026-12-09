@@ -13,6 +13,9 @@ internal sealed class SessionActivityTimeline
     private readonly ILookup<string, SessionResponse> responses;
     private readonly ILookup<string, SessionDialogue> messages;
     private readonly Dictionary<string, string> streams;
+    private readonly ILookup<string, SessionContextReset> resets;
+    private readonly IReadOnlySet<string> forks;
+    private readonly Dictionary<SessionResponse, decimal?> contextAfter = [];
     private readonly CancellationToken token;
 
     internal IReadOnlyList<SessionActivityRow> Main { get; }
@@ -24,6 +27,8 @@ internal sealed class SessionActivityTimeline
         this.token = token;
         responses = trace.Responses.ToLookup(response => response.Agent);
         messages = trace.Dialogue.ToLookup(message => message.Agent);
+        resets = trace.ContextResets.ToLookup(reset => reset.Agent);
+        forks = trace.ForkedAgents;
         streams = trace.AgentStreams.GroupBy(pair => NormalizeStream(pair.Value), StringComparer.OrdinalIgnoreCase)
             .ToDictionary(group => group.Key, group => group.First().Key, StringComparer.OrdinalIgnoreCase);
         Main = WithPauses(BuildAgent(SessionTrace.MainAgent, "").Rows).ToArray();
@@ -38,14 +43,14 @@ internal sealed class SessionActivityTimeline
         Responses = entries.OrderBy(item => item.Start).ThenBy(item => item.Response.Index).ToArray();
     }
 
-    private AgentActivity BuildAgent(string agent, string prefix)
+    private AgentActivity BuildAgent(string agent, string prefix, SessionResponse? spawn = null)
     {
         linked.Add(agent);
         var dialogue = messages[agent].OrderBy(message => message.At).ThenBy(message => message.Order).ToArray();
         var numbers = SegmentNumbers(prefix, dialogue);
         var rows = new List<SessionActivityRow>();
         var aggregate = new List<SessionResponseActivity>();
-        var groups = GroupResponses(agent, dialogue, numbers);
+        var groups = GroupResponses(agent, dialogue, numbers, InheritedContext(agent, spawn));
         for (var slot = 0; slot < groups.Length; slot++)
         {
             token.ThrowIfCancellationRequested();
@@ -55,8 +60,8 @@ internal sealed class SessionActivityTimeline
             var startsOnPrompt = index >= 0 && dialogue[index].IsUser;
             var childPrefix = startsOnPrompt ? WithNumber(number, 0) : number;
             var agents = LinkedAgents(group).ToArray();
-            var children = agents.Select((child, childIndex) => BuildAgent(child,
-                agents.Length == 1 ? childPrefix : WithNumber(childPrefix, childIndex + 1))).ToArray();
+            var children = agents.Select((child, childIndex) => BuildAgent(child.Agent,
+                agents.Length == 1 ? childPrefix : WithNumber(childPrefix, childIndex + 1), child.Spawn)).ToArray();
             var selected = group.Concat(children.SelectMany(child => child.Entries)).ToArray();
             entries.AddRange(group);
             aggregate.AddRange(selected);
@@ -75,20 +80,31 @@ internal sealed class SessionActivityTimeline
         return new(rows, aggregate);
     }
 
-    private List<SessionResponseActivity>[] GroupResponses(string agent, SessionDialogue[] dialogue, string[] numbers)
+    // A fork's history starts as the parent's history after the spawning response, which the parent already counted.
+    private decimal? InheritedContext(string agent, SessionResponse? spawn) =>
+        !forks.Contains(agent) ? 0 : spawn != null ? contextAfter.GetValueOrDefault(spawn) : null;
+
+    private List<SessionResponseActivity>[] GroupResponses(string agent, SessionDialogue[] dialogue, string[] numbers, decimal? inherited)
     {
         var groups = Enumerable.Range(0, dialogue.Length + 1).Select(_ => new List<SessionResponseActivity>()).ToArray();
         var toolBatches = new int[groups.Length];
-        var context = new SessionContextGrowth();
+        var context = new SessionContextGrowth(inherited);
         var attribution = new SessionContextAttribution(responses[agent].SelectMany(response => response.Calls), dialogue,
             (at, order) => SegmentAt(dialogue, at, order));
+        var pendingResets = new Queue<SessionContextReset>(resets[agent].OrderBy(reset => reset.At).ThenBy(reset => reset.Order));
         foreach (var response in responses[agent].OrderBy(response => response.At).ThenBy(response => response.Record.EmissionOrder))
         {
             token.ThrowIfCancellationRequested();
+            if (response.Record.IsRecorded && StartsNewHistory(pendingResets, response))
+            {
+                context.Reset();
+                attribution.Reset();
+            }
             var own = SegmentAt(dialogue, response.At, response.Record.EmissionOrder);
             var calls = response.Calls.ToLookup(call => SegmentAt(dialogue, call.Start, call.EmissionOrder));
             var batch = calls.Count == 0 ? null : ToolBatchNumber(response, calls.Min(group => group.Key), dialogue, numbers, toolBatches);
             var additions = response.Record.IsRecorded ? attribution.For(response, context.Add(response.Cost.Usage), own) : [];
+            if (response.Record.IsRecorded) contextAfter[response] = context.Size;
             foreach (var segment in additions.Keys.Concat(calls.Select(group => group.Key)).Append(own).Distinct())
             {
                 var operations = calls[segment].ToArray();
@@ -100,6 +116,17 @@ internal sealed class SessionActivityTimeline
             }
         }
         return groups;
+    }
+
+    private static bool StartsNewHistory(Queue<SessionContextReset> pending, SessionResponse response)
+    {
+        var reset = false;
+        while (pending.TryPeek(out var next) && (next.At < response.At || next.At == response.At && next.Order < response.Record.EmissionOrder))
+        {
+            pending.Dequeue();
+            reset = true;
+        }
+        return reset;
     }
 
     private static string ToolBatchNumber(SessionResponse response, int segment, SessionDialogue[] dialogue, string[] numbers, int[] toolBatches)
@@ -143,10 +170,11 @@ internal sealed class SessionActivityTimeline
         return first;
     }
 
-    private IEnumerable<string> LinkedAgents(IEnumerable<SessionResponseActivity> group)
+    private IEnumerable<(string Agent, SessionResponse Spawn)> LinkedAgents(IEnumerable<SessionResponseActivity> group)
     {
-        foreach (var id in group.SelectMany(entry => entry.Calls).SelectMany(call => call.LinkedAgents))
-            if (streams.TryGetValue(NormalizeStream(id), out var agent) && linked.Add(agent)) yield return agent;
+        foreach (var entry in group)
+            foreach (var id in entry.Calls.SelectMany(call => call.LinkedAgents))
+                if (streams.TryGetValue(NormalizeStream(id), out var agent) && linked.Add(agent)) yield return (agent, entry.Response);
     }
 
     private static IEnumerable<SessionActivityRow> WithPauses(IReadOnlyList<SessionActivityRow> rows)

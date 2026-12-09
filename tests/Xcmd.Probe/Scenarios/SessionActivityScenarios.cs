@@ -19,6 +19,27 @@ internal static class SessionActivityScenarios
 {
     internal static IReadOnlyList<Scenario> All { get; } =
     [
+        new("session-activity-context-histories", "Count context once across compaction and forked agents", async c =>
+        {
+            using var fixture = new SessionActivityFixture(c);
+            var claude = await fixture.Read(fixture.ClaudeHistories());
+            Equal(6, claude.Totals.Responses, "The copy of the spawning response in the fork's file is not a separate response");
+            Equal(0, claude.Totals.IncompleteContext, "Compaction and a fork keep the Claude context total complete");
+            Equal(190m + 35m + 18m + 10m, claude.Totals.ContextTokensAdded,
+                "After compaction the new history counts in full, and the fork counts only growth after the parent's history");
+            Equal(160m, claude.Totals.StartupContextTokens, "Startup counts the original input and the first input after compaction");
+            var fork = claude.Responses.Where(entry => entry.Agent != SessionTrace.MainAgent && entry.OwnsUsage).ToArray();
+            Equal(0m, fork[0].Context.Input, "The fork's first request repeats the parent's history and adds no input");
+
+            var codex = await fixture.Read(fixture.CodexHistories());
+            Equal(0, codex.Totals.IncompleteContext, "Compaction and a fork keep the Codex context total complete");
+            Equal(180m + 40m + 10m + 20m, codex.Totals.ContextTokensAdded,
+                "After compaction the new history counts in full, and the fork counts only growth after the parent's history");
+            Equal(155m, codex.Totals.StartupContextTokens, "A fork contributes only its added startup input");
+            Equal("/root/review", codex.AgentRows.Keys.Single(), "The spawn event links the call to the forked agent");
+            Equal(1, codex.Trace.Calls.Count(call => call.Title.Contains("Copied.md", StringComparison.Ordinal)),
+                "The parent's records copied into the fork's file are read once");
+        }),
         new("session-activity-offline-transcripts", "Build activity from Codex and Claude transcripts without Luna", async c =>
         {
             using var fixture = new SessionActivityFixture(c);
@@ -26,10 +47,11 @@ internal static class SessionActivityScenarios
             Equal(180m, codex.Totals.ContextTokensAdded, "New context counts only input growth and new output across both agents");
             Equal(140m, codex.Totals.AddedInputTokens, "Input growth excludes the repeated context regardless of cache use");
             Equal(40m, codex.Totals.ModelOutputTokens, "Each response adds its generated output once, even after a context drop");
+            Equal(120m, codex.Totals.StartupContextTokens, "Startup includes the full first input for the main and linked agents");
             var split = codex.Totals.ContextByAction;
             Check(split.Read > 0 && split.Write > 0 && split.Other > 0, "The added context includes reads, writes and other recorded actions");
-            Check(Math.Abs(codex.Totals.ContextTokensAdded - split.Read - split.Write - split.Other) < 0.000001m,
-                "The action split accounts for the added context once");
+            Check(Math.Abs(codex.Totals.ContextTokensAdded - codex.Totals.StartupContextTokens - split.Read - split.Write - split.Other) < 0.000001m,
+                "Startup and the action split account for the added context once");
             Equal(1, codex.Totals.IncompleteContext, "A shorter request can hide new input and makes the context total partial");
             Equal(4, codex.Totals.Responses, "Four API responses share the tool evidence");
             Equal(0.001115m, codex.Totals.ApiCost, "Each Codex response is priced once, including all cached and repeated input");
@@ -44,6 +66,8 @@ internal static class SessionActivityScenarios
             Equal(2, codex.Measure(segments[0].Responses).ToolCalls, "Both tool batches before the reply belong to the prompt");
             var promptContext = codex.Measure(segments[0].Responses);
             var replyContext = codex.Measure(segments[1].Responses);
+            Equal(70m, promptContext.StartupContextTokens, "The first prompt is part of the full recorded input before the first tool call");
+            Equal(50m, replyContext.StartupContextTokens, "The spawning segment includes the linked agent's initial context");
             Check(promptContext.ContextByAction.Write == 0 && replyContext.ContextByAction.Write > 0,
                 "The edit contributes context to the reply that issued it even though the API response started earlier");
             Check(Math.Abs(promptContext.ContextTokensAdded + replyContext.ContextTokensAdded - 170m) < 0.000001m,
@@ -78,6 +102,7 @@ internal static class SessionActivityScenarios
 
             var claude = await fixture.Read(fixture.Claude());
             Equal(120m, claude.Totals.ContextTokensAdded, "Claude cache writes establish the input size and a later cache read does not add that input again");
+            Equal(100m, claude.Totals.StartupContextTokens, "Claude startup includes initial cache writes and the first prompt");
             Equal(1, claude.Totals.IncompleteContext, "Unavailable Claude context is tracked");
             Equal(0.0011m, claude.Totals.ApiCost, "Claude cost includes cache writes, cache reads and model output");
             Equal(1, claude.Totals.MissingCosts, "Missing child usage makes the API cost partial");
@@ -116,6 +141,10 @@ internal static class SessionActivityScenarios
             Equal("$0.00", probe.TraceCost(SessionActivityFixture.FirstReply), "Trace shows two decimal places even for zero");
             Check(probe.HasText("Read") && probe.HasText("Write") && probe.HasText("Other") && !probe.HasText("New input"),
                 "Info breaks down context by recorded action");
+            Equal("Startup context", probe.Control<TextBlock>("tokenKindLabel").Text, "Info shows startup context first");
+            Equal("120", probe.Control<TextBlock>("tokenKindTotal").Text!.Split(' ')[0], "The first bar shows the session startup input");
+            await probe.CheckContextTooltipsAsync(("Startup context", "first user prompt"), ("Read", "read files"),
+                ("Write", "change files"), ("Other", "reasoning"));
             var firstPrompt = probe.Caption(SessionActivityFixture.FirstPrompt);
             Equal("1  " + SessionActivityFixture.FullPrompt.Replace("\n\n", " "), firstPrompt.Text,
                 "The trace includes the number and later lines of the prompt");
@@ -125,6 +154,10 @@ internal static class SessionActivityScenarios
                 "Prompt text uses a distinct color");
             Equal(1, firstPrompt.MaxLines, "Unselected messages take one line");
             Equal("≥180 Context", probe.MetricText("totalTokensAndCost"), "Info shows the total context");
+            var contextInfo = probe.Control<Border>("contextInfo");
+            Check(contextInfo.IsEffectivelyVisible && contextInfo.Bounds.X > probe.Control<TextBlock>("totalTokensAndCost").Bounds.Right &&
+                  ToolTip.GetTip(contextInfo) is TextBlock { Text: var definition } && definition!.Contains("new history"),
+                "An info icon after the context total explains what Context counts");
             Equal("$0.00112 API cost", probe.MetricText("apiCost"), "Info rounds the total API cost to three significant digits");
             Check(!probe.HasText("Usage") && probe.HasText("Skills") && probe.HasText("MCP"), "Info keeps headings for the skill and server lists");
             Check(!probe.Control<TextBlock>("selectedContext").IsEffectivelyVisible && !probe.Control<TextBlock>("selectedTime").IsEffectivelyVisible,
@@ -140,6 +173,7 @@ internal static class SessionActivityScenarios
                 "Details applies both measures to the selection");
             probe.CheckInlineSelection("totalTokensAndCost", "selectedContext");
             probe.CheckInlineSelection("duration", "selectedTime");
+            Equal("70", probe.Control<TextBlock>("tokenKindSelection").Text, "The first prompt highlights its full startup input");
             Equal(headerHeight, probe.Control<Control>("infoSurface").Bounds.Height, "Selecting a turn preserves the height of Info");
             await probe.CaptureMaximizedAsync("session-activity-maximized-prompt");
             await probe.Mode("Calls");
@@ -210,6 +244,7 @@ internal static class SessionActivityScenarios
             await probe.CaptureMaximizedAsync("session-activity-final-reply");
             await probe.SelectTurn(SessionActivityFixture.SecondPrompt);
             await probe.Ready("dotnet test");
+            Equal("0", probe.Control<TextBlock>("tokenKindSelection").Text, "A later prompt includes no startup context of its own");
             Check(!probe.HasText("Failed") && probe.Control<Grid>("callRow").Background is ISolidColorBrush failure &&
                 failure.Color == Color.Parse("#4B242C"), "The failed call has a red row and no status label");
             var call = probe.Control<Button>("call");
@@ -312,10 +347,14 @@ internal static class SessionActivityScenarios
             await ChooseAsync(c, Key.F2, "Codex");
             await c.KeyAsync(Key.F3);
             var probe = new SessionActivityProbe(c);
+            // The order check compares all realized rows at once.
+            probe.Window.Width = 1920;
+            probe.Window.Height = 1080;
             await probe.Ready(SessionActivityFixture.FirstPrompt);
             var hideIgnored = probe.Control<CheckBox>("hideIgnored");
             await WorkspaceProbe.WaitAsync(() => hideIgnored.IsEffectivelyVisible);
             await probe.Ready(SessionActivityFixture.LongFileName);
+            await c.SettleAsync();
             var filters = probe.Control<WrapPanel>("fileFilters").Children.OfType<ToggleButton>();
             Equal("Docs,Source,Tests,Other,Hide ignored", string.Join(',', filters.Select(filter => filter.Content)),
                 "The file filters and ignore checkbox appear in the requested order");

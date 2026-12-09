@@ -126,15 +126,24 @@ public sealed class SessionTranscriptReader(string codexHome, string claudeHome,
             {
                 var id = Path.GetFileNameWithoutExtension(sub)["agent-".Length..];
                 var label = "Agent " + id;
+                string? forkCall = null;
                 var meta = Path.ChangeExtension(sub, ".meta.json");
-                if (File.Exists(meta) && TraceJson.Object(File.ReadAllText(meta)).Str("agentType") is { Length: > 0 } type)
-                    label = type + " · " + id;
-                ReadRelated(trace, () => Parse(sub, label));
+                if (File.Exists(meta))
+                {
+                    var details = TraceJson.Object(File.ReadAllText(meta));
+                    if (details.Str("agentType") is { Length: > 0 } type) label = type + " · " + id;
+                    if (details.Field("isFork").ValueKind == JsonValueKind.True && details.Str("toolUseId") is { Length: > 0 } call)
+                    {
+                        forkCall = call;
+                        trace.ForkedAgents.Add(label);
+                    }
+                }
+                ReadRelated(trace, () => Parse(sub, label, forkCall));
             }
 
-        void Parse(string file, string agent)
+        void Parse(string file, string agent, string? forkCall = null)
         {
-            var parser = new ClaudeTraceReader(trace, agent, agent == SessionTrace.MainAgent ? session.Directory : "", trace.ForAgent(agent, Path.GetFileNameWithoutExtension(file)));
+            var parser = new ClaudeTraceReader(trace, agent, agent == SessionTrace.MainAgent ? session.Directory : "", trace.ForAgent(agent, Path.GetFileNameWithoutExtension(file)), forkCall);
             ReadLines(file, trace, parser.Record, token);
             parser.Finish();
         }
