@@ -1,4 +1,4 @@
-// @tests inspect-agent-session, open-viewers
+// @tests agent-session-overview, agent-session-turns-spending, agent-session-file-spending, agent-session-orientation, agent-session-file-actions, agent-session-failures, open-viewers
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
@@ -40,7 +40,7 @@ internal static class SessionActivityScenarios
             Equal(1, codex.Trace.Calls.Count(call => call.Title.Contains("Copied.md", StringComparison.Ordinal)),
                 "The parent's records copied into the fork's file are read once");
         }),
-        new("session-activity-offline-transcripts", "Build activity from Codex and Claude transcripts without Luna", async c =>
+        new("session-activity-offline-transcripts", "Build activity from Codex and Claude transcripts", async c =>
         {
             using var fixture = new SessionActivityFixture(c);
             var codex = await fixture.Read(fixture.Codex());
@@ -98,7 +98,6 @@ internal static class SessionActivityScenarios
                 "Selecting a later block keeps the original API batch number");
             Equal("1.1.1.1", files.Single(file => file.Path.EndsWith(SessionActivityFixture.LongFileName, StringComparison.Ordinal)).ToolBatchNumber,
                 "A linked agent's batch keeps its trace prefix");
-            Check(codex.Trace.Calls.All(call => call.Classification == null), "The offline trace has no Luna labels");
 
             var claude = await fixture.Read(fixture.Claude());
             Equal(120m, claude.Totals.ContextTokensAdded, "Claude cache writes establish the input size and a later cache read does not add that input again");
@@ -115,13 +114,6 @@ internal static class SessionActivityScenarios
         {
             using var fixture = new SessionActivityFixture(c);
             var session = fixture.Codex();
-            var legacyReads = 0;
-            c.AgentSessions.Inspector = (_, _) =>
-            {
-                legacyReads++;
-                return Task.FromResult(new SessionTrace(0, 0, [], [], []));
-            };
-            c.AgentSessions.Analyzer = (_, _) => throw new InvalidOperationException("Luna must not run when opening the inspector.");
             await ChooseAsync(c, Key.F2, "Codex");
             await c.KeyAsync(Key.F3);
             var probe = new SessionActivityProbe(c);
@@ -131,7 +123,6 @@ internal static class SessionActivityScenarios
             var idProbe = new InspectorProbe(c);
             await idProbe.CheckSessionId(session.Id, "SessionActivity.sessionIdValue");
             await idProbe.CheckSessionIdFeedback("SessionActivity.copySessionId");
-            Equal(0, legacyReads, "The default inspector does not read the Luna trace");
             Check(probe.HasText("Waiting for the user"), "The timeline shows a long pause between messages");
             foreach (var (id, label) in new[] { ("infoTitle", "Info"), ("traceTitle", "Trace"), ("detailsTitle", "Details") })
                 Equal(label, probe.Control<TextBlock>(id).Text, "The panel displays its name");
@@ -271,9 +262,6 @@ internal static class SessionActivityScenarios
             probe.CheckActionNumbers();
             await c.ScreenshotAsync("session-activity-narrow-150", window);
             await idProbe.CheckSessionId(session.Id, "SessionActivity.sessionIdValue");
-            await probe.Click(probe.Control<Button>("legacy"));
-            await WorkspaceProbe.WaitAsync(() => legacyReads == 1);
-            Check(c.Window.SessionInspectors.Count == 2 && probe.Window.Title!.Contains("Legacy Session Inspector"), "Legacy opens in a separate window");
         }),
         new("session-activity-call-actions-cost", "Read mixed actions and added context in Tool Calls", async c =>
         {

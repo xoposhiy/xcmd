@@ -1,4 +1,4 @@
-// @implements view-recent-agent-sessions, resume-agent-session, external-launch, inspect-agent-session
+// @implements view-recent-agent-sessions, resume-agent-session, external-launch, agent-session-overview
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;
@@ -33,17 +33,8 @@ public sealed class AgentSessions : IAgentSessions, IAsyncDisposable
     public Task<SessionStatistics?> ReadStatisticsAsync(AgentSession session, CancellationToken token) =>
         SessionStatisticsReader.ReadAsync(session, token);
 
-    public Task<SessionTrace> InspectAsync(AgentSession session, CancellationToken token) =>
-        transcripts.ReadAsync(session, token);
-
     public Task<SessionActivityReport> ReadActivityAsync(AgentSession session, CancellationToken token) =>
         transcripts.ReadActivityAsync(session, token);
-
-    public Task<SessionTrace> AnalyzeAsync(AgentSession session, CancellationToken token, IProgress<string>? progress = null) =>
-        transcripts.AnalyzeAsync(session, token, progress);
-
-    public Task<bool> IsClassificationReadyAsync(AgentSession session, CancellationToken token) =>
-        transcripts.IsClassificationReadyAsync(session, token);
 
     public ExternalLaunch Resume(AgentSession session)
     {

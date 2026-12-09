@@ -1,4 +1,4 @@
-// @implements inspect-agent-session
+// @implements agent-session-overview
 using System.Globalization;
 using Avalonia;
 using Avalonia.Automation;

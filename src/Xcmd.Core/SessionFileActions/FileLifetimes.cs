@@ -1,4 +1,4 @@
-// @implements inspect-agent-session
+// @implements agent-session-file-actions
 namespace Xcmd.Core.SessionFileActions;
 
 internal sealed class FileLifetimes(RecordedPaths paths)

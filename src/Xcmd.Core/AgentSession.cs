@@ -1,4 +1,4 @@
-// @implements view-recent-agent-sessions, resume-agent-session, inspect-agent-session
+// @implements view-recent-agent-sessions, resume-agent-session, agent-session-overview
 namespace Xcmd.Core;
 
 public enum SessionAgent { ClaudeCode, Codex }
@@ -30,11 +30,8 @@ public sealed record AgentSession(SessionAgent Agent, Guid Id, string Topic, str
 
 public interface IAgentSessions
 {
-    Task<bool> IsClassificationReadyAsync(AgentSession session, CancellationToken token);
     Task<SessionStatistics?> ReadStatisticsAsync(AgentSession session, CancellationToken token);
-    Task<SessionTrace> InspectAsync(AgentSession session, CancellationToken token);
     Task<SessionActivityReport> ReadActivityAsync(AgentSession session, CancellationToken token);
-    Task<SessionTrace> AnalyzeAsync(AgentSession session, CancellationToken token, IProgress<string>? progress = null);
     Task ListAsync(SessionAgent agent, SessionListScope scope, Func<IReadOnlyList<AgentSession>, Task> showPage, CancellationToken token);
     ExternalLaunch Resume(AgentSession session);
 }

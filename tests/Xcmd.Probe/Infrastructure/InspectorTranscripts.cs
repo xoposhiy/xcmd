@@ -1,4 +1,4 @@
-// @tests inspect-agent-session, open-viewers
+// @tests agent-session-overview, open-viewers
 using System.Text.Json;
 using Xcmd.Core;
 using Xcmd.Infrastructure;
@@ -18,7 +18,6 @@ internal sealed partial class InspectorTranscripts
         root = Path.Combine(c.FixturePath, "inspector");
         Reader = new(root, root);
         Session = c.AgentSessions.AddCodexSession("Keep selection after panel refresh", c.LeftPath, DateTimeOffset.UtcNow);
-        c.AgentSessions.Inspector = Reader.ReadAsync;
         c.AgentSessions.ActivityReader = Reader.ReadActivityAsync;
     }
 
@@ -89,36 +88,6 @@ internal sealed partial class InspectorTranscripts
 
     internal void EmptyClaude(AgentSession session) =>
         Save(Path.Combine(root, "projects", "sample", session.Id + ".jsonl"));
-
-    internal void AddClaudeChild(string main)
-    {
-        var agents = Path.Combine(Path.GetDirectoryName(main)!, Path.GetFileNameWithoutExtension(main), "subagents");
-        File.Copy(Path.Combine(agents, "agent-review.jsonl"), Path.Combine(agents, "agent-second.jsonl"));
-    }
-
-    internal void LongFileList()
-    {
-        User(0, "Inspect file coverage");
-        for (var i = 0; i < 35; i++) Command(1 + i * 10, 9 + i * 10, $"Get-Content src/File{i:00}.cs");
-        Save(Path.Combine(root, "sessions", "rollout-" + Session.Id + ".jsonl"));
-    }
-
-    internal void AmbiguousRead()
-    {
-        User(0, "Check configuration and read the review notes");
-        Command(1, 6, "Get-Content src/Config.cs");
-        Command(7, 9, "git status --short");
-        Item(10, 14, new
-        {
-            type = "CommandExecution",
-            id = "script",
-            command = new[] { "pwsh", "-Command",
-            "$p = Join-Path 'src' 'Reviewed.cs'; [IO.File]::ReadAllLines($p).Length" },
-            aggregated_output = "4\n",
-            exit_code = 0
-        });
-        Save(Path.Combine(root, "sessions", "rollout-" + Session.Id + ".jsonl"));
-    }
 
     private void User(int at, string title) => Item(at, at, new { type = "UserMessage", id = $"user{at}", content = new[] { new { text = title } } });
     private void Command(int start, int end, string command) => Item(start, end, new

@@ -400,20 +400,6 @@ public static class AgentSessionScenarios
             var right = c.Window.Right;
             c.AgentSessions.AddCodexSession("Large transcript", c.LeftPath, DateTimeOffset.UnixEpoch, transcriptBytes: 12_416L * 1024);
             c.AgentSessions.AddCodexSession("Small transcript", c.LeftPath, DateTimeOffset.UnixEpoch.AddSeconds(-1), transcriptBytes: 37);
-            var pendingClassification = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
-            var classificationReadStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-            var codexChecks = 0;
-            c.AgentSessions.ClassificationCheck = (row, _) =>
-            {
-                if (row.Id != c.AgentSessions.Codex.Id) return Task.FromResult(false);
-                var check = Interlocked.Increment(ref codexChecks);
-                if (check == 2)
-                {
-                    classificationReadStarted.TrySetResult();
-                    return pendingClassification.Task;
-                }
-                return Task.FromResult(c.AgentSessions.ClassificationReady(row));
-            };
             await ChooseAsync(c, Key.F2, "All Agent Sessions");
             Check(right.ShowsAgentSessions && !left.ShowsAgentSessions, "Alt+F2 opens sessions on the right.");
             var table = Table(right);
@@ -426,19 +412,7 @@ public static class AgentSessionScenarios
             Check(new[] { size, largeSize, smallSize }.All(cell => cell.TextAlignment == TextAlignment.Right), "Transcript sizes are right aligned");
             Equal($"Main transcript: {1536:N0} bytes", ToolTip.GetTip(size), "Exact transcript size on hover");
             Equal("Transcript size unavailable", ToolTip.GetTip(Cell(table, 1, "—")), "An unknown transcript size stays distinct from zero");
-            Check(Cell(table, 0, "Codex").IsVisible, "An unclassified session has no check mark");
-            Equal("F3 opens the session inspector. Shift+F3 opens the Legacy Inspector.", ToolTip.GetTip(Cell(table, 0, "Codex")),
-                "The session list explains how to start analysis");
-            c.AgentSessions.ClassificationReady = row => row.Id == c.AgentSessions.Codex.Id;
-            InputDriver.Deactivate(c.Window);
-            await c.UpdateLayoutAsync();
-            ((Window)c.Window).Activate();
-            await c.UpdateLayoutAsync();
-            await classificationReadStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
-            pendingClassification.SetResult(false);
-            await WorkspaceProbe.WaitAsync(() => table.ContainerFromIndex(0)!.GetVisualDescendants().OfType<TextBlock>()
-                .Any(cell => cell.Text == "Codex ✓" && ToolTip.GetTip(cell)?.ToString() == "Shift+F3 opens the Legacy Inspector with saved Luna results"));
-            Equal("Shift+F3 opens the Legacy Inspector with saved Luna results", ToolTip.GetTip(Cell(table, 0, "Codex ✓")), "Returning from the inspector refreshes the ready mark");
+            Check(Cell(table, 0, "Codex").IsVisible, "The Agent column names the agent");
             Equal(c.AgentSessions.Codex, table.SelectedItem, "Most recently updated conversation");
             await c.KeyAsync(Key.Enter);
             Equal("resume " + c.AgentSessions.Codex.Id, c.Launcher.Requests.Single().Arguments, "Resume the selected Codex thread");

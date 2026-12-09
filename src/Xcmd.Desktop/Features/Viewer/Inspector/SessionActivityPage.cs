@@ -1,4 +1,4 @@
-// @implements inspect-agent-session
+// @implements agent-session-overview, agent-session-turns-spending
 using Avalonia;
 using Avalonia.Controls;
 using Xcmd.Core;

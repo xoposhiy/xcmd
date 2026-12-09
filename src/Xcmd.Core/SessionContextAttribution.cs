@@ -1,4 +1,4 @@
-// @implements inspect-agent-session
+// @implements agent-session-overview, agent-session-turns-spending
 namespace Xcmd.Core;
 
 public readonly record struct SessionContextByAction(decimal Read, decimal Write, decimal Other)

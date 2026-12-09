@@ -1,4 +1,4 @@
-// @implements navigate-panels, view-recent-agent-sessions, resume-agent-session, inspect-agent-session, recent-locations, favorite-locations, browse-agentic-skills
+// @implements navigate-panels, view-recent-agent-sessions, resume-agent-session, agent-session-overview, recent-locations, favorite-locations, browse-agentic-skills
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -17,7 +17,7 @@ internal sealed partial class PanelSourceController
     private readonly IAgentSessions agentSessions;
     private readonly IAgentSkills agentSkills;
     private ContextMenu? sourceMenu;
-    private readonly List<Window> inspectors = [];
+    private readonly List<SessionActivityWindow> inspectors = [];
 
     internal PanelSourceController(CommanderWindow window, IAgentSessions? source, IAgentSkills? skills)
     {
@@ -46,8 +46,7 @@ internal sealed partial class PanelSourceController
 
     internal bool IsOpen => sourceMenu?.IsOpen == true;
     internal IReadOnlyList<Window> Inspectors => inspectors;
-    internal InspectorHandoff[] CaptureInspectors() => inspectors.Select(v => v is SessionActivityWindow activity
-        ? activity.Capture() : ((LegacySessionInspectorWindow)v).Capture()).ToArray();
+    internal InspectorHandoff[] CaptureInspectors() => inspectors.Select(viewer => viewer.Capture()).ToArray();
 
     internal void ChoosePanelSource(PanelView panel)
     {
@@ -122,11 +121,6 @@ internal sealed partial class PanelSourceController
             Inspect(panel);
             e.Handled = true;
         }
-        else if (PanelShortcuts.LegacyInspectorKey.Matches(e))
-        {
-            Inspect(panel, legacy: true);
-            e.Handled = true;
-        }
         else if (CommanderWindow.OpenKey.Matches(e))
         {
             if (window.BeginLaunchKey(e.Key)) window.Execute(() => ResumeAsync(panel));
@@ -147,17 +141,15 @@ internal sealed partial class PanelSourceController
     private bool RouteLocationKey(KeyEventArgs e) => window.HandleFavoritesShortcut(e) ||
         window.HandleWorkspaceShortcut(KeyScope.History, e) || window.HandleWorkspaceShortcut(KeyScope.Directory, e);
 
-    internal void Inspect(PanelView panel, bool legacy = false)
+    internal void Inspect(PanelView panel)
     {
         if (panel.SelectedSession is not { } session) { window.SetError("Select a session to inspect."); return; }
-        if (legacy) OpenLegacyInspector(session);
-        else OpenInspector(session);
+        OpenInspector(session);
     }
 
     internal void OpenInspector(AgentSession session, InspectorHandoff? saved = null)
     {
-        if (saved is { ActivityView: false }) { OpenLegacyInspector(session, saved); return; }
-        var viewer = new SessionActivityWindow(session, agentSessions, window.Feedback, () => OpenLegacyInspector(session), UseSessionFile)
+        var viewer = new SessionActivityWindow(session, agentSessions, window.Feedback, UseSessionFile)
             .WithFeedbackId("PanelSource.activityInspector");
         TrackInspector(viewer);
         viewer.OpenFor(window, saved);
@@ -182,14 +174,7 @@ internal sealed partial class PanelSourceController
         });
     }
 
-    private void OpenLegacyInspector(AgentSession session, InspectorHandoff? saved = null)
-    {
-        var viewer = new LegacySessionInspectorWindow(session, agentSessions, window.Feedback).WithFeedbackId("PanelSource.inspector");
-        TrackInspector(viewer);
-        viewer.OpenFor(window, saved);
-    }
-
-    private void TrackInspector(Window viewer)
+    private void TrackInspector(SessionActivityWindow viewer)
     {
         inspectors.Add(viewer);
         viewer.Opened += (_, _) => TaskbarIdentity.Configure(viewer, window.Trace.Add);

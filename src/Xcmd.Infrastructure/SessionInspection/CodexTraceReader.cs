@@ -1,18 +1,15 @@
-// @implements inspect-agent-session
+// @implements agent-session-overview
 using System.Text.Json;
 using Xcmd.Core;
 
 namespace Xcmd.Infrastructure;
 
-internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid thread, string directory, ClassificationEvidence evidence)
+internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid thread, string directory, TranscriptStream stream)
 {
     private readonly Dictionary<string, PendingTool> pending = [];
     private readonly List<(string Id, TraceCall Call)> structured = [];
     private readonly HashSet<string> runtimeIds = [];
     private readonly List<(string Id, string Tool, TraceCall Call)> raw = [];
-    private readonly List<TraceMarker> messages = [];
-    private readonly List<TraceMarker> userEvents = [];
-    private readonly List<TraceMarker> legacyMessages = [];
     private readonly Dictionary<int, string> scripts = [];
     private readonly List<(long Start, long End, int Order, ResponseKey? Key)> envelopes = [];
     private readonly CodexResponses responses = new(trace, agent, thread);
@@ -23,7 +20,7 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
 
     internal void Record(JsonElement record, long at, int line)
     {
-        evidence.Line = line;
+        stream.Line = line;
         var p = record.Field("payload");
         if (!IsOwn(record, p, line)) return;
         trace.Observe(at);
@@ -55,8 +52,6 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
                 break;
             case "event_msg" when p.Str("type") == "user_message":
                 responses.Boundary(at, line);
-                userEvents.Add(new(p.Str("message"), at));
-                evidence.Message("UserMessage", p.Str("message"));
                 dialogue.Add(p.Str("message"), true, at, line, DialogueSource.Event);
                 break;
             case "event_msg" when p.Str("type") == "agent_message" && p.Str("phase") != "analysis":
@@ -88,15 +83,13 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
                 var script = p.Str("type") == "custom_tool_call" && p.Str("name") is "exec" or "functions.exec" ? input : null;
                 pending[id] = new(p.Str("name"), input, at, cwd)
                 {
-                    Response = responses.Output(at, evidence.Line, call: id),
-                    Order = evidence.Line,
+                    Response = responses.Output(at, stream.Line, call: id),
+                    Order = stream.Line,
                     JavaScript = script,
                     RecordType = p.Str("type") == "custom_tool_call" ? "Custom tool call" : "Function call",
                     Shell = TraceJson.Object(input).Str("shell")
                 };
-                if (script != null) scripts[evidence.Line] = script;
-                if (p.Str("name").EndsWith("update_plan", StringComparison.Ordinal))
-                    trace.MarkStep(agent, TraceJson.Object(input).Field("plan"), at);
+                if (script != null) scripts[stream.Line] = script;
                 break;
             case "function_call_output":
             case "custom_tool_call_output":
@@ -109,20 +102,16 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
                 }
                 break;
             case "message" when p.Str("role") == "user":
-                responses.Boundary(at, evidence.Line);
-                legacyMessages.Add(new(p.Field("content").Words(), at));
-                evidence.Message("UserMessage", p.Field("content").Words());
-                dialogue.Add(p.Field("content").Words(), true, at, evidence.Line, DialogueSource.Response);
+                responses.Boundary(at, stream.Line);
+                dialogue.Add(p.Field("content").Words(), true, at, stream.Line, DialogueSource.Response);
                 break;
             case "message" when p.Str("role") == "assistant":
                 var title = p.Field("content").Words();
-                responses.Output(at, evidence.Line, title);
-                if (p.Str("phase") != "analysis") dialogue.Add(title, false, at, evidence.Line, DialogueSource.Response);
-                evidence.Message("AgentMessage", p.Field("content").Words());
-                if (p.Str("phase") == "commentary") trace.MarkProgress(agent, p.Field("content").Words(), at);
+                responses.Output(at, stream.Line, title);
+                if (p.Str("phase") != "analysis") dialogue.Add(title, false, at, stream.Line, DialogueSource.Response);
                 break;
             case "reasoning":
-                responses.Output(at, evidence.Line);
+                responses.Output(at, stream.Line);
                 break;
         }
     }
@@ -135,14 +124,6 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
         var location = args.Str("workdir") is { Length: > 0 } dir ? dir : tool.Directory;
         var envelope = TraceJson.Object(output);
         var (captured, exit) = CodexCommandResult.Read(output, envelope);
-        var shell = args.Str("shell") is { Length: > 0 } explicitShell ? explicitShell : location.StartsWith('/') ? "sh" : "pwsh";
-        TraceFile[] files = !trace.FileCoverageStudy ? [] : toolName switch
-        {
-            "apply_patch" when exit == 0 || envelope.ValueKind == JsonValueKind.Undefined =>
-                ToolEvidence.PatchResult(tool.Input, captured.Length > 0 ? captured : output, location, trace.Project),
-            "exec_command" or "shell_command" when exit == 0 => ShellReadEvidence.Read(shell, command, captured, location, trace.Project),
-            _ => []
-        };
         var spawnedId = "";
         if (tool.Name.EndsWith("spawn_agent", StringComparison.Ordinal))
         {
@@ -151,14 +132,8 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
         }
         var failed = exit is not (null or 0) || output.StartsWith("Failed", StringComparison.OrdinalIgnoreCase) ||
             output.StartsWith("apply_patch verification failed", StringComparison.OrdinalIgnoreCase);
-        var outcome = failed ? "failed" : exit == 0 ? "exit 0" : "exit unknown";
-        var review = !trace.FileCoverageStudy ? null : toolName is "exec_command" or "shell_command" ? CoverageRouting.Shell(shell, command, captured, outcome, location, trace.Project, files)
-            : CoverageRouting.Other(tool.Name, tool.Input, output, outcome, location, trace.Project);
-        var line = evidence.Line;
-        var details = envelope.ValueKind == JsonValueKind.Object && envelope.Field("output").ValueKind == JsonValueKind.Undefined ? envelope : default;
-        evidence.Result(line, tool with { Directory = location }, command, new(captured, outcome, failed, exit, details), id);
-        var call = TraceRecords.Call(agent, tool with { Directory = location }, at, command, output, files, failed);
-        raw.Add((id, toolName, call with { Review = review, Id = line, LinkedAgents = spawnedId.Length > 0 ? [spawnedId] : [] }));
+        var call = TraceRecords.Call(agent, tool with { Directory = location }, at, command, output, failed);
+        raw.Add((id, toolName, call with { Id = stream.Line, LinkedAgents = spawnedId.Length > 0 ? [spawnedId] : [] }));
     }
 
     private void Child(string id, string name)
@@ -176,18 +151,9 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
         if (type is "UserMessage" or "AgentMessage")
         {
             var words = item.Field("content").Words();
-            if (item.Str("phase") != "analysis") dialogue.Add(words, type == "UserMessage", end, evidence.Line, DialogueSource.Item);
-            evidence.Message(type, words);
-            if (type == "UserMessage")
-            {
-                responses.Boundary(end, evidence.Line);
-                messages.Add(new(words, end));
-            }
-            else
-            {
-                responses.Output(at, evidence.Line, words);
-                if (item.Str("phase") == "commentary") trace.MarkProgress(agent, words, end);
-            }
+            if (item.Str("phase") != "analysis") dialogue.Add(words, type == "UserMessage", end, stream.Line, DialogueSource.Item);
+            if (type == "UserMessage") responses.Boundary(end, stream.Line);
+            else responses.Output(at, stream.Line, words);
             return;
         }
         if (type == "SubAgentActivity")
@@ -203,13 +169,12 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
         trace.Observe(start);
         trace.Observe(end);
         runtimeIds.Add(item.Str("id"));
-        structured.Add((item.Str("id"), call with { Id = evidence.Line, EmissionOrder = evidence.Line }));
-        evidence.Record(evidence.Line, item, cwd, call.Failed);
+        structured.Add((item.Str("id"), call with { Id = stream.Line, EmissionOrder = stream.Line }));
     }
 
     internal void Finish()
     {
-        responses.Boundary(trace.Last, evidence.Line);
+        responses.Boundary(trace.Last, stream.Line);
         var expanded = AddStructuredCalls();
         var ends = structured.Select(row => row.Call.End).Order().ToArray();
         foreach (var (id, tool, call) in raw)
@@ -218,8 +183,6 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
             if (tool is "exec_command" or "apply_patch" && HasNestedCall(call)) continue;
             trace.Calls.Add(call with { Response = responses.Resolve(call.Response) });
         }
-        var prompts = messages.Count > 0 ? messages : userEvents.Count > 0 ? userEvents : legacyMessages;
-        foreach (var message in prompts) trace.MarkTask(agent, message.Title, message.At);
         foreach (var (id, tool) in pending)
             if (!runtimeIds.Contains(id))
                 trace.AddPending(agent, tool with { Response = responses.Resolve(tool.Response) });
@@ -273,6 +236,6 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
         return expanded;
     }
 
-    private long RecordedStart(TraceCall call, TraceCall? rawCall, PendingTool? pendingCall) =>
-        trace.Offline ? Math.Min(call.Start, rawCall?.Start ?? pendingCall?.Start ?? call.Start) : call.Start;
+    private static long RecordedStart(TraceCall call, TraceCall? rawCall, PendingTool? pendingCall) =>
+        Math.Min(call.Start, rawCall?.Start ?? pendingCall?.Start ?? call.Start);
 }

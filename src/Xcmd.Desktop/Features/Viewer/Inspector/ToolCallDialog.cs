@@ -1,4 +1,4 @@
-// @implements inspect-agent-session
+// @implements agent-session-file-actions, agent-session-failures
 using System.Buffers;
 using System.Text;
 using System.Text.Encodings.Web;

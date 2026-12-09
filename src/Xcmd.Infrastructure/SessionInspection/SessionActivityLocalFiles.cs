@@ -1,4 +1,4 @@
-// @implements inspect-agent-session
+// @implements agent-session-file-spending
 using System.ComponentModel;
 using Xcmd.Core;
 

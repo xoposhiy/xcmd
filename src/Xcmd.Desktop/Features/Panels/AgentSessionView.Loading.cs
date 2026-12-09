@@ -74,7 +74,6 @@ internal sealed partial class AgentSessionView
 
     private Task RefreshRecentAsync()
     {
-        UpdateClassifications?.Invoke();
         if (loading == null) return ReadAsync(SessionListScope.Recent);
         refreshQueued = true;
         return Task.CompletedTask;

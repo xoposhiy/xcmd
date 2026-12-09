@@ -1,4 +1,4 @@
-// @implements inspect-agent-session
+// @implements agent-session-file-spending, agent-session-orientation
 namespace Xcmd.Core;
 
 public enum SessionFileKind { Source, Tests, Docs, Other }

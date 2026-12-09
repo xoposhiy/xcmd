@@ -1,4 +1,4 @@
-// @implements inspect-agent-session, open-viewers
+// @implements agent-session-overview, open-viewers
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -6,6 +6,7 @@ using Avalonia.Controls.Chrome;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.Media;
 using Xcmd.Core;
 using Xcmd.Desktop.Features.Feedback;
 using Xcmd.Infrastructure;
@@ -33,7 +34,7 @@ internal sealed class SessionActivityWindow : Window
     private InspectorHandoff? restored;
 
     internal SessionActivityWindow(AgentSession session, IAgentSessions source, FeedbackController feedback,
-        Action openLegacy, Action<string, SessionFileCommand> useFile)
+        Action<string, SessionFileCommand> useFile)
     {
         this.session = session;
         this.source = source;
@@ -49,7 +50,7 @@ internal sealed class SessionActivityWindow : Window
         WindowHeader.Configure(this);
         AutomationProperties.SetName(this, "Session Inspector");
 
-        var header = Grid("SessionActivity.titleBar", "*,Auto,Auto,Auto");
+        var header = Grid("SessionActivity.titleBar", "*,Auto,Auto");
         header.Height = 40;
         header.Background = UiPalette.Surface;
         WindowDecorationProperties.SetElementRole(header, WindowDecorationsElementRole.TitleBar);
@@ -61,14 +62,9 @@ internal sealed class SessionActivityWindow : Window
         refresh.Classes.Add("quiet");
         AutomationProperties.SetName(refresh, "Refresh session");
         WindowDecorationProperties.SetElementRole(refresh, WindowDecorationsElementRole.User);
-        var legacy = Action("SessionActivity.legacy", "Legacy Inspector", openLegacy, "Open the previous inspector in a separate window.");
-        legacy.FontSize = 15;
-        legacy.Classes.Add("quiet");
-        WindowDecorationProperties.SetElementRole(legacy, WindowDecorationsElementRole.User);
         Put(header, title);
         Put(header, refresh, 1);
-        Put(header, legacy, 2);
-        Put(header, WindowHeader.CaptionButtons(this, "SessionActivity"), 3);
+        Put(header, WindowHeader.CaptionButtons(this, "SessionActivity"), 2);
         var layout = Grid("SessionActivity.window", "*", "Auto,*");
         Put(layout, header);
         Put(layout, body, 0, 1);
@@ -93,9 +89,8 @@ internal sealed class SessionActivityWindow : Window
     internal InspectorHandoff Capture()
     {
         var page = body.Content as SessionActivityPage;
-        return new(session, placement.Capture(), null)
+        return new(session, placement.Capture())
         {
-            ActivityView = true,
             ActivityAgent = page?.Agent ?? restored?.ActivityAgent,
             ActivityRows = page?.SelectionKeys ?? restored?.ActivityRows
         };
@@ -162,7 +157,10 @@ internal sealed class SessionActivityWindow : Window
         box.Children.Add(Text("SessionActivity.statusTitle", heading, 20, strong: true));
         if (error != null)
         {
-            box.Children.Add(LegacySessionInspectorWindow.Paragraph("SessionActivity.error", error));
+            var message = Text("SessionActivity.error", error, 14, UiPalette.Secondary);
+            message.TextWrapping = TextWrapping.Wrap;
+            message.TextTrimming = TextTrimming.None;
+            box.Children.Add(message);
             box.Children.Add(Action("SessionActivity.retry", "Read again", () => _ = LoadAsync()));
         }
         body.Content = box;

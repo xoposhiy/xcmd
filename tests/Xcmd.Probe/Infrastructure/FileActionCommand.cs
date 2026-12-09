@@ -1,5 +1,5 @@
 // @implements headless-verification
-// @tests inspect-agent-session
+// @tests agent-session-file-actions
 using System.Text.Json;
 using Xcmd.Core.SessionFileActions;
 using Xcmd.Infrastructure;

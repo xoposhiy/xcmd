@@ -1,58 +1,27 @@
-// @implements inspect-agent-session, open-viewers, view-recent-agent-sessions
+// @implements agent-session-overview, open-viewers, view-recent-agent-sessions
 using System.Text.Json;
 using Xcmd.Core;
 
 namespace Xcmd.Infrastructure;
 
-public sealed class SessionTranscriptReader(string codexHome, string claudeHome, LunaSessionClassifier? classifier = null)
+public sealed class SessionTranscriptReader(string codexHome, string claudeHome)
 {
-    private bool FileCoverageStudy { get; init; }
-    private readonly SemaphoreSlim statusReads = new(2);
-    public static SessionTranscriptReader ForFileCoverageStudy(string home) => new(home, home) { FileCoverageStudy = true };
-    public static SessionTranscriptReader Local() => new(Home("CODEX_HOME", ".codex"), Home("CLAUDE_CONFIG_DIR", ".claude"), LunaSessionClassifier.Local());
+    public static SessionTranscriptReader Local() => new(Home("CODEX_HOME", ".codex"), Home("CLAUDE_CONFIG_DIR", ".claude"));
 
     private static string Home(string variable, string fallback) =>
         Environment.GetEnvironmentVariable(variable) is { Length: > 0 } dir ? dir
         : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), fallback);
 
-    public Task<SessionTrace> ReadAsync(AgentSession session, CancellationToken token) =>
-        ReadAsync(session, token, null, analyze: false);
-
     public Task<SessionActivityReport> ReadActivityAsync(AgentSession session, CancellationToken token) => Task.Run(() =>
     {
-        var records = ReadRecords(session, null, token, offline: true);
+        var records = ReadRecords(session, token);
         ActivityFileEvidence.Apply(records, token);
         return new SessionActivityReport(records.Finish(session), token);
     }, token);
 
-    public Task<SessionTrace> AnalyzeAsync(AgentSession session, CancellationToken token, IProgress<string>? progress = null) =>
-        ReadAsync(session, token, progress, analyze: true);
-
-    private Task<SessionTrace> ReadAsync(AgentSession session, CancellationToken token, IProgress<string>? progress, bool analyze) => Task.Run(async () =>
+    private TraceRecords ReadRecords(AgentSession session, CancellationToken token)
     {
-        var trace = ReadRecords(session, null, token);
-        if (classifier != null) await classifier.ApplyAsync(session, trace, analyze, progress, token).ConfigureAwait(false);
-        return trace.Finish(session);
-    }, token);
-
-    public Task<bool> IsClassificationReadyAsync(AgentSession session, CancellationToken token) => Task.Run(async () =>
-    {
-        if (classifier == null) return false;
-        var status = classifier.StatusFor(session);
-        if (status.Read() is { } ready) return ready;
-        await statusReads.WaitAsync(token).ConfigureAwait(false);
-        try
-        {
-            if (status.Read() is { } cached) return cached;
-            var trace = ReadRecords(session, status, token);
-            return trace.MissingAgents == 0 && status.Save(classifier.HasAllCalls(session, trace, status, token));
-        }
-        finally { statusReads.Release(); }
-    }, token);
-
-    private TraceRecords ReadRecords(AgentSession session, ClassificationStatus? status, CancellationToken token, bool offline = false)
-    {
-        var trace = new TraceRecords(session.ProjectDirectory, FileCoverageStudy) { Status = status, Offline = offline };
+        var trace = new TraceRecords(session.ProjectDirectory);
         if (session.Agent == SessionAgent.ClaudeCode) ReadClaude(session, trace, token);
         else ReadCodex(session, trace, token);
         return trace;
@@ -120,7 +89,6 @@ public sealed class SessionTranscriptReader(string codexHome, string claudeHome,
         if (path == null) throw Missing();
         Parse(path, SessionTrace.MainAgent);
         var children = Path.Combine(Path.GetDirectoryName(path)!, session.Id.ToString("D"), "subagents");
-        trace.Status?.Watch(children, directory: true);
         if (Directory.Exists(children))
             foreach (var sub in Directory.EnumerateFiles(children, "agent-*.jsonl").Order(StringComparer.OrdinalIgnoreCase))
             {
@@ -159,7 +127,6 @@ public sealed class SessionTranscriptReader(string codexHome, string claudeHome,
 
     private static void ReadLines(string path, TraceRecords trace, Action<JsonElement, long, int> record, CancellationToken token)
     {
-        trace.Status?.Watch(path);
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 65536, FileOptions.SequentialScan);
         using var data = path.EndsWith(".zst", StringComparison.OrdinalIgnoreCase) ? ArchiveCompression.Open(stream, SharpCompress.Common.CompressionType.ZStandard) : stream;
         using var reader = new StreamReader(data);

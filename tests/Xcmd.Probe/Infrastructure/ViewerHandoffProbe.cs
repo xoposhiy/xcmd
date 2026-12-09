@@ -1,4 +1,4 @@
-// @tests open-viewers, release-handoff, restore-workspace, read-working-file-diff, inspect-agent-session
+// @tests open-viewers, release-handoff, restore-workspace, read-working-file-diff, agent-session-overview
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -60,8 +60,8 @@ internal static class ViewerHandoffProbe
         File.WriteAllText(transcript, """{"timestamp":"2026-01-01T00:00:00Z","type":"event_msg","payload":{"type":"user_message","message":"Inspect the sample"}}""");
         var session = new AgentSession(SessionAgent.Codex, Guid.NewGuid(), "First inspection", directory, DateTimeOffset.UtcNow) { TranscriptPath = transcript };
         window.RestoreInspectors([
-            new(session, new(40, 60, 720, 530, false), null) { ActivityView = true, ActivityRows = ["turn/1"] },
-            new(session with { Id = Guid.NewGuid(), Topic = "Second inspection" }, new(100, 120, 680, 480, false, Minimized: true), null)
+            new(session, new(40, 60, 720, 530, false)) { ActivityRows = ["turn/1"] },
+            new(session with { Id = Guid.NewGuid(), Topic = "Second inspection" }, new(100, 120, 680, 480, false, Minimized: true))
         ]);
         foreach (var inspector in window.SessionInspectors) InputDriver.Deactivate(inspector);
     }

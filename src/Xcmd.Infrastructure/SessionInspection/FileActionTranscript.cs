@@ -1,4 +1,4 @@
-// @implements inspect-agent-session
+// @implements agent-session-file-actions
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Xcmd.Core.SessionFileActions;

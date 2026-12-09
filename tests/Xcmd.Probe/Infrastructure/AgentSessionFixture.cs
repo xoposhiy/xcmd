@@ -1,4 +1,4 @@
-// @tests navigate-panels, view-recent-agent-sessions, resume-agent-session, inspect-agent-session
+// @tests navigate-panels, view-recent-agent-sessions, resume-agent-session, agent-session-overview
 using Avalonia.Controls;
 using Avalonia;
 using Avalonia.Input;
@@ -21,37 +21,11 @@ internal sealed class AgentSessionFixture : IAgentSessions
     internal Func<AgentSession, CancellationToken, Task<SessionStatistics?>> Statistics { get; set; } =
         (_, _) => Task.FromResult<SessionStatistics?>(null);
     public Task<SessionStatistics?> ReadStatisticsAsync(AgentSession session, CancellationToken token) => Statistics(session, token);
-    internal Func<AgentSession, bool> ClassificationReady { get; set; } = _ => false;
-    internal Func<AgentSession, CancellationToken, Task<bool>>? ClassificationCheck { get; set; }
-    public Task<bool> IsClassificationReadyAsync(AgentSession session, CancellationToken token) =>
-        ClassificationCheck?.Invoke(session, token) ?? Task.FromResult(ClassificationReady(session));
     private TaskCompletionSource? historyReady;
-    internal Func<AgentSession, CancellationToken, Task<SessionTrace>> Inspector { get; set; } =
-        (_, _) => throw new FileNotFoundException("The local transcript is missing.");
-    public Task<SessionTrace> InspectAsync(AgentSession session, CancellationToken token) => Inspector(session, token);
     internal Func<AgentSession, CancellationToken, Task<SessionActivityReport>>? ActivityReader { get; set; }
     public Task<SessionActivityReport> ReadActivityAsync(AgentSession session, CancellationToken token) =>
         ActivityReader?.Invoke(session, token) ?? Task.FromResult(new SessionActivityReport(
-            new SessionTrace(session.Updated.ToUnixTimeMilliseconds(), session.Updated.ToUnixTimeMilliseconds(), [], [], []), token));
-    internal Func<AgentSession, CancellationToken, Task<SessionTrace>>? Analyzer { get; set; }
-    public Task<SessionTrace> AnalyzeAsync(AgentSession session, CancellationToken token, IProgress<string>? progress = null) =>
-        (Analyzer ?? Inspector)(session, token);
-
-    internal void UseActivityBreakdownTrace()
-    {
-        var read = new ToolLabel("source", "read");
-        var test = new ToolLabel("tests", "exec");
-        var trace = SessionTimelineFixture.Priced(10000, [
-            Call(test, 0, 3000, 0.30m), Call(read, 3000, 3500, 0.45m, new ToolLabel("source", "write")),
-            Call(test, 3500, 6500, 0.30m), Call(test, 6500, 9500, 0.30m),
-            Call(read, 9500, 10000, 107.399m)
-        ]);
-        Inspector = (_, _) => Task.FromResult(trace);
-
-        static (TraceCall, decimal) Call(ToolLabel label, long start, long end, decimal cost, params ToolLabel[] extra) =>
-            (new(SessionTrace.MainAgent, label.ToString(), start, end, [])
-            { Classification = new(label.ToString(), extra.Prepend(label).Select(item => new ToolOperation(item, [])).ToArray(), []) }, cost);
-    }
+            new SessionTrace(session.Updated.ToUnixTimeMilliseconds(), session.Updated.ToUnixTimeMilliseconds(), []), token));
 
     internal List<(SessionAgent Agent, SessionListScope Scope)> Reads { get; } = [];
     internal void AddOlderSessions(int count) => older = Enumerable.Range(1, count).Select(i => Codex with

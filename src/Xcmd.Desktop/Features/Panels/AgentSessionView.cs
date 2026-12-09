@@ -104,6 +104,9 @@ internal sealed partial class AgentSessionView : Grid
 
     private void ShowStatistics() => _ = statistics.ShowAsync(Table.SelectedItem as AgentSession, source);
 
+    private static TextBlock AgentCell(AgentSession row) => row.Agent == SessionAgent.Codex
+        ? Cell("Codex", UiPalette.Focus) : Cell("Claude", UiPalette.Mark);
+
     private static TextBlock TopicCell(AgentSession row)
     {
         var color = row.Activity switch

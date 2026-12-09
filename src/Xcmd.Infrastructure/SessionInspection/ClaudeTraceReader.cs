@@ -1,16 +1,15 @@
-// @implements inspect-agent-session
+// @implements agent-session-overview
 using System.Text.Json;
 using Xcmd.Core;
 
 namespace Xcmd.Infrastructure;
 
-internal sealed class ClaudeTraceReader(TraceRecords trace, string agent, string directory, ClassificationEvidence evidence,
+internal sealed class ClaudeTraceReader(TraceRecords trace, string agent, string directory, TranscriptStream stream,
     string? forkCall = null)
 {
     private readonly Dictionary<string, PendingTool> pending = [];
     private readonly HashSet<string> tools = [];
     private readonly HashSet<(string Id, string Text)> assistantMessages = [];
-    private int toolOrder;
     internal void Finish()
     {
         foreach (var tool in pending.Values) trace.AddPending(agent, tool);
@@ -18,7 +17,7 @@ internal sealed class ClaudeTraceReader(TraceRecords trace, string agent, string
 
     internal void Record(JsonElement record, long at, int line)
     {
-        evidence.Line = line;
+        stream.Line = line;
         var kind = record.Str("type");
         if (kind is not ("assistant" or "user" or "system")) return;
         if (kind == "system" && record.Str("subtype") == "compact_boundary") trace.ContextResets.Add(new(agent, at, line));
@@ -38,12 +37,9 @@ internal sealed class ClaudeTraceReader(TraceRecords trace, string agent, string
     private ResponseKey? Assistant(JsonElement message, long at, int line, bool meta)
     {
         var content = message.Field("content");
-        if (!meta) evidence.Message("AgentMessage", content.Words());
-        if (message.Str("stop_reason") != "end_turn")
-            trace.MarkProgress(agent, string.Join(" ", content.Items().Where(p => p.Str("type") == "text").Select(p => p.Str("text"))), at);
         var model = message.Str("model");
         if (model == "<synthetic>") return null;
-        if (trace.Offline && !meta) RecordDialogue(message, at, line);
+        if (!meta) RecordDialogue(message, at, line);
         if (agent == SessionTrace.MainAgent && model.Length > 0) trace.Model = model;
         return RecordResponse(message, model, at, line);
     }
@@ -51,9 +47,7 @@ internal sealed class ClaudeTraceReader(TraceRecords trace, string agent, string
     private void User(JsonElement content, long at)
     {
         var words = content.Words();
-        evidence.Message("UserMessage", words);
-        trace.MarkTask(agent, words, at);
-        if (trace.Offline && TraceRecords.IsUserText(words)) trace.Dialogue.Add(new(agent, words, true, at, evidence.Line));
+        if (TraceRecords.IsUserText(words)) trace.Dialogue.Add(new(agent, words, true, at, stream.Line));
     }
 
     private void RecordDialogue(JsonElement message, long at, int line)
@@ -76,11 +70,10 @@ internal sealed class ClaudeTraceReader(TraceRecords trace, string agent, string
                 pending[part.Str("id")] = new(name, input.ToString(), at, cwd)
                 {
                     Response = response,
-                    Order = trace.Offline ? evidence.Line : ++toolOrder,
+                    Order = stream.Line,
                     RecordType = "Tool use",
-                    Summary = trace.Offline ? ClaudeToolSummary.FromInput(name, input) : null
+                    Summary = ClaudeToolSummary.FromInput(name, input)
                 };
-                trace.MarkStep(agent, input.Field("todos"), at);
             }
             if (part.Str("type") == "tool_result" && pending.Remove(part.Str("tool_use_id"), out var tool))
                 Result(part, singleResult ? result : default, tool, at);
@@ -92,10 +85,10 @@ internal sealed class ClaudeTraceReader(TraceRecords trace, string agent, string
         var id = message.Str("id");
         var key = id.Length > 0 ? new("Claude", id)
             : new ResponseKey("Claude:" + agent, line.ToString(System.Globalization.CultureInfo.InvariantCulture));
-        if (trace.Offline && id.Length > 0) key = new(evidence.Stream, id);
+        if (id.Length > 0) key = new(stream.Name, id);
         var cost = SessionApiPrices.Price("anthropic", model, ResponseUsageReader.Claude(message.Field("usage")));
         var words = message.Field("content").Words();
-        var title = trace.Offline ? words.Trim() : TraceJson.Caption(words);
+        var title = words.Trim();
         var caption = title.Length == 0 ? null : title;
         if (!trace.Responses.TryGetValue(key, out var previous))
             trace.Responses.Add(key, new(key, agent, at, caption, cost) { EmissionOrder = line });
@@ -108,22 +101,12 @@ internal sealed class ClaudeTraceReader(TraceRecords trace, string agent, string
     {
         var input = TraceJson.Object(tool.Input);
         var content = part.Field("content");
-        var files = trace.FileCoverageStudy ? ToolEvidence.ClaudeFiles(input, result, content, tool.Name, tool.Directory, trace.Project) : [];
         var body = result.Str("stdout") is { Length: > 0 } stdout ? stdout + "\n" + result.Str("stderr") : content.Words();
         var exitCode = ExitCode(result);
-        var failed = part.Field("is_error").ValueKind == JsonValueKind.True || (trace.Offline && exitCode is not (null or 0));
-        var status = failed ? "failed" : "completed";
+        var failed = part.Field("is_error").ValueKind == JsonValueKind.True || exitCode is not (null or 0);
         var command = input.Str("command");
-        CoverageInput? review = null;
-        if (trace.FileCoverageStudy && tool.Name is "Bash" or "PowerShell")
-            review = CoverageRouting.Shell(tool.Name, command, body, status, tool.Directory, trace.Project, failed ? [] : files);
-        else if (trace.FileCoverageStudy && files.Length == 0 && (tool.Name != "Read" || LegacyRead(result, body, failed)))
-            review = CoverageRouting.Other(tool.Name, tool.Input, body, status, tool.Directory, trace.Project);
-        var id = trace.Offline ? evidence.Line : evidence.Calls.Count + 1;
-        var outcome = new ToolOutcome(body, status, failed, exitCode, result);
-        evidence.Result(id, tool, command, outcome, part.Str("tool_use_id"));
-        var call = TraceRecords.Call(agent, tool, at, command, body, files, failed) with { Review = review, Id = id };
-        trace.Calls.Add(trace.Offline ? WithActivityDetails(call, input, content, result) : call);
+        var call = TraceRecords.Call(agent, tool, at, command, body, failed) with { Id = stream.Line };
+        trace.Calls.Add(WithActivityDetails(call, input, content, result));
     }
 
     private static int? ExitCode(JsonElement result)
@@ -143,7 +126,4 @@ internal sealed class ClaudeTraceReader(TraceRecords trace, string agent, string
             LinkedAgents = child.Length > 0 ? [child] : []
         };
     }
-
-    private static bool LegacyRead(JsonElement result, string body, bool failed) => !failed && result.ValueKind != JsonValueKind.Object &&
-        body.Length > 0 && !body.Contains("unchanged since", StringComparison.OrdinalIgnoreCase);
 }

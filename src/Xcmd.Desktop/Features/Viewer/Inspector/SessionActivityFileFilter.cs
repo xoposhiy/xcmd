@@ -1,4 +1,4 @@
-// @implements inspect-agent-session
+// @implements agent-session-file-spending, agent-session-orientation
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;

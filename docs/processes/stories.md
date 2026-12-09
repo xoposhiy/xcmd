@@ -95,8 +95,9 @@ its epic's role and can set its own `role`. Put needs and supporting material in
 the Markdown body.
 
 Use `depends_on` in a story to list the IDs of stories whose capabilities it needs.
+Use `depends_on` in an epic to list the IDs of epics that it builds on.
 Steller builds navigation from the files. It shows prerequisites first and uses
-titles to order independent stories.
+titles to order independent stories and epics.
 
 ## Source mapping
 

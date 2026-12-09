@@ -1,4 +1,4 @@
-// @implements inspect-agent-session
+// @implements agent-session-overview
 using System.Globalization;
 using System.Text.Json;
 using Xcmd.Core;
@@ -42,7 +42,7 @@ internal sealed class CodexResponses(TraceRecords trace, string agent, Guid thre
             startedOrder = line;
             emitted.Add((at, current.Value));
         }
-        if (!string.IsNullOrWhiteSpace(title)) message ??= trace.Offline ? title.Trim() : TraceJson.Caption(title);
+        if (!string.IsNullOrWhiteSpace(title)) message ??= title.Trim();
         if (!string.IsNullOrEmpty(call)) calls.TryAdd(call, (current.Value, line));
         return current.Value;
     }

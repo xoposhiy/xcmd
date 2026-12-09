@@ -1,4 +1,4 @@
-// @implements inspect-agent-session
+// @implements agent-session-overview, agent-session-turns-spending
 namespace Xcmd.Core;
 
 public sealed record SessionActivityRow(string Key, string Number, string Caption, SessionDialogue? Message,

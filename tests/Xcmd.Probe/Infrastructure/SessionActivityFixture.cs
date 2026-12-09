@@ -1,4 +1,4 @@
-// @tests inspect-agent-session
+// @tests agent-session-overview, agent-session-turns-spending, agent-session-file-spending, agent-session-orientation, agent-session-file-actions, agent-session-failures
 using System.Text.Json;
 using Avalonia;
 using Avalonia.Automation;
@@ -20,7 +20,6 @@ namespace Xcmd.Probe.Infrastructure;
 
 internal sealed class SessionActivityFixture(ProbeContext context) : IDisposable
 {
-    private readonly HttpClient http = new();
     private bool hasRepository;
     internal const string FirstPrompt = "Inspect the recorded project";
     internal const string FullPrompt = FirstPrompt + "\n\nRead the project guide and the development instructions. Then check which files the agent changes and keep the path of the first file it reads.";
@@ -249,12 +248,10 @@ internal sealed class SessionActivityFixture(ProbeContext context) : IDisposable
 
     public void Dispose()
     {
-        http.Dispose();
         if (hasRepository) GitFixture.AllowCleanup(context.LeftPath);
     }
 
-    private SessionTranscriptReader Reader() => new(context.FixturePath, context.FixturePath,
-        new LunaSessionClassifier(Path.Combine(context.FixturePath, "luna"), () => throw new InvalidOperationException("The activity reader must stay offline."), http));
+    private SessionTranscriptReader Reader() => new(context.FixturePath, context.FixturePath);
 
     private string Meta(int at) => Row(at, "session_meta", new { cwd = context.LeftPath, model = "gpt-5.4" });
     private static string Time(int at) => new DateTimeOffset(2026, 12, 8, 11, 45, 0, TimeSpan.Zero).AddSeconds(at).ToString("O");

@@ -17,9 +17,8 @@ folder so that I can find the work I am looking for.
 - Use Ctrl+Left or Ctrl+Right on a session to open its project folder in the other
   panel.
   Point Taken #39. Codex session ID `01a20024-3466-7680-b829-784bc0a74a0a`.
-- Mark sessions with complete Luna results in the list so users can see which
-  sessions already have all calls classified. Show a size that is quick to
-  read for each session. Use the short label Claude in the Agent column.
+- Show a size that is quick to read for each session. Use the short label
+  Claude in the Agent column.
   Point Taken #64. Codex session ID 01a20814-7061-7c11-ba7f-e584674e688b.
 - Show transcript sizes in whole KiB with the suffix `K`. Right-align the size values
   so they are easy to compare.

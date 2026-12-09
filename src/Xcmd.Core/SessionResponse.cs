@@ -1,4 +1,4 @@
-// @implements inspect-agent-session
+// @implements agent-session-overview
 namespace Xcmd.Core;
 
 public readonly record struct ResponseKey(string Thread, string Id);
@@ -23,18 +23,9 @@ public sealed record ResponseRecord(ResponseKey Key, string Agent, long At, stri
     public int EmissionOrder { get; init; }
 }
 
-public sealed record SessionResponse(int Index, ResponseRecord Record, IReadOnlyList<TraceCall> Calls, int Task)
+public sealed record SessionResponse(int Index, ResponseRecord Record, IReadOnlyList<TraceCall> Calls)
 {
     public string Agent => Record.Agent;
     public long At => Record.At;
     public ResponseCost Cost => Record.Cost;
-    public string Title => Record.Message ?? (Calls.Count switch
-    {
-        0 => "Model response",
-        1 => Calls[0].DisplayTitle,
-        _ => $"{Calls.Count} tool calls"
-    });
-
-    public bool Joins(SessionResponse previous) => Index == previous.Index + 1 && Agent == previous.Agent && Task == previous.Task
-        && Cost.Usd.HasValue && previous.Cost.Usd.HasValue;
 }

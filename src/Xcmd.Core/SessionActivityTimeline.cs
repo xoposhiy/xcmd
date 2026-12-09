@@ -1,4 +1,4 @@
-// @implements inspect-agent-session
+// @implements agent-session-turns-spending
 using System.Globalization;
 
 namespace Xcmd.Core;

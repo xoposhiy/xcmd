@@ -1,19 +1,10 @@
-// @implements restore-workspace, release-handoff, open-viewers, inspect-agent-session
+// @implements restore-workspace, release-handoff, open-viewers, agent-session-overview
 namespace Xcmd.Core;
 
-public sealed record InspectorHandoff(AgentSession Session, WindowPlacement Window, InspectorRange? Range)
+public sealed record InspectorHandoff(AgentSession Session, WindowPlacement Window)
 {
-    public bool ActivityView { get; init; }
     public string? ActivityAgent { get; init; }
     public string[]? ActivityRows { get; init; }
-}
-public sealed record InspectorRange(long From, long To, long ZoomFrom, long ZoomTo, bool Zoomed, string? Agent,
-    [property: System.Text.Json.Serialization.JsonPropertyName("Tokens")] bool CostAxis)
-{
-    public int? FirstResponse { get; init; }
-    public int? LastResponse { get; init; }
-    public int? ZoomFirstResponse { get; init; }
-    public int? ZoomLastResponse { get; init; }
 }
 
 public sealed record ViewerHandoff(string[] Paths, int Index, string WorkingDirectory, ViewerDocument? Document,

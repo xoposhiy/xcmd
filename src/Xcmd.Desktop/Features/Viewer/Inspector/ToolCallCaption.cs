@@ -1,4 +1,4 @@
-// @implements inspect-agent-session
+// @implements agent-session-file-actions, agent-session-failures
 using Xcmd.Core;
 
 namespace Xcmd.Desktop.Features.Viewer;

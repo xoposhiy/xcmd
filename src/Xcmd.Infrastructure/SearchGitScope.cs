@@ -1,4 +1,4 @@
-// @implements prioritize-search, search-sources, inspect-agent-session
+// @implements prioritize-search, search-sources, agent-session-file-spending
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Text;

@@ -25,7 +25,6 @@ public sealed partial class CommanderWindow
             commands.Help.Add(new(ShortcutCategory.Git, PanelShortcuts.ViewKey.Keys, "Read commit details or view the selected file’s changes"));
             commands.Help.Add(new(ShortcutCategory.Git, OpenKey.Keys, "List changed files in the selected commit or working tree"));
             commands.Help.Add(new(ShortcutCategory.Sessions, PanelShortcuts.ViewKey.Keys, "Open the session inspector"));
-            commands.Help.Add(new(ShortcutCategory.Sessions, PanelShortcuts.LegacyInspectorKey.Keys, "Open the Legacy Session Inspector"));
             commands.Help.Add(new(ShortcutCategory.Sessions, OpenKey.Keys, "Resume the selected session"));
             RegisterClipboardCommands();
             Transfer("F5", "Copy to other panel", 13, FileOperationKind.Copy);

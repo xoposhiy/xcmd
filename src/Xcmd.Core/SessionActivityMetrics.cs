@@ -1,4 +1,4 @@
-// @implements inspect-agent-session
+// @implements agent-session-overview, agent-session-turns-spending, agent-session-failures
 namespace Xcmd.Core;
 
 public readonly record struct SessionActionCounts(int Reads, int Runs, int Writes, int FailedRuns)
