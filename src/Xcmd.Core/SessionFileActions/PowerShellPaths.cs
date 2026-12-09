@@ -9,9 +9,10 @@ internal sealed class PowerShellPaths
     private readonly Dictionary<string, string?> values = new(StringComparer.OrdinalIgnoreCase);
     private sealed record Function(string[] Parameters, string[] Body);
 
-    internal string? Expand(string text)
+    internal string? Expand(string text, string directory)
     {
         text = text.Trim();
+        if (Regex.IsMatch(text, @"^\(\s*Get-Location\s*\)(?:\.Path)?$", RegexOptions.IgnoreCase)) return directory;
         if (Regex.IsMatch(text, @"^\(\[(?:System\.)?IO\.Path\]::GetTempPath\(\)\)$", RegexOptions.IgnoreCase)) return "%TEMP%";
         var created = Regex.Match(text, @"^\(New-Item -ItemType Directory -Path (\(Join-Path .+\))\)\.FullName$", RegexOptions.IgnoreCase);
         if (created.Success) text = created.Groups[1].Value;
@@ -19,8 +20,8 @@ internal sealed class PowerShellPaths
         var join = Regex.Match(text, @"^Join-Path\s+(.+?)\s+(" + Atom + ")$", RegexOptions.IgnoreCase);
         if (join.Success)
         {
-            var parent = Expand(join.Groups[1].Value);
-            var child = Expand(join.Groups[2].Value);
+            var parent = Expand(join.Groups[1].Value, directory);
+            var child = Expand(join.Groups[2].Value, directory);
             return parent == null || child == null ? null : parent.TrimEnd('/', '\\') + "/" + child;
         }
         if (text.StartsWith('\'') && text.EndsWith('\'')) return text.Trim('\'');
@@ -39,9 +40,9 @@ internal sealed class PowerShellPaths
         var args = c.Args.Skip(1).ToArray();
         if (args.Length == 0) return;
         var name = c.Name.TrimStart('$');
-        values[name] = Expand(string.Join(' ', args));
+        values[name] = Expand(string.Join(' ', args), c.Directory);
         if (args[0].Equals("Get-Content", StringComparison.OrdinalIgnoreCase) && args.LastOrDefault() is { } target &&
-            Regex.IsMatch(call.Command, @"(?:^|[;\n])\s*\$" + Regex.Escape(name) + @"\[", RegexOptions.IgnoreCase) && Expand(target) is { } path)
+            Regex.IsMatch(call.Command, @"(?:^|[;\n])\s*\$" + Regex.Escape(name) + @"\[", RegexOptions.IgnoreCase) && Expand(target, c.Directory) is { } path)
             evidence.Record(path, ShellSyntax.Visible(call.Output) ? FileAction.Read : FileAction.Locate, cwd: c.Directory);
     }
 
@@ -90,7 +91,7 @@ internal sealed class PowerShellPaths
             var invocation = Regex.Match(expr, @"^([\w-]+)((?:\s+" + Atom + ")+)$");
             if (allowCalls && invocation.Success && functions.TryGetValue(invocation.Groups[1].Value, out var function))
             {
-                var args = Regex.Matches(invocation.Groups[2].Value, Atom).Select(m => Expand(m.Value)).ToArray();
+                var args = Regex.Matches(invocation.Groups[2].Value, Atom).Select(m => Expand(m.Value, evidence.Directory)).ToArray();
                 if (args.Length == function.Parameters.Length)
                 {
                     var nested = new PowerShellPaths();
@@ -99,7 +100,7 @@ internal sealed class PowerShellPaths
                     nested.Scan(function.Body, functions, evidence, output, false);
                 }
             }
-            if (assignment.Success) values[assignment.Groups[1].Value] = Expand(expr);
+            if (assignment.Success) values[assignment.Groups[1].Value] = Expand(expr, evidence.Directory);
         }
     }
 
@@ -108,7 +109,7 @@ internal sealed class PowerShellPaths
         void Capture(string pattern, Func<Match, FileAction> action)
         {
             foreach (Match m in Regex.Matches(line, pattern, RegexOptions.IgnoreCase))
-                if (Expand(m.Groups[^1].Value) is { } path) evidence.Record(path, action(m));
+                if (Expand(m.Groups[^1].Value, evidence.Directory) is { } path) evidence.Record(path, action(m));
         }
         Capture(@"^\[(?:System\.)?IO\.File\]::WriteAll(?:Text|Bytes)\(\s*([^,]+),", _ => FileAction.Edit);
         if (line.Contains("Start-Process", StringComparison.OrdinalIgnoreCase))

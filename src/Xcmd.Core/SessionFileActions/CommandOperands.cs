@@ -32,7 +32,7 @@ internal sealed class CommandOperands(ShellCommand c, FileActionCall call, List<
             if (Regex.IsMatch(raw, @"^\d?>>?$") || raw.ToLowerInvariant() is "-encoding" or "-totalcount" or "-tail" or "-delimiter" or "-readcount")
             { skip = true; continue; }
             if (raw.StartsWith('-')) continue;
-            var value = vars.Expand(raw);
+            var value = vars.Expand(raw, c.Directory);
             if (value == null) continue;
             positional.Add(value);
             if (ShellSyntax.FileLike(value)) operands.Add(value);

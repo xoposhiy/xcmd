@@ -12,6 +12,7 @@ internal static class FileActionScenarios
     internal static readonly Scenario[] All =
     [
         new("session-file-actions-paths", "Resolve paths in the recorded environment", RecordedPathsAndGit),
+        new("session-file-actions-powershell-location", "Resolve Get-Location in recorded file writes", PowerShellLocation),
         new("session-file-actions-evidence", "Distinguish returned content, names, edits and entry points", ShellEvidence),
         new("session-file-actions-instances", "Track ownership through deletion, rename and overlapping reads", FileInstances),
         new("session-file-actions-scripts", "Follow observed helper invocations and literal arguments", HelperScripts),
@@ -53,6 +54,23 @@ internal static class FileActionScenarios
         Equal("log.txt", blocks[5].Files.Keys.Single(), "Here-document body is data");
         var search = Analyze(Shell(1, "grep -n first a.md; grep -n broken b.md", "2:first\ngrep: Invalid regular expression"))[0];
         Check(search.Files["a.md"].HasFlag(FileAction.Read) && !search.Files["b.md"].HasFlag(FileAction.Read), "Attribute bare numbers to the matching search");
+    }
+
+    private static void PowerShellLocation()
+    {
+        var call = Shell(1, """
+            $value = @'
+            Example content
+            '@
+            [IO.File]::WriteAllText((Join-Path (Get-Location) 'src/Main.cs'), $value)
+            $dir = (get-location).Path
+            [IO.File]::WriteAllText((Join-Path $dir 'notes.md'), $value)
+            [IO.File]::WriteAllText((Join-Path 'Get-Location' 'literal.txt'), $value)
+            """) with { Directory = Root + "/project" };
+
+        var paths = Analyze(call).Single().Files.Keys;
+        Equal("project/Get-Location/literal.txt,project/notes.md,project/src/Main.cs", string.Join(',', paths.Order(StringComparer.Ordinal)),
+            "Resolve the command from the recorded working directory and preserve the quoted folder name");
     }
 
     private static void FileInstances()
