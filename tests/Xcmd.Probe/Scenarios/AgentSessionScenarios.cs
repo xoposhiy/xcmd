@@ -62,7 +62,8 @@ public static class AgentSessionScenarios
         new("agent-session-directory-shortcuts", "Home and drive root return the active session panel to files", async c =>
         {
             var panel = c.Window.Left;
-            var root = Path.GetPathRoot(c.LeftPath)!;
+            // The home step runs first, so the drive root belongs to the home folder, which can be on another drive than the fixture.
+            var root = Path.GetPathRoot(UserDirectories.Home)!;
             var navigate = c.Window.GetVisualDescendants().OfType<Menu>().Single().Items.OfType<MenuItem>()
                 .Single(item => item.Header as string == "Navigate");
             var destinations = new[]
