@@ -116,10 +116,19 @@ As a user, I want to inspect what an agent did during a session so that I can un
   Point Taken #179. Codex session ID `01a257ff-6c59-7fc0-91e0-94a5fed23e30`.
 - Open Tool call in a larger dialog on the left side of the default inspector.
   Select Input first and indent recorded JSON input. Point Taken #178.
+- Use the recorded command as the caption in Calls and in the Tool call dialog.
+  Show the name and useful arguments for other tools. Keep the full input in
+  the Input tab. Codex session ID `01a25b90-8da4-7903-a76f-f6baba8d3eb1`.
 - Use F3 or Open in the file menu to view an available file in the standard
   viewer. Use Ctrl+Left, Ctrl+Right or the matching menu item to select the file
   and focus that file panel.
   Point Taken #162. Codex session ID `01a25699-bffa-7022-812c-48a67282a6a1`.
+- When a recorded file is unavailable, show the full recorded path and place a
+  bordered error message right after it in File tree or Read order. Wrap the
+  path and move the message to the next line if needed. Close the message when
+  the user interacts with Details or changes the selection, or after five seconds.
+  Point Taken #182. Codex session IDs `01a25b81-345d-77b3-999d-79c87e66874b`
+  and `01a25b90-8da4-7903-a76f-f6baba8d3eb1`.
 - In Legacy Inspector, open the timeline and saved results immediately. Show the
   session date, agent and recorded model at the top. Open call details from the
   timeline. Start Luna when the user chooses Analyze with Luna.

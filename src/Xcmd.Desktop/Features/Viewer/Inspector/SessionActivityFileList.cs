@@ -8,6 +8,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Xcmd.Core;
 using Xcmd.Infrastructure;
@@ -31,10 +32,12 @@ internal sealed class SessionActivityFileList : UserControl
     private readonly Action<string, SessionFileCommand> useFile;
     private readonly ListBox rows = new ListBox { Background = Brushes.Transparent }.WithFeedbackId("SessionActivity.fileRows");
     private readonly TextBlock empty = InspectorStyle.Text("SessionActivity.noFiles", "No recorded file reads or writes", 16, UiPalette.Secondary);
-    private readonly TextBlock error = InspectorStyle.Text("SessionActivity.fileError", "", 15, UiPalette.Error);
+    private readonly Border errorToast;
     private readonly HashSet<SessionFileKind> kinds = Enum.GetValues<SessionFileKind>().ToHashSet();
     private readonly Dictionary<string, bool> folderStates = [];
     private readonly CheckBox hideIgnored;
+    private IDisposable? errorTimer;
+    private (TextBlock Name, string Label)? errorFile;
     private IReadOnlySet<string> ignored = new HashSet<string>();
     private IReadOnlyList<SessionActivityFile> files = [];
     private int scale;
@@ -45,7 +48,7 @@ internal sealed class SessionActivityFileList : UserControl
     {
         this.session = session;
         this.useFile = useFile;
-        var layout = InspectorStyle.Grid("SessionActivity.filesLayout", "*", "Auto,Auto,*");
+        var layout = InspectorStyle.Grid("SessionActivity.filesLayout", "*", "Auto,*");
         var filters = new WrapPanel { Orientation = Orientation.Horizontal }.WithFeedbackId("SessionActivity.fileFilters");
         SessionActivityFileFilter.AddStyles(filters);
         foreach (var kind in FilterOrder)
@@ -72,6 +75,7 @@ internal sealed class SessionActivityFileList : UserControl
         filters.Children.Add(hideIgnored);
         ScrollViewer.SetHorizontalScrollBarVisibility(rows, ScrollBarVisibility.Disabled);
         rows.ItemTemplate = new FuncDataTemplate<FileLine>((line, _) => line == null ? null : MakeRow(line));
+        rows.SelectionChanged += (_, _) => DismissFileError();
         rows.DoubleTapped += (_, e) =>
         {
             if (e.Source is Visual source && source.FindAncestorOfType<Button>(includeSelf: true) == null &&
@@ -83,13 +87,21 @@ internal sealed class SessionActivityFileList : UserControl
         };
         rows.AddHandler(KeyDownEvent, HandleKey, RoutingStrategies.Tunnel);
         InspectorStyle.Put(layout, filters);
-        error.IsVisible = false;
-        error.TextWrapping = TextWrapping.Wrap;
-        InspectorStyle.Put(layout, error, 0, 1);
-        InspectorStyle.Put(layout, rows, 0, 2);
+        InspectorStyle.Put(layout, rows, 0, 1);
         empty.VerticalAlignment = VerticalAlignment.Top;
-        InspectorStyle.Put(layout, empty, 0, 2);
+        InspectorStyle.Put(layout, empty, 0, 1);
+        var error = InspectorStyle.Text("SessionActivity.fileError", "Unavailable", 13, UiPalette.Error);
+        errorToast = InspectorStyle.Box("SessionActivity.fileErrorToast", error, InspectorStyle.FailedCallSurface, new Thickness(6, 1));
+        errorToast.BorderBrush = UiPalette.Error;
+        errorToast.VerticalAlignment = VerticalAlignment.Top;
+        errorToast.Loaded += (_, _) => errorToast.BringIntoView();
         Content = layout;
+    }
+
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        DismissFileError();
+        base.OnDetachedFromVisualTree(e);
     }
 
     internal void SetFiles(IReadOnlyList<SessionActivityFile> value) => files = value;
@@ -110,7 +122,7 @@ internal sealed class SessionActivityFileList : UserControl
 
     private void Refresh(string? focus = null)
     {
-        error.IsVisible = false;
+        DismissFileError();
         var shown = files.Where(file => kinds.Contains(file.Kind) &&
             (hideIgnored.IsChecked != true || !IsIgnored(file))).ToArray();
         var visible = readOrder ? ReadOrder(shown) : Tree(shown).ToArray();
@@ -213,31 +225,34 @@ internal sealed class SessionActivityFileList : UserControl
         var status = line.Ignored ? "Ignored by Git" : line.Kind.ToString();
         ToolTip.SetTip(name, line.Folder ? line.Path : line.Path + "\n" + status);
         if (!line.Folder) AutomationProperties.SetItemStatus(name, status);
-        if (readOrder) PutReadOrder(row, line, name);
-        else if (line.Folder) InspectorStyle.Put(row, FolderButton(line, name), 1);
+        if (line.Folder) InspectorStyle.Put(row, FolderButton(line, name), 1);
         else
         {
-            name.Margin = new Thickness(TreeInset + (line.Depth + 1) * Indent, 0, 0, 0);
-            InspectorStyle.Put(row, name, 1);
+            if (readOrder) PutReadOrderNumber(row, line, name.FontFamily);
+            var label = new WrapPanel
+            {
+                ItemSpacing = 8,
+                Margin = readOrder ? default : new Thickness(TreeInset + (line.Depth + 1) * Indent, 0, 0, 0),
+                Children = { name }
+            }.WithFeedbackId("SessionActivity.fileLabel");
+            InspectorStyle.Put(row, label, readOrder ? 2 : 1);
+            row.ContextMenu = FileMenu(line);
         }
-        if (!line.Folder) row.ContextMenu = FileMenu(line);
         return row;
     }
 
     private static string FileCount(int count) => $"{count:N0} {(count == 1 ? "file" : "files")}";
 
-    private static void PutReadOrder(Grid row, FileLine line, TextBlock name)
+    private static void PutReadOrderNumber(Grid row, FileLine line, FontFamily font)
     {
         var number = InspectorStyle.Text("SessionActivity.fileBatchNumber", line.Number!, 16, UiPalette.Secondary);
-        number.FontFamily = name.FontFamily;
+        number.FontFamily = font;
         number.Margin = new Thickness(10, 0, 10, 0);
         number.VerticalAlignment = VerticalAlignment.Top;
-        name.VerticalAlignment = VerticalAlignment.Top;
         var description = line.Number!.EndsWith('?') ? "The log does not identify this API response."
             : "Files with this number were requested in the same API response.";
         ToolTip.SetTip(number, description);
         InspectorStyle.Put(row, number, 1);
-        InspectorStyle.Put(row, name, 2);
     }
 
     private Button FolderButton(FileLine line, TextBlock name)
@@ -311,9 +326,31 @@ internal sealed class SessionActivityFileList : UserControl
 
     private void UseFile(FileLine line, SessionFileCommand command)
     {
+        DismissFileError();
         var path = SessionActivityLocalFiles.Find(session, line.Path);
-        error.IsVisible = path == null;
-        if (path == null) error.Text = "File is unavailable: " + line.Path;
-        else useFile(path, command);
+        if (path == null)
+        {
+            if (rows.ContainerFromItem(line) is ListBoxItem { Presenter.Child: Grid row } &&
+                row.Children.OfType<WrapPanel>().SingleOrDefault() is { } label && label.Children[0] is TextBlock name)
+            {
+                errorFile = (name, line.Label);
+                name.Text = line.Path;
+                label.Children.Add(errorToast);
+                errorTimer = DispatcherTimer.RunOnce(DismissFileError, TimeSpan.FromSeconds(5));
+            }
+            return;
+        }
+
+        useFile(path, command);
+    }
+
+    internal void DismissFileError()
+    {
+        errorTimer?.Dispose();
+        errorTimer = null;
+        if (errorFile is not { } file) return;
+        errorFile = null;
+        file.Name.Text = file.Label;
+        if (errorToast.Parent is WrapPanel label) label.Children.Remove(errorToast);
     }
 }

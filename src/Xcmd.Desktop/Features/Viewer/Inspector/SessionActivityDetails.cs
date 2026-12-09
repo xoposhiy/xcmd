@@ -5,6 +5,8 @@ using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
+using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Xcmd.Core;
@@ -83,6 +85,9 @@ internal sealed class SessionActivityDetails : UserControl
         modes.SelectedIndex = (int)Section.Tree;
         modes.SelectionChanged += (_, e) => { if (ReferenceEquals(e.Source, modes)) ShowMode(); };
         panel = Box("SessionActivity.detailSurface", body, UiPalette.Surface, new Thickness(16, 12));
+        panel.AddHandler(PointerPressedEvent, (_, _) => files.DismissFileError(), RoutingStrategies.Tunnel);
+        panel.AddHandler(PointerWheelChangedEvent, (_, _) => files.DismissFileError(), RoutingStrategies.Tunnel);
+        panel.AddHandler(KeyDownEvent, (_, _) => files.DismissFileError(), RoutingStrategies.Tunnel);
         Content = panel;
     }
 
@@ -173,11 +178,10 @@ internal sealed class SessionActivityDetails : UserControl
     {
         var call = line.Call;
         var status = call.Completed ? "" : "Pending";
-        var tool = ToolCallName(call);
-        var showSummary = !string.IsNullOrWhiteSpace(call.Title) && !tool.Equals(call.Title, StringComparison.OrdinalIgnoreCase);
+        var title = ToolCallCaption.For(call);
         var actions = CallActions(call);
         var actionNames = string.Join(", ", actions.Select(action => action.Name));
-        var caption = line.Number + "  " + tool + (showSummary ? "  ·  " + call.Title : "") + (status.Length > 0 ? "  ·  " + status : "");
+        var caption = line.Number + "  " + title + (status.Length > 0 ? "  ·  " + status : "");
         var color = call.Failed ? UiPalette.Error : actions.Count == 1 ? actions[0].Color : UiPalette.Text;
         var label = Text("SessionActivity.callText",
             string.Join(' ', caption.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)), 16, color);
@@ -193,7 +197,7 @@ internal sealed class SessionActivityDetails : UserControl
             Padding = new Thickness(8, 2)
         }.WithFeedbackId("SessionActivity.call");
         button.Classes.Add("quiet");
-        AutomationProperties.SetName(button, (line.Number + " " + tool + (showSummary ? " " + call.Title : "") + " " + status).TrimEnd());
+        AutomationProperties.SetName(button, (line.Number + " " + title + " " + status).TrimEnd());
         AutomationProperties.SetHelpText(button, actionNames);
         if (call.Failed) AutomationProperties.SetItemStatus(button, "Failed");
         ToolTip.SetTip(button, (call.Failed ? "Failed\n" : "") + actionNames + "\n" + (call.Evidence ?? call.Title));

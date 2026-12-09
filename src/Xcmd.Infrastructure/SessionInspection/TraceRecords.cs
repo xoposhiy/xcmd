@@ -86,6 +86,7 @@ internal sealed class TraceRecords(string project, bool fileCoverageStudy)
             Response = tool.Response,
             EmissionOrder = tool.Order,
             JavaScript = tool.JavaScript,
+            Command = IsShellCall(tool) ? command : null,
             ToolName = tool.Name,
             RecordType = tool.RecordType,
             Shell = tool.Shell
@@ -94,9 +95,18 @@ internal sealed class TraceRecords(string project, bool fileCoverageStudy)
 
     internal void AddPending(string agent, PendingTool tool)
     {
-        PendingCalls.Add(Call(agent, tool, tool.Start, "", "", [], false) with { Completed = false, Id = tool.Order });
+        var command = "";
+        if (IsShellCall(tool))
+        {
+            var args = TraceJson.Object(tool.Input);
+            command = args.Str("cmd") is { Length: > 0 } cmd ? cmd : args.Str("command");
+        }
+        PendingCalls.Add(Call(agent, tool, tool.Start, command, "", [], false) with { Completed = false, Id = tool.Order });
         Unfinished++;
     }
+
+    private static bool IsShellCall(PendingTool tool) => tool.RecordType == "Command execution" ||
+        tool.Name.Split('.')[^1] is "exec_command" or "shell_command" or "Bash" or "PowerShell";
 
     private static string FileEvidence(PendingTool tool, string command)
     {

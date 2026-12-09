@@ -30,7 +30,7 @@ internal sealed class ToolCallDialog : Window
         var layout = Grid("SessionInspector.toolCallDialogContent", "*", "Auto,*");
         layout.Margin = UiPalette.FormMargin;
         layout.RowSpacing = 10;
-        Put(layout, TechnicalInfo(call));
+        Put(layout, CallHeader(call));
         var tabs = BuildTabs(call, openInput: details != null);
         Put(layout, tabs, 0, 1);
         Content = layout;
@@ -64,24 +64,26 @@ internal sealed class ToolCallDialog : Window
             Math.Clamp(anchor.Y, area.Y, Math.Max(area.Y, bottom)));
     }
 
-    private static Control TechnicalInfo(TraceCall call)
+    private static Control CallHeader(TraceCall call)
     {
         var info = Grid("SessionInspector.toolCallFields", "140,*", "");
         info.ColumnSpacing = 10;
         info.RowSpacing = 4;
-        Add("SessionInspector.toolCallNameLabel", "SessionInspector.toolCallName", "Tool name",
-            string.IsNullOrWhiteSpace(call.ToolName) ? "No tool name in the call record." : call.ToolName);
-        if (!string.IsNullOrWhiteSpace(call.RecordType))
-            Add("SessionInspector.toolCallTypeLabel", "SessionInspector.toolCallRecord", "Record type", RecordDescription(call.RecordType));
-        if (!string.IsNullOrWhiteSpace(call.Shell))
-            Add("SessionInspector.toolCallShellLabel", "SessionInspector.toolCallShell", "Shell executable", ShellDescription(call.Shell));
-        if (call.IsStandaloneJavaScript)
-            Add("SessionInspector.toolCallInputFormatLabel", "SessionInspector.toolCallInputFormat", "Input format", "JavaScript source passed to the tool.");
+        var caption = new SelectableTextBlock
+        {
+            Text = ToolCallCaption.For(call),
+            TextWrapping = TextWrapping.Wrap,
+            FontSize = 18,
+            FontWeight = FontWeight.SemiBold,
+            Foreground = UiPalette.Text,
+            Margin = new Thickness(0, 0, 0, 4)
+        }.WithFeedbackId("SessionInspector.toolCallCaption");
+        info.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+        Avalonia.Controls.Grid.SetColumnSpan(caption, 2);
+        Put(info, caption);
         Add("SessionInspector.toolCallAgentLabel", "SessionInspector.toolCallAgent", "Agent", call.Agent);
         if (!string.IsNullOrWhiteSpace(call.WorkingDirectory))
             Add("SessionInspector.toolCallDirectoryLabel", "SessionInspector.toolCallDirectory", "Working directory", call.WorkingDirectory);
-        if (call.Id > 0)
-            Add("SessionInspector.toolCallRecordNumberLabel", "SessionInspector.toolCallRecordNumber", "Trace record number", Number(call.Id));
         return new ScrollViewer
         {
             Content = info,
@@ -107,22 +109,6 @@ internal sealed class ToolCallDialog : Window
                 Foreground = UiPalette.Text
             }.WithFeedbackId(valueId), 1, row);
         }
-    }
-
-    private static string RecordDescription(string type) => type switch
-    {
-        "Command execution" => "Command execution. The transcript records a command run in a shell.",
-        "Function call" => "Function call. The agent passed structured arguments to a tool.",
-        "Custom tool call" => "Custom tool call. The agent passed raw input to a tool.",
-        "File change" => "File change. The transcript records an operation that creates, edits, or removes files.",
-        _ => type
-    };
-
-    private static string ShellDescription(string shell)
-    {
-        var executable = Path.GetFileNameWithoutExtension(shell);
-        return executable.Equals("pwsh", StringComparison.OrdinalIgnoreCase) ||
-            executable.Equals("powershell", StringComparison.OrdinalIgnoreCase) ? $"PowerShell ({shell})" : shell;
     }
 
     private static TabControl BuildTabs(TraceCall call, bool openInput)

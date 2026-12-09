@@ -177,8 +177,8 @@ internal static class SessionActivityScenarios
             Equal(headerHeight, probe.Control<Control>("infoSurface").Bounds.Height, "Selecting a turn preserves the height of Info");
             await probe.CaptureMaximizedAsync("session-activity-maximized-prompt");
             await probe.Mode("Calls");
-            Check(probe.HasText("1.0.1  Command execution  ·  Get-Content 'docs/README.md'"), "Calls displays the first API batch number");
-            Check(probe.HasText("1.0.2  Command execution  ·  Get-Content 'C:/agents/tdd/SKILL.md'"), "A later API batch has a different number");
+            Check(probe.HasText("1.0.1  Get-Content 'docs/README.md'"), "Calls starts with the first API batch number and the recorded command");
+            Check(probe.HasText("1.0.2  Get-Content 'C:/agents/tdd/SKILL.md'"), "A later API batch has a different number");
             await probe.Mode("Read order");
             await probe.Ready("docs/README.md");
             Check(!probe.HasText("src/Main.cs"), "The prompt scope ends before the recorded edit");
@@ -252,7 +252,7 @@ internal static class SessionActivityScenarios
             Equal("Execute", AutomationProperties.GetHelpText(call), "A failed shell run is still marked Execute");
             Equal(Color.Parse("#B496EA"), probe.CallActionColors(call).Single(), "The failed row keeps the execute color in its stripe");
             var window = probe.Window;
-            var note = await FeedbackProbe.CommentAsync(c, window, call, window.Title + ": 2.0.1 exec_command dotnet test");
+            var note = await FeedbackProbe.CommentAsync(c, window, call, window.Title + ": 2.0.1 dotnet test");
             Equal("SessionActivity.call", note.Target.Id, "A failed run can receive feedback");
             await c.ScreenshotAsync("session-activity-selected", window);
             window.WindowState = WindowState.Normal;
@@ -278,7 +278,10 @@ internal static class SessionActivityScenarios
             await probe.Ready(SessionActivityFixture.FirstPrompt);
             await probe.Mode("Calls");
             Equal("API cost", probe.Control<TextBlock>("callCostHeading").Text, "Calls has a cost column");
-            var mixed = probe.Call("Command");
+            var mixed = probe.Call("Get-Content");
+            var caption = SessionActivityFixture.MixedCommand.ReplaceLineEndings(" ↵ ");
+            Check(AutomationProperties.GetName(mixed)!.EndsWith(caption, StringComparison.Ordinal),
+                "A multiline command shows the recorded operations on one line");
             Equal("Read, Write", AutomationProperties.GetHelpText(mixed), "Both actions are announced");
             Check(probe.CallActionColors(mixed).SequenceEqual(new[] { Color.Parse("#6FA6E4"), Color.Parse("#E8A660") }),
                 "The stripe shows both action colors on the same row");
@@ -288,13 +291,19 @@ internal static class SessionActivityScenarios
             Equal("Usage unavailable", AutomationProperties.GetName(unpriced), "A missing cost explains what is unavailable");
             probe.CheckSingleCallLine(mixed);
             await probe.CaptureMaximizedAsync("session-activity-calls");
+            var dialog = await probe.OpenCall(mixed);
+            Equal(caption, InspectorProbe.ToolCallField(dialog, "toolCallCaption"), "The dialog and Calls use the same command caption");
+            Equal(SessionActivityFixture.MixedCommand, InspectorProbe.ToolCallPayload(dialog, "Input").Text,
+                "Input keeps the command's original line break");
+            await c.KeyAsync(Key.Escape, target: dialog);
+            await WorkspaceProbe.WaitAsync(() => !dialog.IsVisible);
             probe.Window.WindowState = WindowState.Normal;
             probe.Window.Width = 560;
             probe.Window.SetScaleForTest(1.5);
             await c.ScreenshotAsync("session-activity-calls-narrow-150", probe.Window);
-            var cost = probe.CallField<TextBlock>(probe.Call("Command"), "callCost");
+            var cost = probe.CallField<TextBlock>(probe.Call("Get-Content"), "callCost");
             Check(cost.Bounds.Width >= cost.TextLayout.Width && cost.Bounds.Width > 0, "The cost fits in the narrow layout");
-            probe.CheckSingleCallLine(probe.Call("Command"));
+            probe.CheckSingleCallLine(probe.Call("Get-Content"));
         }),
         new("session-activity-tool-calls", "Read Claude call summaries and open formatted inputs beside Details", async c =>
         {
@@ -316,6 +325,8 @@ internal static class SessionActivityScenarios
             var grep = probe.Call("Grep");
             var dialog = await probe.OpenCall(grep);
             InspectorProbe.CheckToolCallTabs(dialog);
+            Equal("Grep  ·  " + SessionActivityFixture.SearchPattern + "  ·  src  ·  *.cs",
+                InspectorProbe.ToolCallField(dialog, "toolCallCaption"), "The dialog shows the tool name and its useful arguments");
             var tabs = dialog.GetVisualDescendants().OfType<TabControl>().Single();
             Equal("Input", ((TabItem)tabs.SelectedItem!).Header, "The dialog opens on Input even when Output exists");
             var input = InspectorProbe.ToolCallPayload(dialog, "Input");
@@ -414,6 +425,52 @@ internal static class SessionActivityScenarios
             await c.KeyAsync(Key.Right, RawInputModifiers.Control, probe.Window);
             await WorkspaceProbe.WaitAsync(() => c.Window.Right.Current?.Entry.FullPath == path);
             Equal(c.Window.Right, c.Window.ActivePanel, "Ctrl+Right activates the right panel");
+        }),
+        new("session-activity-file-error-toast", "Show an error beside the file and dismiss it on the next action", async c =>
+        {
+            using var fixture = new SessionActivityFixture(c);
+            fixture.Codex();
+            await ChooseAsync(c, Key.F2, "Codex");
+            await c.KeyAsync(Key.F3);
+            var probe = new SessionActivityProbe(c);
+            await probe.Ready("Main.cs");
+
+            await probe.Click(probe.FileName("Main.cs"));
+            await c.KeyAsync(Key.F3, target: probe.Window);
+            probe.CheckFileError("src/Main.cs");
+            await c.ScreenshotAsync("session-activity-file-error-toast", probe.Window);
+
+            await probe.Click(probe.FileName("README.md"));
+            Check(!probe.HasText("Unavailable"), "Selecting another file dismisses the error");
+            Equal("Main.cs", probe.FileName("Main.cs").Text, "Dismissing the error restores the short tree label");
+            await c.KeyAsync(Key.F3, target: probe.Window);
+            probe.CheckFileError("docs/README.md");
+
+            await probe.Mode("Read order");
+            Check(!probe.HasText("Unavailable"), "Switching tabs dismisses the error");
+            await probe.Ready(SessionActivityFixture.LongFileName);
+            var path = "src/" + SessionActivityFixture.LongFileName;
+            await probe.Click(probe.FileName(path));
+            await c.KeyAsync(Key.Right, RawInputModifiers.Control, probe.Window);
+            probe.CheckFileError(path, wrapped: true);
+            await probe.Click(probe.Filter("Docs"));
+            Check(!probe.HasText("Unavailable"), "Changing a filter dismisses the error");
+            await probe.Click(probe.Filter("Docs"));
+
+            probe.Window.WindowState = WindowState.Normal;
+            probe.Window.SetScaleForTest(1.5);
+            probe.Window.Width = 900;
+            await c.SettleAsync();
+            await probe.PutFileAtViewportBottom(path);
+            var file = probe.FileName(path);
+            await probe.Click(file);
+            await c.KeyAsync(Key.Right, RawInputModifiers.Control, probe.Window);
+            probe.CheckFileError(path, wrapped: true);
+            probe.CheckFileErrorInViewport();
+            probe.CheckWrappedName(path);
+            await c.ScreenshotAsync("session-activity-file-error-toast-150", probe.Window);
+            await WorkspaceProbe.WaitAsync(() => !probe.HasText("Unavailable"));
+            Equal(path, file.Text, "The path remains visible after the error times out");
         }),
         new("session-activity-refresh", "Refresh the inspector through F5 and the title bar", async c =>
         {

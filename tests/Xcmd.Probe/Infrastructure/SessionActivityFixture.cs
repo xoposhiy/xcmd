@@ -4,6 +4,7 @@ using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
+using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
@@ -32,6 +33,7 @@ internal sealed class SessionActivityFixture(ProbeContext context) : IDisposable
     internal const string LongFileName = "SessionInspectorRecordsUserPromptsAndAssistantRepliesAndKeepsTheCompleteFileNameVisibleInTheActivityTree.cs";
     internal const string SearchPattern = "SaveSettings|LoadSettings";
     internal const string RawToolInput = "{search files for settings}";
+    internal const string MixedCommand = "Get-Content 'docs/Guide.md'\nSet-Content 'notes.txt' 'reviewed'";
 
     internal AgentSession Codex(params string[] editedFiles)
     {
@@ -202,7 +204,7 @@ internal sealed class SessionActivityFixture(ProbeContext context) : IDisposable
         File.WriteAllLines(path, [
             Meta(0), Message(1, "user", FirstPrompt),
             Row(2, "response_item", new { type = "reasoning" }),
-            Command(2, "Get-Content 'docs/Guide.md'; Set-Content 'notes.txt' 'reviewed'", "Project guide", 0),
+            Command(2, MixedCommand, "Project guide", 0),
             Usage(3, "priced", 100),
             Row(4, "response_item", new { type = "reasoning" }),
             Item(5, new { type = "McpToolCall", id = "unpriced", server = "context7", tool = "query-docs", status = "completed" })
@@ -423,6 +425,39 @@ internal sealed class SessionActivityProbe(ProbeContext context)
     internal TextBlock FileName(string name) => Window.GetVisualDescendants().OfType<TextBlock>().Single(item =>
         item.GetValue(FeedbackTarget.IdProperty) == "SessionActivity.fileName" && item.Text?.EndsWith(name, StringComparison.Ordinal) == true);
 
+    internal void CheckFileError(string path, bool wrapped = false)
+    {
+        var file = FileName(path);
+        var toast = Control<Border>("fileErrorToast");
+        Check(toast.Child is TextBlock { Text: "Unavailable", IsEffectivelyVisible: true } &&
+              toast.BorderThickness.Top > 0 && toast.Background is ISolidColorBrush fill && fill.Color == Color.Parse("#4B242C"),
+            "The file error has a visible message with a red background and border");
+        Equal(path, file.Text, "The unavailable file shows the full recorded path");
+        Check(file.TextTrimming == TextTrimming.None && file.MaxLines == 0, "The path can wrap without an ellipsis");
+        Check(ReferenceEquals(file.GetVisualParent(), toast.GetVisualParent()), "The error belongs to the unavailable file's row");
+        Check(wrapped ? toast.Bounds.Top >= file.Bounds.Bottom && toast.Bounds.Left == file.Bounds.Left :
+                toast.Bounds.Left - file.Bounds.Right is >= 0 and <= 10 && toast.Bounds.Top < file.Bounds.Bottom,
+            "The error appears next to the file text or wraps below it in a narrow row");
+    }
+
+    internal async Task PutFileAtViewportBottom(string path)
+    {
+        var file = FileName(path);
+        var viewport = file.FindAncestorOfType<ScrollContentPresenter>()!;
+        Control<ListBox>("fileRows").MaxHeight = file.TranslatePoint(new Point(0, file.Bounds.Height), viewport)!.Value.Y + 4;
+        await context.SettleAsync();
+        var bottom = file.TranslatePoint(new Point(0, file.Bounds.Height), viewport)!.Value.Y;
+        Check(viewport.Bounds.Height - bottom is >= 0 and <= 4, "The path ends near the bottom of the visible list");
+    }
+
+    internal void CheckFileErrorInViewport()
+    {
+        var toast = Control<Border>("fileErrorToast");
+        var viewport = toast.FindAncestorOfType<ScrollContentPresenter>()!;
+        var bottom = toast.TranslatePoint(new Point(0, toast.Bounds.Height), viewport)!.Value.Y;
+        Check(bottom <= viewport.Bounds.Height + 1, "The list scrolls to show the error below the path");
+    }
+
     internal void CheckFileNamesInOrder(params string[] names)
     {
         var positions = names.Select(name => FileName(name).TranslatePoint(default, Window)!.Value.Y).ToArray();
@@ -442,13 +477,13 @@ internal sealed class SessionActivityProbe(ProbeContext context)
     private T FilterPart<T>(string name, string part) where T : Control => Filter(name).GetVisualDescendants().OfType<T>()
         .Single(control => control.GetValue(FeedbackTarget.IdProperty) == "SessionActivity.fileFilter" + part);
 
-    internal string? FileBatchNumber(string name) => FileName(name).GetVisualParent()!.GetVisualChildren().OfType<TextBlock>()
+    internal string? FileBatchNumber(string name) => FileName(name).FindAncestorOfType<Grid>()!.GetVisualChildren().OfType<TextBlock>()
         .Single(item => item.GetValue(FeedbackTarget.IdProperty) == "SessionActivity.fileBatchNumber").Text;
 
     internal async Task<ContextMenu> OpenFileMenu(string name)
     {
         var file = FileName(name);
-        var row = (Grid)file.GetVisualParent()!;
+        var row = file.FindAncestorOfType<Grid>()!;
         var point = file.TranslatePoint(new Point(14, file.Bounds.Height / 2), Window)!.Value;
         Window.MouseMove(point);
         Window.MouseDown(point, MouseButton.Right);

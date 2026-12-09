@@ -12,6 +12,7 @@ public sealed record TraceCall(string Agent, string Title, long Start, long End,
     public string? Input { get; init; }
     public string? Output { get; init; }
     public string? JavaScript { get; init; }
+    public string? Command { get; init; }
     public string? ToolName { get; init; }
     public string? RecordType { get; init; }
     public string? Shell { get; init; }

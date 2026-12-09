@@ -384,10 +384,9 @@ public static class SessionInspectorScenarios
             await probe.OpenTimelineCall(0.10);
             var nestedDialog = await probe.OpenToolCall();
             InspectorProbe.CheckToolCallTabs(nestedDialog);
-            Equal("PowerShell (pwsh)", InspectorProbe.ToolCallField(nestedDialog, "toolCallShell"), "The shell executable is explained and labeled");
-            Check(InspectorProbe.ToolCallField(nestedDialog, "toolCallRecord")?.Contains("run in a shell") == true,
-                "The record type explains what Command execution means");
             var command = InspectorProbe.ToolCallPayload(nestedDialog, "Input");
+            Equal(command.Text, InspectorProbe.ToolCallField(nestedDialog, "toolCallCaption"),
+                "The header shows the actual shell command");
             Check(command.Text is { } source && source.StartsWith("Get-Content ", StringComparison.Ordinal) && !source.Contains("store("),
                 "A nested command opens on its own input");
             Check(command.FontFamily.Name == "Consolas" && command.FontSize == 15, "The input uses larger monospaced text");
@@ -400,7 +399,8 @@ public static class SessionInspectorScenarios
             var standaloneDialog = await probe.OpenToolCall();
             InspectorProbe.CheckToolCallTabs(standaloneDialog);
             Equal("Saved output 1.", InspectorProbe.ToolCallPayload(standaloneDialog, "Output").Text, "The standalone call opens on its recorded result");
-            Equal("exec", InspectorProbe.ToolCallField(standaloneDialog, "toolCallName"), "The window shows the recorded tool name");
+            Equal("exec  ·  JavaScript · text(load(\"read1\"));", InspectorProbe.ToolCallField(standaloneDialog, "toolCallCaption"),
+                "The header shows the standalone tool name and its script preview");
             await probe.SelectCallTab(standaloneDialog, "Input");
             Equal("text(load(\"read1\"));", InspectorProbe.ToolCallPayload(standaloneDialog, "Input").Text,
                 "A standalone JavaScript call shows the script as its input");
