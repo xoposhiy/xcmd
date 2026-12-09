@@ -5,7 +5,7 @@ $testOutput = Join-Path $projectRoot ('artifacts/probe/release-' + $releaseId)
 
 Push-Location $projectRoot
 try {
-    & pwsh -NoProfile -File (Join-Path $PSScriptRoot 'Test-Xcmd.ps1') -OutputPath $testOutput
+    & pwsh -NoProfile -File (Join-Path $PSScriptRoot 'Run-Tests.ps1') -Filter all -StaticChecks -NoPublish -OutputPath $testOutput
     if ($LASTEXITCODE -ne 0) { throw 'Verification failed. No release was published.' }
     $resultsPath = Join-Path $testOutput 'results.json'
     $results = Get-Content -Raw -LiteralPath $resultsPath | ConvertFrom-Json

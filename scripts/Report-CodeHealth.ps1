@@ -56,7 +56,7 @@ try {
     $verificationExit = 0
     if (-not $SkipVerification) {
         $logPath = Join-Path $reportPath 'verification.log'
-        & pwsh -NoProfile -File (Join-Path $PSScriptRoot 'Test-Xcmd.ps1') -OutputPath (Join-Path $reportPath 'behavior') 2>&1 | Tee-Object -FilePath $logPath
+        & pwsh -NoProfile -File (Join-Path $PSScriptRoot 'Run-Tests.ps1') -Filter all -StaticChecks -NoPublish -OutputPath (Join-Path $reportPath 'behavior') 2>&1 | Tee-Object -FilePath $logPath
         $verificationExit = $LASTEXITCODE
         $verification.status = if ($verificationExit -eq 0) { 'passed' } else { 'failed' }
         $verification.exitCode = $verificationExit

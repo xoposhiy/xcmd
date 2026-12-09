@@ -24,24 +24,10 @@ path when it contains the pinned version.
 Run these commands from the repository root. Start background build/test helpers
 hidden with redirected logs, as required by [AGENTS.md](../../AGENTS.md).
 
-| Step | Command |
-| --- | --- |
-| Find candidates by story | `./scripts/Find-Scenarios.ps1 -Story choose-view-mode` |
-| Browse all scenarios | `./scripts/Find-Scenarios.ps1` |
-| Run pre-commit verification for the selected IDs | `./scripts/Test-Xcmd.ps1 -Filter '<scenario-ids>' -CheckOnly` |
-| Publish a local feedback build for the selected IDs | `./scripts/Test-Xcmd.ps1 -Filter '<scenario-ids>'` |
-
-Read the candidate descriptions and pass the relevant IDs as a comma-separated
-list. Pre-commit verification also runs static checks and includes recent CI
-failures. Run the full local suite only on request. Follow
-[regression work](regression.md).
-
-For options, examples and related commands, run `Get-Help <script> -Full`.
-
-```powershell
-Get-Help ./scripts/Find-Scenarios.ps1 -Full
-Get-Help ./scripts/Test-Xcmd.ps1 -Full
-```
+Find scenario IDs with `./scripts/Find-Scenarios.ps1 -Story <story-id>`, or run it
+without arguments to browse all scenarios. Pass the relevant IDs to `Run-Tests.ps1`
+as a comma-separated list; the [delivery loop](../../AGENTS.md#delivery-loop) says
+which switches each step uses. For options, run `Get-Help <script> -Full`.
 
 ## Startup timing
 
@@ -89,19 +75,6 @@ The code-health command prints the generated report path. Inspect measurements
 in context: partial classes span files, coupling is not additive, and static
 metrics do not establish usability or runtime correctness. CI retains reports
 and failure diagnostics in its artifacts.
-
-### Refactoring comparisons
-
-Record the baseline commit before editing. For a refactor that starts from a
-clean worktree, use the starting `HEAD`. Use an isolated copy when unrelated
-changes would affect the comparison.
-
-Use `-RefactoringBaseline` with pre-commit verification to compare after the
-checks pass. If the checks already passed, use `Compare-Refactoring.ps1`.
-See `Get-Help ./scripts/Compare-Refactoring.ps1 -Full` for options.
-
-Review the changed files and stories alongside the project totals. Share the
-printed `index.html` link and keep both snapshot JSON files beside the report.
 
 Documentation-only changes need checks of their links, structure and consistency.
 They do not require application scenarios or a new release. Changes to a check or

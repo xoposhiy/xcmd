@@ -19,6 +19,11 @@ idle so that I can test improvements during normal use.
   including during an unfinished task. The agent has no separate publish step.
   Source: Codex session ID 01a1edc9-75d1-75a0-b89d-0ffcc9a25fe1.
 
+- Use one test script that publishes the tested build by default. Require a
+  scenario filter, with `all` for every scenario. Name each switch by the action it
+  adds or removes, and print the actions before the run starts.
+  Claude Code session ID `c7d35818-b6e8-46fe-85c3-924d4af231e2`.
+
 ### Rejected Decisions
 
 - Run a separate feedback publishing step after the short local check. The user asked

@@ -3,8 +3,7 @@ param(
     [Parameter(Mandatory)][string]$ReleaseId,
     [Parameter(Mandatory)][psobject]$Verification,
     [string]$BuildOutputPath,
-    [string]$StartupOutputPath,
-    [switch]$SkipPackageAudit
+    [string]$StartupOutputPath
 )
 
 . (Join-Path $PSScriptRoot 'BuildEnvironment.ps1')
@@ -16,7 +15,6 @@ $releaseRoot = Join-Path $projectRoot 'releases'
 $releasePath = Join-Path $releaseRoot $ReleaseId
 $stagingPath = $releasePath + '.publishing'
 if (Test-Path -LiteralPath $releasePath) { throw 'Use a new directory for each release.' }
-[string[]]$auditArguments = if ($SkipPackageAudit) { '-p:NuGetAudit=false' } else { @() }
 $stagingCreated = $null
 
 Push-Location $projectRoot
@@ -28,7 +26,7 @@ try {
         Get-ChildItem -LiteralPath $BuildOutputPath -Force | Copy-Item -Destination $stagingPath -Recurse
     }
     else {
-        dotnet publish src/Xcmd.Desktop/Xcmd.Desktop.csproj -c Release -r win-x64 --no-self-contained -p:PublishReadyToRun=true -p:RestoreLockedMode=true --output $stagingPath -m:1 -p:UseSharedCompilation=false -v minimal @auditArguments
+        dotnet publish src/Xcmd.Desktop/Xcmd.Desktop.csproj -c Release -r win-x64 --no-self-contained -p:PublishReadyToRun=true -p:RestoreLockedMode=true --output $stagingPath -m:1 -p:UseSharedCompilation=false -v minimal
         if ($LASTEXITCODE -ne 0) { throw 'Publishing failed. The current release was not changed.' }
     }
     $executable = Join-Path $stagingPath 'Xcmd.Desktop.exe'

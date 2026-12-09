@@ -7,6 +7,10 @@ I can reproduce builds and manage dependencies explicitly.
 
 ### Implementation decisions
 
+- Audit packages for known vulnerabilities in CI only. A new advisory or an
+  unavailable advisory service must not block a local build.
+  Claude Code session ID `c7d35818-b6e8-46fe-85c3-924d4af231e2`.
+
 - Use C# and Avalonia for the Windows application. The user approved the technology
   after the panel prototype and its checks without visible windows.
   Sources: [2026-11-09T17-26-43-01a1c122-2779-74c3-a276-4a53a78726fd.md → Turn 3](../../codex-sessions/2026-11-09T17-26-43-01a1c122-2779-74c3-a276-4a53a78726fd.md#turn-3); [2026-11-09T17-26-43-01a1c122-2779-74c3-a276-4a53a78726fd.md → Turn 5](../../codex-sessions/2026-11-09T17-26-43-01a1c122-2779-74c3-a276-4a53a78726fd.md#turn-5).

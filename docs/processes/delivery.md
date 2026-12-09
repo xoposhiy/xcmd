@@ -6,22 +6,13 @@ authorize a commit or background finalization while the user is reviewing it.
 
 ## Feedback builds
 
-Deliver a ready local build automatically after a requested behavior change. The
-user has authorized this publishing loop; do not ask again for each build.
+The [delivery loop](../../AGENTS.md#delivery-loop) gives the commands. The user
+has authorized publishing a build after each behavior change; do not ask again.
 
-Build and smoke-check startup and the changed workflow through real application
-controls or adapters, using isolated fixtures without visible windows. Keep warm
-verification under 60 seconds so feedback stays fast. Report measured delays such
-as a cold restore rather than silently expanding the check scope. Compiler and
-build-analyzer failures still need repair.
-
-Run the normal local short check with
-`./scripts/Test-Xcmd.ps1 -Filter '<targeted-scenario-filters>'` from a hidden
-PowerShell helper with redirected logs. After the selected headless scenarios
-pass, the check publishes the tested build and installs the launcher. This can
-happen during development, before a task is complete. Use `-CheckOnly` when
-verifying a change without publishing. Do not delay the feedback build for
-broad refactoring, full checks, benchmarks or an independent review.
+Choose scenarios that exercise startup and the changed workflow through real
+controls or adapters. If a warm run takes longer than a minute, report the measured
+delay rather than silently narrowing the check. Do not delay the build for broad
+refactoring, full checks, benchmarks or an independent review.
 
 Give the user the ready executable, the changed behavior and the smoke-check scope.
 Call it smoke-checked, then wait for feedback. An already running application may
@@ -34,8 +25,8 @@ For a requested feature commit, complete the
 [feature story review](stories.md#review-the-story-for-a-feature-commit).
 Finish code review, relevant regression coverage and story maintenance. For a
 changed user workflow, obtain the independent review described in [UI work](ui.md).
-Run affected scenarios, recent CI failures and static checks in the current
-working tree. Follow the [verification process](verification.md).
+Run the commit step of the [delivery loop](../../AGENTS.md#delivery-loop) in the
+current working tree.
 
 Commit after the selected checks pass. The user accepts that targeted checks can
 miss unrelated regressions. A commit or final release does not require a local
@@ -159,8 +150,5 @@ request for full regression checks with the release. Otherwise use the selected
 check publishing path. Keep smoke, targeted and full evidence distinct. Use
 "fully verified" only after a requested full gate has passed.
 
-Keep package auditing enabled. If the vulnerability service is unavailable, the
-feedback-only `Publish-Feedback.ps1 -SkipPackageAudit` exception requires the user's explicit request
-to install despite that failure. Locked restore and smoke checks still apply, and
-the release evidence must record the skipped audit. The exception does not apply
-to final releases.
+CI audits packages for known vulnerabilities on every push. Local builds skip the
+audit so that a new advisory or an unavailable service does not block feedback.

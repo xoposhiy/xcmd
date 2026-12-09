@@ -20,6 +20,21 @@ Ask about material product choices or blockers. Choose routine methods independe
 - [Archived documents](docs/archive/AGENTS.md) are historical ChangeDocs. They are
   not maintained and do not define current behavior or instructions.
 
+## Delivery loop
+
+Goal: the user sees each change working as soon as possible and gives feedback.
+Accepted work keeps `main` clean. CI catches what the faster local checks skip.
+
+1. Feedback, after each behavior change: run
+   `./scripts/Run-Tests.ps1 -Filter '<scenario-ids>'`. It runs the selected
+   scenarios and publishes the tested build. Give the user the path and wait for
+   feedback. Target: under a minute.
+2. Commit, when the user accepts the work: add `-RecentCiFailures -StaticChecks`.
+   Fix and refactor until the run passes, then commit. Target: a few minutes.
+   Documentation-only changes need only the relevant document checks.
+3. CI runs every scenario and check after a push. [Regression work](docs/processes/regression.md)
+   handles failures. Run `-Filter all` locally only on request.
+
 ## Rules for all work
 
 - Chat in Russian. Write code, UI text, documentation, commits and other artifacts
@@ -40,17 +55,9 @@ Ask about material product choices or blockers. Choose routine methods independe
 - Keep work off the user's desktop. Do not open visible windows without a request.
   Start background build/test helpers with `WindowStyle Hidden` and log redirection;
   suppress console creation in application hosts. Leave the user's terminal alone.
-- Before committing code, run affected scenarios, recent CI failures and static checks
-  through the filtered `Test-Xcmd.ps1 -CheckOnly` command. Documentation
-  changes need relevant document checks. Local full regression runs require an
-  explicit request; GitHub Actions runs the full gate automatically. This keeps
-  local feedback fast while retaining broad verification in CI.
 - After a requested commit succeeds, clean up artifacts created for the task.
   Clear the whole directory only when you can confirm exclusive use. See
   [local artifact cleanup](docs/processes/delivery.md#clean-up-local-artifacts).
-- Record the comparison baseline before each refactor. Generate and share the
-  [refactoring comparison](docs/processes/verification.md#refactoring-comparisons)
-  with the user after verification.
 - Follow the [commit message format](docs/processes/delivery.md#commit-messages).
 
 ## Processes to read when needed

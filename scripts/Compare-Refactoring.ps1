@@ -6,8 +6,7 @@ Compare code and story links before and after a refactor.
 
 .DESCRIPTION
 Generate an HTML comparison and save the data for both snapshots. The command
-measures source code and story links. Run behavioral checks separately or call
-Test-Xcmd.ps1 with RefactoringBaseline to compare after successful checks.
+measures source code and story links. It does not run behavioral checks.
 
 .PARAMETER Baseline
 Git revision recorded before the refactor. The default is HEAD.

@@ -7,7 +7,7 @@ List registered Xcmd scenarios from the current source checkout.
 
 .DESCRIPTION
 Lists each scenario's ID, description and source line without building Xcmd.
-Use these results to choose scenario IDs for Test-Xcmd.ps1.
+Use these results to choose scenario IDs for Run-Tests.ps1.
 Requires PowerShell 7.4 or newer.
 
 .PARAMETER Story

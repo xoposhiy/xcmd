@@ -121,7 +121,7 @@ internal static class Program
             {
                 measurements = session.Dispatch(() => scenario.Execute(folder), timeout.Token)
                     .WaitAsync(TimeSpan.FromSeconds(95)).GetAwaiter().GetResult();
-                if (!args.Contains("--keep-fixtures"))
+                if (!args.Contains("--do-not-clean-up-test-data"))
                 {
                     var retries = FixtureCleanup.Remove(folder);
                     if (retries > 0 && measurements != null) measurements["fixtureCleanupRetries"] = retries;

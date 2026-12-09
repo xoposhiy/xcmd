@@ -25,7 +25,7 @@ Paths under the recorded project root are project-relative. Pass `--home PATH` o
 
 `FileActionTranscript` in Infrastructure reads tool requests, results and message boundaries. In Core, `FileActionSession` handles native tools, `CommandOperands` handles shell arguments, and `ShellOutput` handles command results. `RecordedPaths` and `GitFileEvidence` resolve paths. `FileLifetimes` tracks creation, removal, moves and read order across blocks.
 
-Add a synthetic case in `tests/Xcmd.Probe/Scenarios/FileActionScenarios.cs`. Run `./scripts/Test-Xcmd.ps1 -Filter session-file-actions -CheckOnly` to verify it.
+Add a synthetic case in `tests/Xcmd.Probe/Scenarios/FileActionScenarios.cs`. Run `./scripts/Run-Tests.ps1 -Filter session-file-actions -NoPublish` to verify it.
 
 ## Measured source and text reads
 

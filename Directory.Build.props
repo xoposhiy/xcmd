@@ -10,6 +10,8 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AvaloniaVersion>12.1.6</AvaloniaVersion>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <!-- A new advisory or an unavailable advisory service must not break local builds; CI audits every push. -->
+    <NuGetAudit Condition="'$(CI)' != 'true'">false</NuGetAudit>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
     <PlatformTarget>x64</PlatformTarget>
     <SelfContained>false</SelfContained>

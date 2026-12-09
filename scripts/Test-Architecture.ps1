@@ -15,7 +15,7 @@ directories. Use the same path as the caller when checking an existing build.
 
 .PARAMETER UseExistingBuild
 Check binaries from a build that has already completed for the current inputs.
-Test-Xcmd.ps1 uses this option when it runs static checks alongside scenarios.
+Run-Tests.ps1 -StaticChecks uses this option when it runs static checks alongside scenarios.
 
 .EXAMPLE
 ./scripts/Test-Architecture.ps1
