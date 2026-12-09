@@ -207,7 +207,10 @@ internal sealed class SessionActivityFixture(ProbeContext context) : IDisposable
             Command(2, MixedCommand, "Project guide", 0),
             Usage(3, "priced", 100),
             Row(4, "response_item", new { type = "reasoning" }),
-            Item(5, new { type = "McpToolCall", id = "unpriced", server = "context7", tool = "query-docs", status = "completed" })
+            Command(4, "Write-Output 'Ready'", "Ready", 0),
+            Usage(5, "short", 111),
+            Row(6, "response_item", new { type = "reasoning" }),
+            Item(7, new { type = "McpToolCall", id = "unpriced", server = "context7", tool = "query-docs", status = "completed" })
         ]);
         var session = context.AgentSessions.AddCodexSession("Review mixed actions", context.LeftPath, DateTimeOffset.UtcNow) with
         {
@@ -497,15 +500,18 @@ internal sealed class SessionActivityProbe(ProbeContext context)
         return Click(tabs.Items.OfType<TabItem>().Single(item => Equals(item.Header, title)));
     }
 
-    internal Button Call(string tool) => Window.GetVisualDescendants().OfType<Button>().Single(button =>
+    internal Button Call(string tool, string? argument = null) => Window.GetVisualDescendants().OfType<Button>().Single(button =>
         button.GetValue(FeedbackTarget.IdProperty) == "SessionActivity.call" &&
-        AutomationProperties.GetName(button)!.Split(' ', 3)[1] == tool);
+        AutomationProperties.GetName(button) is { } name && name.Split(' ', 3)[1] == tool &&
+        (argument == null || name.Contains(argument, StringComparison.Ordinal)));
 
     internal T CallField<T>(Button call, string id) where T : Control => call.FindAncestorOfType<Grid>()!
         .GetVisualDescendants().OfType<T>()
         .Single(item => item.GetValue(FeedbackTarget.IdProperty) == "SessionActivity." + id);
 
-    internal string? CallPrice(Button call) => CallField<TextBlock>(call, "callCost").Text;
+    internal string? CallContext(Button call) => CallField<TextBlock>(call, "callContext").Text;
+
+    internal double CallBarWidth(Button call) => CallField<UniformGrid>(call, "callActionStripe").Bounds.Width;
 
     internal Color CallTextColor(Button call) => ((ISolidColorBrush)CallField<TextBlock>(call, "callText").Foreground!).Color;
 
@@ -515,14 +521,14 @@ internal sealed class SessionActivityProbe(ProbeContext context)
     internal void CheckSingleCallLine(Button call)
     {
         var title = CallField<TextBlock>(call, "callText");
-        var cost = CallField<TextBlock>(call, "callCost");
+        var context = CallField<TextBlock>(call, "callContext");
         var row = call.FindAncestorOfType<Grid>()!;
         var titleTop = title.TranslatePoint(default, row)!.Value.Y;
-        var costTop = cost.TranslatePoint(default, row)!.Value.Y;
-        Check(title.TextLayout.TextLines.Count == 1 && cost.TextLayout.TextLines.Count == 1 &&
-              Math.Abs(titleTop + title.Bounds.Height / 2 - costTop - cost.Bounds.Height / 2) <= 1 &&
+        var contextTop = context.TranslatePoint(default, row)!.Value.Y;
+        Check(title.TextLayout.TextLines.Count == 1 && context.TextLayout.TextLines.Count == 1 &&
+              Math.Abs(titleTop + title.Bounds.Height / 2 - contextTop - context.Bounds.Height / 2) <= 1 &&
               row.GetVisualDescendants().OfType<TextBlock>().Count() == 2,
-            "The call title and its cost share one line without a second label");
+            "The call title and its context share one line without a second label");
     }
 
     internal async Task<Window> OpenCall(Button call)

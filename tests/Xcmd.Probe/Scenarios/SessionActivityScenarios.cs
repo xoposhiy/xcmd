@@ -176,9 +176,12 @@ internal static class SessionActivityScenarios
             Equal("70", probe.Control<TextBlock>("tokenKindSelection").Text, "The first prompt highlights its full startup input");
             Equal(headerHeight, probe.Control<Control>("infoSurface").Bounds.Height, "Selecting a turn preserves the height of Info");
             await probe.CaptureMaximizedAsync("session-activity-maximized-prompt");
-            await probe.Mode("Calls");
+            await probe.Mode("Tool Calls");
             Check(probe.HasText("1.0.1  Get-Content 'docs/README.md'"), "Calls starts with the first API batch number and the recorded command");
             Check(probe.HasText("1.0.2  Get-Content 'C:/agents/tdd/SKILL.md'"), "A later API batch has a different number");
+            var skill = probe.Call("Get-Content", "SKILL.md");
+            var earlierShare = probe.CallContext(skill);
+            var earlierWidth = probe.CallBarWidth(skill);
             await probe.Mode("Read order");
             await probe.Ready("docs/README.md");
             Check(!probe.HasText("src/Main.cs"), "The prompt scope ends before the recorded edit");
@@ -225,16 +228,18 @@ internal static class SessionActivityScenarios
             await probe.CaptureMaximizedAsync("session-activity-read-order");
             await probe.Click(probe.Filter("Source"));
             Check(!probe.HasText(SessionActivityFixture.LongFileName), "The Source filter updates the read-order view");
-            await probe.Mode("Calls");
+            await probe.Mode("Tool Calls");
             Check(probe.HasText($"{editBatch}  File change"), "The edit keeps its Read order batch number in Calls");
             Check(probe.HasText($"{editBatch}  query-docs"), "Calls from the same API batch share the number after a visible reply");
             var edit = probe.Call("File");
             var query = probe.Call("query-docs");
             Equal("Write", AutomationProperties.GetHelpText(edit), "A file change is marked Write");
             Equal("Other", AutomationProperties.GetHelpText(query), "A call without file or shell actions is marked Other");
-            Equal(Color.Parse("#E8A660"), probe.CallTextColor(edit), "A write uses the Trace write color");
-            Equal("≈$0.00006625", probe.CallPrice(edit), "The cost share includes calls from the earlier Trace row");
-            Equal(probe.CallPrice(edit), probe.CallPrice(query), "Calls in the batch share the same estimate");
+            Equal(Color.Parse("#F1F5FA"), probe.CallTextColor(edit), "A write uses the standard text color");
+            Equal("≈7.5", probe.CallContext(edit), "The 30 added tokens are split across four calls, including the earlier Trace row");
+            Equal(earlierShare, probe.CallContext(edit), "The context share stays the same across Trace selections");
+            Equal(earlierWidth, probe.CallBarWidth(edit), "The bar width stays the same across Trace selections");
+            Equal(probe.CallContext(edit), probe.CallContext(query), "Calls in the batch share the same estimate");
             probe.CheckSingleCallLine(edit);
             probe.CheckSingleCallLine(query);
             await probe.SelectTurn(SessionActivityFixture.SecondReply);
@@ -248,6 +253,8 @@ internal static class SessionActivityScenarios
             Check(!probe.HasText("Failed") && probe.Control<Grid>("callRow").Background is ISolidColorBrush failure &&
                 failure.Color == Color.Parse("#4B242C"), "The failed call has a red row and no status label");
             var call = probe.Control<Button>("call");
+            Equal("≥10", probe.CallContext(call), "A response after a context drop shows the known tokens as a lower bound");
+            Equal(Color.Parse("#F1F5FA"), probe.CallTextColor(call), "A failed call uses white text on the red row");
             Equal("Failed", AutomationProperties.GetItemStatus(call), "The failure status is still available to assistive technology");
             Equal("Execute", AutomationProperties.GetHelpText(call), "A failed shell run is still marked Execute");
             Equal(Color.Parse("#B496EA"), probe.CallActionColors(call).Single(), "The failed row keeps the execute color in its stripe");
@@ -268,7 +275,7 @@ internal static class SessionActivityScenarios
             await WorkspaceProbe.WaitAsync(() => legacyReads == 1);
             Check(c.Window.SessionInspectors.Count == 2 && probe.Window.Title!.Contains("Legacy Session Inspector"), "Legacy opens in a separate window");
         }),
-        new("session-activity-call-actions-cost", "Read mixed actions and available API costs in Calls", async c =>
+        new("session-activity-call-actions-cost", "Read mixed actions and added context in Tool Calls", async c =>
         {
             using var fixture = new SessionActivityFixture(c);
             fixture.MixedCalls();
@@ -276,8 +283,8 @@ internal static class SessionActivityScenarios
             await c.KeyAsync(Key.F3);
             var probe = new SessionActivityProbe(c);
             await probe.Ready(SessionActivityFixture.FirstPrompt);
-            await probe.Mode("Calls");
-            Equal("API cost", probe.Control<TextBlock>("callCostHeading").Text, "Calls has a cost column");
+            await probe.Mode("Tool Calls");
+            Equal("Added context", probe.Control<TextBlock>("callContextHeading").Text, "Tool Calls has an added context column");
             var mixed = probe.Call("Get-Content");
             var caption = SessionActivityFixture.MixedCommand.ReplaceLineEndings(" ↵ ");
             Check(AutomationProperties.GetName(mixed)!.EndsWith(caption, StringComparison.Ordinal),
@@ -285,10 +292,14 @@ internal static class SessionActivityScenarios
             Equal("Read, Write", AutomationProperties.GetHelpText(mixed), "Both actions are announced");
             Check(probe.CallActionColors(mixed).SequenceEqual(new[] { Color.Parse("#6FA6E4"), Color.Parse("#E8A660") }),
                 "The stripe shows both action colors on the same row");
-            Equal("$0.0004", probe.CallPrice(mixed), "A single call shows its full sub-cent API cost");
-            var unpriced = probe.CallField<TextBlock>(probe.Call("query-docs"), "callCost");
-            Equal("—", unpriced.Text, "A missing cost has its own display");
-            Equal("Usage unavailable", AutomationProperties.GetName(unpriced), "A missing cost explains what is unavailable");
+            Equal("110", probe.CallContext(mixed), "A single call shows its response's full added context");
+            var shortCall = probe.Call("Write-Output");
+            Equal("11", probe.CallContext(shortCall), "A later call counts growth and output");
+            Check(probe.CallBarWidth(shortCall) > 3 && probe.CallBarWidth(shortCall) < probe.CallBarWidth(mixed),
+                "A smaller share has a shorter visible bar");
+            var unavailable = probe.CallField<TextBlock>(probe.Call("query-docs"), "callContext");
+            Equal("—", unavailable.Text, "Missing context has its own display");
+            Equal("Added context unavailable", AutomationProperties.GetName(unavailable), "Missing context has an accessible description");
             probe.CheckSingleCallLine(mixed);
             await probe.CaptureMaximizedAsync("session-activity-calls");
             var dialog = await probe.OpenCall(mixed);
@@ -301,8 +312,8 @@ internal static class SessionActivityScenarios
             probe.Window.Width = 560;
             probe.Window.SetScaleForTest(1.5);
             await c.ScreenshotAsync("session-activity-calls-narrow-150", probe.Window);
-            var cost = probe.CallField<TextBlock>(probe.Call("Get-Content"), "callCost");
-            Check(cost.Bounds.Width >= cost.TextLayout.Width && cost.Bounds.Width > 0, "The cost fits in the narrow layout");
+            var context = probe.CallField<TextBlock>(probe.Call("Get-Content"), "callContext");
+            Check(context.Bounds.Width >= context.TextLayout.Width && context.Bounds.Width > 0, "The context fits in the narrow layout");
             probe.CheckSingleCallLine(probe.Call("Get-Content"));
         }),
         new("session-activity-tool-calls", "Read Claude call summaries and open formatted inputs beside Details", async c =>
@@ -314,9 +325,9 @@ internal static class SessionActivityScenarios
             var probe = new SessionActivityProbe(c);
             await probe.Ready(SessionActivityFixture.FirstPrompt);
             await probe.SelectTurn(SessionActivityFixture.FirstPrompt);
-            await probe.Mode("Calls");
+            await probe.Mode("Tool Calls");
             Check(probe.HasText("Read  ·  docs/Guide.md"), "A Claude Read row shows its file path");
-            Equal(Color.Parse("#6FA6E4"), probe.CallTextColor(probe.Call("Read")), "A read uses the Trace read color");
+            Equal(Color.Parse("#F1F5FA"), probe.CallTextColor(probe.Call("Read")), "A read uses the standard text color");
             Check(probe.HasText("Grep  ·  " + SessionActivityFixture.SearchPattern + "  ·  src  ·  *.cs"),
                 "A Claude Grep row shows its pattern, path and glob");
             Equal("1.0.1 CustomSearch", AutomationProperties.GetName(probe.Call("CustomSearch")),

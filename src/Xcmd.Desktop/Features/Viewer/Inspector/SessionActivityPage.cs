@@ -21,7 +21,7 @@ internal sealed class SessionActivityPage : UserControl
         this.report = report;
         header = new SessionActivityHeader(session, report).WithFeedbackId("SessionActivity.header");
         timeline = new SessionActivityList(report, UpdateSelection, saved).WithFeedbackId("SessionActivity.timeline");
-        details = new SessionActivityDetails(session, report.Trace, showCall, useFile).WithFeedbackId("SessionActivity.details");
+        details = new SessionActivityDetails(session, report, showCall, useFile).WithFeedbackId("SessionActivity.details");
         panes.ColumnSpacing = 18;
         panes.RowSpacing = 16;
         InspectorStyle.Put(panes, timeline);

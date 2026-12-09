@@ -100,6 +100,7 @@ public sealed record SessionResponseActivity(SessionResponse Response, string Nu
     IReadOnlyList<TraceCall> Calls, bool OwnsUsage, SessionContextAddition Context)
 {
     public string? ToolBatchNumber { get; init; }
+    public (decimal Tokens, bool Complete) ContextPerCall { get; init; }
     public string Agent => Response.Agent;
     internal bool HasActivity => OwnsUsage || Calls.Count > 0;
     public long Start => OwnsUsage || Calls.Count == 0 ? Response.At : Calls.Min(call => call.Start);

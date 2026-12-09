@@ -103,7 +103,9 @@ internal sealed class SessionActivityTimeline
             var own = SegmentAt(dialogue, response.At, response.Record.EmissionOrder);
             var calls = response.Calls.ToLookup(call => SegmentAt(dialogue, call.Start, call.EmissionOrder));
             var batch = calls.Count == 0 ? null : ToolBatchNumber(response, calls.Min(group => group.Key), dialogue, numbers, toolBatches);
-            var additions = response.Record.IsRecorded ? attribution.For(response, context.Add(response.Cost.Usage), own) : [];
+            var growth = response.Record.IsRecorded ? context.Add(response.Cost.Usage) : default;
+            var additions = response.Record.IsRecorded ? attribution.For(response, growth, own) : [];
+            var callContext = calls.Count == 0 ? default : ((growth.Input + growth.Output) / response.Calls.Count, growth.Complete);
             if (response.Record.IsRecorded) contextAfter[response] = context.Size;
             foreach (var segment in additions.Keys.Concat(calls.Select(group => group.Key)).Append(own).Distinct())
             {
@@ -111,7 +113,8 @@ internal sealed class SessionActivityTimeline
                 var counts = operations.Aggregate(default(SessionActionCounts), (sum, call) => sum + SessionActionCounts.For(call));
                 groups[segment].Add(new(response, numbers[segment], counts, operations, segment == own, additions.GetValueOrDefault(segment))
                 {
-                    ToolBatchNumber = batch
+                    ToolBatchNumber = batch,
+                    ContextPerCall = callContext
                 });
             }
         }

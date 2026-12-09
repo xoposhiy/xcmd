@@ -17,11 +17,13 @@ using static InspectorStyle;
 
 internal sealed class SessionActivityDetails : UserControl
 {
-    private const int CallCostWidth = 128;
-    private sealed record CallLine(string Number, TraceCall Call, SessionResponse Response);
+    private const int CallContextWidth = 142;
+    private const int CallContextBarWidth = 56;
+    private sealed record CallLine(SessionResponseActivity Entry, TraceCall Call);
     private enum Section { Message, Tree, ReadOrder, Calls }
 
     private readonly SessionTrace trace;
+    private readonly decimal largestCallContext;
     private readonly Action<TraceCall, Control> showCall;
     private readonly Border panel;
     private readonly TextBlock totals = Text("SessionActivity.scopeMetrics", "", 16);
@@ -49,10 +51,11 @@ internal sealed class SessionActivityDetails : UserControl
     private IReadOnlyList<SessionResponseActivity> current = [];
     private string? messageKey;
 
-    internal SessionActivityDetails(AgentSession session, SessionTrace trace, Action<TraceCall, Control> showCall,
+    internal SessionActivityDetails(AgentSession session, SessionActivityReport report, Action<TraceCall, Control> showCall,
         Action<string, SessionFileCommand> useFile)
     {
-        this.trace = trace;
+        trace = report.Trace;
+        largestCallContext = report.Responses.Select(entry => entry.ContextPerCall.Tokens).DefaultIfEmpty().Max();
         this.showCall = showCall;
         files = new SessionActivityFileList(session, useFile).WithFeedbackId("SessionActivity.fileList");
         var body = Grid("SessionActivity.detailLayout", "*", "Auto,Auto,*");
@@ -69,7 +72,7 @@ internal sealed class SessionActivityDetails : UserControl
         AddTab("SessionActivity.messageTab", "Message");
         AddTab("SessionActivity.treeTab", "File tree");
         AddTab("SessionActivity.readOrderTab", "Read order");
-        AddTab("SessionActivity.callsTab", "Calls");
+        AddTab("SessionActivity.callsTab", "Tool Calls");
 
         message.RowSpacing = 8;
         message.Margin = new Thickness(0, 4, 0, 0);
@@ -157,56 +160,53 @@ internal sealed class SessionActivityDetails : UserControl
 
     private void ShowCalls()
     {
-        calls.ItemsSource = current.SelectMany(entry => entry.Calls.Select(call => new CallLine(entry.ToolBatchNumber ?? entry.Number, call, entry.Response)))
+        calls.ItemsSource = current.SelectMany(entry => entry.Calls.Select(call => new CallLine(entry, call)))
             .OrderBy(line => line.Call.Start).ThenBy(line => line.Call.EmissionOrder).ToArray();
         detail.Content = callTable;
     }
 
     private static Grid CallHeadings()
     {
-        var headings = Grid("SessionActivity.callHeadings", $"*,{CallCostWidth}");
-        headings.Margin = new Thickness(24, 0, 16, 2);
+        var headings = Grid("SessionActivity.callHeadings", $"*,{CallContextWidth}");
+        headings.Margin = new Thickness(20, 0, 20, 2);
         Put(headings, Text("SessionActivity.callHeading", "Tool call", 13, UiPalette.Secondary));
-        var cost = Text("SessionActivity.callCostHeading", "API cost", 13, UiPalette.Secondary);
-        cost.TextAlignment = TextAlignment.Right;
-        ToolTip.SetTip(cost, "An API response shared by several tool calls is split evenly among those calls.");
-        Put(headings, cost, 1);
+        var context = Text("SessionActivity.callContextHeading", "Added context", 13, UiPalette.Secondary);
+        context.TextAlignment = TextAlignment.Right;
+        ToolTip.SetTip(context, "New input and output tokens, split evenly among calls in the same API response.\n" +
+            "Bar widths use a square-root scale across the session so small shares remain visible.");
+        Put(headings, context, 1);
         return headings;
     }
 
     private Control CallRow(CallLine line)
     {
         var call = line.Call;
+        var number = line.Entry.ToolBatchNumber ?? line.Entry.Number;
         var status = call.Completed ? "" : "Pending";
         var title = ToolCallCaption.For(call);
         var actions = CallActions(call);
         var actionNames = string.Join(", ", actions.Select(action => action.Name));
-        var caption = line.Number + "  " + title + (status.Length > 0 ? "  ·  " + status : "");
-        var color = call.Failed ? UiPalette.Error : actions.Count == 1 ? actions[0].Color : UiPalette.Text;
+        var caption = number + "  " + title + (status.Length > 0 ? "  ·  " + status : "");
         var label = Text("SessionActivity.callText",
-            string.Join(' ', caption.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)), 16, color);
-        var summary = Grid("SessionActivity.callSummary", "4,*");
-        summary.ColumnSpacing = 4;
-        Put(summary, ActionStripe(actions));
-        Put(summary, label, 1);
+            string.Join(' ', caption.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)), 16);
         var button = new Button
         {
-            Content = summary,
+            Content = label,
             HorizontalAlignment = HorizontalAlignment.Stretch,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             Padding = new Thickness(8, 2)
         }.WithFeedbackId("SessionActivity.call");
         button.Classes.Add("quiet");
-        AutomationProperties.SetName(button, (line.Number + " " + title + " " + status).TrimEnd());
+        AutomationProperties.SetName(button, (number + " " + title + " " + status).TrimEnd());
         AutomationProperties.SetHelpText(button, actionNames);
         if (call.Failed) AutomationProperties.SetItemStatus(button, "Failed");
         ToolTip.SetTip(button, (call.Failed ? "Failed\n" : "") + actionNames + "\n" + (call.Evidence ?? call.Title));
         button.Click += (_, _) => showCall(call, this);
 
-        var row = Grid("SessionActivity.callRow", $"*,{CallCostWidth}");
+        var row = Grid("SessionActivity.callRow", $"*,{CallContextWidth}");
         if (call.Failed) row.Background = FailedCallSurface;
         Put(row, button);
-        Put(row, CallCost(line), 1);
+        Put(row, CallContext(line.Entry, actions), 1);
         return row;
     }
 
@@ -221,10 +221,16 @@ internal sealed class SessionActivityDetails : UserControl
         return actions;
     }
 
-    private static Control ActionStripe(List<(string Name, IBrush Color)> actions)
+    private static Control ActionStripe(List<(string Name, IBrush Color)> actions, double width)
     {
-        var stripe = new UniformGrid { Columns = 1, Margin = new Thickness(0, 2), IsHitTestVisible = false }
-            .WithFeedbackId("SessionActivity.callActionStripe");
+        var stripe = new UniformGrid
+        {
+            Columns = 1,
+            Width = width,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Margin = new Thickness(0, 2),
+            IsHitTestVisible = false
+        }.WithFeedbackId("SessionActivity.callActionStripe");
         foreach (var action in actions)
         {
             stripe.Children.Add(new Border { Background = action.Color }.WithFeedbackId("SessionActivity.callActionColor"));
@@ -232,21 +238,25 @@ internal sealed class SessionActivityDetails : UserControl
         return stripe;
     }
 
-    private static Control CallCost(CallLine line)
+    private Control CallContext(SessionResponseActivity entry, List<(string Name, IBrush Color)> actions)
     {
-        var count = line.Response.Calls.Count;
-        var cost = line.Response.Cost;
-        var amount = cost.Usd;
-        var share = count > 1;
-        var value = amount is { } total ? (share ? "≈" : "") + Usd(total / count) : "—";
-        var price = Text("SessionActivity.callCost", value, 15, amount.HasValue ? UiPalette.Mark : UiPalette.Secondary);
-        price.TextAlignment = TextAlignment.Right;
-        var description = amount == null ? cost.Unavailable ?? "API cost unavailable"
-            : share ? $"{value} estimated share across {count} tool calls"
-            : $"{value} API cost";
-        AutomationProperties.SetName(price, description);
-        ToolTip.SetTip(price, description);
-        price.Margin = new Thickness(0, 0, 8, 0);
-        return price;
+        var (tokens, complete) = entry.ContextPerCall;
+        var count = entry.Response.Calls.Count;
+        var amount = SessionActivityHeader.ContextAmount(tokens, complete);
+        var value = amount == null ? "—" : count > 1 && complete ? "≈" + amount : amount;
+        var label = Text("SessionActivity.callContext", value, 15);
+        label.TextAlignment = TextAlignment.Right;
+        var description = amount == null ? "Added context unavailable" : $"{amount} tokens added";
+        if (amount != null && count > 1) description += $" (equal share across {count} tool calls)";
+        AutomationProperties.SetName(label, description);
+        ToolTip.SetTip(label, description);
+
+        var cell = Grid("SessionActivity.callContextCell", $"{CallContextBarWidth},*");
+        cell.Margin = new Thickness(0, 0, 8, 0);
+        cell.ColumnSpacing = 8;
+        var ratio = largestCallContext == 0 ? 0 : (double)(tokens / largestCallContext);
+        Put(cell, ActionStripe(actions, Math.Max(3, CallContextBarWidth * Math.Sqrt(ratio))));
+        Put(cell, label, 1);
+        return cell;
     }
 }

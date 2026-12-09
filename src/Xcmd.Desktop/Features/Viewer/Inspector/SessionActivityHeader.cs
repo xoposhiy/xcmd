@@ -202,11 +202,13 @@ internal sealed class SessionActivityHeader : UserControl
         return value.Text + label.Text;
     }
 
-    internal static string? ContextAmount(SessionActivityMetrics metrics)
+    internal static string? ContextAmount(SessionActivityMetrics metrics) =>
+        ContextAmount(metrics.ContextTokensAdded, metrics.IncompleteContext == 0);
+
+    internal static string? ContextAmount(decimal amount, bool complete)
     {
-        var amount = metrics.ContextTokensAdded;
-        if (metrics.IncompleteContext > 0 && amount == 0) return null;
-        var prefix = metrics.IncompleteContext > 0 ? "≥" : "";
+        if (!complete && amount == 0) return null;
+        var prefix = complete ? "" : "≥";
         return prefix + CompactNumber(amount);
     }
 

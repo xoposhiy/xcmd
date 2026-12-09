@@ -9,7 +9,7 @@ As a user, I want to inspect what an agent did during a session so that I can un
 ### Implementation decisions
 
 - Press F3 on a selected agent session to open the default inspector. Build Trace,
-  file views, and Calls from the local transcript. Open Legacy Inspector with
+  file views, and Tool Calls from the local transcript. Open Legacy Inspector with
   Shift+F3 from the session list or with the title bar button in the default inspector.
   Point Taken #175. Codex session ID 01a20095-f346-7aa1-bffe-b63fc3b3d258.
 - Open the Legacy Inspector timeline on API cost. Price each model response once
@@ -104,19 +104,21 @@ As a user, I want to inspect what an agent did during a session so that I can un
   call starts. Keep the same number across later blocks and selections. Use a
   question mark when the log does not identify the API response.
   Codex session ID `01a25699-bffa-7022-812c-48a67282a6a1`.
-- In Calls, show the same API tool batch number as in Read order.
+- In Tool Calls, show the same API tool batch number as in Read order.
   Point Taken #176.
-- In Calls, show useful arguments for standard Claude tools, such as a Grep
+- In Tool Calls, show useful arguments for standard Claude tools, such as a Grep
   pattern and search path or a Read file path. Show the tool name once.
   Point Taken #177.
-- In Calls, keep each tool call on one line. Use row colors for Read, Write,
-  Execute and Other. Show all the matching colors when a call has several
-  actions. Show API cost on the right. When several calls share one API
-  response, show an equal share for each call and mark it with `≈`.
-  Point Taken #179. Codex session ID `01a257ff-6c59-7fc0-91e0-94a5fed23e30`.
+- In Tool Calls, keep each tool call on one line. Use white text and a red
+  background for failed calls. In the Added context column, show action colors
+  on a bar and show the number of tokens beside the bar. Split each response's
+  new input and output tokens evenly among all its calls, including calls on
+  other Trace rows. Mark an equal share with `≈` and a lower bound with `≥`.
+  Scale bar widths across the session so small shares remain visible.
+  Point Taken #186.
 - Open Tool call in a larger dialog on the left side of the default inspector.
   Select Input first and indent recorded JSON input. Point Taken #178.
-- Use the recorded command as the caption in Calls and in the Tool call dialog.
+- Use the recorded command as the caption in Tool Calls and in the Tool call dialog.
   Show the name and useful arguments for other tools. Keep the full input in
   the Input tab. Codex session ID `01a25b90-8da4-7903-a76f-f6baba8d3eb1`.
 - Use F3 or Open in the file menu to view an available file in the standard
@@ -201,6 +203,10 @@ As a user, I want to inspect what an agent did during a session so that I can un
   [Codex turn 2](../../codex-sessions/2026-12-01T20-52-39Z-01a23361-86e2-7142-9b42-eba031ac0daf.md#turn-2) [Codex turn 9](../../codex-sessions/2026-12-01T20-52-39Z-01a23361-86e2-7142-9b42-eba031ac0daf.md#turn-9) [Codex turn 11](../../codex-sessions/2026-12-01T20-52-39Z-01a23361-86e2-7142-9b42-eba031ac0daf.md#turn-11).
 
 ### Rejected Decisions
+
+- Use action colors for call captions and show an equal share of API cost in
+  Calls. Point Taken #186 moved action colors to a bar that shows added context.
+  Point Taken #179. Codex session ID `01a257ff-6c59-7fc0-91e0-94a5fed23e30`.
 
 - Put action names and the total API batch cost on a second line in Calls.
   The user asked for row colors and one line per call.
