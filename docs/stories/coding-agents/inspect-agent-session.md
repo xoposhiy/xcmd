@@ -150,6 +150,8 @@ As a user, I want to inspect what an agent did during a session so that I can un
   parent history. Keep startup input in the Context total and show the selected
   amount. Explain each category when the pointer is over its bar or label.
   Point Taken #180. Codex session ID `01a25a5e-5678-7731-8e65-8d0af62e661a`.
+- Use the interface's white color for the Startup context bar.
+  Point Taken #187. Codex session ID `01a25ba4-3137-7570-9724-b0e25b1a5269`.
 - Show an info icon after the Context total. Its tooltip gives a short definition
   of Context. Count the first request after a compaction marker in full as a new
   history. Count a forked agent only from the parent's history size at the spawn.

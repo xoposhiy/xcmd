@@ -168,7 +168,7 @@ internal sealed class SessionActivityHeader : UserControl
         var actions = all.ContextByAction;
         var picked = selected?.ContextByAction;
         var largest = Math.Max(all.StartupContextTokens, Math.Max(actions.Read, Math.Max(actions.Write, actions.Other)));
-        split.Children.Add(TokenRow("Startup context", UiPalette.Focus, largest, all.ContextTokensAdded,
+        split.Children.Add(TokenRow("Startup context", UiPalette.Text, largest, all.ContextTokensAdded,
             all.StartupContextTokens, selected?.StartupContextTokens,
             "The recorded input tokens in the first model request of each history. Includes system instructions, tool descriptions, " +
             "the first user prompt and cached input. The model's tool calls and their results count separately. " +
