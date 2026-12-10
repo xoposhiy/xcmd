@@ -65,10 +65,28 @@ internal sealed class InspectorProbe(ProbeContext c)
     internal static void CheckToolCallTabs(Window dialog)
     {
         var tabs = dialog.GetVisualDescendants().OfType<TabControl>().Single();
-        Equal("Input,Output", string.Join(',', tabs.Items.OfType<TabItem>().Select(item => item.Header)),
-            "The window shows the selected call's input and output");
+        Equal("Input,Output,Files", string.Join(',', tabs.Items.OfType<TabItem>().Select(item => item.Header)),
+            "The window shows the selected call's input, output and files");
         Check(!dialog.GetVisualDescendants().OfType<Button>().Any(button => Equals(button.Content, "Close")),
             "The tool call window uses the system close control");
+    }
+
+    internal static Task OpenToolCallTab(ProbeContext context, Window dialog, string name)
+    {
+        var tab = dialog.GetVisualDescendants().OfType<TabItem>().Single(item => Equals(item.Header, name));
+        return context.ClickAsync(tab, target: dialog);
+    }
+
+    internal static void CheckToolCallFiles(Window dialog, params (string Action, string Path)[] expected)
+    {
+        var table = FeedbackProbe.Control<Grid>(dialog, "SessionInspector.toolCallFilesTable");
+        var actions = table.Children.OfType<TextBlock>()
+            .Where(item => item.GetValue(FeedbackTarget.IdProperty) == "SessionInspector.toolCallFileAction");
+        var paths = table.Children.OfType<SelectableTextBlock>();
+        Equal(expected.Length, paths.Count(), "Files has one path per recognized action");
+        var rows = actions.Select(action => (action.Text, paths.Single(path => Grid.GetRow(path) == Grid.GetRow(action)).Text));
+        Equal(string.Join(", ", expected), string.Join(", ", rows),
+            "Files shows the actions and paths recognized for this call");
     }
 
     internal static Task WaitForCancelledRead(AgentSessionFixture sessions)

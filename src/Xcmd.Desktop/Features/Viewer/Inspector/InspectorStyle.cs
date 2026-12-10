@@ -39,6 +39,16 @@ internal static class InspectorStyle
             VerticalAlignment = VerticalAlignment.Center
         }.WithFeedbackId(id);
 
+    internal static TextBlock TooltipText([FeedbackId] string id, string value, double maxWidth) =>
+        new TextBlock
+        {
+            Text = value,
+            MaxWidth = maxWidth,
+            MaxLines = 0,
+            TextTrimming = TextTrimming.None,
+            TextWrapping = TextWrapping.Wrap
+        }.WithFeedbackId(id);
+
     internal static Button Action([FeedbackId] string id, string title, Action click, string? tip = null)
     {
         var button = new Button

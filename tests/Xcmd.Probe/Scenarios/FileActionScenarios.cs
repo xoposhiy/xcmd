@@ -14,10 +14,25 @@ internal static class FileActionScenarios
         new("session-file-actions-paths", "Resolve paths in the recorded environment", RecordedPathsAndGit),
         new("session-file-actions-powershell-location", "Resolve Get-Location in recorded file writes", PowerShellLocation),
         new("session-file-actions-evidence", "Distinguish returned content, names, edits and entry points", ShellEvidence),
+        new("session-file-actions-powershell-diagnostics", "Distinguish failed PowerShell diagnostics from file content", PowerShellDiagnostics),
+        new("session-file-actions-log-output", "Keep file actions from the command that produced the output", LogOutput),
+        new("session-file-actions-effect-messages", "Recognize file actions from live build and browser output", EffectMessages),
         new("session-file-actions-instances", "Track ownership through deletion, rename and overlapping reads", FileInstances),
         new("session-file-actions-scripts", "Follow observed helper invocations and literal arguments", HelperScripts),
         new("session-file-actions-transcript", "Group completed tool results by message boundaries", MessageBoundaries)
     ];
+
+    private static void PowerShellDiagnostics()
+    {
+        var blocks = Analyze(
+            Shell(1, InvalidReadList, "\u001b[31;1m" + ParserError + "\u001b[0m", false),
+            Shell(2, InvalidReadOperand, BindingError, false),
+            Shell(3, PartialRead, PartialReadOutput, false),
+            Shell(4, "Get-Content saved-error.txt", ParserError));
+        Check(blocks[0].Files.Count == 0 && blocks[1].Files.Count == 0, "Neither failure returns file content");
+        Equal(FileAction.Read | FileAction.Locate, blocks[2].Files["docs/{draft}.md"], "A real read before a later failure still counts");
+        Equal(FileAction.Read | FileAction.Locate, blocks[3].Files["saved-error.txt"], "A successful read may return a saved diagnostic");
+    }
 
     private static void RecordedPathsAndGit()
     {
@@ -71,6 +86,56 @@ internal static class FileActionScenarios
         var paths = Analyze(call).Single().Files.Keys;
         Equal("project/Get-Location/literal.txt,project/notes.md,project/src/Main.cs", string.Join(',', paths.Order(StringComparer.Ordinal)),
             "Resolve the command from the recorded working directory and preserve the quoted folder name");
+    }
+
+    private static void LogOutput()
+    {
+        const string log = """
+              Determining projects to restore...
+              Example -> C:\repo\bin\Example.dll
+            Published dist/app.exe
+            - Downloaded file example to "temp/example.zip"
+            Full output saved to: temp/prior.log
+            Started tools/check.ps1
+            """;
+
+        var blocks = Analyze(
+            Shell(1, "Get-Content build.log,build.err.log -Tail 18; git diff --check; rg -n '^FAIL' check.log", log),
+            Shell(2, "tail -n 10 build.log", log),
+            Shell(3, "cat build.log | head -10", log),
+            Shell(4, "rg -n Example build.log", @"build.log:4:  Example -> C:\repo\bin\Example.dll"),
+            Shell(5, "python -c \"print(open('build.log').read())\"", log),
+            Shell(6, "Get-Content build.log > copy.log; Set-Content note.txt 'checked'", log),
+            Shell(7, "dotnet build; Get-Content build.log", log),
+            Shell(8, "dotnet build | tail -n 10 build.log", log),
+            Shell(9, "git show HEAD:build.log", log));
+
+        foreach (var block in blocks)
+        {
+            Check(!block.Files.Keys.Any(path => path is "bin/Example.dll" or "dist/app.exe" or "temp/example.zip" or
+                "temp/prior.log" or "tools/check.ps1"), $"Call {block.Boundary} did not cause actions from the log");
+        }
+        foreach (var block in blocks.Take(4))
+            Equal(FileAction.Read | FileAction.Locate, block.Files["build.log"], "The returned log content counts as a read");
+        Equal(FileAction.Edit | FileAction.Locate, blocks[5].Files["copy.log"], "Redirecting output writes the target file");
+        Equal(FileAction.Edit | FileAction.Locate, blocks[5].Files["note.txt"], "An explicit write keeps its file action");
+    }
+
+    private static void EffectMessages()
+    {
+        const string assembly = @"  Example -> C:\repo\bin\Example.dll";
+        const string scriptOutput = $"  Determining projects to restore...\n{assembly}\nPublished dist/app.exe\nStarted dist/app.exe";
+        const string download = """- Downloaded file example to "temp/example.zip" """;
+        var blocks = Analyze(
+            Shell(1, "$env:BUILD_MODE = 'release'; dotnet build | tail -n 10", assembly),
+            Shell(2, "pwsh -File tools/prepare.ps1; Get-Process Example | Select-Object Name,Path", scriptOutput),
+            Shell(3, "playwright-cli resize 1024 768; playwright-cli run-code example", download));
+
+        Equal(FileAction.Edit | FileAction.Locate, blocks[0].Files["bin/Example.dll"], "The build reports its own output file");
+        Equal(FileAction.Edit | FileAction.Locate, blocks[1].Files["bin/Example.dll"], "The script reports build output");
+        Equal(FileAction.Edit | FileAction.Execute | FileAction.Locate, blocks[1].Files["dist/app.exe"],
+            "The script publishes and starts the executable");
+        Equal(FileAction.Edit | FileAction.Locate, blocks[2].Files["temp/example.zip"], "The browser reports a downloaded file");
     }
 
     private static void FileInstances()

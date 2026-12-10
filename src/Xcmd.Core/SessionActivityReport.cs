@@ -1,4 +1,4 @@
-// @implements agent-session-overview, agent-session-turns-spending
+// @implements agent-session-overview, agent-session-turns-spending, agent-session-file-spending
 namespace Xcmd.Core;
 
 public sealed record SessionActivityRow(string Key, string Number, string Caption, SessionDialogue? Message,
@@ -21,6 +21,8 @@ public sealed class SessionActivityReport
     public IReadOnlyList<SessionActivityReference> Skills { get; }
     public IReadOnlyList<SessionActivityReference> Servers { get; }
     public SessionActivityMetrics Totals { get; }
+    public IReadOnlyDictionary<TraceCall, SessionToolResultContext> ToolResults { get; }
+    public IReadOnlyDictionary<TraceCall, SessionContextByAction> CallContext { get; }
 
     public SessionActivityReport(SessionTrace trace, CancellationToken token = default)
     {
@@ -29,6 +31,8 @@ public sealed class SessionActivityReport
         Timeline = timeline.Main;
         AgentRows = timeline.Agents;
         Responses = timeline.Responses;
+        ToolResults = timeline.ToolResults;
+        CallContext = timeline.CallContext;
         Totals = SessionActivityMetrics.For(Responses);
         Skills = References(SkillNames);
         Servers = References(McpServers);

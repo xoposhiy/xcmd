@@ -15,3 +15,6 @@ or unclear instructions.
   Point Taken #153 and #159–#161. Codex session ID `01a25699-bffa-7022-812c-48a67282a6a1`.
 - In Tool Calls, use white text and a red background for failed calls.
   Point Taken #186.
+- In Trace, show a red robot icon on any row with failed tool calls. Include the
+  failure count in the icon's tooltip and accessible name. Keep the user icon
+  visible on prompt rows. Point Taken #188.

@@ -21,10 +21,12 @@ using static InspectorStyle;
 internal sealed class SessionActivityList : UserControl
 {
     private const int CostColumnWidth = 108;
+    private const double MinimumCircleRadius = 1.5;
     private sealed record Line(SessionActivityRow Row, Line? Parent, bool Expanded)
     {
         internal int Depth => Parent == null ? 0 : Parent.Depth + 1;
     }
+    private sealed record RowActivity(SessionContextByAction? Chart, int FailedCalls, bool HasUnmeasuredReply);
     private static readonly IBrush WaitingBands = new DrawingBrush
     {
         TileMode = TileMode.Tile,
@@ -41,8 +43,8 @@ internal sealed class SessionActivityList : UserControl
     private readonly ListBox rows = new ListBox { SelectionMode = SelectionMode.Multiple }.WithFeedbackId("SessionActivity.turns");
     private readonly TextBlock empty = Text("SessionActivity.noTurns", "No user prompts or agent replies", 16, UiPalette.Secondary);
     private readonly HashSet<string> expanded = [];
-    private readonly int maxBars;
-    private readonly int maxRuns;
+    private readonly IReadOnlyDictionary<string, RowActivity> rowActivity;
+    private readonly double contextScale;
     private bool updating;
     private int dragAnchor = -1;
     private int dragEnd = -1;
@@ -56,10 +58,9 @@ internal sealed class SessionActivityList : UserControl
     {
         this.report = report;
         this.changed = changed;
-        var counts = report.Timeline.Concat(report.AgentRows.Values.SelectMany(group => group)).Select(row => row.Counts)
-            .Concat(report.Responses.Select(row => row.Counts)).ToArray();
-        maxBars = counts.Select(count => Math.Max(count.Reads, count.Writes)).DefaultIfEmpty(1).Max();
-        maxRuns = counts.Select(count => count.Runs).DefaultIfEmpty(1).Max();
+        rowActivity = report.Timeline.Concat(report.AgentRows.Values.SelectMany(group => group))
+            .ToDictionary(row => row.Key, row => MeasureRow(report, row));
+        contextScale = SessionContextGlyph.ScaleFor(rowActivity.Values.Select(row => row.Chart.GetValueOrDefault()));
 
         var layout = Grid("SessionActivity.timelineLayout", "*", "Auto,Auto,Auto,*");
         layout.RowSpacing = 4;
@@ -258,9 +259,7 @@ internal sealed class SessionActivityList : UserControl
     private Control Row(Line line)
     {
         var row = line.Row;
-        var layout = Grid("SessionActivity.timelineRow", $"124,30,24,*,{CostColumnWidth}");
-        var glyph = new SessionActionGlyph(row.Counts, maxBars, maxRuns, waiting: row.Waiting).WithFeedbackId("SessionActivity.turnGlyph");
-        Put(layout, glyph);
+        var layout = Grid("SessionActivity.timelineRow", $"{SessionContextGlyph.GraphWidth},30,36,*,{CostColumnWidth}");
         layout.MinHeight = 36;
         if (row.Waiting is { } gap)
         {
@@ -273,23 +272,36 @@ internal sealed class SessionActivityList : UserControl
             return layout;
         }
 
+        var activity = rowActivity[row.Key];
+        if (activity.Chart is { } chart)
+        {
+            var tooltip = activity.HasUnmeasuredReply ? "Reply text recorded · Added context unavailable" : null;
+            var radius = activity.HasUnmeasuredReply || chart.Other > 0 ? MinimumCircleRadius : 0;
+            Put(layout, new SessionContextGlyph(chart, contextScale, tooltip, minimumCircleRadius: radius)
+                .WithFeedbackId("SessionActivity.turnGlyph"));
+        }
         var user = row.Message?.IsUser == true;
         var color = user ? UiPalette.Focus : UiPalette.Text;
         var caption = Text("SessionActivity.turnCaption", row.Number + "  " + InlineCaption(row.Caption), 17, color, user);
         FitCaption(caption, line, Selection);
-        ToolTip.SetTip(caption, row.Number + "  " + row.Caption +
-            (row.Counts.FailedRuns > 0 ? $" · {row.Counts.FailedRuns} failed runs" : ""));
-        var role = new PathIcon
+        var failure = activity.FailedCalls switch
         {
-            Data = user ? UserIcon : AgentIcon,
-            Foreground = color,
-            Width = 16,
-            Height = 16,
-            VerticalAlignment = VerticalAlignment.Center
-        }.WithFeedbackId("SessionActivity.turnRole");
-        AutomationProperties.SetName(role, user ? "User prompt" : "Agent reply");
-        ToolTip.SetTip(role, AutomationProperties.GetName(role));
+            0 => null,
+            1 => "1 failed tool call",
+            _ => $"{activity.FailedCalls:N0} failed tool calls"
+        };
+        var suffix = failure == null ? "" : " · " + failure;
+        ToolTip.SetTip(caption, TooltipText("SessionActivity.fullTurnCaption", row.Number + "  " + row.Caption + suffix, 600));
+        var role = RowIcon("SessionActivity.turnRole", user ? UserIcon : AgentIcon,
+            !user && failure != null ? SessionContextGlyph.Failure : color, (user ? "User prompt" : "Agent reply") + suffix);
+        role.HorizontalAlignment = HorizontalAlignment.Left;
         Put(layout, role, 2);
+        if (user && failure != null)
+        {
+            var failureIcon = RowIcon("SessionActivity.turnFailure", AgentIcon, SessionContextGlyph.Failure, failure);
+            failureIcon.HorizontalAlignment = HorizontalAlignment.Right;
+            Put(layout, failureIcon, 2);
+        }
         caption.Margin = new Thickness(5 + line.Depth * 12, 0, 8, 0);
         Put(layout, caption, 3);
         Put(layout, RowCost(row), 4);
@@ -303,6 +315,21 @@ internal sealed class SessionActivityList : UserControl
             Put(layout, toggle, 1);
         }
         return layout;
+    }
+
+    private static PathIcon RowIcon([FeedbackId] string id, Geometry data, IBrush color, string label)
+    {
+        var icon = new PathIcon
+        {
+            Data = data,
+            Foreground = color,
+            Width = 16,
+            Height = 16,
+            VerticalAlignment = VerticalAlignment.Center
+        }.WithFeedbackId(id);
+        AutomationProperties.SetName(icon, label);
+        ToolTip.SetTip(icon, label);
+        return icon;
     }
 
     private TextBlock RowCost(SessionActivityRow row)
@@ -326,18 +353,33 @@ internal sealed class SessionActivityList : UserControl
         var headings = Grid("SessionActivity.traceHeadings", $"*,{CostColumnWidth}");
         headings.Margin = new Thickness(8, 4, 16, 4);
         var legend = Grid("SessionActivity.legend", "*,*,*");
-        legend.Width = 124;
+        legend.Width = SessionContextGlyph.GraphWidth;
         legend.HorizontalAlignment = HorizontalAlignment.Left;
-        Put(legend, LegendLabel("SessionActivity.readLegend", "Read", SessionActionGlyph.Read));
-        Put(legend, LegendLabel("SessionActivity.runLegend", "Run", SessionActionGlyph.Run), 1);
-        Put(legend, LegendLabel("SessionActivity.writeLegend", "Write", SessionActionGlyph.Write), 2);
-        ToolTip.SetTip(legend, "Bar length shows file actions. Circle size shows shell runs. Red circles include a failed run.");
+        Put(legend, LegendLabel("SessionActivity.readLegend", "Read", SessionContextGlyph.Read));
+        Put(legend, LegendLabel("SessionActivity.otherLegend", "Other", SessionContextGlyph.Other), 1);
+        Put(legend, LegendLabel("SessionActivity.writeLegend", "Write", SessionContextGlyph.Write), 2);
+        ToolTip.SetTip(legend, "Area shows added context tokens. The white circle includes runs, startup and messages.");
         Put(headings, legend);
         var cost = Text("SessionActivity.traceCostHeading", "API cost", 13, UiPalette.Secondary);
         cost.TextAlignment = TextAlignment.Right;
         ToolTip.SetTip(cost, "Cost of API responses that start in this row. Linked agents have their own costs.");
         Put(headings, cost, 1);
         return headings;
+    }
+
+    private static RowActivity MeasureRow(SessionActivityReport report, SessionActivityRow row)
+    {
+        var metrics = report.Measure(row.Responses);
+        var total = metrics.ContextTokensAdded;
+        var unmeasuredReply = total == 0 && row.Message is { IsUser: false } reply && !string.IsNullOrWhiteSpace(reply.Text);
+        if (metrics.ToolCalls == 0)
+        {
+            SessionContextByAction? chart = total > 0 || unmeasuredReply ? new(0, 0, total) : null;
+            return new(chart, 0, unmeasuredReply);
+        }
+
+        var context = metrics.ContextByAction with { Other = metrics.ContextByAction.Other + metrics.StartupContextTokens };
+        return new(context, row.Responses.Sum(entry => entry.Calls.Count(call => call.Failed)), unmeasuredReply);
     }
 
     private static TextBlock LegendLabel([FeedbackId] string id, string label, IBrush color)

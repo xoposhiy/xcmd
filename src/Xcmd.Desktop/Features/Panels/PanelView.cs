@@ -1,4 +1,4 @@
-// @implements readable-panels, navigate-panels, recent-locations, sort-entries, rename-entry, quick-view-file, view-recent-agent-sessions, resume-agent-session, browse-agentic-skills, report-control
+// @implements readable-panels, navigate-panels, recent-locations, sort-entries, rename-entry, quick-view-file, view-recent-agent-sessions, resume-agent-session, browse-agentic-skills, report-control, recognize-file-types
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -306,6 +306,7 @@ public sealed partial class PanelView : Border
 
     public void SetCutPaths(IEnumerable<string> paths) => panelRows.SetCutPaths(paths);
     public void SetFileTypes(FileTypes types) => panelRows.SetFileTypes(types);
+    internal FileTypes FileTypes => panelRows.FileTypes;
     public void ShowNameMatches(NameJump? search)
     {
         if (search == null || ShowsAgentSkills) skills?.ShowNameMatches(search);

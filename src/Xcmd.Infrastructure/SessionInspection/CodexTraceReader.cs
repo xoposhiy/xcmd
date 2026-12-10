@@ -6,12 +6,13 @@ namespace Xcmd.Infrastructure;
 
 internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid thread, string directory, TranscriptStream stream)
 {
+    private sealed record ToolEnvelope(long Start, long End, int Order, int ResultOrder, ResponseKey? Key);
     private readonly Dictionary<string, PendingTool> pending = [];
     private readonly List<(string Id, TraceCall Call)> structured = [];
     private readonly HashSet<string> runtimeIds = [];
     private readonly List<(string Id, string Tool, TraceCall Call)> raw = [];
     private readonly Dictionary<int, string> scripts = [];
-    private readonly List<(long Start, long End, int Order, ResponseKey? Key)> envelopes = [];
+    private readonly List<ToolEnvelope> envelopes = [];
     private readonly CodexResponses responses = new(trace, agent, thread);
     private readonly CodexDialogue dialogue = new(trace, agent);
     private string cwd = directory;
@@ -97,7 +98,7 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
                 {
                     responses.ToolReturned(tool.Response);
                     if (tool.Name.Split('.').Last() is "exec" or "wait" or "exec_command" or "apply_patch")
-                        envelopes.Add((tool.Start, at, tool.Order, tool.Response));
+                        envelopes.Add(new(tool.Start, at, tool.Order, stream.Line, tool.Response));
                     Result(id, tool, p.Field("output").Words(), at);
                 }
                 break;
@@ -133,7 +134,12 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
         var failed = exit is not (null or 0) || output.StartsWith("Failed", StringComparison.OrdinalIgnoreCase) ||
             output.StartsWith("apply_patch verification failed", StringComparison.OrdinalIgnoreCase);
         var call = TraceRecords.Call(agent, tool with { Directory = location }, at, command, output, failed);
-        raw.Add((id, toolName, call with { Id = stream.Line, LinkedAgents = spawnedId.Length > 0 ? [spawnedId] : [] }));
+        raw.Add((id, toolName, call with
+        {
+            Id = stream.Line,
+            DeliveredResult = (at, stream.Line),
+            LinkedAgents = spawnedId.Length > 0 ? [spawnedId] : []
+        }));
     }
 
     private void Child(string id, string name)
@@ -200,7 +206,7 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
         var rawCalls = raw.ToLookup(row => row.Id, row => row.Call);
         var windows = envelopes.OrderBy(window => window.Start).ToArray();
         var expanded = new HashSet<int>();
-        var active = new PriorityQueue<(long Start, long End, int Order, ResponseKey? Key), (long, int)>();
+        var active = new PriorityQueue<ToolEnvelope, (long, int)>();
         var next = 0;
         foreach (var (id, call) in structured.OrderBy(row => row.Call.Start).ThenBy(row => row.Call.EmissionOrder))
         {
@@ -214,26 +220,38 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
             }
             while (active.TryPeek(out var candidate, out _) && candidate.End < start) active.Dequeue();
             var (response, order) = responses.Tool(id);
+            var delivered = rawCall?.DeliveredResult;
             if (response == null && active.TryPeek(out var envelope, out _))
             {
                 (response, order) = (envelope.Key, envelope.Order);
+                delivered = (envelope.End, envelope.ResultOrder);
                 expanded.Add(order);
             }
-            response ??= responses.Runtime(start);
-            var toolName = call.ToolName;
-            if (string.IsNullOrEmpty(toolName))
-                toolName = rawCall?.ToolName ?? pendingCall?.Name;
-            trace.Calls.Add(call with
-            {
-                Start = start,
-                Response = responses.Resolve(response) ?? responses.Missing(start, call.Id),
-                EmissionOrder = order == 0 ? call.EmissionOrder : order,
-                JavaScript = scripts.GetValueOrDefault(order),
-                ToolName = toolName,
-                LinkedAgents = call.LinkedAgents.Count > 0 ? call.LinkedAgents : rawCall?.LinkedAgents ?? []
-            });
+            trace.Calls.Add(MergeStructuredCall(call, rawCall, pendingCall, start, response, order, delivered));
         }
         return expanded;
+    }
+
+    private TraceCall MergeStructuredCall(TraceCall call, TraceCall? rawCall, PendingTool? pendingCall,
+        long start, ResponseKey? response, int order, (long At, int Order)? delivered)
+    {
+        response ??= responses.Runtime(start);
+        var toolName = call.ToolName;
+        if (string.IsNullOrEmpty(toolName)) toolName = rawCall?.ToolName ?? pendingCall?.Name;
+        var output = call.Output;
+        if (string.IsNullOrEmpty(output)) output = rawCall?.Output ?? output;
+        var linkedAgents = call.LinkedAgents.Count > 0 ? call.LinkedAgents : rawCall?.LinkedAgents ?? [];
+        return call with
+        {
+            Start = start,
+            Response = responses.Resolve(response) ?? responses.Missing(start, call.Id),
+            EmissionOrder = order == 0 ? call.EmissionOrder : order,
+            DeliveredResult = delivered,
+            Output = output,
+            JavaScript = scripts.GetValueOrDefault(order),
+            ToolName = toolName,
+            LinkedAgents = linkedAgents
+        };
     }
 
     private static long RecordedStart(TraceCall call, TraceCall? rawCall, PendingTool? pendingCall) =>

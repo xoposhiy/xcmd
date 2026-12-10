@@ -11,6 +11,9 @@ internal sealed class ShellFileActions(RecordedPaths paths, string? gitRoot)
 
     internal void Observe(FileActionCall call, FileEvidence evidence)
     {
+        var diagnostic = call.Succeeded ? null : ShellOutput.PowerShellDiagnosticSource(call.Output);
+        if (string.Equals(diagnostic, "ParserError", StringComparison.OrdinalIgnoreCase)) return;
+
         LearnHome(call);
         var commands = ShellSyntax.Parse(call.Command, evidence.Directory, paths);
         if (call.Tool.ToLowerInvariant() is "glob" or "grep")
@@ -20,11 +23,11 @@ internal sealed class ShellFileActions(RecordedPaths paths, string? gitRoot)
         {
             variables.Bind(command, call, evidence);
             if (call.Succeeded) scripts.Observe(command, call.Output, evidence);
-            new CommandOperands(command, call, commands, evidence).Observe(variables);
+            new CommandOperands(command, call, commands, evidence, diagnosticOnly: diagnostic != null).Observe(variables);
         }
         variables.ScanScript(call, evidence);
         if (call.Succeeded) scripts.ObserveLoops(call, evidence);
-        outputRules.Observe(commands, call, evidence);
+        if (diagnostic == null) outputRules.Observe(commands, call, evidence);
     }
 
     private void LearnHome(FileActionCall call)

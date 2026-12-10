@@ -20,6 +20,7 @@ public sealed record TraceCall(string Agent, string Title, long Start, long End,
     public string? WorkingDirectory { get; init; }
     public ResponseKey? Response { get; init; }
     public int EmissionOrder { get; init; }
+    public (long At, int Order)? DeliveredResult { get; init; }
     public bool Completed { get; init; } = true;
     public bool IsStandaloneJavaScript => JavaScript != null && JavaScript == Input;
 }

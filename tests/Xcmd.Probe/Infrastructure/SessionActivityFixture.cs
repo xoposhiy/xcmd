@@ -1,4 +1,4 @@
-// @tests agent-session-overview, agent-session-turns-spending, agent-session-file-spending, agent-session-orientation, agent-session-file-actions, agent-session-failures
+// @tests agent-session-overview, agent-session-turns-spending, agent-session-file-spending, agent-session-orientation, agent-session-file-actions, agent-session-failures, recognize-file-types, file-icons
 using System.Text.Json;
 using Avalonia;
 using Avalonia.Automation;
@@ -32,7 +32,11 @@ internal sealed class SessionActivityFixture(ProbeContext context) : IDisposable
     internal const string LongFileName = "SessionInspectorRecordsUserPromptsAndAssistantRepliesAndKeepsTheCompleteFileNameVisibleInTheActivityTree.cs";
     internal const string SearchPattern = "SaveSettings|LoadSettings";
     internal const string RawToolInput = "{search files for settings}";
-    internal const string MixedCommand = "Get-Content 'docs/Guide.md'\nSet-Content 'notes.txt' 'reviewed'";
+    internal const string FailedToolReply = "Check the external service";
+    internal const string ReplyWithoutTools = "The check is complete.";
+    internal const string ReplyWithoutUsage = "No further checks were needed.";
+    internal const string PromptWithoutReply = "Check once more";
+    internal const string MixedCommand = "Get-Content 'docs/Guide.md'\nSet-Content 'notes.txt' 'reviewed'\n./tools/check.ps1";
 
     internal AgentSession Codex(params string[] editedFiles)
     {
@@ -204,14 +208,115 @@ internal sealed class SessionActivityFixture(ProbeContext context) : IDisposable
             Meta(0), Message(1, "user", FirstPrompt),
             Row(2, "response_item", new { type = "reasoning" }),
             Command(2, MixedCommand, "Project guide", 0),
-            Usage(3, "priced", 100),
+            Usage(3, "priced", 100, cached_input_tokens: 40, reasoning_output_tokens: 3),
             Row(4, "response_item", new { type = "reasoning" }),
             Command(4, "Write-Output 'Ready'", "Ready", 0),
-            Usage(5, "short", 111),
+            Usage(5, "short", 150),
             Row(6, "response_item", new { type = "reasoning" }),
+            Usage(6, "follow-up", 165),
             Item(7, new { type = "McpToolCall", id = "unpriced", server = "context7", tool = "query-docs", status = "completed" })
         ]);
         var session = context.AgentSessions.AddCodexSession("Review mixed actions", context.LeftPath, DateTimeOffset.UtcNow) with
+        {
+            TranscriptPath = path
+        };
+        context.AgentSessions.ActivityReader = (_, token) => Reader().ReadActivityAsync(session, token);
+        return session;
+    }
+
+    internal AgentSession ToolResults()
+    {
+        var path = Path.Combine(context.FixturePath, "tool-results.jsonl");
+        File.WriteAllLines(path, [
+            Meta(0), Message(1, "user", FirstPrompt),
+            ToolRequest(2, "exec", "images", custom: true),
+            Item(3, new { type = "ImageView", id = "first-image", path = "first.png", status = "completed" }),
+            Item(4, new { type = "ImageView", id = "second-image", path = "second.png", status = "completed" }),
+            Usage(5, "view", 100),
+            ToolResult(6, "images", new[] { new { type = "input_image" }, new { type = "input_image" } }, custom: true),
+            ToolRequest(7, "sleep", "sleep"), Usage(7, "pause", 4517),
+            Item(8, new { type = "Extension", id = "sleep", status = "completed" }),
+            ToolResult(8, "sleep", "Slept"),
+            ToolRequest(9, "exec_command", "start"), Usage(9, "start", 4532), ToolResult(10, "start", "Job started"),
+            ToolRequest(11, "wait", "wait"), Usage(11, "wait", 4549), ToolResult(12, "wait", "First output from job"),
+            ToolRequest(13, "write_stdin", "poll"), Usage(13, "poll", 4589), ToolResult(14, "poll", "More output from job"),
+            Row(15, "response_item", new { type = "reasoning" }), Usage(15, "finish", 4619)
+        ]);
+        var session = context.AgentSessions.AddCodexSession("Read delivered tool results", context.LeftPath, DateTimeOffset.UtcNow) with
+        {
+            TranscriptPath = path
+        };
+        context.AgentSessions.ActivityReader = (_, token) => Reader().ReadActivityAsync(session, token);
+        return session;
+    }
+
+    private static string ToolRequest(int at, string name, string call_id, bool custom = false) => Row(at, "response_item",
+        new { type = custom ? "custom_tool_call" : "function_call", name, call_id, arguments = custom ? "" : "{}", input = "" });
+
+    private static string ToolResult(int at, string call_id, object output, bool custom = false) => Row(at, "response_item",
+        new { type = custom ? "custom_tool_call_output" : "function_call_output", call_id, output });
+
+    internal AgentSession TraceChart()
+    {
+        var path = Path.Combine(context.FixturePath, "trace-chart.jsonl");
+        File.WriteAllLines(path, [
+            Meta(0), Message(1, "user", FirstPrompt), Row(2, "response_item", new { type = "reasoning" }),
+            Command(2, "Get-Content 'docs/Guide.md'", "Project guide", 0, "read"),
+            Command(2, "Set-Content 'notes.txt' 'reviewed'", "Updated notes", 0, "edit"),
+            Command(2, "dotnet build", "Passed", 0, "run"),
+            Command(2, "dotnet test", "One test failed", 1, "failed"),
+            Usage(3, "tools", 200),
+            Row(4, "response_item", new { type = "reasoning" }), Usage(4, "finish", 510),
+            Message(5, "assistant", FailedToolReply),
+            Item(6, new
+            {
+                type = "McpToolCall", id = "failed-mcp", server = "fixture", tool = "check", status = "failed",
+                result = new { content = new[] { new { text = "Service failed" } } }
+            }),
+            Usage(6, "failed-reply", 520),
+            Message(7, "assistant", ReplyWithoutTools), Usage(7, "plain-reply", 530, reasoning_output_tokens: 1, output_tokens: 2),
+            Message(8, "assistant", ReplyWithoutUsage), Message(9, "user", PromptWithoutReply)
+        ]);
+        var session = context.AgentSessions.AddCodexSession("Show context on Trace", context.LeftPath, DateTimeOffset.UtcNow) with
+        {
+            TranscriptPath = path
+        };
+        context.AgentSessions.ActivityReader = (_, token) => Reader().ReadActivityAsync(session, token);
+        return session;
+    }
+
+    internal AgentSession FileContext()
+    {
+        var path = Path.Combine(context.FixturePath, "file-context.jsonl");
+        File.WriteAllLines(path, [
+            Meta(0), Message(1, "user", FirstPrompt), Usage(2, "start", 100),
+            Command(3, "Get-Content 'src/minor/C.cs'", "Small source file", 0), Usage(4, "minor", 2100),
+            Command(5, "Get-Content 'src/major/B.cs'; Get-Content 'src/major/A.cs'; Get-Content 'src/major/A.cs'",
+                "Contents of both files", 0), Usage(6, "major", 22100),
+            Command(7, "Get-Content 'docs/Tiny.md'", "Small guide", 0), Usage(8, "tiny", 24100),
+            Command(9, "Set-Content 'writer/Only.cs' 'updated'", "Updated", 0), Usage(10, "writer", 29100),
+            Message(11, "user", SecondPrompt), Usage(12, "second", 29110),
+            Command(13, "Get-Content 'docs/Tiny.md'", "Read the guide again", 0), Usage(14, "second-read", 39110),
+            Command(15, $"Set-Content 'writer/{LongFileName}' 'updated'", "Updated", 0), Usage(16, "second-write", 79110)
+        ]);
+        var session = context.AgentSessions.AddCodexSession("Compare file context", context.LeftPath, DateTimeOffset.UtcNow) with
+        {
+            TranscriptPath = path
+        };
+        context.AgentSessions.ActivityReader = (_, token) => Reader().ReadActivityAsync(session, token);
+        return session;
+    }
+
+    internal AgentSession PowerShellReadDiagnostics()
+    {
+        var path = Path.Combine(context.FixturePath, "powershell-diagnostics.jsonl");
+        File.WriteAllLines(path, [
+            Meta(0), Message(1, "user", FirstPrompt),
+            Command(2, FileActionFixture.InvalidReadList, FileActionFixture.ParserError, 1),
+            Command(3, FileActionFixture.InvalidReadOperand, FileActionFixture.BindingError, 1),
+            Command(4, FileActionFixture.PartialRead, FileActionFixture.PartialReadOutput, 1), Usage(5, "reads", 100)
+        ]);
+        var session = context.AgentSessions.AddCodexSession("Review failed PowerShell reads", context.LeftPath, DateTimeOffset.UtcNow) with
         {
             TranscriptPath = path
         };
@@ -258,12 +363,13 @@ internal sealed class SessionActivityFixture(ProbeContext context) : IDisposable
     private static string Row(int at, string type, object payload) => JsonSerializer.Serialize(new { timestamp = Time(at), type, payload });
     private static string Message(int at, string role, string content) => Row(at, "response_item", new { type = "message", role, content });
     private static string Item(int at, object item) => Row(at, "event_msg", new { type = "item_completed", item });
-    private static string Usage(int at, string response_id, int input_tokens, int cached_input_tokens = 0) => Row(at, "token_usage_record", new
-    {
-        response_id,
-        model = "gpt-5.4",
-        usage = new { input_tokens, cached_input_tokens, output_tokens = 10 }
-    });
+    private static string Usage(int at, string response_id, int input_tokens, int cached_input_tokens = 0,
+        int? reasoning_output_tokens = null, int output_tokens = 10) => Row(at, "token_usage_record", new
+        {
+            response_id,
+            model = "gpt-5.4",
+            usage = new { input_tokens, cached_input_tokens, output_tokens, reasoning_output_tokens }
+        });
 
     private static string Command(int at, string command, string output, int exit, string? id = null) => Item(at, new
     {
@@ -307,7 +413,8 @@ internal sealed class SessionActivityProbe(ProbeContext context)
     internal Task Ready(string fragment) => WorkspaceProbe.WaitAsync(() => HasText(fragment));
     internal Task Click(Control item) => context.ClickAsync(item, target: Window);
     internal string MetricText(string id) => AutomationProperties.GetName(Control<TextBlock>(id))!;
-    internal string ScopeMetrics => MetricText("scopeMetrics");
+    internal bool HasControl(string id) => Window.GetVisualDescendants().OfType<Control>()
+        .Any(item => item.GetValue(FeedbackTarget.IdProperty) == "SessionActivity." + id);
 
     internal void CheckMetricColors()
     {
@@ -317,9 +424,30 @@ internal sealed class SessionActivityProbe(ProbeContext context)
         CheckMetricRuns(headerContext[0], headerContext[1], "Context", "#65B8FF");
         CheckMetricRuns(headerCostRuns[0], headerCostRuns[1], "API cost", "#FFD278");
         Check(headerCostRuns[0].FontWeight == FontWeight.Bold && headerCost.FontSize > 17, "Info emphasizes the cost amount");
-        var metrics = Control<TextBlock>("scopeMetrics").Inlines!.OfType<Run>().ToArray();
-        CheckMetricRuns(metrics[0], metrics[1], "Context", "#65B8FF");
-        CheckMetricRuns(metrics[3], metrics[4], "API cost", "#FFD278");
+    }
+
+    internal async Task CheckCaptionTooltipAsync(TextBlock caption, string expected)
+    {
+        Window.MouseMove(caption.TranslatePoint(new Point(8, caption.Bounds.Height / 2), Window)!.Value);
+        await FileOperationProbe.WaitUntilAsync(() => ToolTip.GetIsOpen(caption));
+        await context.SettleAsync();
+        var tip = (TextBlock)ToolTip.GetTip(caption)!;
+        Equal(expected, tip.Text, "The hover tooltip preserves the full prompt and its line breaks");
+        Check(tip.TextLayout.TextLines.Count > 1,
+            $"The tooltip lays out more than one line ({tip.Bounds.Size}, {tip.DesiredSize}, MaxLines {tip.MaxLines})");
+        Window.MouseMove(new Point(8, 8));
+        await FileOperationProbe.WaitUntilAsync(() => !ToolTip.GetIsOpen(caption));
+    }
+
+    internal void CheckTraceLegend()
+    {
+        var legend = Control<Grid>("legend");
+        var labels = legend.Children.OfType<TextBlock>().ToArray();
+        Equal("Read,Other,Write", string.Join(',', labels.Select(label => label.Text)), "The legend names the three chart categories");
+        Check(labels.All(label => Grid.GetRow(label) == 0 && label.Bounds.Width >= label.TextLayout.Width),
+            "The chart labels fit in one row");
+        var other = Control<TextBlock>("otherLegend");
+        Check(Math.Abs(other.Bounds.Center.X - legend.Bounds.Width / 2) < 1, "Other aligns with the circle");
     }
 
     private static void CheckMetricRuns(Run value, Run label, string name, string color)
@@ -339,7 +467,8 @@ internal sealed class SessionActivityProbe(ProbeContext context)
         Equal(Color.Parse("#C7B6FF"), ((ISolidColorBrush)selection.Foreground!).Color, "Info shows the selected value in purple");
         Check(selection.IsEffectivelyVisible && !selection.Text!.Contains('(') &&
               ReferenceEquals(total.GetVisualParent(), frame.GetVisualParent()) && frame.Bounds.X > total.Bounds.Right &&
-              frame.BorderThickness.Left == 1 && selection.Bounds.Width >= selection.TextLayout.Width,
+              frame.BorderThickness.Left == 1 && selection.Bounds.Width >= selection.TextLayout.Width &&
+              selection.TextLayout.TextLines.All(line => !line.HasCollapsed),
             "The selected value fits after a thin divider to the right of its total");
         Equal(total.FontSize, selection.FontSize, "The selected value and the total use the same text size");
         Check(Math.Abs(total.Bounds.Y - frame.Bounds.Y - selection.Bounds.Y) < 1, "The selected value and the total line up");
@@ -360,6 +489,8 @@ internal sealed class SessionActivityProbe(ProbeContext context)
 
     internal async Task CheckContextTooltipsAsync(params (string Label, string Expected)[] rows)
     {
+        Window.MouseMove(new Point(8, 8));
+        await context.SettleAsync();
         foreach (var (label, expected) in rows)
         {
             var name = Control<StackPanel>("tokenSplit").GetVisualDescendants().OfType<TextBlock>().Single(item => item.Text == label);
@@ -369,10 +500,15 @@ internal sealed class SessionActivityProbe(ProbeContext context)
                 $"{label} explains how it counts context");
             foreach (var target in new Control[] { name, bar })
             {
-                Window.MouseMove(target.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), Window)!.Value);
+                var point = target.TranslatePoint(new Point(target.Bounds.Width / 2, target.Bounds.Height / 2), Window)!.Value;
+                var hit = Window.InputHitTest(point) as Visual;
+                Check(hit?.FindAncestorOfType<Grid>(includeSelf: true) == row || hit?.GetVisualAncestors().Contains(row) == true,
+                    $"The {label} {target.GetType().Name} can receive hover at {point} (hit {hit?.GetType().Name})");
+                Window.MouseMove(point);
                 await FileOperationProbe.WaitUntilAsync(() => ToolTip.GetIsOpen(row));
                 Window.MouseMove(new Point(8, 8));
                 await FileOperationProbe.WaitUntilAsync(() => !ToolTip.GetIsOpen(row));
+                await context.SettleAsync();
             }
         }
     }
@@ -403,11 +539,64 @@ internal sealed class SessionActivityProbe(ProbeContext context)
     internal TextBlock Caption(string text) => Window.GetVisualDescendants().OfType<TextBlock>().Single(item =>
         item.GetValue(FeedbackTarget.IdProperty) == "SessionActivity.turnCaption" && item.Text?.Contains(text) == true);
 
-    internal string? TraceRole(string text) => AutomationProperties.GetName(Caption(text).GetVisualParent()!
-        .GetVisualDescendants().OfType<PathIcon>().Single(item => item.GetValue(FeedbackTarget.IdProperty) == "SessionActivity.turnRole"));
+    internal string? TraceRole(string text) => AutomationProperties.GetName(TraceIcon(text));
+
+    private PathIcon TraceIcon(string text) => Caption(text).GetVisualParent()!.GetVisualChildren().OfType<PathIcon>()
+        .Single(item => item.GetValue(FeedbackTarget.IdProperty) == "SessionActivity.turnRole");
 
     internal string? TraceCost(string text) => Caption(text).GetVisualParent()!
         .GetVisualChildren().OfType<TextBlock>().Single(item => item.GetValue(FeedbackTarget.IdProperty) == "SessionActivity.turnCost").Text;
+
+    private IEnumerable<Control> TraceCharts(string caption) => Caption(caption).GetVisualParent()!.GetVisualChildren().OfType<Control>()
+        .Where(control => control.GetValue(FeedbackTarget.IdProperty) == "SessionActivity.turnGlyph");
+
+    internal async Task CheckTraceChart(string caption, string failedReply, string plainReply, string unmeasuredReply)
+    {
+        var chart = TraceCharts(caption).Single();
+        Check(AutomationProperties.GetName(chart)?.StartsWith("520 added context tokens", StringComparison.Ordinal) == true,
+            "The chart reports the row's total, including startup context");
+
+        CheckTraceLegend();
+        var userIcon = TraceIcon(caption);
+        var userFailure = Caption(caption).GetVisualParent()!.GetVisualChildren().OfType<PathIcon>()
+            .Single(item => item.GetValue(FeedbackTarget.IdProperty) == "SessionActivity.turnFailure");
+        Equal(TraceIcon(SessionActivityFixture.PromptWithoutReply).Data, userIcon.Data, "A failure keeps the user glyph on a prompt");
+        Check(userIcon.Bounds.Right <= userFailure.Bounds.Left, "The user and failure glyphs do not overlap");
+        var failures = new[] { userFailure, TraceIcon(failedReply) };
+        var plainIcon = TraceIcon(plainReply);
+        Check(failures.All(icon => Equals(icon.Data, plainIcon.Data) && icon.Foreground is ISolidColorBrush brush &&
+            brush.Color == Color.Parse("#FF7B72") && AutomationProperties.GetName(icon)!.Contains("1 failed tool call")),
+            "A failed tool call shows a red robot with a failure description on its Trace row");
+        Equal(Color.Parse("#F1F5FA"), ((ISolidColorBrush)plainIcon.Foreground!).Color, "A reply without a failure keeps its white robot");
+        var plainChart = TraceCharts(plainReply).Single();
+        Equal("2 added context tokens · Read 0 · Other 2 · Write 0", AutomationProperties.GetName(plainChart),
+            "A reply without tool calls puts all its added context in Other");
+        var unmeasuredChart = TraceCharts(unmeasuredReply).Single();
+        Equal("Reply text recorded · Added context unavailable", AutomationProperties.GetName(unmeasuredChart),
+            "The tooltip explains the missing token count for a recorded reply");
+        Check(!TraceCharts(SessionActivityFixture.PromptWithoutReply).Any(), "A prompt without recorded activity leaves the chart column empty");
+
+        const string screenshot = "session-activity-trace-context";
+        await context.ScreenshotAsync(screenshot, Window);
+        var area = chart.TranslatePoint(default, Window)!.Value;
+        using var bitmap = SkiaSharp.SKBitmap.Decode(Path.Combine(context.OutputPath, screenshot + ".png"));
+        var pixels = ChartCenterLine(chart, bitmap);
+        var colors = new[] { "6FA6E4", "F1F5FA", "E8A660" }.Select(SkiaSharp.SKColor.Parse).ToArray();
+        var positions = colors.Select(color => Array.IndexOf(pixels, color)).ToArray();
+        Check(positions.All(position => position >= 0) && positions.SequenceEqual(positions.Order()),
+            "The chart shows the read bar, white circle and write bar in order");
+        Check(pixels.Skip((int)chart.Bounds.Width / 2 - 10).Take(20).All(pixel => pixel == colors[1]),
+            "The larger circle is solid white across the middle");
+        foreach (var replyChart in new[] { plainChart, unmeasuredChart })
+        {
+            var replyPixels = ChartCenterLine(replyChart, bitmap);
+            Check(replyPixels.Count(pixel => pixel == colors[1]) >= 2 && !replyPixels.Contains(colors[0]) && !replyPixels.Contains(colors[2]),
+                "Both the very small measured reply and the reply without usage show a visible white dot");
+        }
+        var barHeight = Enumerable.Range(0, (int)chart.Bounds.Height).Count(y =>
+            bitmap.GetPixel((int)area.X + positions[0] + 1, (int)area.Y + y) == colors[0]);
+        Check(barHeight >= 9, "The read bar uses the taller layout");
+    }
 
     internal async Task DragTurns(string start, string end)
     {
@@ -442,12 +631,18 @@ internal sealed class SessionActivityProbe(ProbeContext context)
 
     internal async Task PutFileAtViewportBottom(string path)
     {
+        var rows = Control<ListBox>("fileRows");
         var file = FileName(path);
         var viewport = file.FindAncestorOfType<ScrollContentPresenter>()!;
-        Control<ListBox>("fileRows").MaxHeight = file.TranslatePoint(new Point(0, file.Bounds.Height), viewport)!.Value.Y + 4;
-        await context.SettleAsync();
         var bottom = file.TranslatePoint(new Point(0, file.Bounds.Height), viewport)!.Value.Y;
-        Check(viewport.Bounds.Height - bottom is >= 0 and <= 4, "The path ends near the bottom of the visible list");
+        var listChrome = rows.Bounds.Height - viewport.Bounds.Height;
+        rows.MaxHeight = bottom + listChrome + 2;
+        await context.SettleAsync();
+        file = FileName(path);
+        viewport = file.FindAncestorOfType<ScrollContentPresenter>()!;
+        bottom = file.TranslatePoint(new Point(0, file.Bounds.Height), viewport)!.Value.Y;
+        var gap = viewport.Bounds.Height - bottom;
+        Check(gap is >= 0 and <= 4, $"The path ends near the bottom of the visible list (gap: {gap:0.##})");
     }
 
     internal void CheckFileErrorInViewport()
@@ -465,7 +660,32 @@ internal sealed class SessionActivityProbe(ProbeContext context)
             "The named rows appear in order from top to bottom");
     }
 
+    internal async Task CheckRepositorySummaryAsync(string expected)
+    {
+        var files = Control<ListBox>("fileRows");
+        files.ScrollIntoView(files.Items[0]!);
+        await WorkspaceProbe.WaitAsync(() => files.ContainerFromIndex(0)?.GetVisualDescendants().OfType<TextBlock>()
+            .Any(text => text.GetValue(FeedbackTarget.IdProperty) == "SessionActivity.fileRoot") == true);
+        var heading = files.ContainerFromIndex(0)!.GetVisualDescendants().OfType<TextBlock>()
+            .Single(text => text.GetValue(FeedbackTarget.IdProperty) == "SessionActivity.fileRoot");
+        Equal(expected, heading.Text, "The repository heading counts each visible file once per action");
+    }
+
     internal Color FileColor(string name) => ((ISolidColorBrush)FileName(name).Foreground!).Color;
+
+    internal async Task<Image> CheckFileAppearance(string name, bool folder = false)
+    {
+        var text = FileName(name);
+        Equal("Segoe UI", text.FontFamily.Name, "File names use the main panels' font");
+        Equal(14d, text.FontSize, "File names use the main panels' font size");
+        var id = folder ? "SessionActivity.folderIcon" : "SessionActivity.fileIcon";
+        var icon = text.FindAncestorOfType<Grid>()!.GetVisualChildren().OfType<Image>()
+            .Single(image => image.GetValue(FeedbackTarget.IdProperty) == id);
+        var size = (int)Math.Ceiling(16 * Window.RenderScaling);
+        await WorkspaceProbe.WaitAsync(() => icon.Source is Avalonia.Media.Imaging.Bitmap bitmap && bitmap.PixelSize.Width == size);
+        Equal(16d, icon.Bounds.Width, "The Windows icon occupies the same slot as in the main panel");
+        return icon;
+    }
 
     internal ToggleButton Filter(string name) => Control<WrapPanel>("fileFilters").Children.OfType<ToggleButton>()
         .Single(button => Equals(button.Content, name));
@@ -477,13 +697,13 @@ internal sealed class SessionActivityProbe(ProbeContext context)
     private T FilterPart<T>(string name, string part) where T : Control => Filter(name).GetVisualDescendants().OfType<T>()
         .Single(control => control.GetValue(FeedbackTarget.IdProperty) == "SessionActivity.fileFilter" + part);
 
-    internal string? FileBatchNumber(string name) => FileName(name).FindAncestorOfType<Grid>()!.GetVisualChildren().OfType<TextBlock>()
+    internal string? FileBatchNumber(string name) => FileRow(FileName(name)).GetVisualChildren().OfType<TextBlock>()
         .Single(item => item.GetValue(FeedbackTarget.IdProperty) == "SessionActivity.fileBatchNumber").Text;
 
     internal async Task<ContextMenu> OpenFileMenu(string name)
     {
         var file = FileName(name);
-        var row = file.FindAncestorOfType<Grid>()!;
+        var row = FileRow(file);
         var point = file.TranslatePoint(new Point(14, file.Bounds.Height / 2), Window)!.Value;
         Window.MouseMove(point);
         Window.MouseDown(point, MouseButton.Right);
@@ -491,6 +711,9 @@ internal sealed class SessionActivityProbe(ProbeContext context)
         await WorkspaceProbe.WaitAsync(() => row.ContextMenu?.IsOpen == true);
         return row.ContextMenu!;
     }
+
+    private static Grid FileRow(TextBlock file) => file.GetVisualAncestors().OfType<Grid>()
+        .First(grid => grid.GetValue(FeedbackTarget.IdProperty) == "SessionActivity.fileRow");
     internal Task Mode(string title)
     {
         var tabs = Control<TabControl>("detailTabs");
@@ -506,26 +729,141 @@ internal sealed class SessionActivityProbe(ProbeContext context)
         .GetVisualDescendants().OfType<T>()
         .Single(item => item.GetValue(FeedbackTarget.IdProperty) == "SessionActivity." + id);
 
-    internal string? CallContext(Button call) => CallField<TextBlock>(call, "callContext").Text;
+    internal string CallContext(Button call)
+    {
+        var tooltip = ((TextBlock)ToolTip.GetTip(CallField<Control>(call, "callContext"))!).Text!;
+        return tooltip == "Added context unavailable" ? "—" : tooltip.Split(' ', 2)[0];
+    }
 
-    internal double CallBarWidth(Button call) => CallField<UniformGrid>(call, "callActionStripe").Bounds.Width;
+    internal async Task CheckCallChartsAsync(Button mixed, Button shortCall)
+    {
+        var chart = CallField<Control>(mixed, "callContext");
+        var small = CallField<Control>(shortCall, "callContext");
+        Equal(Control<TextBlock>("callContextHeading").Bounds.Width, chart.Bounds.Width,
+            "The left heading and chart share the same column width");
+        const string screenshot = "session-activity-call-charts";
+        await context.ScreenshotAsync(screenshot, Window);
+        using var bitmap = SkiaSharp.SKBitmap.Decode(Path.Combine(context.OutputPath, screenshot + ".png"));
+        var pixels = ChartCenterLine(chart, bitmap);
+        var colors = new[] { "6FA6E4", "F1F5FA", "E8A660" }.Select(SkiaSharp.SKColor.Parse).ToArray();
+        var positions = colors.Select(color => Array.IndexOf(pixels, color)).ToArray();
+        Check(positions.All(position => position >= 0) && positions.SequenceEqual(positions.Order()),
+            "Tool Calls shows a blue read bar, a white circle, and an orange write bar in the same order as Trace");
+        var shortPixels = ChartCenterLine(small, bitmap);
+        Check(shortPixels.Count(pixel => pixel == colors[1]) < pixels.Count(pixel => pixel == colors[1]) &&
+              shortPixels.Contains(colors[1]) && !shortPixels.Contains(colors[0]) && !shortPixels.Contains(colors[2]),
+            "A smaller run result shows only a smaller white circle");
+        var outside = new Point(8, 8);
+        Window.MouseMove(outside);
+        await context.SettleAsync();
+        var point = chart.TranslatePoint(new Point(chart.Bounds.Width / 2, chart.Bounds.Height / 2), Window)!.Value;
+        var hit = Window.InputHitTest(point);
+        Check(ReferenceEquals(hit, chart), $"The chart receives hover at {point} (hit {hit?.GetType().Name})");
+        // Check the hover and popup without depending on the headless dispatcher's tooltip timer.
+        ToolTip.SetShowDelay(chart, 0);
+        Window.MouseMove(point);
+        Check(chart.IsPointerOver, "The pointer entered the Added context chart");
+        await FileOperationProbe.WaitUntilAsync(() => ToolTip.GetIsOpen(chart));
+        Window.MouseMove(outside);
+        await FileOperationProbe.WaitUntilAsync(() => !ToolTip.GetIsOpen(chart));
+    }
+
+    private SkiaSharp.SKColor[] ChartCenterLine(Control glyph, SkiaSharp.SKBitmap bitmap)
+    {
+        var origin = glyph.TranslatePoint(default, Window)!.Value;
+        return Enumerable.Range(0, (int)glyph.Bounds.Width)
+            .Select(x => bitmap.GetPixel((int)origin.X + x, (int)(origin.Y + glyph.Bounds.Height / 2))).ToArray();
+    }
+
+    internal void CheckImageResultContext(string amount)
+    {
+        var images = Window.GetVisualDescendants().OfType<Button>().Where(button =>
+            button.GetValue(FeedbackTarget.IdProperty) == "SessionActivity.call" &&
+            AutomationProperties.GetName(button)?.Contains("View image", StringComparison.OrdinalIgnoreCase) == true).ToArray();
+        Equal(2, images.Length, "Both View image rows are visible");
+        foreach (var image in images)
+            Equal(amount, CallContext(image), "Each image row shows its approximate share");
+    }
 
     internal Color CallTextColor(Button call) => ((ISolidColorBrush)CallField<TextBlock>(call, "callText").Foreground!).Color;
-
-    internal Color[] CallActionColors(Button call) => CallField<UniformGrid>(call, "callActionStripe")
-        .Children.OfType<Border>().Select(part => ((ISolidColorBrush)part.Background!).Color).ToArray();
 
     internal void CheckSingleCallLine(Button call)
     {
         var title = CallField<TextBlock>(call, "callText");
-        var context = CallField<TextBlock>(call, "callContext");
+        var chart = CallField<Control>(call, "callContext");
         var row = call.FindAncestorOfType<Grid>()!;
-        var titleTop = title.TranslatePoint(default, row)!.Value.Y;
-        var contextTop = context.TranslatePoint(default, row)!.Value.Y;
-        Check(title.TextLayout.TextLines.Count == 1 && context.TextLayout.TextLines.Count == 1 &&
-              Math.Abs(titleTop + title.Bounds.Height / 2 - contextTop - context.Bounds.Height / 2) <= 1 &&
-              row.GetVisualDescendants().OfType<TextBlock>().Count() == 2,
-            "The call title and its context share one line without a second label");
+        Check(title.TextLayout.TextLines.Count == 1 &&
+              Math.Abs(title.TranslatePoint(new Point(0, title.Bounds.Height / 2), row)!.Value.Y - chart.Bounds.Center.Y) <= 1 &&
+              row.GetVisualDescendants().OfType<TextBlock>().Count() == 1 && Grid.GetColumn(chart) == 0,
+            "The context chart is on the left, with the call caption as the only visible text");
+    }
+
+    internal string? FileContext(string name) => AutomationProperties.GetName(FileChart(name));
+
+    private Control FileChart(string name) => FileRow(FileName(name)).Children.OfType<Control>()
+        .Single(control => control.GetValue(FeedbackTarget.IdProperty) == "SessionActivity.fileGlyph");
+
+    internal async Task CheckFileBarsAsync(string readName, string smallReadName, string writeName, string screenshot)
+    {
+        var read = FileChart(readName);
+        var write = FileChart(writeName);
+        Equal(94d, read.Bounds.Width, "The file chart uses the narrower width without the circle");
+        Equal(read.Bounds.Width, write.Bounds.Width, "Read and write rows share the same chart width");
+        Check(!FileContext(readName)!.Contains("Other"), "The file chart describes only reads and writes");
+        await context.ScreenshotAsync(screenshot, Window);
+        using var bitmap = SkiaSharp.SKBitmap.Decode(Path.Combine(context.OutputPath, screenshot + ".png"));
+        var readPixels = ChartCenterLine(read, bitmap);
+        var writePixels = ChartCenterLine(write, bitmap);
+        var center = readPixels.Length / 2;
+        var blue = SkiaSharp.SKColor.Parse("6FA6E4");
+        var orange = SkiaSharp.SKColor.Parse("E8A660");
+        Equal(blue, readPixels[center - 2], "The read bar starts at the left of the center line");
+        Equal(orange, writePixels[center + 2], "The write bar starts at the right of the center line");
+        var smallReadPixels = ChartCenterLine(FileChart(smallReadName), bitmap);
+        var smallWidth = smallReadPixels.Count(pixel => pixel == blue);
+        var readWidth = readPixels.Count(pixel => pixel == blue);
+        var writeWidth = writePixels.Count(pixel => pixel == orange);
+        Check(smallWidth is >= 8 and <= 9 && readWidth is >= 44 and <= 45 && writeWidth is >= 21 and <= 23,
+            $"The fixed width scale shows 2K, 10K, and 5K in proportion (measured {smallWidth}, {readWidth}, and {writeWidth})");
+        Equal(10, FileBarHeight(read, bitmap, center - 10, blue), "A 10K bar stays at the base height");
+        var origin = read.TranslatePoint(default, Window)!.Value;
+        var x = (int)origin.X + center;
+        var y = (int)origin.Y + 3;
+        var axisBlue = Math.Max(bitmap.GetPixel(x - 1, y).Blue, bitmap.GetPixel(x, y).Blue);
+        Check(axisBlue > bitmap.GetPixel(x + 3, y).Blue + 15, "The center line is visible against the selection background");
+    }
+
+    internal async Task CheckTallFileBarAsync(string name, bool read, double remainingHeightShare, string screenshot)
+    {
+        var chart = FileChart(name);
+        Check(ToolTip.GetTip(chart) is TextBlock { Text: var help } && help!.Contains("Larger amounts increase bar height"),
+            "The tooltip explains how bars above 10K are drawn");
+        await context.ScreenshotAsync(screenshot, Window);
+        using var bitmap = SkiaSharp.SKBitmap.Decode(Path.Combine(context.OutputPath, screenshot + ".png"));
+        var pixels = ChartCenterLine(chart, bitmap);
+        var edge = read ? 2 : pixels.Length - 3;
+        var sample = read ? edge + 10 : edge - 10;
+        var bar = pixels[sample];
+        Equal(bar, pixels[edge], "The tall bar reaches the full width");
+        Equal(FileRow(FileName(name)).Bounds.Height, chart.Bounds.Height, "The chart fills the row height");
+        var height = FileBarHeight(chart, bitmap, sample, bar);
+        var expected = chart.Bounds.Height - (chart.Bounds.Height - 10) * remainingHeightShare;
+        // The pixel count can omit the two antialiased edges.
+        Check(height > 10 && height < chart.Bounds.Height && Math.Abs(height - expected) <= 2,
+            $"The tall bar approaches the row height (expected {expected:0.#}, measured {height})");
+    }
+
+    private int FileBarHeight(Control chart, SkiaSharp.SKBitmap bitmap, int offset, SkiaSharp.SKColor color)
+    {
+        var origin = chart.TranslatePoint(default, Window)!.Value;
+        return Enumerable.Range(0, (int)chart.Bounds.Height)
+            .Count(y => bitmap.GetPixel((int)origin.X + offset, (int)origin.Y + y) == color);
+    }
+
+    internal Task EnsureFolderOpen(string title)
+    {
+        var button = FileName(title).FindAncestorOfType<Button>()!;
+        return AutomationProperties.GetName(button) == "Expand " + title ? ToggleFolder(title, open: false) : Task.CompletedTask;
     }
 
     internal async Task<Window> OpenCall(Button call)
@@ -547,8 +885,10 @@ internal sealed class SessionActivityProbe(ProbeContext context)
     {
         var folder = FileName(title);
         var triangle = FolderTriangle(folder);
-        var gap = Left(folder) - Left(triangle) - triangle.Bounds.Width;
-        Check(gap >= 0 && gap <= 8, "The disclosure triangle sits next to the folder name");
+        var icon = folder.FindAncestorOfType<Grid>()!.GetVisualChildren().OfType<Image>().Single();
+        var gap = Left(icon) - Left(triangle) - triangle.Bounds.Width;
+        Check(gap >= 0 && gap <= 8, "The disclosure triangle sits next to the folder icon");
+        Equal(8d, Left(folder) - Left(icon) - icon.Bounds.Width, "The folder icon uses the main panel's spacing before the name");
         Check(Left(FileName(child)) - Left(folder) >= 16, "The child file is visibly indented from the folder name");
     }
 
@@ -562,6 +902,9 @@ internal sealed class SessionActivityProbe(ProbeContext context)
         window.Width = 560;
         window.Height = 1040;
         window.SetScaleForTest(1.5);
+        await context.SettleAsync();
+        await CheckFileAppearance(folder, folder: true);
+        await CheckFileAppearance(child);
         await context.ScreenshotAsync("session-activity-file-tree-narrow-150", window);
         CheckFolderAlignment(folder, child);
         await ToggleFolder(folder, open: true);

@@ -1,4 +1,4 @@
-// @implements agent-session-overview, agent-session-turns-spending
+// @implements agent-session-overview, agent-session-turns-spending, agent-session-file-spending
 namespace Xcmd.Core;
 
 public readonly record struct SessionContextByAction(decimal Read, decimal Write, decimal Other)
@@ -6,25 +6,28 @@ public readonly record struct SessionContextByAction(decimal Read, decimal Write
     public static SessionContextByAction operator +(SessionContextByAction left, SessionContextByAction right) =>
         new(left.Read + right.Read, left.Write + right.Write, left.Other + right.Other);
 
-    internal decimal Total => Read + Write + Other;
+    public decimal Total => Read + Write + Other;
 
-    internal static SessionContextByAction For(TraceCall call, string? text)
+    public static SessionContextByAction For(TraceCall call, decimal weight)
     {
-        var length = (decimal)(text?.Length ?? 0);
         var actions = SessionActionCounts.For(call);
         var read = actions.Reads > 0 ? 1 : 0;
         var write = actions.Writes > 0 ? 1 : 0;
         var kinds = read + write + (actions.Runs > 0 ? 1 : 0);
-        if (kinds == 0) return new(0, 0, length);
-        var share = length / kinds;
-        return new(share * read, share * write, length - share * (read + write));
+        if (kinds == 0) return new() { Other = weight };
+        var share = weight / kinds;
+        return new(share * read, share * write, weight - share * (read + write));
     }
 }
 
 internal sealed class SessionContextAttribution(IEnumerable<TraceCall> calls, IEnumerable<SessionDialogue> messages,
-    Func<long, int, int> segmentAt)
+    Func<long, int, int> segmentAt, Dictionary<TraceCall, SessionToolResultContext> toolResults,
+    Dictionary<TraceCall, SessionContextByAction> callContext)
 {
-    private readonly Queue<TraceCall> results = new(calls.Where(call => call.Completed).OrderBy(call => call.End).ThenBy(call => call.Id));
+    private readonly record struct Weight(int Segment, decimal Size, TraceCall? Call = null);
+
+    private readonly Queue<TraceCall> results = new(calls.Where(call => call.Completed &&
+        (call.DeliveredResult != null || call.HasMedia || !string.IsNullOrEmpty(call.Output))).OrderBy(Delivery));
     private readonly Queue<SessionDialogue> prompts = new(messages.Where(message => message.IsUser));
     private bool firstResponse = true;
 
@@ -33,16 +36,12 @@ internal sealed class SessionContextAttribution(IEnumerable<TraceCall> calls, IE
     internal Dictionary<int, SessionContextAddition> For(SessionResponse response, SessionContextAddition addition, int owner)
     {
         var startup = firstResponse ? addition.Input : 0;
+        var input = InputWeights(response, addition);
         firstResponse = false;
-        var input = new Dictionary<int, SessionContextByAction>();
-        while (results.TryPeek(out var call) && Before(call.End, call.Id, response))
-            AddWeight(input, segmentAt(call.Start, call.EmissionOrder), SessionContextByAction.For(results.Dequeue(), call.Output));
-        while (prompts.TryPeek(out var prompt) && Before(prompt.At, prompt.Order, response))
-            AddWeight(input, segmentAt(prompt.At, prompt.Order), new(0, 0, prompts.Dequeue().Text.Length));
 
-        var output = new Dictionary<int, SessionContextByAction> { [owner] = new(0, 0, response.Record.Message?.Length ?? 0) };
+        var output = new List<Weight> { new(owner, response.Record.Message?.Length ?? 0) };
         foreach (var call in response.Calls)
-            AddWeight(output, segmentAt(call.Start, call.EmissionOrder), SessionContextByAction.For(call, call.Input));
+            output.Add(ForCall(call, call.Input?.Length ?? 0));
         var reasoning = Math.Clamp((decimal)(response.Cost.Usage?.Reasoning ?? 0), 0, addition.Output);
         var allocations = new Dictionary<int, SessionContextAddition>();
         foreach (var (segment, tokens) in Allocate(input, addition.Input - startup, owner))
@@ -58,38 +57,64 @@ internal sealed class SessionContextAttribution(IEnumerable<TraceCall> calls, IE
             Input = own.Input + startup,
             StartupInput = startup,
             Output = own.Output + reasoning,
-            ByAction = own.ByAction + new SessionContextByAction(0, 0, reasoning),
+            ByAction = own.ByAction + new SessionContextByAction { Other = reasoning },
             Complete = addition.Complete
         };
         return allocations;
     }
 
-    private static void AddWeight(Dictionary<int, SessionContextByAction> weights, int segment, SessionContextByAction weight) =>
-        weights[segment] = weights.GetValueOrDefault(segment) + weight;
-
-    private static IEnumerable<KeyValuePair<int, SessionContextByAction>> Allocate(
-        Dictionary<int, SessionContextByAction> weights, decimal budget, int owner)
+    private List<Weight> InputWeights(SessionResponse response, SessionContextAddition addition)
     {
-        if (budget == 0) yield break;
-        var total = weights.Values.Sum(weight => weight.Total);
-        if (total == 0)
+        var received = new List<TraceCall>();
+        while (results.TryPeek(out var call) && Before(Delivery(call), response)) received.Add(results.Dequeue());
+
+        var input = PromptWeights(response);
+        // A request with both prompt text and tool results does not report their separate token counts.
+        var linked = !firstResponse && addition.Complete && input.Count == 0 && received.Count > 0;
+        var share = linked ? new SessionToolResultContext(addition.Input / received.Count, received.Count) : default;
+        foreach (var result in received)
         {
-            yield return new(owner, new(0, 0, budget));
-            yield break;
+            if (linked) toolResults.Add(result, share);
+            var weight = linked ? 1 : result.Output?.Length ?? 0;
+            input.Add(ForCall(result, weight));
         }
-        var remaining = budget;
-        var positive = weights.Where(pair => pair.Value.Total > 0).ToArray();
-        for (var index = 0; index < positive.Length; index++)
-        {
-            var (segment, weight) = positive[index];
-            var share = index + 1 == positive.Length ? remaining : Math.Min(remaining, budget * weight.Total / total);
-            var read = Math.Min(share, share * weight.Read / weight.Total);
-            var write = Math.Min(share - read, share * weight.Write / weight.Total);
-            yield return new(segment, new(read, write, share - (read + write)));
-            remaining -= share;
-        }
+        return input;
     }
 
-    private static bool Before(long at, int order, SessionResponse response) =>
-        at < response.At || at == response.At && order < response.Record.EmissionOrder;
+    private List<Weight> PromptWeights(SessionResponse response)
+    {
+        var input = new List<Weight>();
+        while (prompts.TryPeek(out var prompt) && Before((prompt.At, prompt.Order), response))
+            input.Add(new(segmentAt(prompt.At, prompt.Order), prompts.Dequeue().Text.Length));
+        return input;
+    }
+
+    private Weight ForCall(TraceCall call, decimal size) => new(segmentAt(call.Start, call.EmissionOrder), size, call);
+
+    private Dictionary<int, SessionContextByAction> Allocate(List<Weight> weights, decimal budget, int owner)
+    {
+        if (budget == 0) return [];
+        var total = weights.Sum(weight => weight.Size);
+        if (total == 0)
+            return new() { [owner] = new() { Other = budget } };
+
+        var bySegment = new Dictionary<int, SessionContextByAction>();
+        var remaining = budget;
+        var positive = weights.Where(weight => weight.Size > 0).ToArray();
+        for (var index = 0; index < positive.Length; index++)
+        {
+            var (segment, size, call) = positive[index];
+            var share = index + 1 == positive.Length ? remaining : Math.Min(remaining, budget * size / total);
+            var actions = call == null ? new SessionContextByAction { Other = share } : SessionContextByAction.For(call, share);
+            if (call != null) callContext[call] = callContext.GetValueOrDefault(call) + actions;
+            bySegment[segment] = bySegment.GetValueOrDefault(segment) + actions;
+            remaining -= share;
+        }
+        return bySegment;
+    }
+
+    private static (long At, int Order) Delivery(TraceCall call) => call.DeliveredResult ?? (call.End, call.Id);
+
+    private static bool Before((long At, int Order) point, SessionResponse response) =>
+        point.CompareTo((response.At, response.Record.EmissionOrder)) < 0;
 }

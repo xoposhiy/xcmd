@@ -9,6 +9,7 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Xcmd.Core;
 using Xcmd.Desktop.Features.Feedback;
+using Xcmd.Desktop.Features.Panels;
 using Xcmd.Infrastructure;
 
 namespace Xcmd.Desktop.Features.Viewer;
@@ -23,6 +24,8 @@ internal sealed class SessionActivityWindow : Window
     private readonly IAgentSessions source;
     private readonly FeedbackController feedback;
     private readonly Action<string, SessionFileCommand> useFile;
+    private readonly FileIconCache icons;
+    private FileTypes fileTypes;
     private readonly WorkspaceWindowPlacement placement;
     private readonly Button refresh;
     private readonly CancellationTokenSource lifetime = new();
@@ -34,12 +37,14 @@ internal sealed class SessionActivityWindow : Window
     private InspectorHandoff? restored;
 
     internal SessionActivityWindow(AgentSession session, IAgentSessions source, FeedbackController feedback,
-        Action<string, SessionFileCommand> useFile)
+        Action<string, SessionFileCommand> useFile, FileTypes fileTypes)
     {
         this.session = session;
         this.source = source;
         this.feedback = feedback;
         this.useFile = useFile;
+        this.fileTypes = fileTypes;
+        icons = new(this);
         placement = new(this);
         Title = session.DisplayTopic + " — Session Inspector";
         Width = 1140;
@@ -71,7 +76,7 @@ internal sealed class SessionActivityWindow : Window
         Content = layout;
 
         Opened += async (_, _) => await LoadAsync();
-        Closed += (_, _) => { lifetime.Cancel(); lifetime.Dispose(); };
+        Closed += (_, _) => { lifetime.Cancel(); lifetime.Dispose(); icons.Dispose(); };
         AddHandler(KeyDownEvent, (_, e) =>
         {
             if (e.Key != Key.F5 || e.KeyModifiers != KeyModifiers.None || feedback.IsPickingIn(this)) return;
@@ -84,6 +89,12 @@ internal sealed class SessionActivityWindow : Window
             e.Handled = true;
             if (body.Content is not SessionActivityPage page || !page.ClearSelection()) Close();
         }, RoutingStrategies.Bubble);
+    }
+
+    internal void SetFileTypes(FileTypes types)
+    {
+        fileTypes = types;
+        if (body.Content is SessionActivityPage page) page.SetFileTypes(types);
     }
 
     internal InspectorHandoff Capture()
@@ -131,7 +142,8 @@ internal sealed class SessionActivityWindow : Window
             if (token.IsCancellationRequested) return;
             var prior = body.Content as SessionActivityPage;
             if (prior != null) restored = Capture();
-            var page = new SessionActivityPage(session, report, ShowCall, useFile, restored).WithFeedbackId("SessionActivity.overview");
+            var page = new SessionActivityPage(session, report, ShowCall, useFile, restored, fileTypes, icons)
+                .WithFeedbackId("SessionActivity.overview");
             if (prior != null) page.DetailTab = prior.DetailTab;
             body.Content = page;
             if (IsActive) page.FocusTimeline();
@@ -166,10 +178,10 @@ internal sealed class SessionActivityWindow : Window
         body.Content = box;
     }
 
-    private async void ShowCall(TraceCall call, Control details)
+    private async void ShowCall(TraceCall call, ResponseUsage? usage, Control details)
     {
         var prior = FocusManager?.GetFocusedElement() as Control;
-        var dialog = new ToolCallDialog(call, details).WithFeedbackId("SessionActivity.toolCallDialog");
+        var dialog = new ToolCallDialog(call, usage, details).WithFeedbackId("SessionActivity.toolCallDialog");
         dialog.AddHandler(KeyDownEvent, (_, e) =>
         {
             if (e.Key != Key.Escape || feedback.IsPickingIn(dialog)) return;

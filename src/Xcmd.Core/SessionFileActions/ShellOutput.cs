@@ -8,18 +8,24 @@ internal sealed class ShellOutput(RecordedPaths paths, string? gitRoot)
     private readonly GitFileEvidence gitFiles = new(paths, gitRoot);
     private static readonly Regex SearchHit = new(@"^((?:[A-Za-z]:)?[^:\r\n]+?)(?::\d+(?::\d+)?[:-]|-\d+-)");
     private static readonly Regex Ansi = new(@"\x1b\[[\d;]*m");
-    private static readonly (Regex Pattern, FileAction Action)[] Messages =
+    private static readonly Regex PowerShellDiagnostic = new(
+        @"\A\s*(?<source>[\w-]+):[ \t]*\r?\n[ \t]*Line[ \t]*\|[ \t]*\r?\n[ \t]*\d+[ \t]*\|[^\r\n]*" +
+        @"(?:\r?\n[ \t]*(?:\d+[ \t]*)?\|[^\r\n]*)+\s*\z");
+    private static readonly Regex[] LocatedPaths =
     [
-        (new("""Downloaded file .+? to "([^"]+)"|Full output saved to:\s*(.+)$"""), FileAction.Edit),
-        (new(@"^\s*[\w.-]+ -> (.+)$|^\s*Published (.+?)$"), FileAction.Edit),
-        (new(@"^\s*Started (.+)$"), FileAction.Execute),
-        (new(@"^\s*Restored (.+?)(?: \(in [^)]+\)\.)?$"), FileAction.Locate),
-        (new("""^\s*FullName\s*:\s*(.+)$|^\s*File "([^"]+)", line \d+"""), FileAction.Locate),
-        (new(@"^(.*?)\(\d+(?:,\d+)?\): (?:error|warning) "), FileAction.Locate),
-        (new(@"(?:\bPID \d+:\s*|(?:Installed|Published) (?:to|at):?\s+)(.+)$",RegexOptions.IgnoreCase), FileAction.Locate),
-        (new(@"(?:^|[\s,])file=((?:%\w+%[/\\]|[A-Za-z]:[/\\]|/)[^,\r\n]+?)(?:, \w+=|$)",RegexOptions.IgnoreCase),FileAction.Locate),
-        (new(@"^Ready:\s+((?:\.[/\\]|[A-Za-z]:[/\\]|/).+)$|^\s*(file:///\S+)\s*$"),FileAction.Locate)
+        new(@"^\s*Restored (.+?)(?: \(in [^)]+\)\.)?$"),
+        new("""^\s*FullName\s*:\s*(.+)$|^\s*File "([^"]+)", line \d+"""),
+        new(@"^(.*?)\(\d+(?:,\d+)?\): (?:error|warning) "),
+        new(@"(?:\bPID \d+:\s*|(?:Installed|Published) (?:to|at):?\s+)(.+)$", RegexOptions.IgnoreCase),
+        new(@"(?:^|[\s,])file=((?:%\w+%[/\\]|[A-Za-z]:[/\\]|/)[^,\r\n]+?)(?:, \w+=|$)", RegexOptions.IgnoreCase),
+        new(@"^Ready:\s+((?:\.[/\\]|[A-Za-z]:[/\\]|/).+)$|^\s*(file:///\S+)\s*$")
     ];
+
+    internal static string? PowerShellDiagnosticSource(string output)
+    {
+        var match = PowerShellDiagnostic.Match(Ansi.Replace(output, ""));
+        return match.Success ? match.Groups["source"].Value : null;
+    }
 
     internal void Observe(List<ShellCommand> commands, FileActionCall call, FileEvidence evidence)
     {
@@ -29,12 +35,14 @@ internal sealed class ShellOutput(RecordedPaths paths, string? gitRoot)
         var gitCwd = git == null ? evidence.Directory : gitFiles.Directory(git);
         if (git != null && commands.Count == 1 && call.Succeeded) { gitFiles.Remember(git, call.Output); }
         var directoryListing = new DirectoryListing(paths, lists, fileList, git != null, gitCwd, evidence);
+        var effects = new ShellEffectMessages(commands, call.Output);
         var lines = call.Output.Replace("\r", "").Split('\n');
         foreach (var line in VisibleLines(lines))
         {
             if (line.Trim().Length == 0) { directoryListing.BlankLine(); continue; }
             void Add(string path, FileAction action, string? directory = null) => evidence.Record(path.Trim(), action, cwd: directory);
             if (SearchLine(line, search, Add) || git != null && gitFiles.Inspect(line, git, statusCommand, Add)) { continue; }
+            if (effects.Inspect(line, Add)) { continue; }
             if (MessageLine(line, commands, Add)) { continue; }
             if (lists.Length != 0 || fileList != null || git != null || search != null) { directoryListing.Inspect(line, commands.Count == 1); }
         }
@@ -75,12 +83,12 @@ internal sealed class ShellOutput(RecordedPaths paths, string? gitRoot)
 
     private static bool MessageLine(string line, List<ShellCommand> commands, Action<string, FileAction, string?> add)
     {
-        foreach (var (pattern, action) in Messages)
+        foreach (var pattern in LocatedPaths)
         {
             var m = pattern.Match(line);
             var value = m.Groups.Cast<Group>().Skip(1).FirstOrDefault(group => group.Success)?.Value.Trim();
             if (value == null || !ShellSyntax.FileLike(value)) continue;
-            add(value, action, commands.LastOrDefault()?.Directory);
+            add(value, FileAction.Locate, commands.LastOrDefault()?.Directory);
             return true;
         }
 

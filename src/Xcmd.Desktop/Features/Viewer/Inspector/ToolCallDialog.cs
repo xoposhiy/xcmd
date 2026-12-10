@@ -17,7 +17,7 @@ using static InspectorStyle;
 
 internal sealed class ToolCallDialog : Window
 {
-    internal ToolCallDialog(TraceCall call, Control? details = null)
+    internal ToolCallDialog(TraceCall call, ResponseUsage? usage, Control? details = null)
     {
         Title = "Tool call";
         Width = 820;
@@ -30,7 +30,7 @@ internal sealed class ToolCallDialog : Window
         var layout = Grid("SessionInspector.toolCallDialogContent", "*", "Auto,*");
         layout.Margin = UiPalette.FormMargin;
         layout.RowSpacing = 10;
-        Put(layout, CallHeader(call));
+        Put(layout, CallHeader(call, usage));
         var tabs = BuildTabs(call, openInput: details != null);
         Put(layout, tabs, 0, 1);
         Content = layout;
@@ -64,7 +64,7 @@ internal sealed class ToolCallDialog : Window
             Math.Clamp(anchor.Y, area.Y, Math.Max(area.Y, bottom)));
     }
 
-    private static Control CallHeader(TraceCall call)
+    private static Control CallHeader(TraceCall call, ResponseUsage? usage)
     {
         var info = Grid("SessionInspector.toolCallFields", "140,*", "");
         info.ColumnSpacing = 10;
@@ -84,6 +84,7 @@ internal sealed class ToolCallDialog : Window
         Add("SessionInspector.toolCallAgentLabel", "SessionInspector.toolCallAgent", "Agent", call.Agent);
         if (!string.IsNullOrWhiteSpace(call.WorkingDirectory))
             Add("SessionInspector.toolCallDirectoryLabel", "SessionInspector.toolCallDirectory", "Working directory", call.WorkingDirectory);
+        Add("SessionInspector.toolCallUsageLabel", "SessionInspector.toolCallUsage", "API response usage", UsageText(usage));
         return new ScrollViewer
         {
             Content = info,
@@ -111,6 +112,19 @@ internal sealed class ToolCallDialog : Window
         }
     }
 
+    private static string UsageText(ResponseUsage? usage)
+    {
+        if (usage == null) return "No token usage recorded.";
+
+        var writes = usage.CacheWrites.Values.Sum(tokens => (decimal)tokens);
+        var input = usage.Input + (decimal)usage.CacheRead + writes;
+        var durations = usage.CacheWrites.Select(pair => $"{pair.Value:N0} ({(pair.Key.Length > 0 ? pair.Key : "unknown duration")})");
+        var cacheWrites = usage.CacheWrites.Count == 0 ? $"{writes:N0}" : $"{writes:N0} [{string.Join(", ", durations)}]";
+        var reasoning = usage.Reasoning is { } tokens ? $"{tokens:N0}" : "unavailable";
+        return $"Input {input:N0}  ·  Uncached {usage.Input:N0}  ·  Cache read {usage.CacheRead:N0}  ·  Cache write {cacheWrites}\n" +
+            $"Output {usage.Output:N0}  ·  Reasoning within output {reasoning}";
+    }
+
     private static TabControl BuildTabs(TraceCall call, bool openInput)
     {
         var inputText = openInput && !call.IsStandaloneJavaScript ? FormatJson(call.Input) : call.Input;
@@ -119,8 +133,51 @@ internal sealed class ToolCallDialog : Window
         var tabs = new TabControl().WithFeedbackId("SessionInspector.toolCallTabs");
         tabs.Items.Add(input);
         tabs.Items.Add(output);
+        tabs.Items.Add(new TabItem { Header = "Files", Content = CallFiles(call.Files), FontSize = 13 }
+            .WithFeedbackId("SessionInspector.toolCallFilesTab"));
         tabs.SelectedItem = openInput || string.IsNullOrEmpty(call.Output) ? input : output;
         return tabs;
+    }
+
+    private static Control CallFiles(IReadOnlyList<TraceFile> files)
+    {
+        if (files.Count == 0)
+        {
+            var empty = Text("SessionInspector.toolCallFilesEmpty", "No file actions recognized.", 13, UiPalette.Secondary);
+            empty.Margin = new Thickness(8, 12, 8, 0);
+            return empty;
+        }
+
+        var table = Grid("SessionInspector.toolCallFilesTable", "80,*", "Auto");
+        table.ColumnSpacing = 10;
+        table.RowSpacing = 6;
+        Put(table, Text("SessionInspector.toolCallFileActionHeading", "Action", 13, UiPalette.Secondary));
+        Put(table, Text("SessionInspector.toolCallFilePathHeading", "File", 13, UiPalette.Secondary), 1);
+        foreach (var file in files)
+        {
+            var row = table.RowDefinitions.Count;
+            table.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+            var action = Text("SessionInspector.toolCallFileAction", file.Action, 13);
+            action.VerticalAlignment = VerticalAlignment.Top;
+            Put(table, action, 0, row);
+            Put(table, new SelectableTextBlock
+            {
+                Text = file.Path,
+                TextWrapping = TextWrapping.Wrap,
+                FontSize = 13,
+                Foreground = UiPalette.Text
+            }.WithFeedbackId("SessionInspector.toolCallFilePath"), 1, row);
+        }
+
+        return new ScrollViewer
+        {
+            Content = table,
+            Padding = new Thickness(8),
+            Margin = new Thickness(0, 8, 0, 0),
+            Background = Subtle,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto
+        }.WithFeedbackId("SessionInspector.toolCallFiles");
     }
 
     private static string? FormatJson(string? text)

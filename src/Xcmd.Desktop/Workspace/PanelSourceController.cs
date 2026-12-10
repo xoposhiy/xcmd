@@ -149,10 +149,15 @@ internal sealed partial class PanelSourceController
 
     internal void OpenInspector(AgentSession session, InspectorHandoff? saved = null)
     {
-        var viewer = new SessionActivityWindow(session, agentSessions, window.Feedback, UseSessionFile)
+        var viewer = new SessionActivityWindow(session, agentSessions, window.Feedback, UseSessionFile, window.Left.FileTypes)
             .WithFeedbackId("PanelSource.activityInspector");
         TrackInspector(viewer);
         viewer.OpenFor(window, saved);
+    }
+
+    internal void SetFileTypes(FileTypes types)
+    {
+        foreach (var inspector in inspectors) inspector.SetFileTypes(types);
     }
 
     private void UseSessionFile(string path, SessionFileCommand command)

@@ -96,11 +96,12 @@ internal sealed class SessionContextGrowth(decimal? inherited = 0)
     }
 }
 
+public readonly record struct SessionToolResultContext(decimal Tokens, int ResultCount);
+
 public sealed record SessionResponseActivity(SessionResponse Response, string Number, SessionActionCounts Counts,
     IReadOnlyList<TraceCall> Calls, bool OwnsUsage, SessionContextAddition Context)
 {
     public string? ToolBatchNumber { get; init; }
-    public (decimal Tokens, bool Complete) ContextPerCall { get; init; }
     public string Agent => Response.Agent;
     internal bool HasActivity => OwnsUsage || Calls.Count > 0;
     public long Start => OwnsUsage || Calls.Count == 0 ? Response.At : Calls.Min(call => call.Start);

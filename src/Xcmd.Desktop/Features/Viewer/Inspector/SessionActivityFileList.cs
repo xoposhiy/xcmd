@@ -1,4 +1,4 @@
-// @implements agent-session-file-spending, agent-session-orientation
+// @implements agent-session-file-spending, agent-session-orientation, recognize-file-types, file-icons
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -11,6 +11,7 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Xcmd.Core;
+using Xcmd.Desktop.Features.Panels;
 using Xcmd.Infrastructure;
 
 namespace Xcmd.Desktop.Features.Viewer;
@@ -21,15 +22,19 @@ internal sealed class SessionActivityFileList : UserControl
 {
     private const int TreeInset = 6;
     private const int Indent = 20;
+    private const int IconColumnWidth = 24;
     private static readonly SessionFileKind[] FilterOrder =
         [SessionFileKind.Docs, SessionFileKind.Source, SessionFileKind.Tests, SessionFileKind.Other];
+    private static readonly IComparer<string> NameOrder = Comparer<string>.Create(PanelRules.NaturalCompare);
     private static readonly Geometry ExpandedTriangle = Geometry.Parse("M0,1 H8 L4,7 Z");
     private static readonly Geometry CollapsedTriangle = Geometry.Parse("M1,0 L7,4 L1,8 Z");
 
-    private sealed record FileLine(string Path, string Label, string? Number, SessionActionCounts Counts,
+    private sealed record FileLine(string Path, string Label, string? Number, SessionContextByAction Context,
         int Depth, bool Folder = false, bool Open = false, SessionFileKind Kind = SessionFileKind.Other, bool Ignored = false);
     private readonly AgentSession session;
     private readonly Action<string, SessionFileCommand> useFile;
+    private readonly FileIconCache icons;
+    private FileTypes fileTypes;
     private readonly ListBox rows = new ListBox { Background = Brushes.Transparent }.WithFeedbackId("SessionActivity.fileRows");
     private readonly TextBlock empty = InspectorStyle.Text("SessionActivity.noFiles", "No recorded file reads or writes", 16, UiPalette.Secondary);
     private readonly Border errorToast;
@@ -40,14 +45,16 @@ internal sealed class SessionActivityFileList : UserControl
     private (TextBlock Name, string Label)? errorFile;
     private IReadOnlySet<string> ignored = new HashSet<string>();
     private IReadOnlyList<SessionActivityFile> files = [];
-    private int scale;
+    private decimal scopeContext;
     private int numberColumnWidth;
     private bool readOrder;
 
-    internal SessionActivityFileList(AgentSession session, Action<string, SessionFileCommand> useFile)
+    internal SessionActivityFileList(AgentSession session, Action<string, SessionFileCommand> useFile, FileTypes fileTypes, FileIconCache icons)
     {
         this.session = session;
         this.useFile = useFile;
+        this.fileTypes = fileTypes;
+        this.icons = icons;
         var layout = InspectorStyle.Grid("SessionActivity.filesLayout", "*", "Auto,*");
         var filters = new WrapPanel { Orientation = Orientation.Horizontal }.WithFeedbackId("SessionActivity.fileFilters");
         SessionActivityFileFilter.AddStyles(filters);
@@ -104,7 +111,18 @@ internal sealed class SessionActivityFileList : UserControl
         base.OnDetachedFromVisualTree(e);
     }
 
-    internal void SetFiles(IReadOnlyList<SessionActivityFile> value) => files = value;
+    internal void SetFiles(IReadOnlyList<SessionActivityFile> value, decimal context, bool scopeChanged)
+    {
+        files = value;
+        scopeContext = context;
+        if (scopeChanged) folderStates.Clear();
+    }
+
+    internal void SetFileTypes(FileTypes value)
+    {
+        fileTypes = value;
+        Refresh((rows.SelectedItem as FileLine)?.Path);
+    }
 
     internal void SetIgnored(IReadOnlySet<string> paths)
     {
@@ -127,9 +145,7 @@ internal sealed class SessionActivityFileList : UserControl
             (hideIgnored.IsChecked != true || !IsIgnored(file))).ToArray();
         var visible = readOrder ? ReadOrder(shown) : Tree(shown).ToArray();
         if (readOrder)
-            numberColumnWidth = 20 + 10 * visible.Select(line => line.Number!.Length).DefaultIfEmpty().Max();
-        scale = visible.Where(line => line.Depth >= 0 && !line.Open)
-            .Select(line => Math.Max(line.Counts.Reads, line.Counts.Writes)).DefaultIfEmpty(1).Max();
+            numberColumnWidth = 20 + 8 * visible.Select(line => line.Number!.Length).DefaultIfEmpty().Max();
         rows.ItemsSource = visible;
         if (focus != null && visible.FirstOrDefault(line => line.Path == focus) is { } line)
         {
@@ -149,9 +165,9 @@ internal sealed class SessionActivityFileList : UserControl
         {
             var root = group.Key ? "external" : "repo";
             var members = group.ToArray();
-            var fileCounts = new SessionActionCounts(members.Count(file => file.Reads > 0), 0,
-                members.Count(file => file.Writes > 0), 0);
-            yield return new(root, root, null, fileCounts, -1);
+            var read = members.Count(file => file.WasRead);
+            var written = members.Count(file => file.Writes > 0);
+            yield return new(root, $"{root}  ·  {FileCount(read)} read · {FileCount(written)} written", null, default, -1);
             foreach (var row in Children(root, members, 0, 0)) yield return row;
         }
     }
@@ -159,7 +175,8 @@ internal sealed class SessionActivityFileList : UserControl
     private IEnumerable<FileLine> Children(string root, IReadOnlyList<SessionActivityFile> filesAtLevel, int offset, int depth)
     {
         var groups = filesAtLevel.GroupBy(file => Segment(file.Path, offset))
-            .OrderByDescending(group => group.Key.EndsWith('/'));
+            .OrderByDescending(group => group.Key.EndsWith('/'))
+            .ThenBy(group => group.Key.TrimEnd('/'), NameOrder);
         foreach (var group in groups)
         {
             var label = group.Key;
@@ -179,9 +196,10 @@ internal sealed class SessionActivityFileList : UserControl
             }
 
             var path = root + "/" + children[0].Path[..next];
-            var open = folderStates.GetValueOrDefault(path, children.Length == 1 || root == "repo" && depth < 2);
+            var context = Sum(children);
+            var open = folderStates.GetValueOrDefault(path, SessionActivityFiles.OpenFolderByDefault(context.Read, scopeContext));
             var name = label == "/" ? label : label.TrimEnd('/');
-            yield return new(path, $"[{name}]", null, Sum(children), depth, Folder: true, Open: open);
+            yield return new(path, name, null, context, depth, Folder: true, Open: open);
             if (open)
                 foreach (var row in Children(root, children, next, depth + 1)) yield return row;
         }
@@ -199,27 +217,27 @@ internal sealed class SessionActivityFileList : UserControl
         return slash < 0 ? path[offset..] : path[offset..(slash + 1)];
     }
 
-    private static SessionActionCounts Sum(IEnumerable<SessionActivityFile> set) =>
-        new(set.Sum(file => file.Reads), 0, set.Sum(file => file.Writes), 0);
+    private static SessionContextByAction Sum(IEnumerable<SessionActivityFile> set) =>
+        set.Aggregate(default(SessionContextByAction), (sum, file) => sum + file.Context);
 
     private bool IsIgnored(SessionActivityFile file) => !file.External && ignored.Contains(file.Path);
 
     private FileLine File(SessionActivityFile file, string label, int depth) =>
-        new(file.Path, label, file.ToolBatchNumber, new(file.Reads, 0, file.Writes, 0), depth,
+        new(file.Path, label, file.ToolBatchNumber, file.Context, depth,
             Kind: file.Kind, Ignored: IsIgnored(file));
 
     private Control MakeRow(FileLine line)
     {
         if (line.Depth < 0)
-            return InspectorStyle.Text("SessionActivity.fileRoot",
-                $"{line.Label}  ·  {FileCount(line.Counts.Reads)} read · {FileCount(line.Counts.Writes)} written", 15, strong: true);
+            return InspectorStyle.Text("SessionActivity.fileRoot", line.Label, UiPalette.BodySize, strong: true);
 
-        var row = InspectorStyle.Grid("SessionActivity.fileRow", readOrder ? $"124,{numberColumnWidth},*" : "124,*");
-        var glyph = new SessionActionGlyph(line.Counts, scale, faded: line.Open).WithFeedbackId("SessionActivity.fileGlyph");
+        var row = InspectorStyle.Grid("SessionActivity.fileRow", readOrder
+            ? $"{SessionFileContextGlyph.GraphWidth},{numberColumnWidth},*" : $"{SessionFileContextGlyph.GraphWidth},*");
+        var glyph = new SessionFileContextGlyph(line.Context) { Opacity = line.Open ? 0.45 : 1 }
+            .WithFeedbackId("SessionActivity.fileGlyph");
         InspectorStyle.Put(row, glyph);
-        var color = line.Ignored ? UiPalette.Secondary : SessionActivityFileFilter.Color(line.Kind);
-        var name = InspectorStyle.Text("SessionActivity.fileName", line.Label, 16, color, strong: line.Folder);
-        name.FontFamily = new FontFamily("Consolas");
+        var color = line.Ignored ? UiPalette.GitIgnored : FileTypeColors.For(fileTypes, Path.GetFileName(line.Path), line.Folder);
+        var name = InspectorStyle.Text("SessionActivity.fileName", line.Label, UiPalette.BodySize, color, strong: line.Folder);
         name.TextWrapping = TextWrapping.Wrap;
         name.TextTrimming = TextTrimming.None;
         var status = line.Ignored ? "Ignored by Git" : line.Kind.ToString();
@@ -228,14 +246,17 @@ internal sealed class SessionActivityFileList : UserControl
         if (line.Folder) InspectorStyle.Put(row, FolderButton(line, name), 1);
         else
         {
-            if (readOrder) PutReadOrderNumber(row, line, name.FontFamily);
+            if (readOrder) PutReadOrderNumber(row, line);
+            var file = InspectorStyle.Grid("SessionActivity.fileEntry", $"{IconColumnWidth},*");
+            if (!readOrder) file.Margin = new Thickness(TreeInset + (line.Depth + 1) * Indent, 0, 0, 0);
+            InspectorStyle.Put(file, EntryIcon("SessionActivity.fileIcon", line));
             var label = new WrapPanel
             {
                 ItemSpacing = 8,
-                Margin = readOrder ? default : new Thickness(TreeInset + (line.Depth + 1) * Indent, 0, 0, 0),
                 Children = { name }
             }.WithFeedbackId("SessionActivity.fileLabel");
-            InspectorStyle.Put(row, label, readOrder ? 2 : 1);
+            InspectorStyle.Put(file, label, 1);
+            InspectorStyle.Put(row, file, readOrder ? 2 : 1);
             row.ContextMenu = FileMenu(line);
         }
         return row;
@@ -243,10 +264,9 @@ internal sealed class SessionActivityFileList : UserControl
 
     private static string FileCount(int count) => $"{count:N0} {(count == 1 ? "file" : "files")}";
 
-    private static void PutReadOrderNumber(Grid row, FileLine line, FontFamily font)
+    private static void PutReadOrderNumber(Grid row, FileLine line)
     {
-        var number = InspectorStyle.Text("SessionActivity.fileBatchNumber", line.Number!, 16, UiPalette.Secondary);
-        number.FontFamily = font;
+        var number = InspectorStyle.Text("SessionActivity.fileBatchNumber", line.Number!, UiPalette.BodySize, UiPalette.Secondary);
         number.Margin = new Thickness(10, 0, 10, 0);
         number.VerticalAlignment = VerticalAlignment.Top;
         var description = line.Number!.EndsWith('?') ? "The log does not identify this API response."
@@ -267,9 +287,10 @@ internal sealed class SessionActivityFileList : UserControl
             VerticalAlignment = VerticalAlignment.Center,
             IsHitTestVisible = false
         }.WithFeedbackId("SessionActivity.folderTriangle");
-        var label = InspectorStyle.Grid("SessionActivity.folderLabel", $"{Indent},*");
+        var label = InspectorStyle.Grid("SessionActivity.folderLabel", $"{Indent},{IconColumnWidth},*");
         InspectorStyle.Put(label, disclosure);
-        InspectorStyle.Put(label, name, 1);
+        InspectorStyle.Put(label, EntryIcon("SessionActivity.folderIcon", line), 1);
+        InspectorStyle.Put(label, name, 2);
         var button = InspectorStyle.Action("SessionActivity.expandFolder", line.Label, () => Toggle(line), line.Path);
         button.Classes.Add("quiet");
         button.Content = label;
@@ -280,6 +301,21 @@ internal sealed class SessionActivityFileList : UserControl
         button.Margin = new Thickness(TreeInset + line.Depth * Indent, 0, 0, 0);
         AutomationProperties.SetName(button, (line.Open ? "Collapse " : "Expand ") + line.Label);
         return button;
+    }
+
+    private Image EntryIcon([FeedbackId] string id, FileLine line)
+    {
+        var icon = new Image
+        {
+            Width = 16,
+            Height = 16,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Center,
+            DataContext = line
+        }.WithFeedbackId(id);
+        AutomationProperties.SetName(icon, line.Label);
+        icons.BindType(icon, line.Folder ? "folder" : Path.GetFileName(line.Path), line.Folder);
+        return icon;
     }
 
     private bool ToggleSelected()
@@ -331,7 +367,8 @@ internal sealed class SessionActivityFileList : UserControl
         if (path == null)
         {
             if (rows.ContainerFromItem(line) is ListBoxItem { Presenter.Child: Grid row } &&
-                row.Children.OfType<WrapPanel>().SingleOrDefault() is { } label && label.Children[0] is TextBlock name)
+                row.Children.OfType<Grid>().SingleOrDefault()?.Children.OfType<WrapPanel>().SingleOrDefault() is { } label &&
+                label.Children[0] is TextBlock name)
             {
                 errorFile = (name, line.Label);
                 name.Text = line.Path;

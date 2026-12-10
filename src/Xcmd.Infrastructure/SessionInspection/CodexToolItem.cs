@@ -59,6 +59,7 @@ internal static class CodexToolItem
         return TraceRecords.Call(agent, tool, end, command, output, failed) with
         {
             ToolName = item.Str("tool"),
+            HasMedia = type == "ImageView" && !failed,
             McpServer = type == "McpToolCall" ? item.Str("server") : null,
             LinkedAgents = SpawnedAgents(item)
         };

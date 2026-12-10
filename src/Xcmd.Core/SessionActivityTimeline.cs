@@ -21,6 +21,8 @@ internal sealed class SessionActivityTimeline
     internal IReadOnlyList<SessionActivityRow> Main { get; }
     internal IReadOnlyDictionary<string, IReadOnlyList<SessionActivityRow>> Agents => byAgent;
     internal IReadOnlyList<SessionResponseActivity> Responses { get; }
+    internal Dictionary<TraceCall, SessionToolResultContext> ToolResults { get; } = new(ReferenceEqualityComparer.Instance);
+    internal Dictionary<TraceCall, SessionContextByAction> CallContext { get; } = new(ReferenceEqualityComparer.Instance);
 
     internal SessionActivityTimeline(SessionTrace trace, CancellationToken token)
     {
@@ -90,7 +92,7 @@ internal sealed class SessionActivityTimeline
         var toolBatches = new int[groups.Length];
         var context = new SessionContextGrowth(inherited);
         var attribution = new SessionContextAttribution(responses[agent].SelectMany(response => response.Calls), dialogue,
-            (at, order) => SegmentAt(dialogue, at, order));
+            (at, order) => SegmentAt(dialogue, at, order), ToolResults, CallContext);
         var pendingResets = new Queue<SessionContextReset>(resets[agent].OrderBy(reset => reset.At).ThenBy(reset => reset.Order));
         foreach (var response in responses[agent].OrderBy(response => response.At).ThenBy(response => response.Record.EmissionOrder))
         {
@@ -105,7 +107,6 @@ internal sealed class SessionActivityTimeline
             var batch = calls.Count == 0 ? null : ToolBatchNumber(response, calls.Min(group => group.Key), dialogue, numbers, toolBatches);
             var growth = response.Record.IsRecorded ? context.Add(response.Cost.Usage) : default;
             var additions = response.Record.IsRecorded ? attribution.For(response, growth, own) : [];
-            var callContext = calls.Count == 0 ? default : ((growth.Input + growth.Output) / response.Calls.Count, growth.Complete);
             if (response.Record.IsRecorded) contextAfter[response] = context.Size;
             foreach (var segment in additions.Keys.Concat(calls.Select(group => group.Key)).Append(own).Distinct())
             {
@@ -113,8 +114,7 @@ internal sealed class SessionActivityTimeline
                 var counts = operations.Aggregate(default(SessionActionCounts), (sum, call) => sum + SessionActionCounts.For(call));
                 groups[segment].Add(new(response, numbers[segment], counts, operations, segment == own, additions.GetValueOrDefault(segment))
                 {
-                    ToolBatchNumber = batch,
-                    ContextPerCall = callContext
+                    ToolBatchNumber = batch
                 });
             }
         }

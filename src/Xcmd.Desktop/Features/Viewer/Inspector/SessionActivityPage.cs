@@ -2,6 +2,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Xcmd.Core;
+using Xcmd.Desktop.Features.Panels;
 
 namespace Xcmd.Desktop.Features.Viewer;
 
@@ -15,13 +16,13 @@ internal sealed class SessionActivityPage : UserControl
     private readonly Grid layout = InspectorStyle.Grid("SessionActivity.layout", "*", "Auto,Auto,*");
     private bool narrow;
 
-    internal SessionActivityPage(AgentSession session, SessionActivityReport report, Action<TraceCall, Control> showCall,
-        Action<string, SessionFileCommand> useFile, InspectorHandoff? saved)
+    internal SessionActivityPage(AgentSession session, SessionActivityReport report, Action<TraceCall, ResponseUsage?, Control> showCall,
+        Action<string, SessionFileCommand> useFile, InspectorHandoff? saved, FileTypes fileTypes, FileIconCache icons)
     {
         this.report = report;
         header = new SessionActivityHeader(session, report).WithFeedbackId("SessionActivity.header");
         timeline = new SessionActivityList(report, UpdateSelection, saved).WithFeedbackId("SessionActivity.timeline");
-        details = new SessionActivityDetails(session, report, showCall, useFile).WithFeedbackId("SessionActivity.details");
+        details = new SessionActivityDetails(session, report, showCall, useFile, fileTypes, icons).WithFeedbackId("SessionActivity.details");
         panes.ColumnSpacing = 18;
         panes.RowSpacing = 16;
         InspectorStyle.Put(panes, timeline);
@@ -44,6 +45,8 @@ internal sealed class SessionActivityPage : UserControl
         };
         UpdateSelection();
     }
+
+    internal void SetFileTypes(FileTypes types) => details.SetFileTypes(types);
 
     internal string Agent => timeline.Agent;
     internal string[] SelectionKeys => timeline.Selection.Select(row => row.Key).ToArray();

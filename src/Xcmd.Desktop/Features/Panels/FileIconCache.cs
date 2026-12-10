@@ -21,45 +21,51 @@ public sealed class FileIconCache(Visual owner) : IDisposable
     public string? Error { get; private set; }
     private double RenderScaling => TopLevel.GetTopLevel(owner)?.RenderScaling ?? 1;
 
-    public void Bind(Image image, FileRow row)
+    public void Bind(Image image, FileRow row) => Bind(image, row.Entry.FullPath, row.Entry.IsDirectory, useFileAttributes: false);
+
+    internal void BindType(Image image, string name, bool directory) => Bind(image, name, directory, useFileAttributes: true);
+
+    private void Bind(Image image, string path, bool directory, bool useFileAttributes)
     {
         RenderOptions.SetBitmapInterpolationMode(image, BitmapInterpolationMode.None);
+        var binding = (path, directory, useFileAttributes, image.DataContext);
         var scale = RenderScaling;
         image.LayoutUpdated += (_, _) =>
         {
             var current = RenderScaling;
-            if (scale != current) { scale = current; TrackBinding(image, row); }
+            if (scale != current) { scale = current; TrackBinding(image, binding); }
             SizeImage(image);
         };
-        TrackBinding(image, row);
+        TrackBinding(image, binding);
     }
 
-    private void TrackBinding(Image image, FileRow row)
+    private void TrackBinding(Image image, (string Path, bool Directory, bool UseFileAttributes, object? Context) binding)
     {
-        var task = BindAsync(image, row);
+        var task = BindAsync(image, binding);
         bindings.Add(task);
         _ = RemoveCompletedAsync(task);
     }
 
     private async Task RemoveCompletedAsync(Task task) { await task; bindings.Remove(task); }
 
-    private async Task BindAsync(Image image, FileRow row)
+    private async Task BindAsync(Image image, (string Path, bool Directory, bool UseFileAttributes, object? Context) binding)
     {
         if (disposed || !OperatingSystem.IsWindows()) return;
-        var entry = row.Entry;
-        var extension = Path.GetExtension(entry.FullPath);
+        var (path, directory, useFileAttributes, dataContext) = binding;
+        var extension = Path.GetExtension(path);
         var minimumSize = (int)Math.Ceiling(16 * RenderScaling);
-        var identity = entry.IsDirectory || extension.ToLowerInvariant() is ".exe" or ".lnk" or ".ico" ? entry.FullPath : extension;
-        var key = identity + "|" + minimumSize;
+        var pathSpecific = directory || extension.ToLowerInvariant() is ".exe" or ".lnk" or ".ico";
+        var identity = useFileAttributes ? (directory ? "folder" : extension) : pathSpecific ? path : extension;
+        var key = (useFileAttributes ? "type|" : "") + identity + "|" + minimumSize;
         if (!icons.TryGetValue(key, out var task))
         {
             // Keep path-specific shell icons bounded, but never leave later rows blank.
-            if (icons.Count >= 512) task = DefaultAsync(entry, minimumSize);
-            else { task = LoadAsync(entry, minimumSize); icons[key] = task; }
+            if (icons.Count >= 512) task = DefaultAsync(directory, minimumSize);
+            else { task = LoadAsync(path, directory, minimumSize, useFileAttributes); icons[key] = task; }
         }
         var bitmap = await task;
-        bitmap ??= await DefaultAsync(entry, minimumSize);
-        if (!disposed && bitmap != null && image.DataContext == row && minimumSize == (int)Math.Ceiling(16 * RenderScaling))
+        bitmap ??= await DefaultAsync(directory, minimumSize);
+        if (!disposed && bitmap != null && image.DataContext == dataContext && minimumSize == (int)Math.Ceiling(16 * RenderScaling))
         { image.Source = bitmap; SizeImage(image); }
     }
 
@@ -69,22 +75,22 @@ public sealed class FileIconCache(Visual owner) : IDisposable
         image.Height = 16;
     }
 
-    private Task<WriteableBitmap?> DefaultAsync(FileEntry entry, int minimumSize)
+    private Task<WriteableBitmap?> DefaultAsync(bool directory, int minimumSize)
     {
-        var key = (entry.IsDirectory ? "folder|" : "file|") + minimumSize;
+        var key = (directory ? "folder|" : "file|") + minimumSize;
         if (!defaults.TryGetValue(key, out var task))
         {
-            task = LoadAsync(entry, minimumSize, true);
+            task = LoadAsync("file", directory, minimumSize, useFileAttributes: true);
             defaults[key] = task;
         }
         return task;
     }
 
-    private async Task<WriteableBitmap?> LoadAsync(FileEntry entry, int minimumSize, bool generic = false)
+    private async Task<WriteableBitmap?> LoadAsync(string path, bool directory, int minimumSize, bool useFileAttributes)
     {
         try
         {
-            var pixels = await Task.Run(() => SystemIcons.Read(generic ? "file" : entry.FullPath, entry.IsDirectory, minimumSize, generic));
+            var pixels = await Task.Run(() => SystemIcons.Read(path, directory, minimumSize, useFileAttributes));
             if (disposed) return null;
             var bitmap = new WriteableBitmap(new PixelSize(pixels.Size, pixels.Size), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
             using var buffer = bitmap.Lock();

@@ -1,5 +1,4 @@
 // @implements recognize-file-types, measure-folders, refresh-entries, jump-to-name, clipboard-transfer, restore-workspace
-using Avalonia.Media;
 using Xcmd.Core;
 
 namespace Xcmd.Desktop.Features.Panels;
@@ -10,6 +9,7 @@ internal sealed class PanelRows(FileTypes fileTypes)
     private HashSet<string> cutPaths = new(StringComparer.OrdinalIgnoreCase);
     private NameJump? nameSearch;
     public List<FileRow> Items { get; private set; } = [];
+    internal FileTypes FileTypes => fileTypes;
 
     public void Replace(List<FileRow> rows, bool showMeasurements)
     {
@@ -34,8 +34,7 @@ internal sealed class PanelRows(FileTypes fileTypes)
         foreach (var row in Items) ApplyFileColor(row);
     }
 
-    private void ApplyFileColor(FileRow row) => row.SetFileColor(fileTypes.Match(row.Name, row.Entry.IsDirectory) is { } rule
-        ? Brush.Parse(rule.Color) : Brushes.White);
+    private void ApplyFileColor(FileRow row) => row.SetFileColor(FileTypeColors.For(fileTypes, row.Name, row.Entry.IsDirectory));
 
     public void ShowNameMatches(NameJump? search)
     {

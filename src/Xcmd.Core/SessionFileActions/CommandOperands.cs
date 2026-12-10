@@ -3,7 +3,8 @@ using System.Text.RegularExpressions;
 
 namespace Xcmd.Core.SessionFileActions;
 
-internal sealed class CommandOperands(ShellCommand c, FileActionCall call, List<ShellCommand> commands, FileEvidence evidence)
+internal sealed class CommandOperands(ShellCommand c, FileActionCall call, List<ShellCommand> commands, FileEvidence evidence,
+    bool diagnosticOnly)
 {
     private readonly List<string> operands = [];
     private readonly List<string> positional = [];
@@ -57,7 +58,8 @@ internal sealed class CommandOperands(ShellCommand c, FileActionCall call, List<
 
     private bool PipedToSink() => c.Separator == "|" && Regex.IsMatch(call.Command, @"\|\s*(measure-object|out-null|convertfrom-json)\b", RegexOptions.IgnoreCase);
 
-    private bool HasVisibleOutput() => ShellSyntax.Visible(call.Output) && !commands.Any(cmd => cmd.Is("echo") && cmd.Args is [var marker] && marker == call.Output.Trim());
+    private bool HasVisibleOutput() => !diagnosticOnly && ShellSyntax.Visible(call.Output) &&
+        !commands.Any(cmd => cmd.Is("echo") && cmd.Args is [var marker] && marker == call.Output.Trim());
 
     private static bool MissingError(string text) => Regex.IsMatch(text, "cannot find|no such file|not found", RegexOptions.IgnoreCase);
 
