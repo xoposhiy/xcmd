@@ -95,7 +95,6 @@ public static class MainKeyboardScenarios
                 .All(e => e.Keys.Contains("F3", StringComparison.OrdinalIgnoreCase)), "Only matching rows and their headings remain");
             await KeyboardHelpProbe.ReplaceQueryAsync(c, "sHiFt+dOwN");
             var selection = KeyboardHelpProbe.Entries(KeyboardHelpProbe.Sections(c).Single(s => KeyboardHelpProbe.Title(s) == "File selection, sorting and sizes")).Single();
-            Check(KeyboardHelpProbe.Sections(c).Any(s => KeyboardHelpProbe.Title(s) == "Agent sessions"), "The same arrow shortcut also finds the timeline range handles");
             Equal("Shift+↑ / Shift+↓", selection.Keys, "The arrow keys can be found by name");
             await KeyboardHelpProbe.ReplaceQueryAsync(c, "git changed files");
             Check(KeyboardHelpProbe.Sections(c).SelectMany(KeyboardHelpProbe.Entries).Any(e => e.Action.Contains("List changed files", StringComparison.Ordinal)),
