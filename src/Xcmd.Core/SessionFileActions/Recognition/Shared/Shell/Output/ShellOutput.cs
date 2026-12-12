@@ -10,11 +10,17 @@ internal sealed class ShellOutput(RecordedPaths paths, List<ShellCommand> comman
     private static readonly Regex Ansi = new(@"\x1b\[[\d;]*m");
     private static readonly Regex[] LocatedPaths =
     [
+        // dotnet restore
         new(@"^\s*Restored (.+?)(?: \(in [^)]+\)\.)?$"),
+        // PowerShell Format-List, Python traceback
         new("""^\s*FullName\s*:\s*(.+)$|^\s*File "([^"]+)", line \d+"""),
+        // MSBuild and compiler diagnostics
         new(@"^(.*?)\(\d+(?:,\d+)?\): (?:error|warning) "),
+        // process and installer reports
         new(@"(?:\bPID \d+:\s*|(?:Installed|Published) (?:to|at):?\s+)(.+)$", RegexOptions.IgnoreCase),
+        // key=value logs
         new(@"(?:^|[\s,])file=((?:%\w+%[/\\]|[A-Za-z]:[/\\]|/)[^,\r\n]+?)(?:, \w+=|$)", RegexOptions.IgnoreCase),
+        // script status lines and bare file URIs
         new(@"^Ready:\s+((?:\.[/\\]|[A-Za-z]:[/\\]|/).+)$|^\s*(file:///\S+)\s*$")
     ];
 
@@ -32,10 +38,10 @@ internal sealed class ShellOutput(RecordedPaths paths, List<ShellCommand> comman
         foreach (var line in VisibleLines(lines))
         {
             if (line.Trim().Length == 0) { directoryListing.BlankLine(); continue; }
-            void Add(string path, FileAction? action, string? directory = null) => evidence.Record(path.Trim(), action, cwd: directory);
-            if (SearchLine(line, search, Add) || git != null && gitFiles.Inspect(line, git, statusCommand, Add)) { continue; }
-            if (effects.Inspect(line, Add)) { continue; }
-            if (MessageLine(line, commands, Add)) { continue; }
+            void Record(string path, FileAction? action, string? directory = null) => evidence.Record(path.Trim(), action, cwd: directory);
+            if (SearchLine(line, search, Record) || git != null && gitFiles.Inspect(line, git, statusCommand, Record)) { continue; }
+            if (effects.Inspect(line, Record)) { continue; }
+            if (MessageLine(line, commands, Record)) { continue; }
             if (lists.Length != 0 || fileList != null) { directoryListing.Inspect(line, commands.Count == 1); }
         }
     }
@@ -66,18 +72,18 @@ internal sealed class ShellOutput(RecordedPaths paths, List<ShellCommand> comman
         }
     }
 
-    private static bool SearchLine(string line, ShellCommand? search, Action<string, FileAction?, string?> add)
+    private static bool SearchLine(string line, ShellCommand? search, Action<string, FileAction?, string?> record)
     {
         if (search == null || SearchOutput.MatchPath(line) is not { } path) return false;
-        add(path, FileAction.ReadPart, search.Directory);
+        record(path, FileAction.ReadPart, search.Directory);
         return true;
     }
 
-    private static bool MessageLine(string line, List<ShellCommand> commands, Action<string, FileAction?, string?> add)
+    private static bool MessageLine(string line, List<ShellCommand> commands, Action<string, FileAction?, string?> record)
     {
         if (commands.Any(c => c.Is("git")) && GitFileEvidence.AccessWarningPath(line) is { } inaccessible)
         {
-            add(inaccessible, null, null);
+            record(inaccessible, null, null);
             return true;
         }
         foreach (var pattern in LocatedPaths)
@@ -85,15 +91,15 @@ internal sealed class ShellOutput(RecordedPaths paths, List<ShellCommand> comman
             var m = pattern.Match(line);
             var value = m.Groups.Cast<Group>().Skip(1).FirstOrDefault(group => group.Success)?.Value.Trim();
             if (value == null || !RecordedPaths.LooksLikeFile(value)) continue;
-            add(value, null, commands.LastOrDefault()?.Directory);
+            record(value, null, commands.LastOrDefault()?.Directory);
             return true;
         }
 
         if (commands.Any(c => c.Is("wc")) && Regex.Match(line, @"^\s*\d+\s+([^\s]+)$") is { Success: true } wc && RecordedPaths.LooksLikeFile(wc.Groups[1].Value))
-        { add(wc.Groups[1].Value, null, commands.First(c => c.Is("wc")).Directory); return true; }
+        { record(wc.Groups[1].Value, null, commands.First(c => c.Is("wc")).Directory); return true; }
         if (commands.Any(c => c.Is("get-command")) && Regex.Match(line, @"^\s*(\S+)\s+((?:[A-Za-z]:[/\\]|/).+)$") is { Success: true } executable &&
             string.Equals(executable.Groups[2].Value.Replace('\\', '/').Split('/')[^1], executable.Groups[1].Value, StringComparison.OrdinalIgnoreCase))
-        { add(executable.Groups[2].Value, null, null); return true; }
+        { record(executable.Groups[2].Value, null, null); return true; }
         return false;
     }
 }

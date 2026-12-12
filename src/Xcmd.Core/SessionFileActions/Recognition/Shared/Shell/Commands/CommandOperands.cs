@@ -13,17 +13,17 @@ internal sealed class CommandOperands(List<ShellCommand> commands, ShellCommand 
         else if (c.Is("cp", "copy", "copy-item", "mv", "move", "move-item", "rename-item", "rm", "del", "remove-item", "touch",
             "get-item", "test-path", "get-filehash", "wc", "source", "."))
         {
-            foreach (var path in operands) Add(path);
+            foreach (var path in operands) Record(path);
         }
         else if (c.Is("python", "python3", "py", "node", "bash", "sh", "pwsh", "powershell", "dotnet", "ruby", "perl"))
         {
             if (!c.Args.Intersect(["-c", "-Command", "-m", "-", "-e", "--eval"], StringComparer.OrdinalIgnoreCase).Any())
-                foreach (var path in operands.Where(p => RecordedPaths.LooksLikeFile(p) || CommandArguments.IsExplicitPath(p))) Add(path);
+                foreach (var path in operands.Where(p => RecordedPaths.LooksLikeFile(p) || CommandArguments.IsExplicitPath(p))) Record(path);
         }
         else if (!c.Is("git", "echo", "write-output", "printf") && !c.Name.StartsWith('$') && !c.Name.StartsWith('['))
         {
-            if (CommandArguments.IsExplicitPath(c.Name)) Add(c.Name);
-            foreach (var path in operands.Where(CommandArguments.IsExplicitPath)) Add(path);
+            if (CommandArguments.IsExplicitPath(c.Name)) Record(c.Name);
+            foreach (var path in operands.Where(CommandArguments.IsExplicitPath)) Record(path);
         }
         Redirections(c, variables);
     }
@@ -37,7 +37,7 @@ internal sealed class CommandOperands(List<ShellCommand> commands, ShellCommand 
         if (target == null) return;
         var append = c.Is("add-content") || c.Args.Intersect(["-a", "--append", "-Append"], StringComparer.OrdinalIgnoreCase).Any();
         var pipelineEdit = PreviousReadsTarget(c, target);
-        Add(target, result.Write(append || pipelineEdit ? FileAction.WritePart : FileAction.WriteFull));
+        Record(target, result.Write(append || pipelineEdit ? FileAction.WritePart : FileAction.WriteFull));
     }
 
     private bool PreviousReadsTarget(ShellCommand c, string target)
@@ -57,15 +57,15 @@ internal sealed class CommandOperands(List<ShellCommand> commands, ShellCommand 
 
     private void Redirections(ShellCommand c, PowerShellVariables variables)
     {
-        if (c.Is("curl", "wget")) Add(c.After("-o", "--output", "--output-document"), result.Write(FileAction.WriteFull));
-        foreach (var arg in c.Args.Where(a => a.StartsWith("--filename="))) Add(arg[11..], result.Write(FileAction.WriteFull));
+        if (c.Is("curl", "wget")) Record(c.After("-o", "--output", "--output-document"), result.Write(FileAction.WriteFull));
+        foreach (var arg in c.Args.Where(a => a.StartsWith("--filename="))) Record(arg[11..], result.Write(FileAction.WriteFull));
         for (var i = 1; i < c.Args.Length; i++)
         {
             if (!CommandArguments.IsRedirect(c.Args[i - 1]) || variables.Expand(c.Args[i], c.Directory) is not { } target ||
                 target.ToLowerInvariant() is "/dev/null" or "$null" or "nul") continue;
-            Add(target, result.Write(c.Args[i - 1].EndsWith(">>") ? FileAction.WritePart : FileAction.WriteFull));
+            Record(target, result.Write(c.Args[i - 1].EndsWith(">>") ? FileAction.WritePart : FileAction.WriteFull));
         }
     }
 
-    private void Add(string? path, FileAction? action = null) => evidence.Record(path, action, command.Directory);
+    private void Record(string? path, FileAction? action = null) => evidence.Record(path, action, command.Directory);
 }

@@ -57,12 +57,13 @@ the benchmark.
 | --- | --- | --- |
 | Codex patch results, image views, and shell polls | `Codex` | `writes`, `transcript` |
 | Claude Code Read, Write, Edit, Grep, Glob, and Bash results | `Claude` | `reads`, `transcript` |
-| Relative paths and links in returned content | `Shared/RecordedPaths.cs`, `Shared/PathMentions.cs` | `paths` |
+| Relative paths and links in returned content | `RecordedPaths.cs`, `Shared/PathMentions.cs` | `paths` |
 | Full or partial shell reads, write targets, and failures | `Shared/Shell/Commands`, `Shared/Shell/ShellResult.cs` | `reads`, `writes` |
 | Output from searches, listings, Git, and build commands | `Shared/Shell/Output` | `output` |
 | File actions in inline scripts and loops | `Shared/Shell/Scripts` | `scripts` |
 
-Core rules live under `Recognition`. Add synthetic cases to
+Core rules live under `Recognition`. The public path rules in `RecordedPaths.cs`
+live beside it because Infrastructure uses them too. Add synthetic cases to
 [`FileActionScenarios.cs`](../Xcmd.Probe/Scenarios/FileActionScenarios.cs) and run
 `./scripts/Run-Tests.ps1 -Filter session-file-actions -NoPublish`.
 

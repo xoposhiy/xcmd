@@ -5,15 +5,20 @@ using System.Text.RegularExpressions;
 namespace Xcmd.Core.SessionFileActions.Recognition.Shared;
 
 // Recognize the literal subset used by recorded helpers. Unsupported expressions have no value.
-internal sealed class PythonFileExpressions(string[] argv, Action<string, FileAction?> add, ShellResult result,
+internal sealed class PythonFileExpressions(string[] argv, Action<string, FileAction?> record, ShellResult result,
     ShellCommand operation, Func<string, string?> absolute)
 {
+    // Limits keep recognition fast on large or generated scripts.
+    private const int MaxSourceLength = 131072;
+    private const int MaxExpressionTokens = 160;
+    private const int MaxLoopValues = 256;
+    private const int MaxLoopStatements = 8192;
     private const string StringToken = """(?:[frbFRB]{0,2})(?:'''[\s\S]*?'''|"{3}[\s\S]*?"{3}|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*")""";
     private static readonly Regex Token = new(StringToken + """|#[^\n]*|\r?\n[ \t]*|[\w]+|[^\s]""");
-    private readonly Dictionary<string, string?> bindings = [];
-    private readonly Dictionary<string, FileContent> contents = [];
-    private readonly Dictionary<string, string?[][]> lists = [];
+    private readonly Dictionary<string, Binding> bindings = [];
     private sealed record FileContent(string Path, bool Modified);
+    // What the recognizer knows about one variable: a text value, file content or rows of a list of tuples.
+    private sealed record Binding(string? Value = null, FileContent? Content = null, string?[][]? Rows = null);
     private sealed record Function(string[] Parameters, List<Statement> Body);
     private sealed record Statement(int Indent, string[] Code);
     private readonly Dictionary<string, Function> functions = [];
@@ -22,7 +27,7 @@ internal sealed class PythonFileExpressions(string[] argv, Action<string, FileAc
 
     internal void Analyze(string source)
     {
-        if (source.Length > 131072) return;
+        if (source.Length > MaxSourceLength) return;
         InspectBlock(ReadStatements(source), allowCalls: true);
     }
 
@@ -78,14 +83,12 @@ internal sealed class PythonFileExpressions(string[] argv, Action<string, FileAc
             ListValues(iterable) ?? [];
         if (values.Any(row => row.Length != names.Length)) return;
         var direct = DirectStatements(body);
-        if (values.Length * direct.Length > 8192) return;
+        if (values.Length * direct.Length > MaxLoopStatements) return;
         foreach (var row in values)
         {
             for (var index = 0; index < names.Length; index++)
             {
-                bindings[names[index]] = row[index];
-                contents.Remove(names[index]);
-                lists.Remove(names[index]);
+                bindings[names[index]] = new(row[index]);
             }
             foreach (var stmt in direct)
                 if (stmt[0] is not ("def" or "if" or "while" or "for" or "try" or "class" or "return")) Inspect(stmt, allowCalls);
@@ -102,17 +105,17 @@ internal sealed class PythonFileExpressions(string[] argv, Action<string, FileAc
         var end = int.Parse(args[^1][0], CultureInfo.InvariantCulture);
         var start = args.Count == 1 ? 0 : int.Parse(args[0][0], CultureInfo.InvariantCulture);
         var count = (long)end - start;
-        return count is > 0 and <= 256
+        return count is > 0 and <= MaxLoopValues
             ? Enumerable.Range(start, (int)count).Select(n => n.ToString(CultureInfo.InvariantCulture)).ToArray()
             : [];
     }
 
     private string?[][]? ListValues(string[] expression)
     {
-        if (expression is [var name]) return lists.GetValueOrDefault(name);
+        if (expression is [var name]) return Known(name).Rows;
         if (expression is not ["[", .., "]"]) return null;
         var rows = Arguments(expression, 0, "]");
-        if (rows.Count > 256 || rows.Any(row => row is not ["(", .., ")"])) return null;
+        if (rows.Count > MaxLoopValues || rows.Any(row => row is not ["(", .., ")"])) return null;
         var values = rows.Select(row => Arguments(row, 0).Select(Value).ToArray()).ToArray();
         return values.All(row => row.Length >= 2 && row.All(value => value != null)) ? values : null;
     }
@@ -142,8 +145,8 @@ internal sealed class PythonFileExpressions(string[] argv, Action<string, FileAc
     private void Inspect(string[] t, bool allowCall = true)
     {
         var printed = Array.IndexOf(t, "print") is var p && p >= 0 && t.ElementAtOrDefault(p + 1) == "(";
-        if (t is ["print", "(", var binding, ")"] && contents.GetValueOrDefault(binding) is { } content)
-            add(content.Path, result.Read(operation, content.Path, wholeFile: !content.Modified));
+        if (t is ["print", "(", var binding, ")"] && Known(binding).Content is { } content)
+            record(content.Path, result.Read(operation, content.Path, wholeFile: !content.Modified));
         for (var i = 0; i + 1 < t.Length; i++)
         {
             if (t[i + 1] != "(") continue;
@@ -154,19 +157,21 @@ internal sealed class PythonFileExpressions(string[] argv, Action<string, FileAc
             PathMethod(t, i, printed);
             OpenFile(t, i, args, first, printed);
         }
-        if (t.Length >= 3 && t[1] == "=")
-        {
-            bindings[t[0]] = Value(t[2..]);
-            if (Content(t[2..]) is { } value) contents[t[0]] = value;
-            else contents.Remove(t[0]);
-            if (ListValues(t[2..]) is { } rows) lists[t[0]] = rows;
-            else lists.Remove(t[0]);
-        }
+        if (t.Length >= 3 && t[1] == "=") Assign(t[0], t[2..]);
     }
+
+    // In `x = f(x)`, the content and rows of f(x) see the new text value of x and the old content and rows.
+    private void Assign(string name, string[] expression)
+    {
+        bindings[name] = Known(name) with { Value = Value(expression) };
+        bindings[name] = Known(name) with { Content = Content(expression), Rows = ListValues(expression) };
+    }
+
+    private Binding Known(string name) => bindings.GetValueOrDefault(name) ?? new();
 
     private void InspectFunction(Function function, List<string[]> args)
     {
-        var nested = new PythonFileExpressions(argv, add, result, operation, absolute);
+        var nested = new PythonFileExpressions(argv, record, result, operation, absolute);
         var globals = DirectStatements(function.Body).Where(stmt => stmt[0] == "global")
             .SelectMany(stmt => stmt.Skip(1).Where(token => token != ",")).Distinct().ToArray();
         foreach (var name in globals)
@@ -174,23 +179,14 @@ internal sealed class PythonFileExpressions(string[] argv, Action<string, FileAc
         for (var index = 0; index < args.Count; index++)
         {
             var name = function.Parameters[index];
-            nested.bindings[name] = Value(args[index]);
-            if (Content(args[index]) is { } content) nested.contents[name] = content;
-            if (ListValues(args[index]) is { } rows) nested.lists[name] = rows;
+            nested.bindings[name] = new(Value(args[index]), Content(args[index]), ListValues(args[index]));
         }
         nested.InspectBlock(function.Body, allowCalls: false);
         foreach (var name in globals)
             nested.CopyBinding(name, this);
     }
 
-    private void CopyBinding(string name, PythonFileExpressions target)
-    {
-        target.bindings[name] = bindings.GetValueOrDefault(name);
-        if (contents.TryGetValue(name, out var content)) target.contents[name] = content;
-        else target.contents.Remove(name);
-        if (lists.TryGetValue(name, out var rows)) target.lists[name] = rows;
-        else target.lists.Remove(name);
-    }
+    private void CopyBinding(string name, PythonFileExpressions target) => target.bindings[name] = Known(name);
 
     private void PathMethod(string[] t, int i, bool printed)
     {
@@ -204,7 +200,7 @@ internal sealed class PythonFileExpressions(string[] argv, Action<string, FileAc
                 if (start > 0 && t[start - 1] == "Path") start--;
             }
             if (Value(t[start..(i - 1)]) is { } path)
-                add(path, t[i] switch
+                record(path, t[i] switch
                 {
                     "write_text" or "write_bytes" => result.Write(ChangesExistingContent(path, Arguments(t, i + 1).FirstOrDefault())
                         ? FileAction.WritePart : FileAction.WriteFull),
@@ -214,14 +210,14 @@ internal sealed class PythonFileExpressions(string[] argv, Action<string, FileAc
         }
         if (t[i] is "read" or "readline" or "readlines" && printed && i >= 2 &&
             handles.TryGetValue(t[i - 2], out var handle))
-            add(handle, result.Read(operation, handle, t[i] != "readline" && t.ElementAtOrDefault(i + 2) == ")" && !IsTransformed(t)));
+            record(handle, result.Read(operation, handle, t[i] != "readline" && t.ElementAtOrDefault(i + 2) == ")" && !IsTransformed(t)));
     }
 
     private void OpenFile(string[] t, int i, List<string[]> args, string[]? first, bool printed)
     {
         if (first == null || Value(first) is not { } target || t[i] is not ("open" or "imread" or "imwrite")) return;
         if (t[i] == "open") InspectOpen(t, i, args, target, printed);
-        else add(target, t[i] == "imwrite" ? result.Write(FileAction.WriteFull) :
+        else record(target, t[i] == "imwrite" ? result.Write(FileAction.WriteFull) :
             printed ? result.Read(operation, target, wholeFile: false) : null);
     }
 
@@ -233,13 +229,13 @@ internal sealed class PythonFileExpressions(string[] argv, Action<string, FileAc
         {
             var part = mode.Contains('a') || mode.StartsWith("r+") ||
                 method >= 0 && t[method] == "write" && ChangesExistingContent(target, Arguments(t, method + 1).FirstOrDefault());
-            add(target, result.Write(part ? FileAction.WritePart : FileAction.WriteFull));
+            record(target, result.Write(part ? FileAction.WritePart : FileAction.WriteFull));
         }
         else
         {
             var reads = method >= 0 && t[method] is "read" or "readline" or "readlines";
             var whole = reads && t[method] != "readline" && t.ElementAtOrDefault(method + 2) == ")" && !IsTransformed(t);
-            add(target, printed && reads ? result.Read(operation, target, whole) : null);
+            record(target, printed && reads ? result.Read(operation, target, whole) : null);
         }
         var alias = Array.IndexOf(t, "as", i);
         if (alias >= 0 && alias + 1 < t.Length) handles[t[alias + 1]] = target;
@@ -267,8 +263,8 @@ internal sealed class PythonFileExpressions(string[] argv, Action<string, FileAc
 
     private FileContent? Content(string[] expression)
     {
-        if (expression is [var name]) return contents.GetValueOrDefault(name);
-        if (expression.Length is 0 or > 160) return null;
+        if (expression is [var name]) return Known(name).Content;
+        if (expression.Length is 0 or > MaxExpressionTokens) return null;
         var plus = TopLevelOperator(expression, "+");
         if (plus >= 0)
         {
@@ -279,7 +275,7 @@ internal sealed class PythonFileExpressions(string[] argv, Action<string, FileAc
         }
         if (expression is [var sliced, "[", .. var range, "]"] &&
             TopLevelOperator(range, ":") >= 0 &&
-            contents.GetValueOrDefault(sliced) is { } original)
+            Known(sliced).Content is { } original)
             return original with { Modified = true };
         if (expression is ["re", ".", "sub", "(", .., ")"] &&
             Arguments(expression, 3).ElementAtOrDefault(2) is { } input && Content(input) is { } subject)
@@ -350,10 +346,10 @@ internal sealed class PythonFileExpressions(string[] argv, Action<string, FileAc
 
     private string? Value(string[] t)
     {
-        if (t.Length == 0 || t.Length > 160) return null;
-        if (t.Length == 1) return Literal(t[0]) ?? bindings.GetValueOrDefault(t[0]);
+        if (t.Length == 0 || t.Length > MaxExpressionTokens) return null;
+        if (t.Length == 1) return Literal(t[0]) ?? Known(t[0]).Value;
         if (t is ["sys", ".", "argv", "[", var index, "]"] && int.TryParse(index, out var n)) return argv.ElementAtOrDefault(n);
-        if (t is [var variable, "[", var start, ":", "]"] && int.TryParse(start, out var offset) && bindings.GetValueOrDefault(variable) is { } word && offset <= word.Length) return word[offset..];
+        if (t is [var variable, "[", var start, ":", "]"] && int.TryParse(start, out var offset) && Known(variable).Value is { } word && offset <= word.Length) return word[offset..];
         var cond = Array.IndexOf(t, "if");
         if (cond >= 0 && Regex.Match(string.Concat(t.Skip(cond)), @"^iflen\(sys\.argv\)>(\d+)else") is { Success: true } match)
             return Value(argv.Length > int.Parse(match.Groups[1].Value) ? t[..cond] : t[(Array.IndexOf(t, "else") + 1)..]);

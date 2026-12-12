@@ -5,6 +5,7 @@ namespace Xcmd.Core.SessionFileActions.Recognition.Shared;
 
 internal static class ShellLoopReads
 {
+    private const int MaxFiles = 256;
     private const RegexOptions Options = RegexOptions.IgnorePatternWhitespace | RegexOptions.NonBacktracking;
     private static readonly Regex Loop = new("""
         \A\s*
@@ -49,8 +50,8 @@ internal static class ShellLoopReads
             RegexOptions.NonBacktracking);
         var lines = result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         // An unrelated output line can mean that the displayed rows came from another command.
-        var ids = lines.Select(line => Value(row.Match(line), "id")).Distinct().Take(257).ToArray();
-        if (ids.Length > 256 || ids.Contains("")) return;
+        var ids = lines.Select(line => Value(row.Match(line), "id")).Distinct().Take(MaxFiles + 1).ToArray();
+        if (ids.Length > MaxFiles || ids.Contains("")) return;
         foreach (var id in ids) evidence.Record(prefix + id + suffix, FileAction.ReadPart, directory);
     }
 

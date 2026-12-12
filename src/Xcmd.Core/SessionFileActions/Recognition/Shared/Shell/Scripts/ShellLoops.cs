@@ -7,6 +7,7 @@ internal sealed record ShellIteration(string OutputPath, string[] Invocation, bo
 
 internal static class ShellLoops
 {
+    private const int MaxIterations = 256;
     private static readonly Regex Quoted = new("'[^']*'|\"[^\"]*\"|(?m:^\\s*#.*$)");
     private static readonly Regex Conditional = new(@"(?:^|[;&\n])\s*(?:if|while|case|exit|return|cd|pushd|popd)\b|\|\|");
     private static readonly Regex For = new(@"(?:^|[;&\n])\s*for\s+(\w+)\s+in\s+([\w. -]+);\s*do\s+([\w./-]+(?:\s+[\w./{}$-]+)*)\s*>\s*([\w./{}$-]+)\s*(?:&|;)\s*done\b");
@@ -23,7 +24,7 @@ internal static class ShellLoops
         var read = tail.Success && ShellSyntax.Visible(output) && !output.StartsWith("cat:");
         var pattern = "^" + Regex.Escape(tail.Groups[1].Value).Replace(@"\*", ".*").Replace(@"\?", ".") + "$";
         var words = loop.Groups[2].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (words.Length > 256) yield break;
+        if (words.Length > MaxIterations) yield break;
         foreach (var word in words)
         {
             var template = loop.Groups[4].Value;

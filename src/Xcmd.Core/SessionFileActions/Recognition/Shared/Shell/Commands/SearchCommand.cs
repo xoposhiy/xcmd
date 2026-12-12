@@ -6,6 +6,7 @@ namespace Xcmd.Core.SessionFileActions.Recognition.Shared;
 // rg, grep and Select-String with explicit file operands.
 internal sealed class SearchCommand(List<ShellCommand> commands, ShellCommand command, ShellResult result, FileActionEvidence evidence)
 {
+    private const int MaxPatternLength = 512;
     private static readonly Regex NumberedMatch = new(@"^\s*\d+[:-](.*)");
     private static readonly Regex SearchDiagnostic = new(@"^(?:rg|grep|Select-String):", RegexOptions.IgnoreCase);
 
@@ -60,7 +61,7 @@ internal sealed class SearchCommand(List<ShellCommand> commands, ShellCommand co
     private static Regex? Matcher(ShellCommand c, string pattern)
     {
         var expression = Expression(c, pattern);
-        if (expression.Length > 512) return null;
+        if (expression.Length > MaxPatternLength) return null;
         var ignoreCase = c.Args.Contains("--ignore-case") || HasFlag(c, 'i') ||
             c.Is("select-string", "sls") && !c.Args.Contains("-CaseSensitive", StringComparer.OrdinalIgnoreCase);
         var options = RegexOptions.CultureInvariant | RegexOptions.NonBacktracking;

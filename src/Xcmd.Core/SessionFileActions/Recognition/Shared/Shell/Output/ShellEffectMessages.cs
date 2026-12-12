@@ -26,7 +26,7 @@ internal sealed class ShellEffectMessages
             browser = sources[^1];
     }
 
-    internal bool Inspect(string line, Action<string, FileAction?, string?> add)
+    internal bool Inspect(string line, Action<string, FileAction?, string?> record)
     {
         return Record(build, BuildOutput, FileAction.WriteFull) ||
             buildScript && (Record(build, Publish, FileAction.WriteFull) || Record(build, Start, null)) ||
@@ -37,7 +37,7 @@ internal sealed class ShellEffectMessages
             if (command == null || pattern.Match(line) is not { Success: true } match) return false;
             var path = match.Groups[1].Value.Trim();
             if (!RecordedPaths.LooksLikeFile(path)) return false;
-            add(path, action, command.Directory);
+            record(path, action, command.Directory);
             return true;
         }
     }

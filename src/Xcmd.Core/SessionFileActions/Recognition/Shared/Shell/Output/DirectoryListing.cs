@@ -9,7 +9,7 @@ internal sealed class DirectoryListing(RecordedPaths paths, ShellCommand[] lists
     private string? header;
     private bool table;
 
-    private void Add(string path, FileAction? action, string? cwd) => evidence.Record(path, action, cwd: cwd);
+    private void Record(string path, FileAction? action, string? cwd) => evidence.Record(path, action, cwd: cwd);
     internal void BlankLine() => header = null;
 
     internal void Inspect(string line, bool onlyCommand)
@@ -25,12 +25,12 @@ internal sealed class DirectoryListing(RecordedPaths paths, ShellCommand[] lists
         if (longEntry.Success && list != null)
         {
             var entry = longEntry.Groups[2].Value.Split(" -> ")[0].TrimEnd('*', '/');
-            if (longEntry.Groups[1].Value != "d") Add(entry, null, header ?? baseDirForLine);
+            if (longEntry.Groups[1].Value != "d") Record(entry, null, header ?? baseDirForLine);
             return;
         }
         if (Regex.IsMatch(name, @"^Name\s+Length$", RegexOptions.IgnoreCase)) { table = true; return; }
         if (table && lists.Length > 0 && Regex.Match(line, @"^\s*(.+?)\s+\d+\s*$") is { Success: true } cell)
-        { Add(cell.Groups[1].Value, null, header ?? baseDirForLine); return; }
+        { Record(cell.Groups[1].Value, null, header ?? baseDirForLine); return; }
         PlainName(name, onlyCommand, baseDirForLine);
     }
 
@@ -40,11 +40,11 @@ internal sealed class DirectoryListing(RecordedPaths paths, ShellCommand[] lists
     {
         if (name.EndsWith('/') || name.EndsWith('\\') || name.Contains("...") || name.StartsWith("warning:") || name.StartsWith("diff --")) return;
         if (fileList != null && onlyCommand && Regex.IsMatch(name, @"^[\w./\\-]+$"))
-        { Add(name, null, fileList.Directory); return; }
+        { Record(name, null, fileList.Directory); return; }
         if (lists.Length > 0) name = name.TrimEnd('*');
         var withoutDrive = Regex.Replace(name, @"^[A-Za-z]:", "");
         if (RecordedPaths.LooksLikeFile(name) && !Regex.IsMatch(withoutDrive, """[\t:"'{}()\[\]#;=]| \| | \.\.\. """) &&
             (!name.Contains(' ') || name.Replace('\\', '/').Contains('/') && !name.Contains("  ")))
-            Add(name, null, header ?? (fileList?.Directory ?? baseDirForLine));
+            Record(name, null, header ?? (fileList?.Directory ?? baseDirForLine));
     }
 }

@@ -75,7 +75,7 @@ internal sealed class GitFileEvidence
         }
     }
 
-    internal bool Inspect(string line, ShellCommand git, ShellCommand? statusCommand, Action<string, FileAction?, string?> add)
+    internal bool Inspect(string line, ShellCommand git, ShellCommand? statusCommand, Action<string, FileAction?, string?> record)
     {
         var header = Regex.Match(line, """^(?:--- a/|\+\+\+ b/)(.+)$""");
         if (header.Success)
@@ -83,7 +83,7 @@ internal sealed class GitFileEvidence
             var file = header.Groups[1].Value.Split('\t')[0];
             var targets = patches.SelectMany(command => HeaderPaths(command, file))
                 .DistinctBy(RecordedPaths.Key).Take(2).ToArray();
-            if (targets is [var path]) add(path, FileAction.ReadPart, null);
+            if (targets is [var path]) record(path, FileAction.ReadPart, null);
             return true;
         }
         var status = Regex.Match(line, @"^(?:[MADRCUT ][MADRCUT ]|\?\?|!!) (.+)$");
@@ -92,13 +92,13 @@ internal sealed class GitFileEvidence
             var directory = statusCommand.Args.Any(a => a.StartsWith("--porcelain")) ? HeaderBase(statusCommand) : Directory(statusCommand);
             if (directory != null)
                 foreach (var file in status.Groups[1].Value.Split(" -> ").Where(s => !s.EndsWith('/')))
-                    add(file, null, directory);
+                    record(file, null, directory);
             return true;
         }
         var message = Regex.Match(line, @"in the working copy of '([^']+)'|^\s*(?:create|delete) mode \d+ (.+)$");
         if (!message.Success) return false;
         if (HeaderBase(git) is { } root)
-            add(message.Groups.Cast<Group>().Skip(1).First(g => g.Success).Value, null, root);
+            record(message.Groups.Cast<Group>().Skip(1).First(g => g.Success).Value, null, root);
         return true;
     }
 

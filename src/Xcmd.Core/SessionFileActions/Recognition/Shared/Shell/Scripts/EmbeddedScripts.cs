@@ -25,19 +25,19 @@ internal static class EmbeddedScripts
     private static bool Observe(ShellCommand c, ShellResult result, FileActionEvidence evidence,
         Dictionary<string, string>? scripts = null)
     {
-        void Add(string path, FileAction? action)
+        void Record(string path, FileAction? action)
         {
             evidence.Record(path, action, c.Directory);
             if (scripts != null && Key(c, path, evidence) is { } mentioned) scripts.Remove(mentioned);
         }
-        if (c.Is("node")) JavaScript(c, result, Add);
+        if (c.Is("node")) JavaScript(c, result, Record);
         if (!c.Is("python", "python3", "py")) return false;
         var argv = c.Args.SkipWhile(arg => arg is "-u" or "-B" or "-I" or "--").ToArray();
         var source = c.Body ?? c.After("-c");
         if (source == null && scripts != null && argv.Length > 0 && Key(c, argv[0], evidence) is { } script)
             source = scripts.GetValueOrDefault(script);
         if (source == null) return false;
-        new PythonFileExpressions(argv, Add, result, c, path => Key(c, path, evidence))
+        new PythonFileExpressions(argv, Record, result, c, path => Key(c, path, evidence))
             .Analyze(source);
         return true;
     }
@@ -49,13 +49,13 @@ internal static class EmbeddedScripts
         (command.Is("ls", "dir", "head", "tail", "cat", "rg", "grep", "type", "get-content", "test-path", "true", "wait") ||
          command.Is("echo", "printf") && !command.Args.Any(arg => arg.Contains('>')));
 
-    private static void JavaScript(ShellCommand c, ShellResult result, Action<string, FileAction?> add)
+    private static void JavaScript(ShellCommand c, ShellResult result, Action<string, FileAction?> record)
     {
         var js = c.After("-e", "--eval") ?? c.Body ?? "";
         foreach (Match m in Regex.Matches(js, """\b(readFileSync|writeFileSync|appendFileSync|require|saveAs)\(\s*['"]([^$'"]+)['"]"""))
         {
             var path = m.Groups[2].Value;
-            if (RecordedPaths.LooksLikeFile(path)) add(path, m.Groups[1].Value switch
+            if (RecordedPaths.LooksLikeFile(path)) record(path, m.Groups[1].Value switch
             {
                 "writeFileSync" or "saveAs" => result.Write(FileAction.WriteFull),
                 "appendFileSync" => result.Write(FileAction.WritePart),
