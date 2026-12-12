@@ -269,7 +269,7 @@ internal sealed class PythonFileExpressions(string[] argv, Action<string, FileAc
     {
         if (expression is [var name]) return contents.GetValueOrDefault(name);
         if (expression.Length is 0 or > 160) return null;
-        var plus = Concatenation(expression);
+        var plus = TopLevelOperator(expression, "+");
         if (plus >= 0)
         {
             var left = Content(expression[..plus]);
@@ -278,7 +278,7 @@ internal sealed class PythonFileExpressions(string[] argv, Action<string, FileAc
             return (left ?? right) is { } source ? source with { Modified = true } : null;
         }
         if (expression is [var sliced, "[", .. var range, "]"] &&
-            range.Contains(":") && range.All(token => token == ":" || token.All(c => char.IsLetterOrDigit(c) || c == '_')) &&
+            TopLevelOperator(range, ":") >= 0 &&
             contents.GetValueOrDefault(sliced) is { } original)
             return original with { Modified = true };
         if (expression is ["re", ".", "sub", "(", .., ")"] &&
@@ -313,7 +313,7 @@ internal sealed class PythonFileExpressions(string[] argv, Action<string, FileAc
         return Value(receiver) is { } path ? new(path, false) : null;
     }
 
-    private static int Concatenation(string[] expression)
+    private static int TopLevelOperator(string[] expression, string operation)
     {
         var depth = 0;
         for (var index = expression.Length - 1; index >= 0; index--)
@@ -321,7 +321,7 @@ internal sealed class PythonFileExpressions(string[] argv, Action<string, FileAc
             var token = expression[index];
             if (token is ")" or "]" or "}") depth++;
             else if (token is "(" or "[" or "{") depth--;
-            else if (depth == 0 && token == "+") return index;
+            else if (depth == 0 && token == operation) return index;
         }
         return -1;
     }
@@ -329,9 +329,11 @@ internal sealed class PythonFileExpressions(string[] argv, Action<string, FileAc
     private string? Literal(string token)
     {
         var start = token.IndexOfAny(['\'', '"']);
-        if (start < 0 || token.Length <= start + 1) return null;
-        var data = token[(start + 1)..^1];
-        if (data.Contains('\n') || data.Contains('\r')) return null;
+        if (start < 0) return null;
+        var quote = token[start];
+        var width = token.AsSpan(start).StartsWith(quote == '\'' ? "'''" : "\"\"\"") ? 3 : 1;
+        if (token.Length < start + 2 * width) return null;
+        var data = token[(start + width)..^width];
         if (token[..start].Contains('f', StringComparison.OrdinalIgnoreCase))
         {
             data = Regex.Replace(data, @"\{([^{}:!]+)(?::0([1-8])d)?\}", m =>

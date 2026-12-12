@@ -42,11 +42,7 @@ internal sealed class PowerShellPaths
         if (text.StartsWith('(') && text.EndsWith(')')) text = text[1..^1].Trim();
         var join = Regex.Match(text, @"^Join-Path\s+(.+?)\s+(" + Atom + ")$", RegexOptions.IgnoreCase);
         if (join.Success)
-        {
-            var parent = Expand(join.Groups[1].Value, directory);
-            var child = Expand(join.Groups[2].Value, directory);
-            return parent == null || child == null ? null : parent.TrimEnd('/', '\\') + "/" + child;
-        }
+            return JoinPath(join.Groups[1].Value, join.Groups[2].Value, directory);
         if (text.StartsWith('\'') && text.EndsWith('\'')) return text.Trim('\'');
         text = text.Trim('"');
         var result = Regex.Replace(text, @"\$\{([\w:.]+)\}|\$([\w:.]+)", m =>
@@ -55,6 +51,13 @@ internal sealed class PowerShellPaths
             return name.StartsWith("env:", StringComparison.OrdinalIgnoreCase) ? "%" + name[4..].ToUpperInvariant() + "%" : values.GetValueOrDefault(name) ?? "$";
         });
         return result.Contains('$') ? null : result;
+    }
+
+    private string? JoinPath(string parent, string child, string directory)
+    {
+        var root = Expand(parent, directory);
+        var name = Expand(child, directory);
+        return root == null || name == null ? null : root.TrimEnd('/', '\\') + "/" + name;
     }
 
     internal void Bind(ShellCommand c, ShellResult result, FileActionEvidence evidence)
@@ -67,11 +70,11 @@ internal sealed class PowerShellPaths
         }
         var args = c.Args.Skip(1).ToArray();
         var name = c.Name.TrimStart('$');
-        values[name] = args is [var literal] ? Expand(literal, c.Directory) :
-            BoundPath(string.Join(' ', args), c.Directory);
+        values[name] = BoundValue(args, c.Directory);
         reads.Remove(name);
-        if (args.Length < 2 || c.Separator == "|" ||
+        if (args.Length < 2 ||
             !args[0].TrimStart('(').Equals("Get-Content", StringComparison.OrdinalIgnoreCase)) return;
+        if (c.Separator == "|" && !ConvertsReadToJsonObject(c, evidence.Shell!.Commands)) return;
         var tail = args[1..];
         if (args[0].StartsWith('('))
         {
@@ -84,8 +87,20 @@ internal sealed class PowerShellPaths
         var paths = CommandOperands.ReadTargets(read, this).ToArray();
         foreach (var path in paths) evidence.Record(path, cwd: c.Directory);
         values[name] = null;
-        reads[name] = new(paths, c.Directory, CommandOperands.WholeRead(read));
+        reads[name] = new(paths, c.Directory, c.Separator != "|" && CommandOperands.WholeRead(read));
     }
+
+    private string? BoundValue(string[] args, string directory) => args switch
+    {
+        [var literal] => Expand(literal, directory),
+        [var command, var parent, var child] when command.Equals("Join-Path", StringComparison.OrdinalIgnoreCase) =>
+            JoinPath(parent, child, directory),
+        _ => BoundPath(string.Join(' ', args), directory)
+    };
+
+    private static bool ConvertsReadToJsonObject(ShellCommand c, List<ShellCommand> commands) =>
+        commands.ElementAtOrDefault(commands.IndexOf(c) + 1) is { Separator: not "|" } next &&
+        next.Is("ConvertFrom-Json") && !next.Args.Contains("-InputObject", StringComparer.OrdinalIgnoreCase);
 
     private void ObserveProcess(ShellCommand c, ShellResult result, FileActionEvidence evidence)
     {
@@ -108,10 +123,10 @@ internal sealed class PowerShellPaths
     {
         var expression = c.Is("write-output") && c.Args is [var argument] ? argument :
             c.Args.Length == 0 ? c.Name : "";
-        var variable = Regex.Match(expression, @"^\$(\w+)(\[.+\]|\.Trim\(\))?$", RegexOptions.IgnoreCase);
+        var variable = Regex.Match(expression, @"^\$(\w+)(?<projection>\[.+\]|(?:\.\w+)+)?(?:\.Trim\(\))?$", RegexOptions.IgnoreCase);
         if (!variable.Success || !reads.TryGetValue(variable.Groups[1].Value, out var read) || !ShellSyntax.Visible(result.Output)) return;
         foreach (var path in read.Paths)
-            evidence.Record(path, result.Read(c, path, read.Whole && !variable.Groups[2].Value.StartsWith('[')), cwd: read.Directory);
+            evidence.Record(path, result.Read(c, path, read.Whole && !variable.Groups["projection"].Success), cwd: read.Directory);
     }
 
     internal void ScanScript(ShellInput input, ShellResult result, FileActionEvidence evidence)

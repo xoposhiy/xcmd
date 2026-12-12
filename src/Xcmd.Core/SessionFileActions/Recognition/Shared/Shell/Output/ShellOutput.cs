@@ -52,7 +52,8 @@ internal sealed class ShellOutput(RecordedPaths paths, List<ShellCommand> comman
     private static (ShellCommand? Git, ShellCommand? Search, ShellCommand[] Listings, ShellCommand? FileList, ShellCommand? Status) Sources(
         List<ShellCommand> commands, ShellResult? result)
     {
-        var git = commands.LastOrDefault(c => c.Is("git") && c.Args.Any(arg => arg is "diff" or "show" or "status"));
+        var git = commands.LastOrDefault(c => GitFileEvidence.IsPatchCommand(c) ||
+            c.Is("git") && c.Args.Any(arg => arg is "show" or "status"));
         var search = commands.FirstOrDefault(c => CommandOperands.IsSearch(c) && !CommandOperands.ListsSearchPaths(c) && result?.Sink(c) != true);
         var lists = commands.Where(c => c.Is("ls", "dir", "gci", "get-childitem")).ToArray();
         var fileList = commands.FirstOrDefault(c => c.Is("glob", "find") || CommandOperands.IsSearch(c) && CommandOperands.ListsSearchPaths(c) || c.Is("git") && c.Args.Contains("ls-files"));
@@ -83,6 +84,11 @@ internal sealed class ShellOutput(RecordedPaths paths, List<ShellCommand> comman
 
     private static bool MessageLine(string line, List<ShellCommand> commands, Action<string, FileAction?, string?> add)
     {
+        if (commands.Any(c => c.Is("git")) && GitFileEvidence.AccessWarningPath(line) is { } inaccessible)
+        {
+            add(inaccessible, null, null);
+            return true;
+        }
         foreach (var pattern in LocatedPaths)
         {
             var m = pattern.Match(line);

@@ -8,12 +8,12 @@ internal sealed class GitFileEvidence
     private readonly RecordedPaths paths;
     private readonly List<(string Directory, string Root)> roots = [];
     private readonly ShellCommand[] patches;
+    private static readonly Regex AccessWarning = new(@"^warning: unable to access '([^']+)':");
 
     internal GitFileEvidence(RecordedPaths paths, List<ShellCommand> commands, string output)
     {
         this.paths = paths;
-        patches = commands.Where(c => c.Is("git") && (c.Args.Contains("diff") ||
-            c.Args.Contains("show") && !c.Args.Any(arg => arg.Contains(':')))).ToArray();
+        patches = commands.Where(IsPatchCommand).ToArray();
         if (RootLine(commands, output) is not { } path || paths.Absolute(path, "") is not { } root) return;
         foreach (var probe in commands.Where(IsRootProbe))
         {
@@ -34,6 +34,17 @@ internal sealed class GitFileEvidence
 
     private static bool IsRootProbe(ShellCommand command) =>
         command.Is("git") && command.Args.TakeLast(2).SequenceEqual(["rev-parse", "--show-toplevel"]);
+
+    internal static bool IsPatchCommand(ShellCommand command) =>
+        command.Is("git") && (command.Args.Contains("diff") ||
+            command.Args.Contains("show") && !command.Args.Any(arg => arg.Contains(':')) ||
+            command.Args.Contains("log") && command.Args.TakeWhile(arg => arg != "--").Any(arg => arg is "-p" or "--patch"));
+
+    internal static string? AccessWarningPath(string line)
+    {
+        var path = AccessWarning.Match(line).Groups[1].Value;
+        return RecordedPaths.IsAbsolute(path.Replace('\\', '/')) ? path : null;
+    }
 
     private bool Within(string directory, string root)
     {
@@ -112,16 +123,30 @@ internal sealed class GitFileEvidence
             yield break;
         }
         var cwd = Directory(git);
-        var diff = Array.IndexOf(git.Args, "diff");
         var separator = Array.IndexOf(git.Args, "--");
-        if (diff >= 0)
-        {
-            // The pathspec names a worktree file. Match that name to the repository-relative header.
-            var operands = git.Args.Skip(Math.Max(diff, separator) + 1);
-            foreach (var operand in operands.Where(value => !value.StartsWith('-') && !value.StartsWith(':')))
-                if (paths.Absolute(operand, cwd) is { } path && PathEndsWith(path, file))
-                    yield return path;
-        }
+        var diff = Array.IndexOf(git.Args, "diff");
+        var start = Math.Max(diff, separator);
+        if (start < 0) yield break;
+        foreach (var operand in git.Args.Skip(start + 1).Where(value => !value.StartsWith('-') && !value.StartsWith(':')))
+            if (PathspecMatch(operand, file, cwd) is { } path) yield return path;
+    }
+
+    private string? PathspecMatch(string operand, string file, string cwd)
+    {
+        if (paths.Absolute(operand, cwd) is not { } target) return null;
+        if (PathEndsWith(target, file)) return target;
+        if (!operand.EndsWith('/') && !operand.EndsWith('\\')) return null;
+
+        // A directory pathspec can anchor the matching prefix of a repository-relative header.
+        var normalized = file.Replace('\\', '/');
+        string? match = null;
+        for (var slash = normalized.IndexOf('/'); slash >= 0; slash = normalized.IndexOf('/', slash + 1))
+            if (PathEndsWith(target, normalized[..slash]))
+            {
+                if (match != null) return null;
+                match = paths.Absolute(normalized[(slash + 1)..], target);
+            }
+        return match;
     }
 
     private static bool PathEndsWith(string absolute, string file) =>

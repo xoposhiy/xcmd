@@ -39,6 +39,14 @@ internal static class FileActionScenarios
             "--- a/docs/help.md\n+++ b/docs/help.md\n@@ -1 +1 @@\n--- a/docs/intro/chapter.md\n+++ b/docs/intro/chapter.md\n@@ -1 +1 @@",
             directory: Root + "/docs/intro"), ("docs/help.md", FileAction.ReadPart), ("docs/intro/chapter.md", FileAction.ReadPart));
         Expect(Shell("git diff -- help.md", "--- a/other/help.md\n+++ b/other/help.md\n@@ -1 +1 @@", directory: Root + "/docs"));
+        Expect(Shell("git diff docs/ | head -150", "--- a/project/docs/help.md\n+++ b/project/docs/help.md\n@@ -1 +1 @@",
+            directory: Root + "/project"), ("project/docs/help.md", FileAction.ReadPart));
+        Expect(Shell("git diff docs/", "--- a/other/docs/help.md\n+++ b/other/docs/help.md\n@@ -1 +1 @@",
+            directory: Root + "/project"));
+        Expect(Shell("git log -p -2 -- help.md", "--- a/docs/help.md\n+++ b/docs/help.md\n@@ -1 +1 @@", directory: Root + "/docs"),
+            ("docs/help.md", FileAction.ReadPart));
+        Expect(Shell("git ls-files", "warning: unable to access 'C:/User Config/git/ignore': Permission denied"),
+            ("C:/User Config/git/ignore", null));
         Expect(Shell("git diff --relative", "--- a/help.md\n+++ b/help.md\n@@ -1 +1 @@", directory: Root + "/docs"),
             ("docs/help.md", FileAction.ReadPart));
         Expect(Shell("git rev-parse --show-toplevel && git show HEAD~1:docs/help.md", "C:/repo\nFull help", directory: Root + "/docs"),
@@ -74,6 +82,12 @@ internal static class FileActionScenarios
         Expect(Shell("$goRoot = go env GOROOT; $code = Get-Content -LiteralPath (Join-Path $goRoot 'src/shell.go'); $code[1..3]", "source"));
         Expect(Shell("$source = 'lib'; $text = Get-Content -LiteralPath (Join-Path $source 'build script.ps1'); $text", "source"),
             ("lib/build script.ps1", FileAction.ReadFull));
+        Expect(Shell("$root = Join-Path (Get-Location) 'Local Files'; Get-Content -LiteralPath (Join-Path $root 'latest.txt')", "release"),
+            ("Local Files/latest.txt", FileAction.ReadFull));
+        Expect(Shell("$json = Get-Content settings.json -Raw | ConvertFrom-Json; $json.window.size", "800"),
+            ("settings.json", FileAction.ReadPart));
+        Expect(Shell("$json = Get-Content settings.json -Raw | ConvertFrom-Json; $json.window | Out-Null; Write-Output 'done'", "done"),
+            ("settings.json", null));
         Expect(Shell("rg -n TODO a.md", "2:TODO"), ("a.md", FileAction.ReadPart));
         Expect(Shell("rg -l TODO", "a.md"), ("a.md", null));
         Expect(Shell("rg TODO", "a.md:TODO"), ("a.md", FileAction.ReadPart));
@@ -218,7 +232,7 @@ internal static class FileActionScenarios
             text = open(p, encoding='utf-8').read()
             text = re.sub('draft', 'checked', text)
             end = text.index('Appendix')
-            open(p, 'w').write(text[:end] + 'New appendix')
+            open(p, 'w').write(text[:text.index('Appendix')] + 'New appendix')
             open('copy.md', 'w').write(text[:end] + 'New appendix')
             PY
             """), ("notes.md", FileAction.WritePart), ("copy.md", FileAction.WriteFull));
@@ -246,7 +260,9 @@ internal static class FileActionScenarios
                 for old, new in replacements:
                     text = text.replace(old, new)
                 open(path, 'w').write(text)
-            edit(p, [('draft', 'checked'), ('check', 'review')])
+            edit(p, [('draft', 'checked'), ('''check
+            this''', '''review
+            this''')])
             PY
             """), ("notes.md", FileAction.WritePart));
         Expect(Shell("""
