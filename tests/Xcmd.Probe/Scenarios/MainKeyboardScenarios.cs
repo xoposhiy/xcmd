@@ -94,7 +94,10 @@ public static class MainKeyboardScenarios
             Check(matches.All(s => KeyboardHelpProbe.Entries(s).Any()) && matches.SelectMany(KeyboardHelpProbe.Entries)
                 .All(e => e.Keys.Contains("F3", StringComparison.OrdinalIgnoreCase)), "Only matching rows and their headings remain");
             await KeyboardHelpProbe.ReplaceQueryAsync(c, "sHiFt+dOwN");
-            var selection = KeyboardHelpProbe.Entries(KeyboardHelpProbe.Sections(c).Single(s => KeyboardHelpProbe.Title(s) == "File selection, sorting and sizes")).Single();
+            var arrowMatches = KeyboardHelpProbe.Sections(c);
+            var selection = KeyboardHelpProbe.Entries(arrowMatches.Single(s => KeyboardHelpProbe.Title(s) == "File selection, sorting and sizes")).Single();
+            Check(arrowMatches.SelectMany(KeyboardHelpProbe.Entries).All(e => e.Keys.Contains("Shift+↓", StringComparison.OrdinalIgnoreCase)),
+                "Only shortcuts with Shift+Down remain");
             Equal("Shift+↑ / Shift+↓", selection.Keys, "The arrow keys can be found by name");
             await KeyboardHelpProbe.ReplaceQueryAsync(c, "git changed files");
             Check(KeyboardHelpProbe.Sections(c).SelectMany(KeyboardHelpProbe.Entries).Any(e => e.Action.Contains("List changed files", StringComparison.Ordinal)),
