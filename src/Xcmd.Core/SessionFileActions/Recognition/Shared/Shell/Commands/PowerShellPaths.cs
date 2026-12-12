@@ -108,10 +108,10 @@ internal sealed class PowerShellPaths
     {
         var expression = c.Is("write-output") && c.Args is [var argument] ? argument :
             c.Args.Length == 0 ? c.Name : "";
-        var variable = Regex.Match(expression, @"^\$(\w+)(\[.+\])?$");
+        var variable = Regex.Match(expression, @"^\$(\w+)(\[.+\]|\.Trim\(\))?$", RegexOptions.IgnoreCase);
         if (!variable.Success || !reads.TryGetValue(variable.Groups[1].Value, out var read) || !ShellSyntax.Visible(result.Output)) return;
         foreach (var path in read.Paths)
-            evidence.Record(path, result.Read(c, path, read.Whole && !variable.Groups[2].Success), cwd: read.Directory);
+            evidence.Record(path, result.Read(c, path, read.Whole && !variable.Groups[2].Value.StartsWith('[')), cwd: read.Directory);
     }
 
     internal void ScanScript(ShellInput input, ShellResult result, FileActionEvidence evidence)

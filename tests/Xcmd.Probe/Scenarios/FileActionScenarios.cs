@@ -66,6 +66,10 @@ internal static class FileActionScenarios
         Expect(Shell("tail -n 5 a.md; echo done", "text\ndone"), ("a.md", FileAction.ReadPart));
         Expect(Shell("Get-Content a.md -ErrorAction SilentlyContinue", "text"), ("a.md", FileAction.ReadFull));
         Expect(Shell("$release = (Get-Content a.md -Raw).Trim(); $release", "text"), ("a.md", FileAction.ReadFull));
+        Expect(Shell("$release = Get-Content a.md -Raw; $release.Trim()", "text"), ("a.md", FileAction.ReadFull));
+        Expect(Shell("$release = Get-Content a.md -Raw; $release.trim()", "text", truncated: true),
+            ("a.md", FileAction.ReadPart));
+        Expect(Shell("$release = Get-Content a.md -Raw; $release.Trim() | Out-Null; Write-Output 'done'", "done"), ("a.md", null));
         Expect(Shell("$release = Get-Content a.md; $release = 'different'; $release", "different"), ("a.md", null));
         Expect(Shell("$goRoot = go env GOROOT; $code = Get-Content -LiteralPath (Join-Path $goRoot 'src/shell.go'); $code[1..3]", "source"));
         Expect(Shell("$source = 'lib'; $text = Get-Content -LiteralPath (Join-Path $source 'build script.ps1'); $text", "source"),
