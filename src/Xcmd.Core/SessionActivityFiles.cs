@@ -50,7 +50,8 @@ public static class SessionActivityFiles
     private static IEnumerable<(TraceFile File, SessionContextByAction Tokens)> FileEvents(
         SessionTrace trace, TraceCall call, SessionContextByAction context)
     {
-        var files = call.Files.Where(file => file.Action is "Read" or "Edit").ToArray();
+        var files = call.Files.Where(file => file.Action is "Read" or "Edit")
+            .DistinctBy(file => (trace.FileKey(file.Path), file.Action)).ToArray();
         var read = Shares(files, "Read", context.Read);
         var write = Shares(files, "Edit", context.Write);
         foreach (var file in files)

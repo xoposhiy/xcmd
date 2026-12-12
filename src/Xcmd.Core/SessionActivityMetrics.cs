@@ -8,12 +8,14 @@ public readonly record struct SessionActionCounts(int Reads, int Runs, int Write
 
     public static SessionActionCounts For(TraceCall call)
     {
-        var reads = call.Files.Count(file => file.Action == "Read");
-        var writes = call.Files.Count(file => file.Action == "Edit");
+        var reads = Count("Read");
+        var writes = Count("Edit");
         var shell = call.RecordType == "Command execution" || call.ToolName?.Split('.')[^1] is
             "Bash" or "PowerShell" or "exec_command" or "shell_command";
         var runs = call.Files.Any(file => file.Action == "Execute") || (shell && reads + writes == 0) ? 1 : 0;
         return new(reads, runs, writes, call.Failed ? runs : 0);
+
+        int Count(string action) => call.Files.Where(file => file.Action == action).Select(file => file.Path).Distinct().Count();
     }
 }
 

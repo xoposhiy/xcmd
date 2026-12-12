@@ -1,0 +1,13 @@
+<!-- @implements collect-file-action-dataset, benchmark-file-action-recognition -->
+<Solution>
+  <Configurations>
+    <BuildType Name="Release" />
+    <Platform Name="x64" />
+  </Configurations>
+  <Folder Name="/src/">
+    <Project Path="src/Sminer/Sminer.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Sminer.Tests/Sminer.Tests.csproj" />
+  </Folder>
+</Solution>

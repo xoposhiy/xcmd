@@ -1,11 +1,14 @@
-// @implements agent-session-file-actions
+// @implements benchmark-file-action-recognition
 using System.Text.Json;
-using System.Text.RegularExpressions;
 using Xcmd.Core.SessionFileActions;
 
 namespace Xcmd.Infrastructure;
 
-public sealed record FileActionTranscript(string Root, IReadOnlyList<FileActionCall> Calls)
+public sealed record TranscriptToolCall(int Line, int End, ToolCall Call)
+{
+    public string Id { get; init; } = "";
+}
+public sealed record FileActionTranscript(IReadOnlyList<TranscriptToolCall> Calls)
 {
     public static FileActionTranscript Read(IEnumerable<string> lines)
     {
@@ -15,126 +18,137 @@ public sealed record FileActionTranscript(string Root, IReadOnlyList<FileActionC
         {
             line++;
             if (string.IsNullOrWhiteSpace(raw)) continue;
-            try { using var json = JsonDocument.Parse(raw); reader.Accept(json.RootElement, line); }
-            catch (JsonException error) { throw new InvalidDataException($"Invalid transcript record on line {line}.", error); }
+            try
+            {
+                using var json = JsonDocument.Parse(raw);
+                reader.Accept(json.RootElement, line);
+            }
+            catch (JsonException error)
+            {
+                throw new InvalidDataException($"Invalid transcript record on line {line}.", error);
+            }
         }
         return reader.Finish();
     }
 
-    internal static FileChange[] PatchChanges(FileActionCall call, string output, bool failed)
-    {
-        if (failed || call.Tool != "apply_patch" || !Regex.IsMatch(output, @"^Success\.|successfully", RegexOptions.IgnoreCase)) return [];
-        var changes = Regex.Matches(output, @"(?m)^([AMD]) (.+?)\r?$").Select(m => new FileChange(m.Groups[2].Value, m.Groups[1].Value switch
-        {
-            "A" => "add",
-            "D" => "delete",
-            _ => "update"
-        })).ToList();
-        foreach (Match move in Regex.Matches(call.Patch, @"(?m)^\*\*\* Update File: ([^\r\n]+)\r?\n\*\*\* Move to: ([^\r\n]+)"))
-        {
-            var from = move.Groups[1].Value;
-            var to = move.Groups[2].Value;
-            changes.RemoveAll(c => c.Path == from || c.Path == to);
-            changes.Add(new(from, "update", to));
-        }
-        return changes.ToArray();
-    }
-
     private sealed class Reader
     {
-        private string root = ".", cwd = ".", owner = "";
-        private int boundary, legacyBoundary;
-        private readonly List<FileActionCall> completed = [], legacy = [];
-        private readonly Dictionary<string, FileActionCall> pending = [];
-        private bool structured;
-        public FileActionTranscript Finish() => new(root, structured || legacy.Count == 0 ? completed : legacy);
+        private string cwd = "", owner = "";
+        private readonly List<TranscriptToolCall> claude = [];
+        private readonly List<(string Id, TranscriptToolCall Row)> structured = [], raw = [];
+        private readonly Dictionary<string, TranscriptToolCall> pending = [];
+        private readonly CodexFileResults results = new();
+
+        internal FileActionTranscript Finish()
+        {
+            var legacy = raw.ToLookup(pair => pair.Id, pair => pair.Row);
+            var structuredIds = structured.Select(pair => pair.Id).Where(id => id.Length > 0).ToHashSet();
+            var items = structured.Select(pair => CompleteItem(pair.Row, legacy[pair.Id].FirstOrDefault()));
+            var calls = raw.Where(pair => !structuredIds.Contains(pair.Id) && !NestedItem(pair.Row)).Select(pair => Complete(pair.Row));
+            var unfinished = pending.Where(pair => !structuredIds.Contains(pair.Key)).Select(pair => pair.Value);
+            return new(items.Concat(calls).Concat(claude).Concat(unfinished).OrderBy(row => row.Line).ToArray());
+        }
+
+        private bool NestedItem(TranscriptToolCall row) => row.Call.Input is ShellInput or FileChangesInput &&
+            structured.Any(pair => pair.Row.Line >= row.Line && pair.Row.Line <= row.End && pair.Row.Call.Input.GetType() == row.Call.Input.GetType());
+
+        private TranscriptToolCall CompleteItem(TranscriptToolCall item, TranscriptToolCall? request)
+        {
+            if (request == null) return item;
+            return item with
+            {
+                Line = request.Line,
+                Call = item.Call with
+                {
+                    Tool = request.Call.Tool,
+                    Input = RecordedToolCall.Merge(item.Call.Input, request.Call.Input),
+                    Result = RecordedToolCall.MergeResult(item.Call.Result, results.For(request.Line))
+                }
+            };
+        }
+
+        private TranscriptToolCall Complete(TranscriptToolCall row) =>
+            results.For(row.Line) is { } result ? row with { Call = row.Call with { Result = result } } : row;
 
         internal void Accept(JsonElement row, int line)
         {
             var kind = row.Str("type");
-            var p = row.Field("payload");
+            var payload = row.Field("payload");
             if (kind is "session_meta" or "turn_context")
             {
-                if (p.Str("cwd") is { Length: > 0 } context) cwd = context;
-                if (kind == "session_meta") { root = cwd; owner = p.Str("id"); }
+                if (kind == "session_meta") owner = payload.Str("id");
+                if (payload.Str("cwd") is { Length: > 0 } directory) cwd = directory;
             }
-            if (owner.Length > 0 && p.Str("thread_id") is { Length: > 0 } thread && thread != owner) return;
-            if (p.Str("type") == "item_completed")
-            {
-                var item = p.Field("item");
-                var tool = item.Str("type");
-                if (tool is "AgentMessage" or "UserMessage") boundary = line;
-                else if (tool is not ("Reasoning" or "SubAgentActivity" or "ContextCompaction"))
-                {
-                    if (!structured) { legacy.Clear(); pending.Clear(); }
-                    structured = true;
-                    completed.Add(Call(item, tool, line, boundary));
-                }
-            }
-            else if (kind == "response_item" && !structured) Legacy(p, line);
+            if (owner.Length > 0 && payload.Str("thread_id") is { Length: > 0 } thread && thread != owner) return;
+            if (payload.Str("type") == "item_completed") Structured(payload.Field("item"), line);
+            else if (kind == "response_item") Raw(payload, line);
             else if (kind is "assistant" or "user" && row.Field("message").ValueKind == JsonValueKind.Object)
                 Claude(row, line);
         }
 
-        private FileActionCall Call(JsonElement input, string tool, int line, int block)
+        private void Structured(JsonElement item, int line)
         {
-            var command = input.Field("command");
-            var args = command.Items().Select(v => v.ToString()).ToArray();
-            var flag = Array.FindIndex(args, v => v.ToLowerInvariant() is "-c" or "-lc" or "/c" or "-command");
-            var text = command.ValueKind == JsonValueKind.Array ? flag >= 0 && flag + 1 < args.Length ? args[flag + 1] : string.Join(' ', args) :
-                input.Str("command") is { Length: > 0 } cmd ? cmd : input.Str("cmd");
-            var changes = input.Field("changes");
-            return new(line, line, block, tool, input.Str("workdir") is { Length: > 0 } dir ? dir : input.Str("cwd") is { Length: > 0 } local ? local : cwd)
+            var type = item.Str("type");
+            if (type is "" or "AgentMessage" or "UserMessage" or "Reasoning" or "SubAgentActivity" or "ContextCompaction") return;
+            var name = type == "McpToolCall" ? item.Str("tool") : type;
+            var args = type switch
             {
-                Path = input.Str("file_path") is { Length: > 0 } file ? file : input.Str("path") is { Length: > 0 } path ? path : input.Str("notebook_path"),
-                Command = text,
-                Output = input.Str("aggregated_output") is { Length: > 0 } output ? output : input.Str("output"),
-                Succeeded = input.Str("status") is not ("failed" or "declined") && input.Number("exit_code") == 0,
-                Changes = changes.ValueKind == JsonValueKind.Object ? changes.EnumerateObject().Select(v => new FileChange(v.Name, v.Value.Str("type"), v.Value.Str("move_path"))).ToArray() : []
+                "FileChange" => item.Field("changes"),
+                "CommandExecution" => item,
+                _ => item.Field("arguments")
             };
+            var input = RecordedToolCall.Input(name, args, type == "ImageView" ? item.Str("path") : args.Words());
+            var status = RecordedToolCall.Status(item);
+            var output = item.Field("aggregated_output");
+            var result = new ToolResult(output.ValueKind == JsonValueKind.String ? output.GetString() : null, status,
+                RecordedToolCall.Truncated(item), type == "ImageView" && status == ToolStatus.Succeeded);
+            var id = item.Str("id");
+            structured.Add((id, new(line, line, new(name, RecordedToolCall.Directory(item, cwd), input, result)) { Id = id }));
         }
 
-        private void Legacy(JsonElement p, int line)
+        private void Raw(JsonElement p, int line)
         {
             var type = p.Str("type");
-            var key = p.Str("call_id");
-            if (type == "message" && p.Str("role") is "user" or "assistant") legacyBoundary = line;
+            var id = p.Str("call_id");
             if (type is "function_call" or "custom_tool_call")
             {
-                var call = Call(TraceJson.Object(p.Str("arguments")), p.Str("name").Split('.')[^1], line, legacyBoundary);
-                pending[key] = call with { Patch = p.Str("input") };
+                var name = p.Str("name");
+                var text = p.Str("arguments") is { Length: > 0 } args ? args : p.Str("input");
+                var json = TraceJson.Object(text);
+                pending[id] = new(line, line, new(name, RecordedToolCall.Directory(json, cwd), RecordedToolCall.Input(name, json, text))) { Id = id };
             }
-            else if (type is "function_call_output" or "custom_tool_call_output" && pending.Remove(key, out var call))
+            else if (type is "function_call_output" or "custom_tool_call_output" && pending.Remove(id, out var request))
             {
                 var body = p.Field("output").Words();
-                var envelope = TraceJson.Object(body);
-                var (output, exit) = CodexCommandResult.Read(body, envelope.Field("output").ValueKind == JsonValueKind.String ? envelope : default);
-                var failed = exit.HasValue ? exit != 0 : Regex.IsMatch(output, @"^(failed|error|apply_patch verification failed)", RegexOptions.IgnoreCase);
-                legacy.Add(call with { End = line, Output = output, Succeeded = !failed, Changes = PatchChanges(call, output, failed) });
+                var input = p.Str("input");
+                if (input.Length == 0) input = requests.GetValueOrDefault(request.Line, "");
+                results.Record(request.Call.Tool, input, body, request.Line);
+                raw.Add((id, request with { End = line, Call = request.Call with { Result = new(body) } }));
             }
+            if (type is "function_call" or "custom_tool_call") requests[line] = p.Str("arguments");
         }
+
+        private readonly Dictionary<int, string> requests = [];
 
         private void Claude(JsonElement row, int line)
         {
-            if (row.Str("cwd") is { Length: > 0 } dir) { cwd = dir; if (root == ".") root = dir; }
+            if (row.Str("cwd") is { Length: > 0 } dir) cwd = dir;
             var content = row.Field("message").Field("content");
-            var meta = row.Field("isMeta").ValueKind == JsonValueKind.True;
-            if (content.ValueKind == JsonValueKind.String && !meta && content.ToString().Trim().Length > 0) boundary = line;
+            var nativeResult = content.Items().Count(part => part.Str("type") == "tool_result") == 1 ? row.Field("toolUseResult") : default;
             foreach (var part in content.Items())
             {
                 var type = part.Str("type");
-                if (type == "text" && !meta && part.Str("text").Trim().Length > 0) boundary = line;
-                else if (type == "tool_use") pending[part.Str("id")] = Call(part.Field("input"), part.Str("name"), line, boundary);
-                else if (type == "tool_result" && pending.Remove(part.Str("tool_use_id"), out var call))
+                if (type == "tool_use")
                 {
-                    var body = part.Field("content");
-                    completed.Add(call with
-                    {
-                        End = line,
-                        Output = body.Words(),
-                        Succeeded = part.Field("is_error").ValueKind != JsonValueKind.True,
-                        Media = body.Items().Any(p => p.Str("type") is "image" or "document")
-                    });
+                    var args = part.Field("input");
+                    var name = part.Str("name");
+                    var id = part.Str("id");
+                    pending[id] = new(line, line, new(name, cwd, RecordedToolCall.Input(name, args, args.Words()))) { Id = id };
+                }
+                else if (type == "tool_result" && pending.Remove(part.Str("tool_use_id"), out var request))
+                {
+                    var result = RecordedToolCall.ClaudeResult(part, nativeResult);
+                    claude.Add(request with { End = line, Call = request.Call with { Result = result } });
                 }
             }
         }

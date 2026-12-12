@@ -88,7 +88,7 @@ internal sealed class TraceRecords(string project)
             var args = TraceJson.Object(tool.Input);
             command = args.Str("cmd") is { Length: > 0 } cmd ? cmd : args.Str("command");
         }
-        PendingCalls.Add(Call(agent, tool, tool.Start, command, "", false) with { Completed = false, Id = tool.Order });
+        PendingCalls.Add(Call(agent, tool with { Directory = RecordedToolCall.Directory(TraceJson.Object(tool.Input), tool.Directory) }, tool.Start, command, "", false) with { Completed = false, Id = tool.Order });
         Unfinished++;
     }
 

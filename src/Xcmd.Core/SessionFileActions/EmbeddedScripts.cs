@@ -3,141 +3,77 @@ using System.Text.RegularExpressions;
 
 namespace Xcmd.Core.SessionFileActions;
 
-internal sealed class EmbeddedScripts(RecordedPaths paths)
+internal static class EmbeddedScripts
 {
-    private readonly Dictionary<string, string> saved = new(paths.Comparer);
-    private readonly HashSet<string> updated = new(paths.Comparer);
-
-    internal void Finish(FileEvidence evidence)
+    internal static void ObserveCommands(List<ShellCommand> commands, ShellResult result, Recognition evidence)
     {
-        foreach (var item in evidence.Items.Where(e => e.Action.HasFlag(FileAction.Edit)))
+        var scripts = new Dictionary<string, string>(evidence.Paths.Comparer);
+        foreach (var operation in commands)
         {
-            if (!updated.Contains(item.Path)) saved.Remove(item.Path);
-            if (item.Destination != null) saved.Remove(item.Destination);
+            if (operation.Is("cat") && operation.Body is { } body && operation.Args is [">", var target] &&
+                operation.Separator is ";" or "\n" or "&&" &&
+                result.Write(FileAction.WriteFull).HasValue && Key(operation, target, evidence) is { } saved)
+            {
+                scripts[saved] = body;
+                continue;
+            }
+            if (Observe(operation, result, evidence, scripts)) continue;
+            if (!ReadOnly(operation, result)) scripts.Clear();
         }
-        updated.Clear();
     }
 
-    internal void Observe(ShellCommand c, string output, FileEvidence evidence)
+    private static bool Observe(ShellCommand c, ShellResult result, Recognition evidence,
+        Dictionary<string, string>? scripts = null)
     {
-        string? Key(string path) => paths.File(path, c.Directory);
-        void Add(string p, FileAction a) => evidence.Record(p, a, cwd: c.Directory);
-        if (c.Is("cat") && c.After(">") is { } target && Key(target) is { } name && name.EndsWith(".py") && c.Body != null)
+        void Add(string path, FileAction? action)
         {
-            Save(name, c.Body);
-            return;
+            evidence.Record(path, action, c.Directory);
+            if (scripts != null && Key(c, path, evidence) is { } mentioned) scripts.Remove(mentioned);
         }
-        if (c.Is("sed") && c.Args.Contains("-i") && c.Args.LastOrDefault() is { } edited && Key(edited) is { } key && saved.TryGetValue(key, out var old))
-        {
-            var edit = Regex.Match(c.After("-i") ?? "", @"^s/([^/]*)/([^/]*)/$");
-            if (edit.Success && SedPattern(edit.Groups[1].Value) is { } pattern && !edit.Groups[2].Value.Contains('&'))
-            {
-                var replacement = edit.Groups[2].Value.Replace(@"\n", "\n");
-                var expression = new Regex(pattern);
-                Save(key, string.Join('\n', old.Split('\n').Select(l => expression.Replace(l, _ => replacement, 1))));
-            }
-            else saved.Remove(key);
-            return;
-        }
-        JavaScript(c, output, Add);
-        if (!c.Is("python", "python3", "py") || output.Contains("Traceback (most recent call last)")) return;
+        if (c.Is("node")) JavaScript(c, result, Add);
+        if (!c.Is("python", "python3", "py")) return false;
+        var argv = c.Args.SkipWhile(arg => arg is "-u" or "-B" or "-I" or "--").ToArray();
         var source = c.Body ?? c.After("-c");
-        var argv = c.Args.SkipWhile(a => a == "-u").ToArray();
-        if (source == null && argv.Length > 0 && Key(argv[0]) is { } script) saved.TryGetValue(script, out source);
-        if (source == null) return;
-        new PythonFileExpressions(argv, Add, ShellSyntax.Visible(output)).Analyze(source, output);
-        if (c.Body != null && source.Contains(".replace(")) CopyScript(source, Key);
+        if (source == null && scripts != null && argv.Length > 0 && Key(c, argv[0], evidence) is { } script)
+            source = scripts.GetValueOrDefault(script);
+        if (source == null) return false;
+        new PythonFileExpressions(argv, Add, result, c, path => Key(c, path, evidence))
+            .Analyze(source);
+        return true;
     }
 
-    private static void JavaScript(ShellCommand c, string output, Action<string, FileAction> Add)
+    private static string? Key(ShellCommand command, string path, Recognition evidence) =>
+        evidence.Paths.Absolute(path, command.Directory);
+
+    private static bool ReadOnly(ShellCommand command, ShellResult result) => !result.Sink(command) &&
+        (command.Is("ls", "dir", "head", "tail", "cat", "rg", "grep", "type", "get-content", "test-path", "true", "wait") ||
+         command.Is("echo", "printf") && !command.Args.Any(arg => arg.Contains('>')));
+
+    private static void JavaScript(ShellCommand c, ShellResult result, Action<string, FileAction?> add)
     {
-        if (c.Is("node"))
+        var js = c.After("-e", "--eval") ?? c.Body ?? "";
+        foreach (Match m in Regex.Matches(js, """\b(readFileSync|writeFileSync|appendFileSync|require|saveAs)\(\s*['"]([^$'"]+)['"]"""))
         {
-            var js = c.After("-e", "--eval") ?? c.Body ?? "";
-            foreach (Match m in Regex.Matches(js, """\b(readFileSync|writeFileSync|require|saveAs)\(\s*['"]([^$'"]+)['"]"""))
+            var path = m.Groups[2].Value;
+            if (ShellSyntax.FileLike(path)) add(path, m.Groups[1].Value switch
             {
-                var path = m.Groups[2].Value;
-                if (ShellSyntax.FileLike(path)) Add(path, m.Groups[1].Value switch
-                {
-                    "writeFileSync" or "saveAs" => FileAction.Edit,
-                    "readFileSync" when js.Contains("console.log") && ShellSyntax.Visible(output) => FileAction.Read,
-                    _ => FileAction.Locate
-                });
-            }
+                "writeFileSync" or "saveAs" => result.Write(FileAction.WriteFull),
+                "appendFileSync" => result.Write(FileAction.WritePart),
+                "readFileSync" when js.Contains("console.log") => result.Read(c, path, wholeFile: true),
+                _ => null
+            });
         }
     }
 
-    private void Save(string key, string source)
+    internal static void ObserveLoops(ShellInput input, ShellResult result, Recognition evidence)
     {
-        if (source.Length <= 131072) saved[key] = source;
-        else saved.Remove(key);
-        updated.Add(key);
-    }
-
-    private void CopyScript(string source, Func<string, string?> key)
-    {
-        var variables = new Dictionary<string, string>();
-        foreach (var tokens in PythonFileExpressions.TopLevelStatements(source))
+        foreach (var iteration in ShellLoops.Iterations(input.Command, result.Output))
         {
-            if (tokens is [var binding, "=", .. var expression])
-            {
-                var value = CopyValue(expression, variables, key);
-                if (value == null) variables.Remove(binding);
-                else variables[binding] = value;
-            }
-            else if (tokens is ["open", "(", var file, ",", var mode, ")", ".", "write", "(", var variable, ")"] &&
-                PythonFileExpressions.StringValue(mode) == "w" && ScriptKey(file, key) is { } target && variables.TryGetValue(variable, out var content))
-                Save(target, content);
-        }
-    }
-
-    private static string? SedPattern(string pattern)
-    {
-        if (pattern.Length == 0 || Regex.IsMatch(pattern, @"(?<!\\)\*|[\[\]$]|\\(?!\*)")) return null;
-        var anchor = pattern.StartsWith('^');
-        if (anchor) pattern = pattern[1..];
-        return (anchor ? "^" : "") + Regex.Escape(pattern.Replace(@"\*", "*")).Replace(@"\.", ".");
-    }
-
-    private string? CopyValue(string[] tokens, Dictionary<string, string> variables, Func<string, string?> key)
-    {
-        string? value;
-        int offset;
-        if (tokens is ["open", "(", var file, ")", ".", "read", "(", ")", ..])
-        {
-            value = ScriptKey(file, key) is { } name ? saved.GetValueOrDefault(name) : null;
-            offset = 8;
-        }
-        else if (tokens.Length > 0) { value = variables.GetValueOrDefault(tokens[0]); offset = 1; }
-        else return null;
-        for (; offset < tokens.Length; offset += 7)
-        {
-            if (tokens.Length - offset < 7 || tokens[offset..(offset + 7)] is not [".", "replace", "(", var before, ",", var after, ")"]) return null;
-            value = Replace(value, before, after);
-        }
-        return value;
-    }
-
-    private static string? ScriptKey(string token, Func<string, string?> key) =>
-        PythonFileExpressions.StringValue(token) is { } path && path.EndsWith(".py") ? key(path) : null;
-
-    private static string? Replace(string? body, string oldToken, string newToken)
-    {
-        var before = PythonFileExpressions.StringValue(oldToken);
-        var after = PythonFileExpressions.StringValue(newToken);
-        if (body == null || string.IsNullOrEmpty(before) || after == null) return null;
-        var count = body.Split(before).Length - 1;
-        return body.Length + (long)count * (after.Length - before.Length) <= 131072 ? body.Replace(before, after) : null;
-    }
-
-    internal void ObserveLoops(FileActionCall call, FileEvidence evidence)
-    {
-        foreach (var iteration in ShellLoops.Iterations(call))
-        {
-            if (iteration.OutputPath.Length > 0) evidence.Record(iteration.OutputPath, FileAction.Edit);
-            if (iteration.Read) evidence.Record(iteration.OutputPath, FileAction.Read);
+            if (iteration.OutputPath.Length > 0) evidence.Record(iteration.OutputPath, result.Write(FileAction.WriteFull));
+            if (iteration.Read && !result.DiagnosticOnly) evidence.Record(iteration.OutputPath,
+                result.Complete ? FileAction.ReadFull : FileAction.ReadPart);
             var args = iteration.Invocation;
-            if (args.Length >= 2) Observe(new(args[0], args[1..], evidence.Directory, null, ""), call.Output, evidence);
+            if (args.Length >= 2) Observe(new(args[0], args[1..], evidence.Directory ?? "", null, ""), result, evidence);
         }
     }
 }

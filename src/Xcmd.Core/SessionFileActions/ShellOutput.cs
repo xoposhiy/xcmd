@@ -3,10 +3,11 @@ using System.Text.RegularExpressions;
 
 namespace Xcmd.Core.SessionFileActions;
 
-internal sealed class ShellOutput(RecordedPaths paths, string? gitRoot)
+internal sealed class ShellOutput(RecordedPaths paths, List<ShellCommand> commands, string output)
 {
-    private readonly GitFileEvidence gitFiles = new(paths, gitRoot);
+    private readonly GitFileEvidence gitFiles = new(paths, commands, output);
     private static readonly Regex SearchHit = new(@"^((?:[A-Za-z]:)?[^:\r\n]+?)(?::\d+(?::\d+)?[:-]|-\d+-)");
+    private static readonly Regex SearchText = new(@"^((?:[A-Za-z]:)?[^:\r\n]+?):[ \t]*\S");
     private static readonly Regex Ansi = new(@"\x1b\[[\d;]*m");
     private static readonly Regex PowerShellDiagnostic = new(
         @"\A\s*(?<source>[\w-]+):[ \t]*\r?\n[ \t]*Line[ \t]*\|[ \t]*\r?\n[ \t]*\d+[ \t]*\|[^\r\n]*" +
@@ -27,34 +28,36 @@ internal sealed class ShellOutput(RecordedPaths paths, string? gitRoot)
         return match.Success ? match.Groups["source"].Value : null;
     }
 
-    internal void Observe(List<ShellCommand> commands, FileActionCall call, FileEvidence evidence)
+    internal void Observe(Recognition evidence)
     {
-        if (call.Output.Length == 0) { return; }
-        var (git, search, lists, fileList, statusCommand) = Sources(commands);
+        if (evidence.Shell is { } shell)
+            foreach (var command in commands.Where(c => c.Is("git")))
+                gitFiles.ObserveArguments(command, shell.Result, evidence);
+        if (output.Length == 0) return;
+        var (git, search, lists, fileList, statusCommand) = Sources(commands, evidence.Shell?.Result);
         if (fileList?.Is("git") == true) { fileList = gitFiles.Listing(fileList); }
-        var gitCwd = git == null ? evidence.Directory : gitFiles.Directory(git);
-        if (git != null && commands.Count == 1 && call.Succeeded) { gitFiles.Remember(git, call.Output); }
-        var directoryListing = new DirectoryListing(paths, lists, fileList, git != null, gitCwd, evidence);
-        var effects = new ShellEffectMessages(commands, call.Output);
-        var lines = call.Output.Replace("\r", "").Split('\n');
+        var gitCwd = git == null ? evidence.Directory ?? "" : gitFiles.Directory(git);
+        var directoryListing = new DirectoryListing(paths, lists, fileList, gitCwd, evidence);
+        var effects = new ShellEffectMessages(commands, output);
+        var lines = output.Replace("\r", "").Split('\n');
         foreach (var line in VisibleLines(lines))
         {
             if (line.Trim().Length == 0) { directoryListing.BlankLine(); continue; }
-            void Add(string path, FileAction action, string? directory = null) => evidence.Record(path.Trim(), action, cwd: directory);
+            void Add(string path, FileAction? action, string? directory = null) => evidence.Record(path.Trim(), action, cwd: directory);
             if (SearchLine(line, search, Add) || git != null && gitFiles.Inspect(line, git, statusCommand, Add)) { continue; }
             if (effects.Inspect(line, Add)) { continue; }
             if (MessageLine(line, commands, Add)) { continue; }
-            if (lists.Length != 0 || fileList != null || git != null || search != null) { directoryListing.Inspect(line, commands.Count == 1); }
+            if (lists.Length != 0 || fileList != null) { directoryListing.Inspect(line, commands.Count == 1); }
         }
-        directoryListing.Finish(call, lines);
     }
 
-    private static (ShellCommand? Git, ShellCommand? Search, ShellCommand[] Listings, ShellCommand? FileList, ShellCommand? Status) Sources(List<ShellCommand> commands)
+    private static (ShellCommand? Git, ShellCommand? Search, ShellCommand[] Listings, ShellCommand? FileList, ShellCommand? Status) Sources(
+        List<ShellCommand> commands, ShellResult? result)
     {
-        var git = commands.LastOrDefault(c => c.Is("git"));
-        var search = commands.FirstOrDefault(c => c.Is("rg", "grep", "select-string", "sls"));
+        var git = commands.LastOrDefault(c => c.Is("git") && c.Args.Any(arg => arg is "diff" or "show" or "status"));
+        var search = commands.FirstOrDefault(c => CommandOperands.IsSearch(c) && !CommandOperands.ListsSearchPaths(c) && result?.Sink(c) != true);
         var lists = commands.Where(c => c.Is("ls", "dir", "gci", "get-childitem")).ToArray();
-        var fileList = commands.FirstOrDefault(c => c.Is("glob", "find") || c.Is("rg", "grep") && c.Args.Intersect(["--files", "-l", "--files-with-matches"]).Any() || c.Is("git") && c.Args.Contains("ls-files"));
+        var fileList = commands.FirstOrDefault(c => c.Is("glob", "find") || CommandOperands.IsSearch(c) && CommandOperands.ListsSearchPaths(c) || c.Is("git") && c.Args.Contains("ls-files"));
         var statusCommand = commands.FirstOrDefault(c => c.Is("git") && c.Args.Contains("status"));
         return (git, search, lists, fileList, statusCommand);
     }
@@ -73,30 +76,36 @@ internal sealed class ShellOutput(RecordedPaths paths, string? gitRoot)
         }
     }
 
-    private static bool SearchLine(string line, ShellCommand? search, Action<string, FileAction, string?> add)
+    private static bool SearchLine(string line, ShellCommand? search, Action<string, FileAction?, string?> add)
     {
-        var hit = SearchHit.Match(line);
-        if (search == null || !hit.Success || !ShellSyntax.FileLike(hit.Groups[1].Value)) return false;
-        add(hit.Groups[1].Value, FileAction.Read, search.Directory);
+        if (search == null || SearchPath(line) is not { } path) return false;
+        add(path, FileAction.ReadPart, search.Directory);
         return true;
     }
 
-    private static bool MessageLine(string line, List<ShellCommand> commands, Action<string, FileAction, string?> add)
+    internal static string? SearchPath(string line)
+    {
+        var hit = SearchHit.Match(line);
+        if (!hit.Success) hit = SearchText.Match(line);
+        return hit.Success && ShellSyntax.FileLike(hit.Groups[1].Value) ? hit.Groups[1].Value : null;
+    }
+
+    private static bool MessageLine(string line, List<ShellCommand> commands, Action<string, FileAction?, string?> add)
     {
         foreach (var pattern in LocatedPaths)
         {
             var m = pattern.Match(line);
             var value = m.Groups.Cast<Group>().Skip(1).FirstOrDefault(group => group.Success)?.Value.Trim();
             if (value == null || !ShellSyntax.FileLike(value)) continue;
-            add(value, FileAction.Locate, commands.LastOrDefault()?.Directory);
+            add(value, null, commands.LastOrDefault()?.Directory);
             return true;
         }
 
         if (commands.Any(c => c.Is("wc")) && Regex.Match(line, @"^\s*\d+\s+([^\s]+)$") is { Success: true } wc && ShellSyntax.FileLike(wc.Groups[1].Value))
-        { add(wc.Groups[1].Value, FileAction.Locate, commands.First(c => c.Is("wc")).Directory); return true; }
+        { add(wc.Groups[1].Value, null, commands.First(c => c.Is("wc")).Directory); return true; }
         if (commands.Any(c => c.Is("get-command")) && Regex.Match(line, @"^\s*(\S+)\s+((?:[A-Za-z]:[/\\]|/).+)$") is { Success: true } executable &&
             string.Equals(executable.Groups[2].Value.Replace('\\', '/').Split('/')[^1], executable.Groups[1].Value, StringComparison.OrdinalIgnoreCase))
-        { add(executable.Groups[2].Value, FileAction.Locate, null); return true; }
+        { add(executable.Groups[2].Value, null, null); return true; }
         return false;
     }
 }

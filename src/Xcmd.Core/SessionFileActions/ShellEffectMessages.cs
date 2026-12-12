@@ -26,13 +26,13 @@ internal sealed class ShellEffectMessages
             browser = sources[^1];
     }
 
-    internal bool Inspect(string line, Action<string, FileAction, string?> add)
+    internal bool Inspect(string line, Action<string, FileAction?, string?> add)
     {
-        return Record(build, BuildOutput, FileAction.Edit) ||
-            buildScript && (Record(build, Publish, FileAction.Edit) || Record(build, Start, FileAction.Execute)) ||
-            Record(browser, Download, FileAction.Edit);
+        return Record(build, BuildOutput, FileAction.WriteFull) ||
+            buildScript && (Record(build, Publish, FileAction.WriteFull) || Record(build, Start, null)) ||
+            Record(browser, Download, FileAction.WriteFull);
 
-        bool Record(ShellCommand? command, Regex pattern, FileAction action)
+        bool Record(ShellCommand? command, Regex pattern, FileAction? action)
         {
             if (command == null || pattern.Match(line) is not { Success: true } match) return false;
             var path = match.Groups[1].Value.Trim();
@@ -45,14 +45,17 @@ internal sealed class ShellEffectMessages
     private static ShellCommand[] OutputSources(List<ShellCommand> commands)
     {
         // A shell result merges the output from separate commands, including commands that print old logs.
-        return commands.Where((c, i) => !IsAssignment(c) && !c.Is("get-process", "gps") &&
+        return commands.Where((c, i) => !IsAssignment(c) && !c.Is("get-process", "gps", "false", "true", "exit", "throw", "write-error") &&
             !(i > 0 && commands[i - 1].Separator == "|" && IsOutputFilter(c))).ToArray();
     }
 
     private static bool IsAssignment(ShellCommand c) => c.Name.StartsWith('$') && c.Args.FirstOrDefault() == "=";
 
-    private static bool IsOutputFilter(ShellCommand c) =>
+    internal static bool IsOutputFilter(ShellCommand c) =>
         c.Is("out-string") || c.Is("select-object") && !c.Args.Contains("-InputObject", StringComparer.OrdinalIgnoreCase) ||
+        c.Is("foreach-object", "%") && c.Args is [var value] && value.Equals("Line", StringComparison.OrdinalIgnoreCase) ||
+        c.Is("sed") && c.Args is ["-n", var range] && Regex.IsMatch(range, @"^[\d,$]+p$") ||
+        c.Is("cut") && c.Args is [var columns] && Regex.IsMatch(columns, @"^-c[\d,-]+$") ||
         c.Is("head", "tail") && HasOnlyLineLimit(c.Args);
 
     private static bool HasOnlyLineLimit(string[] args) =>

@@ -1,6 +1,7 @@
-// @implements agent-session-overview
+// @implements agent-session-overview, agent-session-file-actions
 using System.Text.Json;
 using Xcmd.Core;
+using Xcmd.Core.SessionFileActions;
 
 namespace Xcmd.Infrastructure;
 
@@ -13,6 +14,7 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
     private readonly List<(string Id, string Tool, TraceCall Call)> raw = [];
     private readonly Dictionary<int, string> scripts = [];
     private readonly List<ToolEnvelope> envelopes = [];
+    private readonly CodexFileResults fileResults = new();
     private readonly CodexResponses responses = new(trace, agent, thread);
     private readonly CodexDialogue dialogue = new(trace, agent);
     private string cwd = directory;
@@ -120,11 +122,12 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
     private void Result(string id, PendingTool tool, string output, long at)
     {
         var toolName = tool.Name.Split('.').Last();
+        fileResults.Record(tool.Name, tool.Input, output, tool.Order);
         var args = TraceJson.Object(tool.Input);
         var command = args.Str("cmd") is { Length: > 0 } cmd ? cmd : args.Str("command");
         var location = args.Str("workdir") is { Length: > 0 } dir ? dir : tool.Directory;
         var envelope = TraceJson.Object(output);
-        var (captured, exit) = CodexCommandResult.Read(output, envelope);
+        var (_, exit) = CodexCommandResult.Read(output, envelope);
         var spawnedId = "";
         if (tool.Name.EndsWith("spawn_agent", StringComparison.Ordinal))
         {
@@ -138,6 +141,7 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
         {
             Id = stream.Line,
             DeliveredResult = (at, stream.Line),
+            FileInput = RecordedToolCall.Input(tool.Name, args, tool.Input, command, tool.Shell),
             LinkedAgents = spawnedId.Length > 0 ? [spawnedId] : []
         }));
     }
@@ -187,7 +191,7 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
         {
             if (runtimeIds.Contains(id) || expanded.Contains(call.EmissionOrder)) continue;
             if (tool is "exec_command" or "apply_patch" && HasNestedCall(call)) continue;
-            trace.Calls.Add(call with { Response = responses.Resolve(call.Response) });
+            trace.Calls.Add(call with { Response = responses.Resolve(call.Response), FileResult = fileResults.For(call.EmissionOrder) });
         }
         foreach (var (id, tool) in pending)
             if (!runtimeIds.Contains(id))
@@ -236,8 +240,6 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
         long start, ResponseKey? response, int order, (long At, int Order)? delivered)
     {
         response ??= responses.Runtime(start);
-        var toolName = call.ToolName;
-        if (string.IsNullOrEmpty(toolName)) toolName = rawCall?.ToolName ?? pendingCall?.Name;
         var output = call.Output;
         if (string.IsNullOrEmpty(output)) output = rawCall?.Output ?? output;
         var linkedAgents = call.LinkedAgents.Count > 0 ? call.LinkedAgents : rawCall?.LinkedAgents ?? [];
@@ -248,10 +250,24 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
             EmissionOrder = order == 0 ? call.EmissionOrder : order,
             DeliveredResult = delivered,
             Output = output,
+            FileInput = StructuredFileInput(call.FileInput, rawCall?.FileInput, pendingCall),
+            FileResult = RecordedToolCall.MergeResult(call.FileResult,
+                rawCall == null ? null : fileResults.For(rawCall.EmissionOrder)),
             JavaScript = scripts.GetValueOrDefault(order),
-            ToolName = toolName,
+            ToolName = StructuredToolName(call.ToolName, rawCall, pendingCall),
             LinkedAgents = linkedAgents
         };
+    }
+
+    private static string? StructuredToolName(string? name, TraceCall? rawCall, PendingTool? pendingCall) =>
+        string.IsNullOrEmpty(name) ? rawCall?.ToolName ?? pendingCall?.Name : name;
+
+    private static ToolInput? StructuredFileInput(ToolInput? input, ToolInput? originalInput, PendingTool? pendingCall)
+    {
+        if (input == null) return null;
+        if (originalInput == null && pendingCall != null)
+            originalInput = RecordedToolCall.Input(pendingCall.Name, TraceJson.Object(pendingCall.Input), pendingCall.Input);
+        return originalInput == null ? input : RecordedToolCall.Merge(input, originalInput);
     }
 
     private static long RecordedStart(TraceCall call, TraceCall? rawCall, PendingTool? pendingCall) =>

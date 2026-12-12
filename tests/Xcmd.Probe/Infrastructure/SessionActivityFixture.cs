@@ -747,12 +747,11 @@ internal sealed class SessionActivityProbe(ProbeContext context)
         var pixels = ChartCenterLine(chart, bitmap);
         var colors = new[] { "6FA6E4", "F1F5FA", "E8A660" }.Select(SkiaSharp.SKColor.Parse).ToArray();
         var positions = colors.Select(color => Array.IndexOf(pixels, color)).ToArray();
-        Check(positions.All(position => position >= 0) && positions.SequenceEqual(positions.Order()),
-            "Tool Calls shows a blue read bar, a white circle, and an orange write bar in the same order as Trace");
+        Check(positions[0] >= 0 && positions[1] < 0 && positions[2] > positions[0],
+            "Tool Calls shows a blue read bar before an orange write bar");
         var shortPixels = ChartCenterLine(small, bitmap);
-        Check(shortPixels.Count(pixel => pixel == colors[1]) < pixels.Count(pixel => pixel == colors[1]) &&
-              shortPixels.Contains(colors[1]) && !shortPixels.Contains(colors[0]) && !shortPixels.Contains(colors[2]),
-            "A smaller run result shows only a smaller white circle");
+        Check(shortPixels.Contains(colors[1]) && !shortPixels.Contains(colors[0]) && !shortPixels.Contains(colors[2]),
+            "A shell call without reads or writes shows a white circle");
         var outside = new Point(8, 8);
         Window.MouseMove(outside);
         await context.SettleAsync();

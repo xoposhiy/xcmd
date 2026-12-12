@@ -1,4 +1,4 @@
-# Classify file actions in a session
+# Recognize file actions in a session
 
 From the repository root, build the probe and pass it a Codex or Claude JSONL transcript.
 
@@ -8,28 +8,55 @@ dotnet build tests/Xcmd.Probe/Xcmd.Probe.csproj -c Release -r win-x64
 dotnet tests/Xcmd.Probe/bin/Release/net10.0/win-x64/Xcmd.Probe.dll --file-actions "C:/traces/session.jsonl"
 ```
 
-The classifier runs offline in .NET. Each JSON output line represents a message block. `boundary` is the 1-based transcript line where the block starts, or zero for calls before the first message. `files` maps each path to its observed actions.
+The recognizer uses the tool call and its recorded working directory. Each JSON
+output line contains one call and its recognized absolute file paths. The call
+ID is the 1-based transcript line with the request. When several calls share a
+line, the second and later calls get a suffix such as `.2`.
 
-| Action | Evidence |
+```json
+{"call":"7","files":[{"path":"C:/repo/docs/help.md","action":"ReadPart"},{"path":"C:/repo/docs/setup.md","action":null}]}
+```
+
+| Action | Meaning |
 | --- | --- |
-| `locate` | A tool identified the file, for example in a directory listing. |
-| `read` | The tool returned content from the file. |
-| `edit` | The agent created, changed, moved or deleted the file. |
-| `execute` | The agent ran the file as an entry point. |
+| `ReadFull` | The tool delivered the full contents. |
+| `ReadPart` | The tool delivered a fragment or the evidence leaves the extent of the read uncertain. |
+| `WriteFull` | The tool created or replaced the full contents. |
+| `WritePart` | The tool changed part of the contents. |
+| `null` | The tool identified a path. |
 
-A read, edit or execution also counts as a locate. `created_then_read` lists files in the block for which the session shows that the agent created the file instance and later read its contents. An overwrite alone does not establish creation.
+Use `--through-line N` to read through a physical line, or `--calls N,N,...`
+to select requests by line after joining their results. A call can appear
+before its result arrives. Later Codex polls update the original call.
 
-Paths under the recorded project root are project-relative. Pass `--home PATH` or `--git-root PATH` when you know those directories. To evaluate part of a transcript, use `--through-line N` to stop at a physical line and `--calls N,N,...` to select calls by line. Earlier unselected calls still contribute to session state.
+## Benchmark
+
+The [SMiner benchmark](../../tools/sminer/README.md#benchmark) runs the same
+recognizer against the local dataset of automatically labeled tool calls.
+
+Pass `--reference PATH` with a JSONL file in the same format as the output.
+The probe compares distinct keys and reports matched, predicted and reference
+counts, precision and recall at three levels.
+
+- Path uses the call and path.
+- Family also uses Read or Write. A path-only prediction has no family key.
+- Action uses the exact action.
+
+For example, `ReadPart` and `ReadFull` for the same path in the same call
+match on path and family. Keep private reference files and transcripts outside
+the shared suite.
 
 ## Extend and test
 
-`FileActionTranscript` in Infrastructure reads tool requests, results and message boundaries. In Core, `FileActionSession` handles native tools, `CommandOperands` handles shell arguments, and `ShellOutput` handles command results. `RecordedPaths` and `GitFileEvidence` resolve paths. `FileLifetimes` tracks creation, removal, moves and read order across blocks.
-
-Add a synthetic case in `tests/Xcmd.Probe/Scenarios/FileActionScenarios.cs`. Run `./scripts/Run-Tests.ps1 -Filter session-file-actions -NoPublish` to verify it.
+`RecordedToolCall` normalizes tool input and result metadata in Infrastructure.
+`FileActionRecognizer` combines predictions in Core. Add a recognizer to its
+list to handle more tool or output formats. Add a synthetic case in
+`tests/Xcmd.Probe/Scenarios/FileActionScenarios.cs` and run
+`./scripts/Run-Tests.ps1 -Filter session-file-actions -NoPublish`.
 
 ## Measured source and text reads
 
-Each observation is one file in one labeled block. The scores exclude independently reviewed files that the agent created and later read. These are repeat measurements on previously examined cohorts.
+The earlier classifier measured one file in one labeled block. The scores exclude independently reviewed files that the agent created and later read. These are repeat measurements on previously examined cohorts.
 
 | Cohort | Matched / predicted / reference | Precision | Recall |
 | --- | ---: | ---: | ---: |

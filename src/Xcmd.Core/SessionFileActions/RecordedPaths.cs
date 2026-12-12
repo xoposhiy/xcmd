@@ -6,7 +6,7 @@ namespace Xcmd.Core.SessionFileActions;
 public sealed class RecordedPaths
 {
     public string Root { get; }
-    public string? Home { get; private set; }
+    private readonly string? home;
     private readonly bool windows;
     public StringComparer Comparer => windows ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
     private readonly StringComparison comparison;
@@ -14,10 +14,10 @@ public sealed class RecordedPaths
     public RecordedPaths(string root, string? home = null)
     {
         root = Decode(root);
-        windows = Drive(root) || root.StartsWith("//");
+        windows = IsWindows(root);
         comparison = windows ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         Root = Normalize(root);
-        if (home != null) SetHome(home);
+        if (home != null && IsAbsolute(Decode(home))) this.home = Normalize(Decode(home));
     }
 
     private static bool Drive(string path) => path.Length >= 3 && char.IsAsciiLetter(path[0]) && path[1..3] == ":/";
@@ -61,11 +61,9 @@ public sealed class RecordedPaths
         return result.Length == 0 ? "." : result;
     }
 
-    public void SetHome(string value)
-    {
-        var path = Decode(value);
-        if (Home == null && (Drive(path) || path.StartsWith('/'))) Home = Normalize(path);
-    }
+    internal static bool IsAbsolute(string path) => Drive(path) || path.StartsWith('/');
+    internal static bool IsWindows(string path) => Drive(path) || path.StartsWith("//");
+    internal static string Key(string path) => IsWindows(path) ? path.ToUpperInvariant() : path;
 
     public string? Absolute(string value, string directory)
     {
@@ -73,17 +71,20 @@ public sealed class RecordedPaths
         path = ExpandHome(path);
         if (windows) path = Regex.Replace(path, @"^/(?:cygdrive/|mnt/)?([a-zA-Z])/", "$1:/");
         if (InvalidFileName(path)) return null;
-        if (path == "~") return path;
-        if (!Drive(path) && !path.StartsWith('/') && !path.StartsWith("~/") && !Regex.IsMatch(path, @"^%\w+%/"))
+        if (path == "~" || path.StartsWith("~/") || Regex.IsMatch(path, @"^%\w+%(?:/|$)")) return null;
+        if (!IsAbsolute(path))
+        {
+            if (!IsAbsolute(directory)) return null;
             path = directory.TrimEnd('/') + "/" + path;
+        }
         return Normalize(path);
     }
 
     private string ExpandHome(string path)
     {
         if (windows && path.StartsWith("%USERPROFILE%/", StringComparison.OrdinalIgnoreCase)) path = "~" + path[13..];
-        if (path == "~") return Home ?? "~";
-        if (path.StartsWith("~/") && Home != null) path = Home + path[1..];
+        if (path == "~") return home ?? "~";
+        if (path.StartsWith("~/") && home != null) path = home + path[1..];
         return path;
     }
 
@@ -93,22 +94,8 @@ public sealed class RecordedPaths
     public string? File(string value, string directory)
     {
         var path = Absolute(value, directory);
-        if (path == null || Comparer.Equals(path, Root) || path == ".") return null;
+        if (path == null) return null;
         var prefix = Root.TrimEnd('/') + "/";
         return path.StartsWith(prefix, comparison) ? path[prefix.Length..] : path;
-    }
-
-    public string GitDirectory(string cwd, string header, IReadOnlyList<string> args, string? knownRoot)
-    {
-        if (args.Contains("--relative")) return cwd;
-        if (knownRoot != null) return knownRoot;
-        // A literal pathspec and a diff header describe the same file from two different bases.
-        foreach (var operand in args.Where(arg => !arg.StartsWith('-')))
-        {
-            var full = Absolute(operand, cwd);
-            if (full != null && full.EndsWith("/" + header, comparison))
-                return Normalize(full[..^header.Length]);
-        }
-        return Comparer.Equals(cwd, Root) || cwd.StartsWith(Root.TrimEnd('/') + "/", comparison) ? Root : cwd;
     }
 }

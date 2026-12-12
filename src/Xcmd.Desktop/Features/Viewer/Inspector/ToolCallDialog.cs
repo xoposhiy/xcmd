@@ -143,7 +143,7 @@ internal sealed class ToolCallDialog : Window
     {
         if (files.Count == 0)
         {
-            var empty = Text("SessionInspector.toolCallFilesEmpty", "No file actions recognized.", 13, UiPalette.Secondary);
+            var empty = Text("SessionInspector.toolCallFilesEmpty", "No files recognized.", 13, UiPalette.Secondary);
             empty.Margin = new Thickness(8, 12, 8, 0);
             return empty;
         }
@@ -157,7 +157,7 @@ internal sealed class ToolCallDialog : Window
         {
             var row = table.RowDefinitions.Count;
             table.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            var action = Text("SessionInspector.toolCallFileAction", file.Action, 13);
+            var action = Text("SessionInspector.toolCallFileAction", file.DisplayAction, 13);
             action.VerticalAlignment = VerticalAlignment.Top;
             Put(table, action, 0, row);
             Put(table, new SelectableTextBlock

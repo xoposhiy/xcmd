@@ -11,180 +11,295 @@ internal static class FileActionScenarios
 {
     internal static readonly Scenario[] All =
     [
-        new("session-file-actions-paths", "Resolve paths in the recorded environment", RecordedPathsAndGit),
-        new("session-file-actions-powershell-location", "Resolve Get-Location in recorded file writes", PowerShellLocation),
-        new("session-file-actions-evidence", "Distinguish returned content, names, edits and entry points", ShellEvidence),
-        new("session-file-actions-powershell-diagnostics", "Distinguish failed PowerShell diagnostics from file content", PowerShellDiagnostics),
-        new("session-file-actions-log-output", "Keep file actions from the command that produced the output", LogOutput),
-        new("session-file-actions-effect-messages", "Recognize file actions from live build and browser output", EffectMessages),
-        new("session-file-actions-instances", "Track ownership through deletion, rename and overlapping reads", FileInstances),
-        new("session-file-actions-scripts", "Follow observed helper invocations and literal arguments", HelperScripts),
-        new("session-file-actions-transcript", "Group completed tool results by message boundaries", MessageBoundaries)
+        new("session-file-actions-paths", "Resolve file paths from one call", Paths),
+        new("session-file-actions-reads", "Distinguish complete, partial and undelivered reads", Reads),
+        new("session-file-actions-writes", "Distinguish full writes, partial writes and path mentions", Writes),
+        new("session-file-actions-output", "Attribute tool output to the operation that produced it", Output),
+        new("session-file-actions-scripts", "Recognize inline scripts without previous calls", Scripts),
+        new("session-file-actions-transcript", "Normalize Codex and Claude calls and join Codex polls", Transcripts)
     ];
 
-    private static void PowerShellDiagnostics()
+    private static void Paths()
     {
-        var blocks = Analyze(
-            Shell(1, InvalidReadList, "\u001b[31;1m" + ParserError + "\u001b[0m", false),
-            Shell(2, InvalidReadOperand, BindingError, false),
-            Shell(3, PartialRead, PartialReadOutput, false),
-            Shell(4, "Get-Content saved-error.txt", ParserError));
-        Check(blocks[0].Files.Count == 0 && blocks[1].Files.Count == 0, "Neither failure returns file content");
-        Equal(FileAction.Read | FileAction.Locate, blocks[2].Files["docs/{draft}.md"], "A real read before a later failure still counts");
-        Equal(FileAction.Read | FileAction.Locate, blocks[3].Files["saved-error.txt"], "A successful read may return a saved diagnostic");
+        Expect(Shell("cat ./setup.md", "[Help](help.md) and See config.json", directory: Root + "/docs"),
+            ("docs/setup.md", FileAction.ReadFull), ("docs/help.md", null));
+        Expect(Shell("cat setup.md", "[Help](C:/repo/docs/help.md#options) and [Setup](./install.md#start)"),
+            ("setup.md", FileAction.ReadFull), ("docs/help.md", null), ("install.md", null));
+        Expect(Shell("cat ~/notes.txt", "notes"));
+        Expect(Shell("cat ~/notes.txt; echo /home/test/notes.txt", "notes\n/home/test/notes.txt"),
+            ("/home/test/notes.txt", FileAction.ReadFull));
+        Expect(Shell("cat a.md", "notes", directory: null));
+        Expect(Shell("cat C:/other/notes.txt", "notes", directory: null), ("C:/other/notes.txt", FileAction.ReadFull));
+        Expect(Shell("rg --files", "spec.md\nreadme"), ("spec.md", null), ("readme", null));
+        Expect(Shell("cd sub && rg --files", "a.md"), ("sub/a.md", null));
+        Expect(Shell("git diff", "--- a/docs/help.md\n+++ b/docs/help.md\n@@ -1 +1 @@"));
+        Expect(Shell("git diff -- docs/help.md", "--- a/docs/help.md\n+++ b/docs/help.md\n@@ -1 +1 @@"),
+            ("docs/help.md", FileAction.ReadPart));
+        Expect(Shell("git diff ../help.md; git diff chapter.md",
+            "--- a/docs/help.md\n+++ b/docs/help.md\n@@ -1 +1 @@\n--- a/docs/intro/chapter.md\n+++ b/docs/intro/chapter.md\n@@ -1 +1 @@",
+            directory: Root + "/docs/intro"), ("docs/help.md", FileAction.ReadPart), ("docs/intro/chapter.md", FileAction.ReadPart));
+        Expect(Shell("git diff -- help.md", "--- a/other/help.md\n+++ b/other/help.md\n@@ -1 +1 @@", directory: Root + "/docs"));
+        Expect(Shell("git diff --relative", "--- a/help.md\n+++ b/help.md\n@@ -1 +1 @@", directory: Root + "/docs"),
+            ("docs/help.md", FileAction.ReadPart));
+        Expect(Shell("git rev-parse --show-toplevel && git show HEAD~1:docs/help.md", "C:/repo\nFull help", directory: Root + "/docs"),
+            ("docs/help.md", FileAction.ReadFull));
+        Expect(Shell("git rev-parse --show-toplevel && git show HEAD:docs/help.md", "C:/repo\nC:/repo/config.json\n[Setup](setup.md)"),
+            ("docs/help.md", FileAction.ReadFull), ("config.json", null), ("docs/setup.md", null));
+        Expect(Shell("cat docs/setup.md notes/setup.md", "[Help](help.md)"),
+            ("docs/setup.md", FileAction.ReadFull), ("notes/setup.md", FileAction.ReadFull));
+        Expect(Shell("git -C docs ls-files", "a.md"), ("docs/a.md", null));
+        Expect(Shell("git diff", "--- a/docs/help.md"));
     }
 
-    private static void RecordedPathsAndGit()
+    private static void Reads()
     {
-        var paths = new RecordedPaths(Root, "D:/Users/Example");
-        Equal("D:/Users/Example/notes.txt", paths.File("~/notes.txt", Root), "Recorded home");
-        Equal("skill/a b.js", paths.File("file:///C:/repo/skill/a%20b.js", Root), "File URI");
-        Equal("skill/a.js", paths.File("/c/repo/skill/./a.js", Root), "MSYS drive");
-        Equal("//server/share/x", paths.File(@"\\server\share\..\x", Root), "UNC share boundary");
-        Equal("/tmp/a", paths.File("/tmp/a", Root), "Unmapped shell temp directory");
-        var unix = new RecordedPaths("/work");
-        Check(!unix.Comparer.Equals("A", "a"), "Unix file names keep their case");
-        Equal("~/x", unix.File("~/x", "/work"), "Unknown home stays symbolic");
-        var git = Analyze(Shell(1, "cd /c/repo/skill && git diff a.js", "--- a/skill/a.js\n+++ b/skill/a.js"));
-        Equal("skill/a.js", git[0].Files.Keys.Single(), "Diff header relative to repository");
-        var relative = Analyze(Shell(1, "git -C skill diff --relative a.js", "--- a/a.js\n+++ b/a.js"));
-        Equal("skill/a.js", relative[0].Files.Keys.Single(), "Explicit relative diff");
-        var listed = Analyze(Shell(1, "git -C skill ls-files", "a.js"));
-        Equal("skill/a.js", listed[0].Files.Keys.Single(), "Listing in the Git working directory");
-        var nested = Analyze(Shell(1, "git -C child rev-parse --show-toplevel", "C:/repo/child"),
-            Shell(2, "cd child/sub && git diff", "--- a/sub/file.js"));
-        Equal("child/sub/file.js", nested[1].Files.Keys.Single(), "A recorded nested repository supplies the diff root");
+        Expect(Shell("cat a.md", "text"), ("a.md", FileAction.ReadFull));
+        Expect(Shell("cat a.md b.md", "clipped text", truncated: true), ("a.md", FileAction.ReadPart), ("b.md", FileAction.ReadPart));
+        Expect(Shell("cat a.md b.md", "text\n...\nmore"), ("a.md", FileAction.ReadPart), ("b.md", FileAction.ReadPart));
+        Expect(Shell("cat a.md", "```\n...\n```"), ("a.md", FileAction.ReadFull));
+        Expect(Shell("cat a.md b.md", status: null), ("a.md", FileAction.ReadPart), ("b.md", FileAction.ReadPart));
+        Expect(Shell("cat a.md", "text", status: null), ("a.md", FileAction.ReadPart));
+        Expect(Shell("head a.md", "text"), ("a.md", FileAction.ReadPart));
+        Expect(Shell("Get-Content a.md -Head 2", "first\nsecond\n"), ("a.md", FileAction.ReadPart));
+        Expect(Shell("Get-Content a.md -Tail 5", "first\r\nsecond\r\n"), ("a.md", FileAction.ReadFull));
+        Expect(Shell("head -n 5 a.md", "first\nsecond", truncated: true), ("a.md", FileAction.ReadPart));
+        Expect(Shell("tail -n 5 a.md; echo done", "text\ndone"), ("a.md", FileAction.ReadPart));
+        Expect(Shell("Get-Content a.md -ErrorAction SilentlyContinue", "text"), ("a.md", FileAction.ReadFull));
+        Expect(Shell("$release = (Get-Content a.md -Raw).Trim(); $release", "text"), ("a.md", FileAction.ReadFull));
+        Expect(Shell("$release = Get-Content a.md; $release = 'different'; $release", "different"), ("a.md", null));
+        Expect(Shell("$goRoot = go env GOROOT; $code = Get-Content -LiteralPath (Join-Path $goRoot 'src/shell.go'); $code[1..3]", "source"));
+        Expect(Shell("$source = 'lib'; $text = Get-Content -LiteralPath (Join-Path $source 'build script.ps1'); $text", "source"),
+            ("lib/build script.ps1", FileAction.ReadFull));
+        Expect(Shell("rg -n TODO a.md", "2:TODO"), ("a.md", FileAction.ReadPart));
+        Expect(Shell("rg -l TODO", "a.md"), ("a.md", null));
+        Expect(Shell("rg TODO", "a.md:TODO"), ("a.md", FileAction.ReadPart));
+        Expect(Shell("rg -n 'left|right' a.md; rg -n 'up|down' b.md", "3:right\n8:down"),
+            ("a.md", FileAction.ReadPart), ("b.md", FileAction.ReadPart));
+        Expect(Shell("Select-String -Path errors.log -Pattern 'FAIL|ERROR' | ForEach-Object Line", "ERROR in build"),
+            ("errors.log", FileAction.ReadPart));
+        Expect(Shell("rg -n old a.md | Out-Null; Write-Output 'a.md:1:old'", "a.md:1:old"), ("a.md", null));
+        Expect(Shell("rg -n Compiler src/Some.Compiler", "src/Some.Compiler/Hit.cs:2: Compiler warning"),
+            ("src/Some.Compiler", null), ("src/Some.Compiler/Hit.cs", FileAction.ReadPart));
+        Expect(Shell("grep -o search a.md | sort > refs.txt; cat saved.log", "search result"),
+            ("a.md", null), ("refs.txt", FileAction.WriteFull), ("saved.log", FileAction.ReadFull));
+        Expect(Shell("""grep -n "<h2\|href=\"#\"" docs/a.md""", "2:<h2>Heading</h2>"), ("docs/a.md", FileAction.ReadPart));
+        Expect(Shell("""grep -n -o "sample.\{0,30\}" a.md | sed -n '2,$p' | cut -c1-12""", "8:sample"), ("a.md", FileAction.ReadPart));
+        Expect(Shell("Get-Content a.md | Out-Null; Write-Output 'done'", "done"), ("a.md", null));
+        Expect(Shell("cat missing.txt", "cat: missing.txt: No such file", ToolStatus.Failed), ("missing.txt", null));
+        Expect(Shell("cat unread.txt", "", ToolStatus.Failed), ("unread.txt", null));
+        Expect(Shell("Get-Content a.md", ParserError, ToolStatus.Failed), ("a.md", null));
+        Expect(Shell(InvalidReadOperand, BindingError, ToolStatus.Failed), ("src/Inspector{Header}.cs", null));
+        Expect(Shell(PartialRead, PartialReadOutput, ToolStatus.Failed), ("docs/{draft}.md", FileAction.ReadFull));
+        Expect(Shell("Get-Content saved-error.txt", ParserError), ("saved-error.txt", FileAction.ReadFull));
+        Expect(Shell("cat a.md; rg TODO a.md", "text\nTODO"), ("a.md", FileAction.ReadFull), ("a.md", FileAction.ReadPart));
+        Expect(Shell("grep -n first a.md; grep -n broken b.md", "2:first\ngrep: Invalid regular expression", ToolStatus.Failed),
+            ("a.md", FileAction.ReadPart), ("b.md", null));
+        Expect(Shell("""grep -ni 'car\(s\|t\)' a.md; grep -n 'bird(s)' b.md""", "2:CART\n3:bird(s)"),
+            ("a.md", FileAction.ReadPart), ("b.md", FileAction.ReadPart));
+        Expect(Shell("cat a.md; cat ./A.md", "text"), ("a.md", FileAction.ReadFull));
+        Expect(new("Read", Root, new NativeInput("a.md", Offset: 9, Limit: 5), new("some lines", ToolStatus.Succeeded)),
+            ("a.md", FileAction.ReadPart));
+        Expect(new("Grep", Root, new NativeInput(Root + "/src", Mode: "content"),
+            new(@"src\Parser.cs:12:Parse(input)", ToolStatus.Succeeded)), ("src/Parser.cs", FileAction.ReadPart));
+        Expect(new("Grep", Root, new NativeInput(Root + "/src/Parser.cs", Mode: "content"),
+            new("12:Parse(input)", ToolStatus.Succeeded)), ("src/Parser.cs", FileAction.ReadPart));
+        Expect(new("Glob", Root, new NativeInput(Root + "/src"), new(@"src\Parser.cs", ToolStatus.Succeeded)),
+            ("src/Parser.cs", null));
     }
 
-    private static void ShellEvidence()
+    private static void Writes()
     {
-        var blocks = Analyze(Shell(1, "rg --files", "spec.md"), Shell(2, "rg -n term", "spec.md:8:term"),
-            Shell(3, "python tools/run.py example.txt", "ok"), Shell(4, "cat missing.txt", "cat: missing.txt: No such file", false),
-            Shell(5, "echo 'cat hidden.py'"), Shell(6, "cat > log.txt <<'END'\nrm real.py\nEND"));
-        Equal(FileAction.Locate, blocks[0].Files["spec.md"], "Listed file");
-        Equal(FileAction.Read | FileAction.Locate, blocks[1].Files["spec.md"], "Search excerpt");
-        Equal(FileAction.Execute | FileAction.Locate, blocks[2].Files["tools/run.py"], "Executed script");
-        Equal(FileAction.Locate, blocks[2].Files["example.txt"], "Argument to script");
-        Check(blocks[3].Files.Count == 0 && blocks[4].Files.Count == 0, "Failed read and quoted data");
-        Equal("log.txt", blocks[5].Files.Keys.Single(), "Here-document body is data");
-        var search = Analyze(Shell(1, "grep -n first a.md; grep -n broken b.md", "2:first\ngrep: Invalid regular expression"))[0];
-        Check(search.Files["a.md"].HasFlag(FileAction.Read) && !search.Files["b.md"].HasFlag(FileAction.Read), "Attribute bare numbers to the matching search");
+        Expect(Shell("Set-Content a.md 'text'", status: null), ("a.md", FileAction.WriteFull));
+        Expect(Shell("Set-Content a.md 'text'", "Set-Content: permission denied", ToolStatus.Failed), ("a.md", null));
+        Expect(Shell("$logs = 'build logs'; $proc = Start-Process -FilePath tool.exe -RedirectStandardOutput (Join-Path $logs 'out.log') -RedirectStandardError errors.log"),
+            ("tool.exe", null), ("build logs/out.log", FileAction.WriteFull), ("errors.log", FileAction.WriteFull));
+        Expect(Shell("Start-Process -FilePath tool.exe -RedirectStandardOutput out.log", "Start-Process: permission denied", ToolStatus.Failed),
+            ("tool.exe", null), ("out.log", null));
+        Expect(Shell("echo x > a.md; echo y >> a.md"), ("a.md", FileAction.WriteFull), ("a.md", FileAction.WritePart));
+        Expect(Shell("Get-Content a.md | ForEach-Object { $_ -replace 'x','y' } | Set-Content a.md"), ("a.md", FileAction.WritePart));
+        Expect(Shell("(Get-Content a.md) -replace 'x','y' | Set-Content a.md"), ("a.md", FileAction.WritePart));
+        Expect(Shell("cp a.md b.md; mv b.md c.md; rm c.md; python ./app.py"),
+            ("a.md", null), ("b.md", null), ("c.md", null), ("app.py", null));
+        var input = new FileChangesInput([new("add.txt", FileChangeKind.Add), new("edit.txt", FileChangeKind.Update),
+            new("remove.txt", FileChangeKind.Delete), new("old.txt", FileChangeKind.Move, "new.txt")]);
+        Expect(new("apply_patch", Root, input), ("add.txt", FileAction.WriteFull), ("edit.txt", FileAction.WritePart),
+            ("remove.txt", null), ("old.txt", null), ("new.txt", null));
+        Expect(new("apply_patch", Root, input, new("Later error", ToolStatus.Failed, ConfirmedChanges: [input.Changes[0]])),
+            ("add.txt", FileAction.WriteFull), ("edit.txt", null), ("remove.txt", null), ("old.txt", null), ("new.txt", null));
     }
 
-    private static void PowerShellLocation()
+    private static void Output()
     {
-        var call = Shell(1, """
-            $value = @'
-            Example content
-            '@
-            [IO.File]::WriteAllText((Join-Path (Get-Location) 'src/Main.cs'), $value)
-            $dir = (get-location).Path
-            [IO.File]::WriteAllText((Join-Path $dir 'notes.md'), $value)
-            [IO.File]::WriteAllText((Join-Path 'Get-Location' 'literal.txt'), $value)
-            """) with { Directory = Root + "/project" };
-
-        var paths = Analyze(call).Single().Files.Keys;
-        Equal("project/Get-Location/literal.txt,project/notes.md,project/src/Main.cs", string.Join(',', paths.Order(StringComparer.Ordinal)),
-            "Resolve the command from the recorded working directory and preserve the quoted folder name");
+        const string log = @"Example -> C:\repo\bin\Example.dll";
+        Expect(Shell("cat build.log", log), ("build.log", FileAction.ReadFull), ("bin/Example.dll", null));
+        Expect(Shell("dotnet build; Get-Content build.log", log), ("build.log", FileAction.ReadFull), ("bin/Example.dll", null));
+        Expect(Shell("dotnet build | tail -n 10", log), ("bin/Example.dll", FileAction.WriteFull));
+        Expect(Shell("dotnet build; false", log, ToolStatus.Failed), ("bin/Example.dll", FileAction.WriteFull));
+        Expect(Shell("Get-Content build.log > copy.log; Set-Content note.txt 'checked'", log),
+            ("build.log", null), ("copy.log", FileAction.WriteFull), ("note.txt", FileAction.WriteFull), ("bin/Example.dll", null));
+        Expect(Shell("python -c \"print(open('build.log').read())\"", log),
+            ("build.log", FileAction.ReadFull), ("bin/Example.dll", null));
     }
 
-    private static void LogOutput()
+    private static void Scripts()
     {
-        const string log = """
-              Determining projects to restore...
-              Example -> C:\repo\bin\Example.dll
-            Published dist/app.exe
-            - Downloaded file example to "temp/example.zip"
-            Full output saved to: temp/prior.log
-            Started tools/check.ps1
+        const string Excerpts = """
+            cd reports
+            for f in incoming/*.pdf; do
+                label=$(basename "$f" .pdf)
+                python -P convert.py text $f text/${label}.txt
+                echo "${label} $(grep -c 'PAGE' text/${label}.txt)p | $(sed -n '2,5p' text/${label}.txt | tr '\n' ' ' | cut -c1-100)"
+            done
             """;
-
-        var blocks = Analyze(
-            Shell(1, "Get-Content build.log,build.err.log -Tail 18; git diff --check; rg -n '^FAIL' check.log", log),
-            Shell(2, "tail -n 10 build.log", log),
-            Shell(3, "cat build.log | head -10", log),
-            Shell(4, "rg -n Example build.log", @"build.log:4:  Example -> C:\repo\bin\Example.dll"),
-            Shell(5, "python -c \"print(open('build.log').read())\"", log),
-            Shell(6, "Get-Content build.log > copy.log; Set-Content note.txt 'checked'", log),
-            Shell(7, "dotnet build; Get-Content build.log", log),
-            Shell(8, "dotnet build | tail -n 10 build.log", log),
-            Shell(9, "git show HEAD:build.log", log));
-
-        foreach (var block in blocks)
-        {
-            Check(!block.Files.Keys.Any(path => path is "bin/Example.dll" or "dist/app.exe" or "temp/example.zip" or
-                "temp/prior.log" or "tools/check.ps1"), $"Call {block.Boundary} did not cause actions from the log");
-        }
-        foreach (var block in blocks.Take(4))
-            Equal(FileAction.Read | FileAction.Locate, block.Files["build.log"], "The returned log content counts as a read");
-        Equal(FileAction.Edit | FileAction.Locate, blocks[5].Files["copy.log"], "Redirecting output writes the target file");
-        Equal(FileAction.Edit | FileAction.Locate, blocks[5].Files["note.txt"], "An explicit write keeps its file action");
+        Expect(Shell(Excerpts, "one 3p | An excerpt\ntwo 7p | Another excerpt"),
+            ("reports/convert.py", null), ("reports/text/one.txt", FileAction.ReadPart), ("reports/text/two.txt", FileAction.ReadPart));
+        Expect(Shell(Excerpts, "one 3p |"), ("reports/convert.py", null));
+        Expect(Shell(Excerpts, "one 3p |\nRuntimeError: conversion failed", ToolStatus.Failed), ("reports/convert.py", null));
+        Expect(Shell("""
+            for file in notes/*.md; do
+                key=$(basename "$file" .md);
+                echo "$key | $(head -n 1 "$file")";
+            done
+            """, "example | A first line"), ("notes/example.md", FileAction.ReadPart));
+        Expect(Shell("""
+            for file in notes/*.md; do
+                key=$(basename "$file" .md);
+                echo "$key | $(cd elsewhere; head -n 1 "$file")";
+            done
+            """, "example | A first line"));
+        Expect(Shell("cat > gen.py <<'PY'\nopen('out.json','w').write('{}')\nPY"), ("gen.py", FileAction.WriteFull));
+        Expect(Shell("python gen.py"), ("gen.py", null));
+        Expect(Shell("python -c \"open('out.json', 'w').write('{}')\"", status: null), ("out.json", FileAction.WriteFull));
+        Expect(Shell("python -c \"open('out.json', 'a').write('{}')\""), ("out.json", FileAction.WritePart));
+        Expect(Shell("python -c \"open('out.json', 'w').write('{}')\"", "Traceback", ToolStatus.Failed), ("out.json", null));
+        Expect(Shell("""
+            cat <<'PY' > gen.py
+            from pathlib import Path
+            for i in range(2):
+                path = Path(f'out_{i:02d}.json')
+                path.write_text('{}')
+            PY
+            python gen.py
+            """), ("gen.py", FileAction.WriteFull), ("out_00.json", FileAction.WriteFull), ("out_01.json", FileAction.WriteFull));
+        Expect(Shell("""
+            cat > crop.py <<'PY'
+            for path in sorted(glob.glob('frame-[0-9].png')):
+                cv2.imwrite('crop-' + path, image)
+                print(path)
+            PY
+            python crop.py
+            """, "frame-1.png\nframe-2.png"),
+            ("crop.py", FileAction.WriteFull));
+        Expect(Shell("""
+            cat > gen.py <<'PY'
+            open('old.json', 'w').write('{}')
+            PY
+            printf 'pass' > gen.py
+            python gen.py
+            """), ("gen.py", FileAction.WriteFull));
+        Expect(Shell("""
+            python - <<'PY'
+            from pathlib import Path
+            p = Path('notes.md')
+            text = p.read_text()
+            text = text.replace('draft', 'reviewed')
+            p.write_text(text)
+            Path('copy.md').write_text(text)
+            PY
+            """), ("notes.md", FileAction.WritePart), ("copy.md", FileAction.WriteFull));
+        Expect(Shell("""
+            python - <<'PY'
+            import re
+            p = 'notes.md'
+            text = open(p, encoding='utf-8').read()
+            text = re.sub('draft', 'checked', text)
+            end = text.index('Appendix')
+            open(p, 'w').write(text[:end] + 'New appendix')
+            open('copy.md', 'w').write(text[:end] + 'New appendix')
+            PY
+            """), ("notes.md", FileAction.WritePart), ("copy.md", FileAction.WriteFull));
+        Expect(Shell("[IO.File]::WriteAllText((Join-Path (Get-Location) 'src/Main.cs'), $value)", directory: Root + "/project"),
+            ("project/src/Main.cs", FileAction.WriteFull));
+        Expect(Shell("""
+            python - <<'PY'
+            from pathlib import Path
+            p = Path('notes.md')
+            text = p.read_text()
+            def replace(old, new):
+                global text
+                assert old in text
+                text = text.replace(old, new)
+            replace('draft', 'checked')
+            p.write_text(text.rstrip() + '\n')
+            Path('copy.md').write_text(text)
+            PY
+            """), ("notes.md", FileAction.WritePart), ("copy.md", FileAction.WriteFull));
+        Expect(Shell("""
+            python - <<'PY'
+            p = 'notes.md'
+            def edit(path, replacements):
+                text = open(path).read()
+                for old, new in replacements:
+                    text = text.replace(old, new)
+                open(path, 'w').write(text)
+            edit(p, [('draft', 'checked'), ('check', 'review')])
+            PY
+            """), ("notes.md", FileAction.WritePart));
+        Expect(Shell("""
+            python - <<'PY'
+            p = 'notes.md'
+            text = open(p).read()
+            def replace():
+                global text
+                if False:
+                    text = text.replace('draft', 'checked')
+            replace()
+            open(p, 'w').write('replacement')
+            PY
+            """), ("notes.md", FileAction.WriteFull));
     }
 
-    private static void EffectMessages()
+    private static void Transcripts()
     {
-        const string assembly = @"  Example -> C:\repo\bin\Example.dll";
-        const string scriptOutput = $"  Determining projects to restore...\n{assembly}\nPublished dist/app.exe\nStarted dist/app.exe";
-        const string download = """- Downloaded file example to "temp/example.zip" """;
-        var blocks = Analyze(
-            Shell(1, "$env:BUILD_MODE = 'release'; dotnet build | tail -n 10", assembly),
-            Shell(2, "pwsh -File tools/prepare.ps1; Get-Process Example | Select-Object Name,Path", scriptOutput),
-            Shell(3, "playwright-cli resize 1024 768; playwright-cli run-code example", download));
-
-        Equal(FileAction.Edit | FileAction.Locate, blocks[0].Files["bin/Example.dll"], "The build reports its own output file");
-        Equal(FileAction.Edit | FileAction.Locate, blocks[1].Files["bin/Example.dll"], "The script reports build output");
-        Equal(FileAction.Edit | FileAction.Execute | FileAction.Locate, blocks[1].Files["dist/app.exe"],
-            "The script publishes and starts the executable");
-        Equal(FileAction.Edit | FileAction.Locate, blocks[2].Files["temp/example.zip"], "The browser reports a downloaded file");
-    }
-
-    private static void FileInstances()
-    {
-        var blocks = Analyze(Change(1, "add", "draft.md"), Change(2, "update", "draft.md", "spec.md"), Shell(3, "cat spec.md", "text"),
-            Change(4, "delete", "spec.md"), Change(5, "add", "spec.md"), Shell(6, "cat spec.md", ""));
-        Check(blocks.Take(4).All(b => b.CreatedThenRead.Count > 0) && blocks.Skip(4).All(b => b.CreatedThenRead.Count == 0), "Track both file instances");
-        var overlap = Analyze(Change(1, "add", "a.md") with { End = 5 }, Shell(2, "cat a.md", "content"));
-        Check(overlap.All(b => b.CreatedThenRead.Count == 0), "Concurrent calls have no proven read order");
-        var compound = Analyze(Shell(1, "mkdir run && echo new > run/log.txt; cat run/log.txt", "new"));
-        Equal("run/log.txt", compound[0].CreatedThenRead.Single(), "Creation and read inside one invocation");
-    }
-
-    private static void HelperScripts()
-    {
-        var blocks = Analyze(Shell(1, "cat > gen.py <<'PY'\nimport sys\nopen(f'{sys.argv[1]}.json','w')\nPY"),
-            Shell(2, "python gen.py one"), Change(3, "delete", "gen.py"), Shell(4, "python gen.py two"),
-            Shell(5, "for n in 2 4; do echo $n > log_$n.txt & done; wait; cat log_?.txt", "2\n4"),
-            Shell(6, "$dir = Join-Path ([IO.Path]::GetTempPath()) 'run'\nfunction Save([string]$name) {\n$target = Join-Path $dir \"$name file.txt\"\n[IO.File]::WriteAllText($target, 'value')\n}\nSave 'first'\nif ($unknown) {\nSave 'maybe'\n}"));
-        Check(!blocks[0].Files.ContainsKey("one.json") && blocks[1].Files["one.json"].HasFlag(FileAction.Edit), "Require a script invocation");
-        Check(!blocks[3].Files.ContainsKey("two.json"), "A deleted script has no known body");
-        Check(blocks[4].Files["log_4.txt"].HasFlag(FileAction.Read), "Bounded loop and visible content");
-        Equal("%TEMP%/run/first file.txt", blocks[5].Files.Keys.Single(), "Bind called PowerShell functions");
-    }
-
-    private static void MessageBoundaries()
-    {
-        var paired = FileActionTranscript.Read([
-            """{"type":"user","cwd":"/repo","message":{"content":"inspect"}}""",
-            """{"type":"assistant","message":{"content":[{"type":"tool_use","id":"r","name":"Read","input":{"file_path":"a.md"}}]}}""",
-            """{"type":"assistant","message":{"content":[{"type":"text","text":"Checking progress"}]}}""",
-            """{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"r","content":"spec"}]}}"""]);
-        var read = paired.Calls.Single();
-        Equal((1, 2, 4), (read.Block, read.Line, read.End), "A Claude result keeps the boundary of its request");
-        var legacy = FileActionTranscript.Read([
-            """{"type":"session_meta","payload":{"cwd":"/repo"}}""",
-            """{"type":"response_item","payload":{"type":"message","role":"assistant"}}""",
-            """{"type":"response_item","payload":{"type":"function_call","call_id":"c","name":"exec_command","arguments":"{\"cmd\":\"cat spec.md\"}"}}""",
-            """{"type":"response_item","payload":{"type":"function_call_output","call_id":"c","output":"{\"output\":\"rules\",\"exit_code\":0}"}}"""]);
-        Check(new FileActionSession(legacy.Root).Analyze(legacy.Calls).Single().Files["spec.md"].HasFlag(FileAction.Read), "Legacy Codex call and result");
         var trace = FileActionTranscript.Read([
-            """{"type":"session_meta","payload":{"id":"a","cwd":"C:/repo"}}""",
-            """{"payload":{"type":"item_completed","item":{"type":"UserMessage"}}}""",
-            """{"payload":{"type":"item_completed","item":{"type":"ImageView","path":"a.png"}}}""",
-            """{"payload":{"type":"item_completed","item":{"type":"AgentMessage"}}}""",
-            """{"payload":{"thread_id":"other","type":"item_completed","item":{"type":"ImageView","path":"other.png"}}}""",
-            """{"payload":{"type":"item_completed","item":{"type":"FileChange","changes":{"a.png":{"type":"delete"}}}}}"""]);
-        var blocks = new FileActionSession(trace.Root).Analyze(trace.Calls);
-        Equal("2,4", string.Join(',', blocks.Select(b => b.Boundary)), "Physical line numbers of messages");
-        Equal(FileAction.Edit | FileAction.Locate, blocks[1].Files["a.png"], "Delete counts as edit");
+            """{"type":"session_meta","payload":{"cwd":"C:/repo"}}""",
+            """{"type":"turn_context","payload":{"cwd":"C:/repo/docs"}}""",
+            """{"type":"response_item","payload":{"type":"function_call","call_id":"c","name":"functions.exec_command","arguments":"{\"cmd\":\"cat a.md\",\"workdir\":\"C:/repo/other\",\"shell\":\"bash\",\"max_output_tokens\":20}"}}""",
+            """{"type":"response_item","payload":{"type":"function_call_output","call_id":"c","output":"Chunk ID: abc\nWall time: 1 seconds\nProcess running with session ID 123\nOutput:\nfirst\n"}}""",
+            """{"type":"response_item","payload":{"type":"function_call","call_id":"p","name":"write_stdin","arguments":"{\"session_id\":123,\"chars\":\"\"}"}}""",
+            """{"type":"response_item","payload":{"type":"function_call_output","call_id":"p","output":"{\"output\":\"second\",\"exit_code\":0}"}}""",
+            """{"type":"response_item","payload":{"type":"custom_tool_call","call_id":"w","name":"apply_patch","input":"*** Begin Patch\n*** Add File: a.md\n+text\n*** End Patch"}}"""]);
+        var call = trace.Calls[0].Call;
+        Equal("functions.exec_command", call.Tool, "Keep the source tool name");
+        Check(call.Input is ShellInput { Shell: ShellKind.Bash, OutputLimit: 20 }, "Keep shell and output limit");
+        Equal("first\nsecond", call.Result?.Output, "Join process output on the original call");
+        Expect(call, ("other/a.md", FileAction.ReadFull));
+        Expect(trace.Calls[1].Call);
+        Expect(trace.Calls[2].Call, ("docs/a.md", FileAction.WriteFull));
+
+        var claude = FileActionTranscript.Read([
+            """{"type":"user","cwd":"C:/repo","message":{"content":"inspect"}}""",
+            """{"type":"assistant","cwd":"C:/repo/docs","message":{"content":[{"type":"tool_use","id":"r","name":"Read","input":{"file_path":"a.md","offset":4,"limit":5}}]}}""",
+            """{"type":"user","cwd":"C:/repo/other","message":{"content":[{"type":"tool_result","tool_use_id":"r","content":"spec"}]}}"""]);
+        var read = claude.Calls.Single();
+        Equal((2, 3), (read.Line, read.End), "A Claude result keeps the original request location");
+        Expect(read.Call, ("docs/a.md", FileAction.ReadPart));
+
+        var delivered = FileActionTranscript.Read([
+            """{"type":"assistant","cwd":"C:/repo","message":{"content":[{"type":"tool_use","id":"i","name":"Read","input":{"file_path":"image.png"}}]}}""",
+            """{"type":"user","cwd":"C:/repo","message":{"content":[{"type":"tool_result","tool_use_id":"i","content":[{"type":"image","source":{"type":"base64","media_type":"image/png","data":"AA=="}}]}]}}""",
+            """{"type":"assistant","cwd":"C:/repo","message":{"content":[{"type":"tool_use","id":"b","name":"Bash","input":{"command":"cat example.md"}}]}}""",
+            """{"type":"user","cwd":"C:/repo","toolUseResult":{"stdout":"Hidden tail refers to C:/repo/hidden.md","persistedOutputPath":"C:/repo/tool-result.txt"},"message":{"content":[{"type":"tool_result","tool_use_id":"b","is_error":false,"content":"<persisted-output>\nFull output saved to: C:/repo/tool-result.txt\n\nPreview:\nFirst paragraph\n...\n</persisted-output>"}]}}"""]);
+        Expect(delivered.Calls[0].Call, ("image.png", FileAction.ReadFull));
+        Expect(delivered.Calls[1].Call, ("example.md", FileAction.ReadPart), ("tool-result.txt", null));
+    }
+
+    private static void Expect(ToolCall call, params (string Path, FileAction? Action)[] expected)
+    {
+        var want = expected.Select(file => new RecognizedFile(file.Path.StartsWith('/') || file.Path.Contains(':')
+            ? file.Path : Root + "/" + file.Path, file.Action)).ToHashSet();
+        var actual = Recognize(call);
+        Check(want.SetEquals(actual) && actual.Count == want.Count,
+            $"Expected {string.Join(", ", want)}. Actual {string.Join(", ", actual)}.");
     }
 }

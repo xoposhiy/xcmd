@@ -1,58 +1,120 @@
 // @implements agent-session-file-actions
+using System.Globalization;
 using System.Text.RegularExpressions;
 
 namespace Xcmd.Core.SessionFileActions;
 
 // Recognize the literal subset used by recorded helpers. Unsupported expressions have no value.
-internal sealed class PythonFileExpressions(string[] argv, Action<string, FileAction> add, bool visible)
+internal sealed class PythonFileExpressions(string[] argv, Action<string, FileAction?> add, ShellResult result,
+    ShellCommand operation, Func<string, string?> absolute)
 {
     private const string StringToken = """(?:[frbFRB]{0,2})(?:'''[\s\S]*?'''|"{3}[\s\S]*?"{3}|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*")""";
     private static readonly Regex Token = new(StringToken + """|#[^\n]*|\r?\n[ \t]*|[\w]+|[^\s]""");
     private readonly Dictionary<string, string?> bindings = [];
-    private sealed record Function(string[] Parameters, List<string[]> Statements);
+    private readonly Dictionary<string, FileContent> contents = [];
+    private readonly Dictionary<string, string?[][]> lists = [];
+    private sealed record FileContent(string Path, bool Modified);
+    private sealed record Function(string[] Parameters, List<Statement> Body);
+    private sealed record Statement(int Indent, string[] Code);
     private readonly Dictionary<string, Function> functions = [];
     private readonly Dictionary<string, string> handles = [];
-    private static readonly HashSet<string> Methods = ["read_text", "read_bytes", "write_text", "write_bytes", "unlink", "touch", "is_file", "stat"];
+    private static readonly HashSet<string> Methods = ["read_text", "read_bytes", "readline", "write_text", "write_bytes", "unlink", "touch", "is_file", "stat"];
 
-    internal void Analyze(string source, string output)
+    internal void Analyze(string source)
     {
         if (source.Length > 131072) return;
+        InspectBlock(ReadStatements(source), allowCalls: true);
+    }
+
+    private void InspectBlock(List<Statement> statements, bool allowCalls)
+    {
+        if (statements.Count == 0) return;
+        var indent = statements[0].Indent;
+        for (var index = 0; index < statements.Count; index++)
+        {
+            var statement = statements[index];
+            if (statement.Indent != indent) continue;
+            var code = statement.Code;
+            if (code[0] is "return" or "raise") break;
+            if (code[0] is "def" or "for" && code.Length > 4)
+            {
+                var end = index + 1;
+                while (end < statements.Count && statements[end].Indent > indent) end++;
+                var body = statements.GetRange(index + 1, end - index - 1);
+                if (code[0] == "def" && allowCalls)
+                    functions[code[1]] = new(Arguments(code, 2).Select(arg => arg[0]).ToArray(), body);
+                if (code[0] == "for") InspectLoop(code, body, allowCalls);
+                index = end - 1;
+            }
+            else if (code[0] is not ("if" or "while" or "try" or "class" or "global")) Inspect(code, allowCalls);
+        }
+    }
+
+    private static List<Statement> ReadStatements(string source)
+    {
+        var statements = new List<Statement>();
         var statement = new List<string>();
         var indent = 0;
-        Function? function = null;
-        string? loopVar = null;
-        string[] names = [];
         void Finish()
         {
             if (statement.Count == 0) return;
-            var t = statement.ToArray();
+            statements.Add(new(indent, statement.ToArray()));
             statement.Clear();
-            if (indent == 0) { function = null; loopVar = null; }
-            if (indent == 0 && t[0] == "def" && t.Length > 4)
-            {
-                function = new(Arguments(t, 2).Where(arg => arg.Length > 0).Select(arg => arg[0]).ToArray(), []);
-                functions[t[1]] = function;
-            }
-            else if (t[0] == "for" && indent == 0 && t.Length > 5)
-            {
-                var glob = Array.IndexOf(t, "glob", 3);
-                var pattern = glob < 0 ? null : t.Skip(glob).Select(Literal).FirstOrDefault(v => v != null);
-                if (pattern != null && Regex.IsMatch(source, @"(?m)^\s+print\(\s*" + Regex.Escape(t[1]) + @"\s*[,)]"))
-                {
-                    loopVar = t[1];
-                    var match = "^" + Regex.Replace(Regex.Escape(pattern), @"\\\[([a-zA-Z0-9]-[a-zA-Z0-9])]", "[$1]").Replace(@"\*", "[^/]*").Replace(@"\?", "[^/]") + "$";
-                    names = output.Split('\n').Select(l => l.Trim().Split(' ')[0]).Where(n => Regex.IsMatch(n, match)).Distinct().ToArray();
-                }
-            }
-            else if (indent > 0 && function != null) function.Statements.Add(t);
-            else if (indent > 0 && loopVar != null)
-            {
-                foreach (var name in names) { bindings[loopVar] = name; Inspect(t); }
-                bindings.Remove(loopVar);
-            }
-            else if (indent == 0 && t[0] is not ("if" or "while" or "try" or "class")) Inspect(t);
         }
         SplitStatements(source, statement, Finish, ref indent);
+        return statements;
+    }
+
+    private void InspectLoop(string[] code, List<Statement> body, bool allowCalls)
+    {
+        if (body.Count == 0 || code[^1] != ":" ||
+            body.Any(item => item.Code.Any(token => token is "break" or "continue" or "raise"))) return;
+        var inIndex = Array.IndexOf(code, "in");
+        if (inIndex < 2) return;
+        var names = code[1..inIndex].Where(token => token != ",").ToArray();
+        if (names.Any(name => !Regex.IsMatch(name, @"^[A-Za-z_]\w*$"))) return;
+        var iterable = code[(inIndex + 1)..^1];
+        var values = iterable is ["range", "(", .., ")"] ? RangeValues(iterable).Select(value => new string?[] { value }).ToArray() :
+            ListValues(iterable) ?? [];
+        if (values.Any(row => row.Length != names.Length)) return;
+        var direct = DirectStatements(body);
+        if (values.Length * direct.Length > 8192) return;
+        foreach (var row in values)
+        {
+            for (var index = 0; index < names.Length; index++)
+            {
+                bindings[names[index]] = row[index];
+                contents.Remove(names[index]);
+                lists.Remove(names[index]);
+            }
+            foreach (var stmt in direct)
+                if (stmt[0] is not ("def" or "if" or "while" or "for" or "try" or "class" or "return")) Inspect(stmt, allowCalls);
+        }
+    }
+
+    private static string[][] DirectStatements(List<Statement> body) => body.Count == 0 ? [] :
+        body.Where(item => item.Indent == body[0].Indent).Select(item => item.Code).ToArray();
+
+    private static string[] RangeValues(string[] code)
+    {
+        var args = Arguments(code, 1);
+        if (args.Count is < 1 or > 2 || args.Any(arg => arg.Length != 1 || !int.TryParse(arg[0], out _))) return [];
+        var end = int.Parse(args[^1][0], CultureInfo.InvariantCulture);
+        var start = args.Count == 1 ? 0 : int.Parse(args[0][0], CultureInfo.InvariantCulture);
+        var count = (long)end - start;
+        return count is > 0 and <= 256
+            ? Enumerable.Range(start, (int)count).Select(n => n.ToString(CultureInfo.InvariantCulture)).ToArray()
+            : [];
+    }
+
+    private string?[][]? ListValues(string[] expression)
+    {
+        if (expression is [var name]) return lists.GetValueOrDefault(name);
+        if (expression is not ["[", .., "]"]) return null;
+        var rows = Arguments(expression, 0, "]");
+        if (rows.Count > 256 || rows.Any(row => row is not ["(", .., ")"])) return null;
+        var values = rows.Select(row => Arguments(row, 0).Select(Value).ToArray()).ToArray();
+        return values.All(row => row.Length >= 2 && row.All(value => value != null)) ? values : null;
     }
 
     private static void SplitStatements(string source, List<string> statement, Action finish, ref int indent)
@@ -80,21 +142,54 @@ internal sealed class PythonFileExpressions(string[] argv, Action<string, FileAc
     private void Inspect(string[] t, bool allowCall = true)
     {
         var printed = Array.IndexOf(t, "print") is var p && p >= 0 && t.ElementAtOrDefault(p + 1) == "(";
+        if (t is ["print", "(", var binding, ")"] && contents.GetValueOrDefault(binding) is { } content)
+            add(content.Path, result.Read(operation, content.Path, wholeFile: !content.Modified));
         for (var i = 0; i + 1 < t.Length; i++)
         {
             if (t[i + 1] != "(") continue;
             var args = Arguments(t, i + 1);
             var first = args.FirstOrDefault();
-            if (allowCall && functions.TryGetValue(t[i], out var function) && args.Count <= function.Parameters.Length)
-            {
-                var nested = new PythonFileExpressions(argv, add, visible);
-                for (int n = 0; n < args.Count; n++) nested.bindings[function.Parameters[n]] = Value(args[n]);
-                foreach (var stmt in function.Statements) nested.Inspect(stmt, false);
-            }
+            if (allowCall && i == 0 && functions.TryGetValue(t[i], out var function) && args.Count == function.Parameters.Length)
+                InspectFunction(function, args);
             PathMethod(t, i, printed);
             OpenFile(t, i, args, first, printed);
         }
-        if (t.Length >= 3 && t[1] == "=") bindings[t[0]] = Value(t[2..]);
+        if (t.Length >= 3 && t[1] == "=")
+        {
+            bindings[t[0]] = Value(t[2..]);
+            if (Content(t[2..]) is { } value) contents[t[0]] = value;
+            else contents.Remove(t[0]);
+            if (ListValues(t[2..]) is { } rows) lists[t[0]] = rows;
+            else lists.Remove(t[0]);
+        }
+    }
+
+    private void InspectFunction(Function function, List<string[]> args)
+    {
+        var nested = new PythonFileExpressions(argv, add, result, operation, absolute);
+        var globals = DirectStatements(function.Body).Where(stmt => stmt[0] == "global")
+            .SelectMany(stmt => stmt.Skip(1).Where(token => token != ",")).Distinct().ToArray();
+        foreach (var name in globals)
+            CopyBinding(name, nested);
+        for (var index = 0; index < args.Count; index++)
+        {
+            var name = function.Parameters[index];
+            nested.bindings[name] = Value(args[index]);
+            if (Content(args[index]) is { } content) nested.contents[name] = content;
+            if (ListValues(args[index]) is { } rows) nested.lists[name] = rows;
+        }
+        nested.InspectBlock(function.Body, allowCalls: false);
+        foreach (var name in globals)
+            nested.CopyBinding(name, this);
+    }
+
+    private void CopyBinding(string name, PythonFileExpressions target)
+    {
+        target.bindings[name] = bindings.GetValueOrDefault(name);
+        if (contents.TryGetValue(name, out var content)) target.contents[name] = content;
+        else target.contents.Remove(name);
+        if (lists.TryGetValue(name, out var rows)) target.lists[name] = rows;
+        else target.lists.Remove(name);
     }
 
     private void PathMethod(string[] t, int i, bool printed)
@@ -109,41 +204,126 @@ internal sealed class PythonFileExpressions(string[] argv, Action<string, FileAc
                 if (start > 0 && t[start - 1] == "Path") start--;
             }
             if (Value(t[start..(i - 1)]) is { } path)
-                add(path, t[i] is "write_text" or "write_bytes" or "unlink" or "touch" ? FileAction.Edit :
-                    printed && visible && t[i].StartsWith("read") ? FileAction.Read : FileAction.Locate);
+                add(path, t[i] switch
+                {
+                    "write_text" or "write_bytes" => result.Write(ChangesExistingContent(path, Arguments(t, i + 1).FirstOrDefault())
+                        ? FileAction.WritePart : FileAction.WriteFull),
+                    "read_text" or "read_bytes" when printed => result.Read(operation, path, !IsTransformed(t)),
+                    _ => null
+                });
         }
-        if (t[i] == "read" && printed && visible && i >= 2 && handles.TryGetValue(t[i - 2], out var handle)) add(handle, FileAction.Read);
+        if (t[i] is "read" or "readline" or "readlines" && printed && i >= 2 &&
+            handles.TryGetValue(t[i - 2], out var handle))
+            add(handle, result.Read(operation, handle, t[i] != "readline" && t.ElementAtOrDefault(i + 2) == ")" && !IsTransformed(t)));
     }
 
     private void OpenFile(string[] t, int i, List<string[]> args, string[]? first, bool printed)
     {
         if (first == null || Value(first) is not { } target || t[i] is not ("open" or "imread" or "imwrite")) return;
+        if (t[i] == "open") InspectOpen(t, i, args, target, printed);
+        else add(target, t[i] == "imwrite" ? result.Write(FileAction.WriteFull) :
+            printed ? result.Read(operation, target, wholeFile: false) : null);
+    }
+
+    private void InspectOpen(string[] t, int i, List<string[]> args, string target, bool printed)
+    {
         var mode = args.Skip(1).Select(a => a.Length > 2 && a[0] == "mode" && a[1] == "=" ? Value(a[2..]) : Value(a)).FirstOrDefault();
-        var write = t[i] == "imwrite" || mode?.IndexOfAny(['w', 'a', 'x']) >= 0;
-        add(target, write ? FileAction.Edit : printed && visible ? FileAction.Read : FileAction.Locate);
+        var method = MethodAfterCall(t, i + 1);
+        if (mode?.IndexOfAny(['w', 'a', 'x', '+']) >= 0)
+        {
+            var part = mode.Contains('a') || mode.StartsWith("r+") ||
+                method >= 0 && t[method] == "write" && ChangesExistingContent(target, Arguments(t, method + 1).FirstOrDefault());
+            add(target, result.Write(part ? FileAction.WritePart : FileAction.WriteFull));
+        }
+        else
+        {
+            var reads = method >= 0 && t[method] is "read" or "readline" or "readlines";
+            var whole = reads && t[method] != "readline" && t.ElementAtOrDefault(method + 2) == ")" && !IsTransformed(t);
+            add(target, printed && reads ? result.Read(operation, target, whole) : null);
+        }
         var alias = Array.IndexOf(t, "as", i);
         if (alias >= 0 && alias + 1 < t.Length) handles[t[alias + 1]] = target;
     }
 
-    internal static IEnumerable<string[]> TopLevelStatements(string source)
+    private static int MethodAfterCall(string[] tokens, int paren)
     {
-        var result = new List<string[]>();
-        var tokens = new List<string>();
-        var indent = 0;
-        void Finish()
+        var depth = 1;
+        for (var index = paren + 1; index < tokens.Length; index++)
         {
-            if (indent == 0 && tokens.Count > 0) result.Add(tokens.ToArray());
-            tokens.Clear();
+            if (tokens[index] == "(") depth++;
+            if (tokens[index] != ")" || --depth != 0) continue;
+            return tokens.ElementAtOrDefault(index + 1) == "." && tokens.ElementAtOrDefault(index + 3) == "("
+                ? index + 2 : -1;
         }
-        SplitStatements(source, tokens, Finish, ref indent);
-        return result;
+        return -1;
     }
 
-    internal static string? StringValue(string token)
+    private static bool IsTransformed(string[] tokens) => tokens.Contains(":") || tokens.Contains("replace");
+
+    private bool ChangesExistingContent(string target, string[]? expression) =>
+        expression != null && Content(expression) is { Modified: true } content &&
+        absolute(target) is { } path && absolute(content.Path) is { } origin &&
+        RecordedPaths.Key(path) == RecordedPaths.Key(origin);
+
+    private FileContent? Content(string[] expression)
     {
-        if (token.Length < 2 || token[0] is not ('\'' or '"') || token[^1] != token[0]) return null;
-        var content = token.Length >= 6 && token.StartsWith(new string(token[0], 3)) ? token[3..^3] : token[1..^1];
-        return content.Replace(@"\n", "\n").Replace(@"\'", "'").Replace("\\\"", "\"").Replace(@"\\", @"\");
+        if (expression is [var name]) return contents.GetValueOrDefault(name);
+        if (expression.Length is 0 or > 160) return null;
+        var plus = Concatenation(expression);
+        if (plus >= 0)
+        {
+            var left = Content(expression[..plus]);
+            var right = Content(expression[(plus + 1)..]);
+            if (left != null && right != null && left.Path != right.Path) return null;
+            return (left ?? right) is { } source ? source with { Modified = true } : null;
+        }
+        if (expression is [var sliced, "[", .. var range, "]"] &&
+            range.Contains(":") && range.All(token => token == ":" || token.All(c => char.IsLetterOrDigit(c) || c == '_')) &&
+            contents.GetValueOrDefault(sliced) is { } original)
+            return original with { Modified = true };
+        if (expression is ["re", ".", "sub", "(", .., ")"] &&
+            Arguments(expression, 3).ElementAtOrDefault(2) is { } input && Content(input) is { } subject)
+            return subject with { Modified = true };
+        var method = MethodAtEnd(expression);
+        if (method >= 2 && expression[method] is "strip" or "rstrip" or "lstrip" or "replace" &&
+            Content(expression[..(method - 1)]) is { } sourceContent)
+            return sourceContent with { Modified = true };
+        return ReadContent(expression, method);
+    }
+
+    private static int MethodAtEnd(string[] expression)
+    {
+        if (expression[^1] != ")") return -1;
+        var depth = 1;
+        for (var index = expression.Length - 2; index >= 2; index--)
+        {
+            if (expression[index] == ")") depth++;
+            if (expression[index] != "(" || --depth != 0) continue;
+            return expression[index - 2] == "." ? index - 1 : -1;
+        }
+        return -1;
+    }
+
+    private FileContent? ReadContent(string[] expression, int method)
+    {
+        if (method < 2 || expression[method] is not ("read_text" or "read_bytes" or "read")) return null;
+        var receiver = expression[..(method - 1)];
+        if (expression[method] == "read" && receiver is ["open", "(", .., ")"])
+            receiver = Arguments(receiver, 1).FirstOrDefault() ?? [];
+        return Value(receiver) is { } path ? new(path, false) : null;
+    }
+
+    private static int Concatenation(string[] expression)
+    {
+        var depth = 0;
+        for (var index = expression.Length - 1; index >= 0; index--)
+        {
+            var token = expression[index];
+            if (token is ")" or "]" or "}") depth++;
+            else if (token is "(" or "[" or "{") depth--;
+            else if (depth == 0 && token == "+") return index;
+        }
+        return -1;
     }
 
     private string? Literal(string token)
@@ -154,7 +334,13 @@ internal sealed class PythonFileExpressions(string[] argv, Action<string, FileAc
         if (data.Contains('\n') || data.Contains('\r')) return null;
         if (token[..start].Contains('f', StringComparison.OrdinalIgnoreCase))
         {
-            data = Regex.Replace(data, @"\{([^{}:!]+)\}", m => Value(Token.Matches(m.Groups[1].Value).Select(x => x.Value).ToArray()) ?? "{?}");
+            data = Regex.Replace(data, @"\{([^{}:!]+)(?::0([1-8])d)?\}", m =>
+            {
+                var value = Value(Token.Matches(m.Groups[1].Value).Select(x => x.Value).ToArray());
+                if (!m.Groups[2].Success) return value ?? "{?}";
+                return int.TryParse(value, CultureInfo.InvariantCulture, out var number)
+                    ? number.ToString("D" + m.Groups[2].Value, CultureInfo.InvariantCulture) : "{?}";
+            });
             if (data.Contains('{')) return null;
         }
         return data.Replace(@"\\", @"\");
@@ -188,18 +374,18 @@ internal sealed class PythonFileExpressions(string[] argv, Action<string, FileAc
         return parts.Length > 0 && parts.All(v => v != null) ? string.Join('/', parts) : null;
     }
 
-    private static List<string[]> Arguments(string[] t, int paren)
+    private static List<string[]> Arguments(string[] t, int paren, string closing = ")")
     {
         var args = new List<string[]>();
         var start = paren + 1;
         var depth = 0;
         for (var i = start; i < t.Length; i++)
         {
-            if (depth == 0 && t[i] is "," or ")")
+            if (depth == 0 && (t[i] == "," || t[i] == closing))
             {
                 if (i > start) args.Add(t[start..i]);
                 start = i + 1;
-                if (t[i] == ")") break;
+                if (t[i] == closing) break;
             }
             else if (t[i] is "(" or "[" or "{") depth++;
             else if (t[i] is ")" or "]" or "}") depth--;

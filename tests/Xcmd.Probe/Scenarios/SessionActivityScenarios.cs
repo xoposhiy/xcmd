@@ -277,7 +277,7 @@ internal static class SessionActivityScenarios
             var caption = SessionActivityFixture.MixedCommand.ReplaceLineEndings(" ↵ ");
             Check(AutomationProperties.GetName(mixed)!.EndsWith(caption, StringComparison.Ordinal),
                 "A multiline command shows the recorded operations on one line");
-            Equal("Read, Write, Execute", AutomationProperties.GetHelpText(mixed), "All actions are announced");
+            Equal("Read, Write", AutomationProperties.GetHelpText(mixed), "All actions are announced");
             Equal("40", probe.CallContext(mixed), "A call shows the input growth after the model receives its result");
             var shortCall = probe.Call("Write-Output");
             Equal("5", probe.CallContext(shortCall), "A later call shows only the input growth its own result caused");
@@ -293,7 +293,7 @@ internal static class SessionActivityScenarios
             Equal(SessionActivityFixture.MixedCommand, InspectorProbe.ToolCallPayload(dialog, "Input").Text,
                 "Input keeps the command's original line break");
             await InspectorProbe.OpenToolCallTab(c, dialog, "Files");
-            InspectorProbe.CheckToolCallFiles(dialog, ("Read", "docs/Guide.md"), ("Edit", "notes.txt"), ("Execute", "tools/check.ps1"));
+            InspectorProbe.CheckToolCallFiles(dialog, ("Read full", "docs/Guide.md"), ("Write full", "notes.txt"), ("Path only", "tools/check.ps1"));
             await c.ScreenshotAsync("session-activity-tool-files", dialog);
             dialog.SetScaleForTest(1.5);
             dialog.Width = dialog.MinWidth;
@@ -402,7 +402,7 @@ internal static class SessionActivityScenarios
             raw.Width = raw.MinWidth;
             await c.ScreenshotAsync("session-activity-tool-input-narrow-150", raw);
             await InspectorProbe.OpenToolCallTab(c, raw, "Files");
-            Equal("No file actions recognized.", FeedbackProbe.Control<TextBlock>(raw, "SessionInspector.toolCallFilesEmpty").Text,
+            Equal("No files recognized.", FeedbackProbe.Control<TextBlock>(raw, "SessionInspector.toolCallFilesEmpty").Text,
                 "A call without recognized file actions explains the empty tab");
             await c.KeyAsync(Key.Escape, target: raw);
         }),

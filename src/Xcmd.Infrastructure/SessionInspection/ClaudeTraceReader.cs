@@ -1,6 +1,7 @@
-// @implements agent-session-overview
+// @implements agent-session-overview, agent-session-file-actions
 using System.Text.Json;
 using Xcmd.Core;
+using Xcmd.Core.SessionFileActions;
 
 namespace Xcmd.Infrastructure;
 
@@ -101,19 +102,14 @@ internal sealed class ClaudeTraceReader(TraceRecords trace, string agent, string
     {
         var input = TraceJson.Object(tool.Input);
         var content = part.Field("content");
-        var body = result.Str("stdout") is { Length: > 0 } stdout ? stdout + "\n" + result.Str("stderr") : content.Words();
-        var exitCode = ExitCode(result);
-        var failed = part.Field("is_error").ValueKind == JsonValueKind.True || exitCode is not (null or 0);
+        var fileResult = RecordedToolCall.ClaudeResult(part, result);
         var command = input.Str("command");
-        var call = TraceRecords.Call(agent, tool, at, command, body, failed) with { Id = stream.Line };
+        var call = TraceRecords.Call(agent, tool, at, command, fileResult.Output ?? "", fileResult.Status == ToolStatus.Failed) with
+        {
+            Id = stream.Line,
+            FileResult = fileResult
+        };
         trace.Calls.Add(WithActivityDetails(call, input, content, result));
-    }
-
-    private static int? ExitCode(JsonElement result)
-    {
-        var exit = result.Field("exitCode");
-        if (exit.ValueKind != JsonValueKind.Number) exit = result.Field("exit_code");
-        return exit.ValueKind == JsonValueKind.Number && exit.TryGetInt32(out var code) ? code : null;
     }
 
     private static TraceCall WithActivityDetails(TraceCall call, JsonElement input, JsonElement content, JsonElement result)

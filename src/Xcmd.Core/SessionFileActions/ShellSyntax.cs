@@ -15,6 +15,8 @@ internal sealed record ShellCommand(string Name, string[] Args, string Directory
 
 internal static class ShellSyntax
 {
+    internal static bool FileLikeOrUri(string path) => FileLike(path) || path.StartsWith("file:///");
+
     internal static bool FileLike(string path)
     {
         if (path.Length == 0 || path.StartsWith('-') || path.StartsWith('$') || path.Contains("://") || path.Contains("...") ||
@@ -22,8 +24,8 @@ internal static class ShellSyntax
         return Regex.IsMatch(path.Replace('\\', '/').Split('/')[^1], @"^(?:\.[\w-]+|[^/\s][^/]*\.[a-z][\w-]{0,15}|makefile|dockerfile|license|readme)$", RegexOptions.IgnoreCase);
     }
 
-    private static readonly Regex Tokens = new("""(?:"(?:[^"]|"")*"|'(?:[^']|'')*'|(?:\d?>>?|&&|\|\||[;|&,\n])|[^\s;|,&'">]+)""");
-    private static readonly Regex HereDocument = new("""(?m)<<-?\s*['"]?(\w+)['"]?[^\n]*\n([\s\S]*?)^\1[ \t]*\r?$""");
+    private static readonly Regex Tokens = new("""(?:"(?:\\["\\]|`"|""|[^"])*"|'(?:[^']|'')*'|(?:\d?>>?|&&|\|\||[;|&,\n])|[^\s;|,&'">]+)""");
+    private static readonly Regex HereDocument = new("""(?m)<<-?[ \t]*['"]?(\w+)['"]?(?<suffix>[^\r\n]*)\r?\n(?<body>[\s\S]*?)^\1[ \t]*\r?$""");
 
     internal static string WithoutBodies(string script) => HereDocument.Replace(script, "");
 
@@ -33,8 +35,8 @@ internal static class ShellSyntax
         string Body(Match match)
         {
             var marker = "__XCMD_BODY_" + bodies.Count;
-            bodies.Add(marker, match.Groups[2].Value);
-            return " " + marker;
+            bodies.Add(marker, match.Groups["body"].Value);
+            return " " + match.Groups["suffix"].Value + " " + marker;
         }
         script = Regex.Replace(script, """(?ms)^@'\s*\n(.*?)\r?\n'@\s*\|\s*(python3?|py)\b""", m =>
         {
@@ -61,11 +63,8 @@ internal static class ShellSyntax
             var args = words.Skip(1).ToArray();
             if (name is "cd" or "set-location" or "push-location" or "pushd")
             {
-                if (args.Length != 0 && paths.Absolute(args[^1], cwd) is { } next)
-                {
-                    if (name is "pushd" or "push-location") stack.Push(cwd);
-                    cwd = next;
-                }
+                if (name is "pushd" or "push-location") stack.Push(cwd);
+                cwd = paths.Absolute(args.LastOrDefault() ?? "~", cwd) ?? "";
             }
             else if (name is "popd" or "pop-location")
             {

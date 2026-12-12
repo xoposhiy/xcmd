@@ -1,7 +1,20 @@
-// @implements agent-session-overview, open-viewers
+// @implements agent-session-overview, open-viewers, agent-session-file-actions
+using Xcmd.Core.SessionFileActions;
+
 namespace Xcmd.Core;
 
-public sealed record TraceFile(string Path, string Action, int FirstLine = 0, int Lines = 0, int TotalLines = 0);
+public sealed record TraceFile(string Path, string Action, int FirstLine = 0, int Lines = 0, int TotalLines = 0)
+{
+    public FileAction? RecognizedAction { get; init; }
+    public string DisplayAction => RecognizedAction switch
+    {
+        FileAction.ReadFull => "Read full",
+        FileAction.ReadPart => "Read part",
+        FileAction.WriteFull => "Write full",
+        FileAction.WritePart => "Write part",
+        _ => Action.Length > 0 ? Action : "Path only"
+    };
+}
 public sealed record TraceCall(string Agent, string Title, long Start, long End,
     IReadOnlyList<TraceFile> Files, bool Failed = false, string? Evidence = null)
 {
@@ -15,6 +28,8 @@ public sealed record TraceCall(string Agent, string Title, long Start, long End,
     public string? Shell { get; init; }
     public string? McpServer { get; init; }
     public IReadOnlyList<string> LinkedAgents { get; init; } = [];
+    public ToolInput? FileInput { get; init; }
+    public ToolResult? FileResult { get; init; }
     public bool HasMedia { get; init; }
     public string? InvokedSkill { get; init; }
     public string? WorkingDirectory { get; init; }

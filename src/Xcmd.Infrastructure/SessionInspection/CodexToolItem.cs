@@ -1,6 +1,7 @@
-// @implements agent-session-overview
+// @implements agent-session-overview, agent-session-file-actions
 using System.Text.Json;
 using Xcmd.Core;
+using Xcmd.Core.SessionFileActions;
 
 namespace Xcmd.Infrastructure;
 
@@ -11,7 +12,7 @@ internal static class CodexToolItem
         var type = item.Str("type");
         var name = type;
         if (name is "" or "Reasoning" or "AgentMessage" or "UserMessage" or "SubAgentActivity" or "ContextCompaction") return null;
-        if (item.Str("cwd") is { Length: > 0 } working) cwd = working;
+        cwd = RecordedToolCall.Directory(item, cwd);
         var input = "";
         var command = "";
         var output = "";
@@ -45,7 +46,16 @@ internal static class CodexToolItem
                 input = item.Field("arguments").ToString();
                 break;
         }
-        var failed = item.Str("status") is "failed" or "declined" || item.Number("exit_code") != 0;
+        var fileArgs = type switch
+        {
+            "CommandExecution" => item,
+            "FileChange" => item.Field("changes"),
+            _ => TraceJson.Object(input)
+        };
+        var fileInput = RecordedToolCall.Input(type == "McpToolCall" ? name : type, fileArgs, input,
+            type == "CommandExecution" ? command : null, shell);
+        var status = RecordedToolCall.Status(item);
+        var failed = status == ToolStatus.Failed;
         var recordType = type switch
         {
             "CommandExecution" => "Command execution",
@@ -59,7 +69,10 @@ internal static class CodexToolItem
         return TraceRecords.Call(agent, tool, end, command, output, failed) with
         {
             ToolName = item.Str("tool"),
+            FileInput = fileInput,
             HasMedia = type == "ImageView" && !failed,
+            FileResult = new(item.Field("aggregated_output").ValueKind == JsonValueKind.String || output.Length > 0 ? output : null,
+                status, RecordedToolCall.Truncated(item), type == "ImageView" && !failed),
             McpServer = type == "McpToolCall" ? item.Str("server") : null,
             LinkedAgents = SpawnedAgents(item)
         };
@@ -73,7 +86,9 @@ internal static class CodexToolItem
     internal static string CommandText(JsonElement args)
     {
         var parts = args.Items().Select(a => a.Words()).ToArray();
-        return parts.Length == 0 ? args.Words() : string.Join(" ", parts.Skip(CommandSwitch(parts) + 1));
+        if (parts.Length == 0) return args.Words();
+        var index = CommandSwitch(parts);
+        return index >= 0 ? string.Join(" ", parts.Skip(index + 1)) : string.Join(" ", parts);
     }
 
     private static int CommandSwitch(string[] parts) => Array.FindIndex(parts, x => x.ToLowerInvariant() is "-command" or "-c" or "-lc" or "/c");

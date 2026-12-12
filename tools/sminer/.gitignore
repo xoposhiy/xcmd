@@ -1,0 +1,7 @@
+# @implements collect-file-action-dataset, benchmark-file-action-recognition
+bin/
+obj/
+/dataset/
+/runs/
+*.user
+.vs/

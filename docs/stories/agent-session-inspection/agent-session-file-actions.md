@@ -27,9 +27,11 @@ the inspector gets wrong.
   Point Taken #186, #192 and #202.
 - Open Tool call in a larger dialog on the left side of the inspector.
   Select Input first and indent recorded JSON input. Point Taken #178.
-- In Tool call, show each recognized read, edit and execute action with its file
-  path in the Files tab. Point Taken #184. Codex session ID
-  `01a25c4a-1894-71f1-bd46-ad2a884074c4`.
+- In the Files tab, show paths and any full or partial read and write actions
+  for the selected call. Use the same recognition rules for Codex and Claude.
+  Resolve paths using facts recorded in that call and its working directory.
+  See the [recognizer specification](../../archive/session-file-action-recognizer.md).
+  Codex session ID `01a26220-eb27-7de2-945f-976160284131`.
 - In Tool call, show the full token usage of the API response that issued the
   call. Show total input, uncached input, cache reads and writes, total output,
   and reasoning tokens when recorded. Point Taken #189.
@@ -41,15 +43,20 @@ the inspector gets wrong.
 - Record no file actions when PowerShell fails to parse a command. A
   diagnostic-only result does not prove a read. Keep read evidence from
   commands that return file content before a later failure. Point Taken #205.
-- Provide a separate C# classifier for offline review of recorded file actions by
-  agent message block. Count `locate`, `read`, `edit` and `execute`. Count separate
-  actions for the same file when they occur. Count creation and deletion as edits,
-  and only the entry point file as executed. Use synthetic cases in the shared test
-  suite and keep private sessions out of it. See the
-  [file action classifier guide](../../../tests/SessionFileActions/README.md).
-  [Codex turn 2](../../codex-sessions/2026-12-01T20-52-39Z-01a23361-86e2-7142-9b42-eba031ac0daf.md#turn-2) [Codex turn 9](../../codex-sessions/2026-12-01T20-52-39Z-01a23361-86e2-7142-9b42-eba031ac0daf.md#turn-9) [Codex turn 11](../../codex-sessions/2026-12-01T20-52-39Z-01a23361-86e2-7142-9b42-eba031ac0daf.md#turn-11).
+- Use the same recognizer in the inspector and the
+  [offline benchmark](../reliable-delivery/benchmark-file-action-recognition.md).
 
 ### Rejected Decisions
+
+- In Tool call, show read, edit and execute actions with their paths. Point
+  Taken #184. Codex session ID `01a25c4a-1894-71f1-bd46-ad2a884074c4`.
+  The recognizer specification replaced these labels with full and partial
+  reads and writes, and path mentions.
+- In the offline classifier, group actions by message block and count locate,
+  read, edit and execute. Count creation and deletion as edits and only the
+  entry point file as executed. The recognizer specification now defines
+  predictions and benchmark scores per tool call.
+  [Codex turn 2](../../codex-sessions/2026-12-01T20-52-39Z-01a23361-86e2-7142-9b42-eba031ac0daf.md#turn-2) [Codex turn 9](../../codex-sessions/2026-12-01T20-52-39Z-01a23361-86e2-7142-9b42-eba031ac0daf.md#turn-9) [Codex turn 11](../../codex-sessions/2026-12-01T20-52-39Z-01a23361-86e2-7142-9b42-eba031ac0daf.md#turn-11).
 
 - Show a bar on the right of each call with separate colors for execute and
   other actions and a visible token count. Point Taken #202 replaced the bar

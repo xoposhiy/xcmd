@@ -32,9 +32,10 @@ internal static class FileActionFixture
              | Later failure
         """;
 
-    internal static FileActionCall Shell(int line, string command, string output = "", bool ok = true) =>
-        new(line, line, line, "Bash", Root) { Command = command, Output = output, Succeeded = ok };
-    internal static FileActionCall Change(int line, string kind, string path, string destination = "") =>
-        new(line, line, line, "FileChange", Root) { Changes = [new(path, kind, destination)] };
-    internal static FileActionBlock[] Analyze(params FileActionCall[] calls) => new FileActionSession(Root).Analyze(calls).ToArray();
+    internal static ToolCall Shell(string command, string? output = null, ToolStatus? status = ToolStatus.Succeeded,
+        bool truncated = false, string? directory = Root) =>
+        new("exec_command", directory, new ShellInput(command),
+            output == null && status == null ? null : new(output, status, truncated));
+
+    internal static IReadOnlyList<RecognizedFile> Recognize(ToolCall call) => FileActionRecognizer.Recognize(call);
 }
