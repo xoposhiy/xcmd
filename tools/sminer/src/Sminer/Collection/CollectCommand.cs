@@ -128,6 +128,7 @@ public static class CollectCommand
         "  in progress  calls that started and are not labeled or dropped yet",
         "Warnings show up only when the problem happens:",
         "  late file events  calls labeled before ETW delivered all their file events; labels can miss files",
+        "  file events after call end  file events that ETW delivered after their call was labeled; labels miss them",
         "  ETW events lost   file events that ETW lost under load; labels can miss files",
     ];
 
@@ -144,6 +145,7 @@ public static class CollectCommand
 
             var warnings = new List<string>();
             if (counters.LateFileEvents > 0) warnings.Add($"{counters.LateFileEvents} late file events");
+            if (counters.EventsAfterClose > 0) warnings.Add($"{counters.EventsAfterClose} file events after call end");
             if (monitor.EventsLost > 0) warnings.Add($"{monitor.EventsLost} ETW events lost");
             return warnings.Count == 0 ? line : line + " | warnings: " + string.Join(", ", warnings);
         }

@@ -29,11 +29,15 @@ public sealed class Collector(
     /// </summary>
     public static readonly TimeSpan PostTimeout = TimeSpan.FromHours(1);
 
+    /// <summary>How long the collector counts the file events that come after the end of a call.</summary>
+    private static readonly TimeSpan ClosedCallWatch = TimeSpan.FromSeconds(30);
+
     private readonly Lock gate = new();
     private readonly Dictionary<CallKey, OpenCall> open = [];
     private readonly List<PendingCall> pending = [];
     private readonly Dictionary<string, TranscriptLines> transcripts = new(StringComparer.OrdinalIgnoreCase);
-    private volatile int openCount;
+    private readonly List<ClosedCall> closed = [];
+    private volatile int watchedCount;
 
     public CollectorCounters Counters { get; } = new();
 
@@ -54,12 +58,13 @@ public sealed class Collector(
 
     public void OnFileAccess(FileAccessEvent access)
     {
-        if (openCount == 0 || !IsDrivePath(access.Path) || IsIgnored(access.Path)) return;
+        if (watchedCount == 0 || !IsDrivePath(access.Path) || IsIgnored(access.Path) || homes.IsHarnessFile(access.Path)) return;
         lock (gate)
         {
-            var roots = open.Values.Select(call => call.AgentProcessId).ToHashSet();
+            var roots = open.Values.Select(call => call.AgentProcessId).Concat(closed.Select(call => call.AgentProcessId)).ToHashSet();
             if (processes.RootOf(access.ProcessId, roots) is not { } root) return;
             if (string.Equals(processes.Image(access.ProcessId), "sminer.exe", StringComparison.OrdinalIgnoreCase)) return;
+            var taken = false;
             foreach (var call in open.Values)
             {
                 if (call.AgentProcessId != root || access.Time < call.Started) continue;
@@ -68,7 +73,10 @@ public sealed class Collector(
                 var kind = access.Kind;
                 if (kind.HasFlag(AccessKind.Read) && !known.HasFlag(AccessKind.Write)) kind |= AccessKind.ReadBeforeWrite;
                 call.Accesses[access.Path] = known | kind;
+                taken = true;
             }
+            if (!taken && closed.Any(call => call.AgentProcessId == root && access.Time >= call.Started && access.Time <= call.Ended))
+                Counters.AddEventsAfterClose();
         }
     }
 
@@ -83,7 +91,7 @@ public sealed class Collector(
         lock (gate)
         {
             open[key] = new OpenCall(pre, agentProcess, DateTime.Now);
-            openCount = open.Count;
+            watchedCount = open.Count + closed.Count;
         }
     }
 
@@ -106,7 +114,8 @@ public sealed class Collector(
         lock (gate)
         {
             open.Remove(key);
-            openCount = open.Count;
+            closed.Add(new ClosedCall(call.AgentProcessId, call.Started, call.Ended.Value));
+            watchedCount = open.Count + closed.Count;
             accesses = new(call.Accesses, StringComparer.OrdinalIgnoreCase);
         }
 
@@ -159,7 +168,7 @@ public sealed class Collector(
                 transcripts.Remove(stale);
     }
 
-    /// <summary>Drops the open calls that did not get <c>PostToolUse</c> in time.</summary>
+    /// <summary>Drops the open calls that did not get <c>PostToolUse</c> in time and stops watching old closed calls.</summary>
     public void DropCallsWithoutPost(DateTime now)
     {
         lock (gate)
@@ -169,7 +178,8 @@ public sealed class Collector(
                 open.Remove(key);
                 Drop(key, call.Pre, "no PostToolUse");
             }
-            openCount = open.Count;
+            closed.RemoveAll(old => now - old.Ended > ClosedCallWatch);
+            watchedCount = open.Count + closed.Count;
         }
     }
 
@@ -238,6 +248,9 @@ public sealed class Collector(
     private static bool IsDrivePath(string path) =>
         path.Length > 3 && char.IsAsciiLetter(path[0]) && path[1] == ':' && path[2] == '\\';
 
+    /// <summary>A labeled call. Its file events that ETW delivers later are counted, not used.</summary>
+    private sealed record ClosedCall(int AgentProcessId, DateTime Started, DateTime Ended);
+
     private sealed record CallKey(Agent Agent, string SessionId, string CallId);
 
     private sealed class OpenCall(HookMessage pre, int agentProcessId, DateTime started)
@@ -294,6 +307,7 @@ public sealed class CollectorCounters
     private readonly int[] labeledFiles = new int[Enum.GetValues<Agent>().Length];
     private readonly int[] dropped = new int[Enum.GetValues<Agent>().Length];
     private int lateFileEvents;
+    private int eventsAfterClose;
 
     public int Labeled(Agent agent) => Volatile.Read(ref labeled[(int)agent]);
 
@@ -311,4 +325,8 @@ public sealed class CollectorCounters
     }
     public void AddDropped(Agent agent) => Interlocked.Increment(ref dropped[(int)agent]);
     public void AddLateFileEvents() => Interlocked.Increment(ref lateFileEvents);
+
+    /// <summary>File events of a call that ETW delivered after the call was closed. Labels miss them.</summary>
+    public int EventsAfterClose => Volatile.Read(ref eventsAfterClose);
+    public void AddEventsAfterClose() => Interlocked.Increment(ref eventsAfterClose);
 }

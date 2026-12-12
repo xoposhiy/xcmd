@@ -63,4 +63,29 @@ public sealed class RelabelTests
         var row = JsonNode.Parse(File.ReadAllText(Assert.Single(Directory.GetFiles(store.CallsDirectory))))!;
         Assert.Empty(row["labels"]!.AsArray());
     }
+
+    [Fact]
+    public void The_output_file_of_a_Claude_background_command_is_not_a_write_of_the_call()
+    {
+        using var directory = new TemporaryDirectory();
+        var store = new DatasetStore(directory.Root, AgentHomes.Current());
+        var output = Path.Combine(Path.GetTempPath(), "claude", "1f", "session", "tasks", "b1.output");
+        directory.File("sessions/call.jsonl", Lines(
+            ClaudeToolUse("call", "dotnet run"),
+            ClaudeToolResult("call", $"Command running in background with ID: b1. Output is being written to: {output}")));
+        store.AppendCall(new JsonObject
+        {
+            ["callId"] = "call",
+            ["cwd"] = @"C:\work",
+            ["transcript"] = "sessions/call.jsonl",
+            ["labels"] = new JsonArray(),
+            ["candidates"] = CallRecords.Candidates(
+                [new(output, AccessKind.Open | AccessKind.Read | AccessKind.Replace, true, "")], store.SaveSnapshot),
+        });
+
+        Assert.Equal(0, RelabelCommand.Run(directory.Root));
+
+        var row = JsonNode.Parse(File.ReadAllText(Assert.Single(Directory.GetFiles(store.CallsDirectory))))!;
+        Assert.All(row["labels"]!.AsArray(), label => Assert.Null(label!["action"]?.GetValue<string>()));
+    }
 }

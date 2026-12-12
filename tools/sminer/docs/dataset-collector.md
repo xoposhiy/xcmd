@@ -47,7 +47,17 @@ sminer hook ...    called by the agent hooks, sends one hook event to the collec
    check decides the labels.
 5. On `PostToolUse`, the collector closes the window, collects candidates, and
    takes a snapshot of each candidate before the hook returns. The next call
-   cannot change the files before the snapshot.
+   cannot change the files before the snapshot. Before it closes the window,
+   the collector waits until ETW delivers the events that happened before
+   `PostToolUse`: it creates a marker file in `dataset/.barrier` and waits for
+   the event of that file. ETW keeps one buffer for each processor and hands
+   the buffers of one flush over in any order, so the first marker can come
+   before older events of other processors. The collector waits for a second
+   marker, because the buffers of the second flush come after all buffers of
+   the first one. A short Claude Code `Write` or `Edit` call writes the file a
+   few milliseconds before `PostToolUse`, so its write is often in such an
+   older buffer. The status line warns about file events that come after the end of
+   their call.
 6. The collector waits until the session transcript contains the records of the
    call, then labels the call against those records and drops the snapshot. A
    call without `PostToolUse` for one hour, or without transcript records
@@ -74,7 +84,11 @@ A candidate is a file that can get a label. Candidates come from two sources:
   way to the one matching file that the call read, wrote, mapped, or created.
 
 Snapshots skip files that are too large or binary. The collector ignores its own
-file accesses and the marker files in `dataset/.barrier`.
+file accesses and the marker files in `dataset/.barrier`. It also ignores the
+accesses to the files that an agent harness writes for itself, such as the
+output files of Claude Code background commands in `%TEMP%\claude`. The agent
+does not write these files, so they are not actions of the call. A mention of
+such a file is still a candidate, so a call that reads the file can get a label.
 
 ### Access kinds
 
@@ -204,7 +218,8 @@ The relevant candidates give the same labels as all candidates under the rules
 used to collect them. [Refreshing the reference labels](../README.md#refresh-reference-labels)
 applies the current rules to the saved transcript and candidates. It finds
 the mentions of the saved ETW candidates again in the transcript text, so it
-can add or remove a path match for such a candidate.
+can add or remove a path match for such a candidate. It also drops the saved
+accesses to agent harness files.
 
 ### Call ID
 

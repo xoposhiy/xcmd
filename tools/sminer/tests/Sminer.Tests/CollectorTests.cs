@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Sminer.Collection;
 using Sminer.Dataset;
 using Sminer.Hooks;
+using Sminer.Labeling;
 using Sminer.Tests.Infrastructure;
 
 namespace Sminer.Tests;
@@ -39,6 +40,31 @@ public sealed class CollectorTests : IDisposable
         Assert.Equal(0, collector.Counters.Dropped(Agent.Claude));
     }
 
+    [Fact]
+    public async Task A_file_event_that_ETW_delivers_after_the_end_of_its_call_is_counted()
+    {
+        var collector = NewCollector();
+        await collector.OnHook(PreToolUse(Agent.Claude, "call-1"));
+        var duringCall = DateTime.Now;
+        await collector.OnHook(PostToolUse(Agent.Claude, "call-1"));
+
+        collector.OnFileAccess(new FileAccessEvent(AgentProcess, @"C:\work\notes.md", AccessKind.Write, duringCall));
+
+        Assert.Equal(1, collector.Counters.EventsAfterClose);
+    }
+
+    [Fact]
+    public async Task A_file_event_after_the_end_of_a_call_and_outside_its_time_is_not_counted()
+    {
+        var collector = NewCollector();
+        await collector.OnHook(PreToolUse(Agent.Claude, "call-1"));
+        await collector.OnHook(PostToolUse(Agent.Claude, "call-1"));
+
+        collector.OnFileAccess(new FileAccessEvent(AgentProcess, @"C:\work\notes.md", AccessKind.Write, DateTime.Now.AddSeconds(1)));
+
+        Assert.Equal(0, collector.Counters.EventsAfterClose);
+    }
+
     private const int AgentProcess = 20;
     private const int HookProcess = 40;
 
@@ -56,6 +82,16 @@ public sealed class CollectorTests : IDisposable
             homes,
             []);
     }
+
+    private static HookMessage PostToolUse(Agent agent, string callId) => new(agent, HookProcess, new JsonObject
+    {
+        ["hook_event_name"] = "PostToolUse",
+        ["session_id"] = "session-1",
+        ["tool_use_id"] = callId,
+        ["tool_name"] = "Bash",
+        ["tool_input"] = new JsonObject { ["command"] = "echo" },
+        ["tool_response"] = "",
+    });
 
     private static HookMessage PreToolUse(Agent agent, string callId) => new(agent, HookProcess, new JsonObject
     {

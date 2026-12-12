@@ -66,25 +66,35 @@ public sealed class FileAccessMonitor : IDisposable
     /// <summary>
     /// Waits until ETW has delivered the events that happened before this call.
     /// The monitor creates a marker file and waits for the event of that file.
+    /// ETW keeps one buffer for each processor and hands the buffers of one
+    /// flush over in any order, so the first marker can come before older
+    /// events of other processors. The monitor then waits for a second marker:
+    /// the buffers of the second flush come after all buffers of the first one.
     /// </summary>
     public async Task<bool> WaitForDelivery(TimeSpan timeout)
+    {
+        var started = DateTime.UtcNow;
+        var delivered = await WaitForMarker(started + timeout) && await WaitForMarker(started + timeout);
+        Interlocked.Increment(ref deliveryWaits);
+        Interlocked.Add(ref deliveryWaitTicks, (DateTime.UtcNow - started).Ticks);
+        return delivered;
+    }
+
+    private async Task<bool> WaitForMarker(DateTime deadline)
     {
         var marker = Path.Combine(barrierDirectory, $"barrier-{Guid.NewGuid():N}");
         var arrived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         lock (gate) barriers[marker] = arrived;
         try
         {
-            var started = DateTime.UtcNow;
             await File.WriteAllTextAsync(marker, "");
             // ETW hands buffers to a real-time consumer about once per second.
             // Repeated flushes make it hand them over sooner.
-            while (!arrived.Task.IsCompleted && DateTime.UtcNow - started < timeout)
+            while (!arrived.Task.IsCompleted && DateTime.UtcNow < deadline)
             {
                 session.Flush();
                 await Task.WhenAny(arrived.Task, Task.Delay(FlushInterval));
             }
-            Interlocked.Increment(ref deliveryWaits);
-            Interlocked.Add(ref deliveryWaitTicks, (DateTime.UtcNow - started).Ticks);
             return arrived.Task.IsCompleted;
         }
         finally

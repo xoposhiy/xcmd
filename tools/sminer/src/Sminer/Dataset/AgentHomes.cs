@@ -3,7 +3,7 @@ using Sminer.Hooks;
 
 namespace Sminer.Dataset;
 
-/// <summary>Where the agents keep their transcripts.</summary>
+/// <summary>Where the agents keep their transcripts and their own files.</summary>
 public sealed record AgentHomes(string UserHome, string ClaudeProjects, string CodexHome)
 {
     public static AgentHomes Current()
@@ -14,6 +14,17 @@ public sealed record AgentHomes(string UserHome, string ClaudeProjects, string C
             Path.Combine(home, ".claude", "projects"),
             Environment.GetEnvironmentVariable("CODEX_HOME") ?? Path.Combine(home, ".codex"));
     }
+
+    /// <summary>
+    /// Folders where an agent harness writes its own files, such as the output
+    /// files of Claude background commands. Accesses to these files are not
+    /// actions of the call.
+    /// </summary>
+    public IReadOnlyList<string> HarnessDirectories { get; init; } =
+        [Path.Combine(Path.GetTempPath(), "claude") + Path.DirectorySeparatorChar];
+
+    public bool IsHarnessFile(string path) =>
+        HarnessDirectories.Any(directory => path.StartsWith(directory, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>The transcript files that can hold the calls of a session, including Claude subagent files.</summary>
     public IReadOnlyList<string> TranscriptFiles(Agent agent, string? transcriptPath, string sessionId)

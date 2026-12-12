@@ -73,13 +73,18 @@ public static class RelabelCommand
             return Outcome.NoTranscript;
 
         var candidates = WithTranscriptMentions(
-            CallRecords.ReadCandidates(savedCandidates, store.LoadSnapshot), text, JsonStrings.Value(record["cwd"]), store.Homes.UserHome);
+            WithoutHarnessAccesses(CallRecords.ReadCandidates(savedCandidates, store.LoadSnapshot), store.Homes),
+            text, JsonStrings.Value(record["cwd"]), store.Homes.UserHome);
         var (newLabels, relevant) = CallLabeler.Run(text, candidates);
         // The git state belongs to the time of the call, so labels keep the stored state of their file.
         record["labels"] = CallRecords.WithGitStates(CallRecords.Labels(newLabels), GitStatus.Classify, CallRecords.GitStates(record["labels"]));
         record["candidates"] = CallRecords.Candidates(relevant, store.SaveSnapshot);
         return Outcome.Relabeled;
     }
+
+    /// <summary>The collector ignores accesses to agent harness files; older runs saved them.</summary>
+    private static IReadOnlyList<Candidate> WithoutHarnessAccesses(IReadOnlyList<Candidate> candidates, AgentHomes homes) =>
+        [.. candidates.Select(candidate => homes.IsHarnessFile(candidate.Path) ? candidate with { Accesses = AccessKind.None } : candidate)];
 
     /// <summary>
     /// Finds the mentions of the accessed candidates again in the transcript
