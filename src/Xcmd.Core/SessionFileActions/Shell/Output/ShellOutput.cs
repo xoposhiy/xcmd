@@ -34,24 +34,26 @@ internal sealed class ShellOutput(RecordedPaths paths, List<ShellCommand> comman
         var (git, search, lists, fileList, statusCommand) = FindSourceCommands(commands);
         if (fileList?.Is("git") == true) { fileList = gitFiles.WithListingDirectory(fileList); }
         var gitCwd = git == null ? paths.WorkingDirectory : gitFiles.WorkingDirectory(git);
-        var directoryListing = new DirectoryListing(paths, lists, fileList, gitCwd, Record);
-        var effects = new ShellEffectMessages(commands, output);
+        var directoryListing = new DirectoryListing(paths, lists, fileList, gitCwd);
+        var effects = new ShellEffectMessages(paths, commands, output);
         var lines = output.Replace("\r", "").Split('\n');
         foreach (var line in VisibleLines(lines))
         {
             if (line.Trim().Length == 0) { directoryListing.EndBlock(); continue; }
-            if (RecognizeSearchLine(line, search, Record) || git != null && gitFiles.RecognizeLine(line, git, statusCommand, Record)) { continue; }
-            if (effects.RecognizeLine(line, Record)) { continue; }
-            if (RecognizeMessageLine(line, commands, Record)) { continue; }
-            if (lists.Length != 0 || fileList != null) { directoryListing.RecognizeLine(line, commands.Count == 1); }
+            // The first recognizer that knows the kind of line owns the line.
+            if (TryRecognizeSearchLine(line, search, out var found) ||
+                git != null && gitFiles.TryRecognizeLine(line, git, statusCommand, out found) ||
+                effects.TryRecognizeLine(line, out found) ||
+                TryRecognizeMessageLine(line, out found))
+                files.AddRange(found);
+            else if (lists.Length != 0 || fileList != null)
+                files.AddRange(directoryListing.RecognizeLine(line, commands.Count == 1));
         }
         return files;
     }
 
-    private void Record(string path, FileAction? action, string? directory)
-    {
-        if (paths.ToRecognizedFile(path.Trim(), action, directory) is { } file) files.Add(file);
-    }
+    private List<RecognizedFile> Mention(string path, string? directory) =>
+        paths.ToRecognizedFile(path.Trim(), null, directory) is { } file ? [file] : [];
 
     private static (ShellCommand? Git, ShellCommand? Search, ShellCommand[] Listings, ShellCommand? FileList, ShellCommand? Status) FindSourceCommands(
         List<ShellCommand> commands)
@@ -79,18 +81,22 @@ internal sealed class ShellOutput(RecordedPaths paths, List<ShellCommand> comman
         }
     }
 
-    private static bool RecognizeSearchLine(string line, ShellCommand? search, Action<string, FileAction?, string?> record)
+    // Returns false when the line is not a match line of the search command.
+    private bool TryRecognizeSearchLine(string line, ShellCommand? search, out List<RecognizedFile> found)
     {
+        found = [];
         if (search == null || SearchMatchLine.FindPath(line) is not { } path) return false;
-        record(path, FileAction.ReadPart, search.Directory);
+        if (paths.ToRecognizedFile(path.Trim(), FileAction.ReadPart, search.Directory) is { } file) found.Add(file);
         return true;
     }
 
-    private static bool RecognizeMessageLine(string line, List<ShellCommand> commands, Action<string, FileAction?, string?> record)
+    // Returns false when the line is not a warning, diagnostic or report line that names a file.
+    private bool TryRecognizeMessageLine(string line, out List<RecognizedFile> found)
     {
+        found = [];
         if (commands.Any(c => c.Is("git")) && GitFileActions.FindAccessWarningPath(line) is { } inaccessible)
         {
-            record(inaccessible, null, null);
+            found = Mention(inaccessible, null);
             return true;
         }
         foreach (var pattern in LocatedPaths)
@@ -98,15 +104,15 @@ internal sealed class ShellOutput(RecordedPaths paths, List<ShellCommand> comman
             var m = pattern.Match(line);
             var value = m.Groups.Cast<Group>().Skip(1).FirstOrDefault(group => group.Success)?.Value.Trim();
             if (value == null || !RecordedPaths.LooksLikeFile(value)) continue;
-            record(value, null, commands.LastOrDefault()?.Directory);
+            found = Mention(value, commands.LastOrDefault()?.Directory);
             return true;
         }
 
         if (commands.Any(c => c.Is("wc")) && Regex.Match(line, @"^\s*\d+\s+([^\s]+)$") is { Success: true } wc && RecordedPaths.LooksLikeFile(wc.Groups[1].Value))
-        { record(wc.Groups[1].Value, null, commands.First(c => c.Is("wc")).Directory); return true; }
+        { found = Mention(wc.Groups[1].Value, commands.First(c => c.Is("wc")).Directory); return true; }
         if (commands.Any(c => c.Is("get-command")) && Regex.Match(line, @"^\s*(\S+)\s+((?:[A-Za-z]:[/\\]|/).+)$") is { Success: true } executable &&
             string.Equals(executable.Groups[2].Value.Replace('\\', '/').Split('/')[^1], executable.Groups[1].Value, StringComparison.OrdinalIgnoreCase))
-        { record(executable.Groups[2].Value, null, null); return true; }
+        { found = Mention(executable.Groups[2].Value, null); return true; }
         return false;
     }
 }

@@ -6,6 +6,7 @@ namespace Xcmd.Core.SessionFileActions.Shell.Output;
 // Lines in which a build, a script or a browser tool reports a file that it wrote or started.
 internal sealed class ShellEffectMessages
 {
+    private readonly RecordedPaths paths;
     private static readonly Regex BuildOutput = new(@"^\s*[\w.-]+ -> (.+)$");
     private static readonly Regex BuildStart = new(@"(?m)^\s*Determining projects to restore\.\.\.[ \t\r]*$");
     private static readonly Regex Publish = new(@"^\s*Published (.+)$");
@@ -15,8 +16,9 @@ internal sealed class ShellEffectMessages
     private readonly ShellCommand? browser;
     private readonly bool buildScript;
 
-    public ShellEffectMessages(List<ShellCommand> commands, string output)
+    public ShellEffectMessages(RecordedPaths paths, List<ShellCommand> commands, string output)
     {
+        this.paths = paths;
         var sources = OutputSources(commands);
         if (sources is [var source])
         {
@@ -27,19 +29,20 @@ internal sealed class ShellEffectMessages
             browser = sources[^1];
     }
 
-    // Returns true when the line reports a file.
-    public bool RecognizeLine(string line, Action<string, FileAction?, string?> record)
+    // Returns false when the line does not report a file.
+    public bool TryRecognizeLine(string line, out List<RecognizedFile> files)
     {
-        return Record(build, BuildOutput, FileAction.WriteFull) ||
-            buildScript && (Record(build, Publish, FileAction.WriteFull) || Record(build, Start, null)) ||
-            Record(browser, Download, FileAction.WriteFull);
+        var found = files = [];
+        return Match(build, BuildOutput, FileAction.WriteFull) ||
+            buildScript && (Match(build, Publish, FileAction.WriteFull) || Match(build, Start, null)) ||
+            Match(browser, Download, FileAction.WriteFull);
 
-        bool Record(ShellCommand? command, Regex pattern, FileAction? action)
+        bool Match(ShellCommand? command, Regex pattern, FileAction? action)
         {
             if (command == null || pattern.Match(line) is not { Success: true } match) return false;
             var path = match.Groups[1].Value.Trim();
             if (!RecordedPaths.LooksLikeFile(path)) return false;
-            record(path, action, command.Directory);
+            if (paths.ToRecognizedFile(path, action, command.Directory) is { } file) found.Add(file);
             return true;
         }
     }

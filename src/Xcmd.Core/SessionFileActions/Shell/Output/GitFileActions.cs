@@ -80,16 +80,17 @@ internal sealed class GitFileActions
         return files;
     }
 
-    // Returns true when the line is a Git patch header, status line or change message.
-    public bool RecognizeLine(string line, ShellCommand git, ShellCommand? statusCommand, Action<string, FileAction?, string?> record)
+    // Returns false when the line is not a Git patch header, status line or change message.
+    public bool TryRecognizeLine(string line, ShellCommand git, ShellCommand? statusCommand, out List<RecognizedFile> files)
     {
+        var found = files = [];
         var header = Regex.Match(line, """^(?:--- a/|\+\+\+ b/)(.+)$""");
         if (header.Success)
         {
             var file = header.Groups[1].Value.Split('\t')[0];
             var targets = patches.SelectMany(command => HeaderPaths(command, file))
                 .DistinctBy(RecordedPaths.ComparisonKey).Take(2).ToArray();
-            if (targets is [var path]) record(path, FileAction.ReadPart, null);
+            if (targets is [var path]) Record(path, FileAction.ReadPart, null);
             return true;
         }
         var status = Regex.Match(line, @"^(?:[MADRCUT ][MADRCUT ]|\?\?|!!) (.+)$");
@@ -98,14 +99,19 @@ internal sealed class GitFileActions
             var directory = statusCommand.Args.Any(a => a.StartsWith("--porcelain")) ? HeaderBase(statusCommand) : WorkingDirectory(statusCommand);
             if (directory != null)
                 foreach (var file in status.Groups[1].Value.Split(" -> ").Where(s => !s.EndsWith('/')))
-                    record(file, null, directory);
+                    Record(file, null, directory);
             return true;
         }
         var message = Regex.Match(line, @"in the working copy of '([^']+)'|^\s*(?:create|delete) mode \d+ (.+)$");
         if (!message.Success) return false;
         if (HeaderBase(git) is { } root)
-            record(message.Groups.Cast<Group>().Skip(1).First(g => g.Success).Value, null, root);
+            Record(message.Groups.Cast<Group>().Skip(1).First(g => g.Success).Value, null, root);
         return true;
+
+        void Record(string path, FileAction? action, string? directory)
+        {
+            if (paths.ToRecognizedFile(path.Trim(), action, directory) is { } file) found.Add(file);
+        }
     }
 
     private IEnumerable<string> HeaderPaths(ShellCommand git, string file)

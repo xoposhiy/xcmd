@@ -30,41 +30,45 @@ internal static class EmbeddedScripts
     private static bool RecognizeScript(ShellCommand c, ShellResult result, RecordedPaths paths, List<RecognizedFile> files,
         Dictionary<string, string>? scripts = null)
     {
-        void Record(string path, FileAction? action)
-        {
-            if (paths.ToRecognizedFile(path, action, c.Directory) is { } file) files.Add(file);
-            if (scripts != null && paths.Resolve(path, c.Directory) is { } mentioned) scripts.Remove(mentioned);
-        }
-        if (c.Is("node")) RecognizeJavaScript(c, result, Record);
+        if (c.Is("node")) Add(RecognizeJavaScript(c, result, paths));
         if (!c.Is("python", "python3", "py")) return false;
         var argv = c.Args.SkipWhile(arg => arg is "-u" or "-B" or "-I" or "--").ToArray();
         var source = c.Body ?? c.FindOptionValue("-c");
         if (source == null && scripts != null && argv.Length > 0 && paths.Resolve(argv[0], c.Directory) is { } script)
             source = scripts.GetValueOrDefault(script);
         if (source == null) return false;
-        new PythonFileExpressions(argv, Record, result, c, path => paths.Resolve(path, c.Directory))
-            .Analyze(source);
+        Add(PythonFileActions.Recognize(source, argv, c, result, paths));
         return true;
+
+        void Add(List<RecognizedFile> found)
+        {
+            files.AddRange(found);
+            foreach (var file in found) scripts?.Remove(file.Path);
+        }
     }
 
     private static bool KeepsSavedScripts(List<ShellCommand> commands, ShellCommand command) => !ShellPipes.HidesOutput(commands, command) &&
         (command.Is("ls", "dir", "head", "tail", "cat", "rg", "grep", "type", "get-content", "test-path", "true", "wait") ||
          command.Is("echo", "printf") && !command.Args.Any(arg => arg.Contains('>')));
 
-    private static void RecognizeJavaScript(ShellCommand c, ShellResult result, Action<string, FileAction?> record)
+    private static List<RecognizedFile> RecognizeJavaScript(ShellCommand c, ShellResult result, RecordedPaths paths)
     {
+        var files = new List<RecognizedFile>();
         var js = c.FindOptionValue("-e", "--eval") ?? c.Body ?? "";
         foreach (Match m in Regex.Matches(js, """\b(readFileSync|writeFileSync|appendFileSync|require|saveAs)\(\s*['"]([^$'"]+)['"]"""))
         {
             var path = m.Groups[2].Value;
-            if (RecordedPaths.LooksLikeFile(path)) record(path, m.Groups[1].Value switch
+            if (!RecordedPaths.LooksLikeFile(path)) continue;
+            var file = paths.ToRecognizedFile(path, m.Groups[1].Value switch
             {
                 "writeFileSync" or "saveAs" => result.ClassifyWrite(FileAction.WriteFull),
                 "appendFileSync" => result.ClassifyWrite(FileAction.WritePart),
                 "readFileSync" when js.Contains("console.log") => result.ClassifyRead(c, path, wholeFile: true),
                 _ => null
-            });
+            }, c.Directory);
+            if (file != null) files.Add(file);
         }
+        return files;
     }
 
     // `for x in a b; do python tool.py $x > out/$x.txt & done; cat out/*.txt`
