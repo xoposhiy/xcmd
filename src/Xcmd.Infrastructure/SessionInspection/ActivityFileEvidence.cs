@@ -19,7 +19,7 @@ internal static class ActivityFileEvidence
                 token.ThrowIfCancellationRequested();
                 var call = calls[index];
                 var recognized = FileActionRecognizer.Recognize(RecordedToolCall.FromTrace(call, records.Project));
-                var files = recognized.Select(file => new TraceFile(paths.File(file.Path, "") ?? file.Path, Family(file.Action))
+                var files = recognized.Select(file => new TraceFile(paths.MakeRelativeToRoot(file.Path, "") ?? file.Path, Family(file.Action))
                 {
                     RecognizedAction = file.Action
                 }).ToArray();

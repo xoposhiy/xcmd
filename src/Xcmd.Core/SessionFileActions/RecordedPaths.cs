@@ -3,6 +3,7 @@ using System.Text.RegularExpressions;
 
 namespace Xcmd.Core.SessionFileActions;
 
+// Turns paths that a session recorded into absolute paths. Windows paths compare without case.
 public sealed class RecordedPaths
 {
     public string Root { get; }
@@ -13,12 +14,16 @@ public sealed class RecordedPaths
 
     public RecordedPaths(string root, string? home = null)
     {
-        root = Decode(root);
-        windows = IsWindows(root);
+        var decodedRoot = Decode(root);
+        windows = IsWindows(decodedRoot);
         comparison = windows ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-        Root = Normalize(root);
+        Root = Normalize(decodedRoot);
         if (home != null && IsAbsolute(Decode(home))) this.home = Normalize(Decode(home));
+        WorkingDirectory = Resolve(root, "") ?? "";
     }
+
+    // The root as an absolute path, or an empty string when the root is not absolute.
+    internal string WorkingDirectory { get; }
 
     private static bool Drive(string path) => path.Length >= 3 && char.IsAsciiLetter(path[0]) && path[1..3] == ":/";
 
@@ -72,9 +77,10 @@ public sealed class RecordedPaths
 
     internal static bool IsAbsolute(string path) => Drive(path) || path.StartsWith('/');
     internal static bool IsWindows(string path) => Drive(path) || path.StartsWith("//");
-    internal static string Key(string path) => IsWindows(path) ? path.ToUpperInvariant() : path;
+    internal static string ComparisonKey(string path) => IsWindows(path) ? path.ToUpperInvariant() : path;
 
-    public string? Absolute(string value, string directory)
+    // Returns the absolute path that the value names from the directory, or null when the value is not a file path.
+    public string? Resolve(string value, string directory)
     {
         var path = Decode(value);
         path = ExpandHome(path);
@@ -100,9 +106,13 @@ public sealed class RecordedPaths
     private static bool InvalidFileName(string path) => path.Length == 0 || path.Any(char.IsControl) || path.IndexOfAny(['*', '?', '|', '<', '>', '$', '"']) >= 0 ||
             path.Contains('…') || path.Contains("[...]") || path[(Drive(path) ? 2 : 0)..].Contains(':');
 
-    public string? File(string value, string directory)
+    internal RecognizedFile? ToRecognizedFile(string? value, FileAction? action, string? directory = null) =>
+        value != null && Resolve(value, directory ?? WorkingDirectory) is { } path ? new(path, action) : null;
+
+    // Returns the path relative to the root, or the absolute path when the file is outside the root.
+    public string? MakeRelativeToRoot(string value, string directory)
     {
-        var path = Absolute(value, directory);
+        var path = Resolve(value, directory);
         if (path == null) return null;
         var prefix = Root.TrimEnd('/') + "/";
         return path.StartsWith(prefix, comparison) ? path[prefix.Length..] : path;

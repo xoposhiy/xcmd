@@ -1,0 +1,80 @@
+// @implements agent-session-file-actions
+using Xcmd.Core.SessionFileActions.Shell.PowerShell;
+
+namespace Xcmd.Core.SessionFileActions.Shell;
+
+// The files that one parsed command reads, writes or names in its arguments and redirections.
+internal sealed class CommandFileActions(List<ShellCommand> commands, ShellCommand command, ShellResult result, RecordedPaths paths)
+{
+    private readonly List<RecognizedFile> files = [];
+
+    public List<RecognizedFile> Recognize(PowerShellVariables variables)
+    {
+        var c = command;
+        var operands = CommandArguments.FileOperands(c, variables).ToArray();
+        if (ReadCommands.IsRead(c)) files.AddRange(ReadCommands.Recognize(c, operands, commands, result, paths));
+        else if (SearchCommand.IsSearch(c)) files.AddRange(new SearchCommand(commands, c, result, paths).Recognize());
+        else if (c.Is("set-content", "add-content", "out-file", "tee", "new-item")) RecognizeWrite(c, operands);
+        else if (c.Is("cp", "copy", "copy-item", "mv", "move", "move-item", "rename-item", "rm", "del", "remove-item", "touch",
+            "get-item", "test-path", "get-filehash", "wc", "source", "."))
+        {
+            foreach (var path in operands) Record(path);
+        }
+        else if (c.Is("python", "python3", "py", "node", "bash", "sh", "pwsh", "powershell", "dotnet", "ruby", "perl"))
+        {
+            if (!c.Args.Intersect(["-c", "-Command", "-m", "-", "-e", "--eval"], StringComparer.OrdinalIgnoreCase).Any())
+                foreach (var path in operands.Where(p => RecordedPaths.LooksLikeFile(p) || CommandArguments.IsExplicitPath(p))) Record(path);
+        }
+        else if (!c.Is("git", "echo", "write-output", "printf") && !c.Name.StartsWith('$') && !c.Name.StartsWith('['))
+        {
+            if (CommandArguments.IsExplicitPath(c.Name)) Record(c.Name);
+            foreach (var path in operands.Where(CommandArguments.IsExplicitPath)) Record(path);
+        }
+        RecognizeRedirections(c, variables);
+        return files;
+    }
+
+    private void RecognizeWrite(ShellCommand c, string[] operands)
+    {
+        if (c.Is("new-item") && c.Args.Contains("Directory", StringComparer.OrdinalIgnoreCase)) return;
+        var target = operands.FirstOrDefault();
+        if (c.FindOptionValue("-Path", "-LiteralPath", "-FilePath") is { } named)
+            target = operands.FirstOrDefault(path => path == named) ?? target;
+        if (target == null) return;
+        var append = c.Is("add-content") || c.Args.Intersect(["-a", "--append", "-Append"], StringComparer.OrdinalIgnoreCase).Any();
+        var pipelineEdit = PreviousReadsTarget(c, target);
+        Record(target, result.ClassifyWrite(append || pipelineEdit ? FileAction.WritePart : FileAction.WriteFull));
+    }
+
+    private bool PreviousReadsTarget(ShellCommand c, string target)
+    {
+        var index = commands.IndexOf(c);
+        var targetPath = paths.Resolve(target, c.Directory);
+        for (var i = index - 1; i >= 0 && commands[i].Separator == "|"; i--)
+        {
+            var upstream = commands[i];
+            var sources = upstream.Is("(get-content") ? upstream.Args.TakeWhile(arg => !arg.StartsWith("-replace")).Select(path => path.TrimEnd(')')) :
+                ReadCommands.IsRead(upstream) ? ReadCommands.ReadTargets(upstream) : [];
+            if (targetPath != null && sources
+                .Any(path => paths.Comparer.Equals(targetPath, paths.Resolve(path, upstream.Directory)))) return true;
+        }
+        return false;
+    }
+
+    private void RecognizeRedirections(ShellCommand c, PowerShellVariables variables)
+    {
+        if (c.Is("curl", "wget")) Record(c.FindOptionValue("-o", "--output", "--output-document"), result.ClassifyWrite(FileAction.WriteFull));
+        foreach (var arg in c.Args.Where(a => a.StartsWith("--filename="))) Record(arg[11..], result.ClassifyWrite(FileAction.WriteFull));
+        for (var i = 1; i < c.Args.Length; i++)
+        {
+            if (!CommandArguments.IsRedirect(c.Args[i - 1]) || variables.Expand(c.Args[i], c.Directory) is not { } target ||
+                target.ToLowerInvariant() is "/dev/null" or "$null" or "nul") continue;
+            Record(target, result.ClassifyWrite(c.Args[i - 1].EndsWith(">>") ? FileAction.WritePart : FileAction.WriteFull));
+        }
+    }
+
+    private void Record(string? path, FileAction? action = null)
+    {
+        if (paths.ToRecognizedFile(path, action, command.Directory) is { } file) files.Add(file);
+    }
+}

@@ -1,36 +1,43 @@
 // @implements agent-session-file-actions
-using Xcmd.Core.SessionFileActions.Recognition.Claude;
-using Xcmd.Core.SessionFileActions.Recognition.Codex;
-using Xcmd.Core.SessionFileActions.Recognition.Shared;
+using Xcmd.Core.SessionFileActions.NativeTools;
+using Xcmd.Core.SessionFileActions.Shell;
 
 namespace Xcmd.Core.SessionFileActions;
 
 public static class FileActionRecognizer
 {
+    // Each recognizer returns no files for a call that it does not handle.
+    private static readonly Func<ToolCall, RecordedPaths, List<RecognizedFile>>[] Recognizers =
+    [
+        CodexFileActions.RecognizeChanges,
+        CodexFileActions.RecognizeImageView,
+        ClaudeFileActions.Recognize,
+        OtherToolPaths.Recognize,
+        ShellFileActions.Recognize
+    ];
+
     public static IReadOnlyList<RecognizedFile> Recognize(ToolCall call)
     {
-        var tool = call.Tool.Split('.')[^1].ToLowerInvariant();
-        if (CodexFileActions.IsPoll(tool)) return [];
+        if (CodexFileActions.IsPoll(call)) return [];
+        var paths = new RecordedPaths(call.WorkingDirectory ?? "", PathMentions.FindHomeDirectory(call));
+        var files = Recognizers.SelectMany(recognize => recognize(call, paths)).ToList();
+        files.AddRange(PathMentions.Recognize(call.Result?.Output, files, paths));
+        return Merge(files);
+    }
 
-        var evidence = new FileActionEvidence(call.WorkingDirectory, PathMentions.Home(call));
-        var result = call.Result;
-        switch (call.Input)
+    // A path with an action replaces mentions of the same path. The first spelling of a path wins.
+    private static RecognizedFile[] Merge(IReadOnlyList<RecognizedFile> files)
+    {
+        var spellings = new Dictionary<string, string>(StringComparer.Ordinal);
+        var withAction = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var file in files)
         {
-            case FileChangesInput changes:
-                CodexFileActions.ObserveChanges(evidence, changes, result);
-                break;
-            case NativeInput native when CodexFileActions.IsImageView(tool):
-                CodexFileActions.ObserveImageView(evidence, native, result);
-                break;
-            case NativeInput native:
-                ClaudeFileActions.Observe(evidence, tool, native, result);
-                break;
-            case ShellInput shell:
-                new ShellFileActions(shell, result, evidence).Observe();
-                break;
+            var key = RecordedPaths.ComparisonKey(file.Path);
+            spellings.TryAdd(key, file.Path);
+            if (file.Action.HasValue) withAction.Add(key);
         }
-
-        PathMentions.Observe(evidence, result?.Output);
-        return evidence.Files();
+        return files.Select(file => (File: file, Key: RecordedPaths.ComparisonKey(file.Path)))
+            .Where(item => item.File.Action.HasValue || !withAction.Contains(item.Key))
+            .Select(item => item.File with { Path = spellings[item.Key] }).Distinct().ToArray();
     }
 }

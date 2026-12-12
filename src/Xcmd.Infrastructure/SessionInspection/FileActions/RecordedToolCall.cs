@@ -58,7 +58,7 @@ internal static class RecordedToolCall
     {
         var name = shell.Replace('\\', '/').Split('/')[^1].ToLowerInvariant().Replace(".exe", "");
         if (name is "pwsh" or "powershell" || defaultShell == ShellKind.PowerShell) return ShellKind.PowerShell;
-        if (name == "cmd") return ShellKind.CommandPrompt;
+        if (name == "cmd") return ShellKind.Cmd;
         return name is "bash" or "sh" or "zsh" || defaultShell == ShellKind.Bash ? ShellKind.Bash : null;
     }
 
