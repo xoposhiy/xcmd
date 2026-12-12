@@ -1,5 +1,6 @@
 // @implements shared-controls
-using Xcmd.Core;
+
+using Xcmd.Core.Browsing;
 
 namespace Xcmd.Desktop.Shared.Ui;
 

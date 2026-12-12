@@ -7,8 +7,8 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using SkiaSharp;
-using Xcmd.Desktop.Features.Viewer;
-using Xcmd.Infrastructure;
+using Xcmd.Desktop.Features.Viewer.Hosting;
+using Xcmd.Infrastructure.Reader;
 
 namespace Xcmd.Probe.Infrastructure;
 

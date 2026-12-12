@@ -1,7 +1,5 @@
 // @tests agent-session-overview, agent-session-turns-spending, open-viewers, view-recent-agent-sessions
-using Avalonia.Controls;
 using Avalonia.Input;
-using Xcmd.Core;
 using Xcmd.Probe.Infrastructure;
 using static Xcmd.Probe.Infrastructure.AgentSessionFixture;
 using static Xcmd.Probe.Infrastructure.ProbeContext;

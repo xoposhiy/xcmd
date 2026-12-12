@@ -1,6 +1,6 @@
 // @implements recognize-file-types
 using System.Text.Json;
-using Xcmd.Infrastructure;
+using Xcmd.Infrastructure.LocalFiles;
 
 namespace Xcmd.Desktop.Workspace;
 

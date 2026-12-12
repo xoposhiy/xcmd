@@ -1,4 +1,5 @@
 // @implements agent-session-file-actions
+using Xcmd.Core.SessionFileActions.Model;
 using Xcmd.Core.SessionFileActions.NativeTools;
 using Xcmd.Core.SessionFileActions.Shell;
 

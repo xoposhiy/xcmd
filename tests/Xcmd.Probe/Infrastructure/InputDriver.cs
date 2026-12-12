@@ -1,11 +1,11 @@
 // @implements headless-verification
 using System.Reflection;
-using Avalonia.Platform;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Platform;
 
 namespace Xcmd.Probe.Infrastructure;
 

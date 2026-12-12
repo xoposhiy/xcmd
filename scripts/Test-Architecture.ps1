@@ -37,6 +37,9 @@ try {
     Write-Output 'CHECK Architecture rules and analyzer fixtures'
     dotnet (Get-XcmdVerificationBinary Xcmd.Architecture $BuildPath) $projectRoot
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    Write-Output 'CHECK Production namespace size'
+    dotnet (Get-XcmdVerificationBinary UiChecks $BuildPath) --check-namespace-size $projectRoot
+    if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
     Write-Output 'CHECK Desktop module and feedback identity analyzers'
     dotnet (Get-XcmdVerificationBinary UiChecks $BuildPath) --self-test
     if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

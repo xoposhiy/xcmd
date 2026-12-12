@@ -1,9 +1,9 @@
 // @implements navigate-panels, sort-entries, recent-locations, favorite-locations, readable-panels, recognize-file-types, discover-shortcuts, measure-folders, rename-entry, create-folder, create-file, transfer-entries, duplicate-entry, clipboard-transfer, delete-entries, queue-operations, find-files, search-result-panel, open-viewers, quick-view-file, browse-archives, open-external-tool, run-command, reuse-paths, compare-panel-files, browse-history, inspect-commit-changes, read-diff, report-control, keep-feedback, view-recent-agent-sessions, resume-agent-session, agent-session-overview
 using Avalonia.Controls;
 using Avalonia.Input;
-using Xcmd.Core;
-using Xcmd.Desktop.Features.Navigation;
+using Xcmd.Core.Browsing;
 using Xcmd.Desktop.Features.Panels;
+using Xcmd.Desktop.Workspace.Shortcuts;
 
 namespace Xcmd.Desktop.Workspace;
 

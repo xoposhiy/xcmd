@@ -3,7 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Documents;
 using Avalonia.Media;
 using Avalonia.VisualTree;
-using Xcmd.Core;
+using Xcmd.Core.Repository;
 using Xcmd.Desktop.Features.Panels.Git;
 using Xcmd.Desktop.Shared.Ui;
 

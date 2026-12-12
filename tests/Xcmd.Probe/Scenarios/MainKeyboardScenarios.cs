@@ -77,7 +77,7 @@ public static class MainKeyboardScenarios
             Equal(gesture, size.InputGesture, "The menu advertises the binding shown in help");
             await c.ClickAsync(size);
             var first = c.Window.ActivePanel.Session.SortOrder;
-            Equal(Xcmd.Core.SortField.Size, first.Field, "The menu sorts by size");
+            Equal(Xcmd.Core.Browsing.SortField.Size, first.Field, "The menu sorts by size");
             Equal(KeyModifiers.Control, gesture.KeyModifiers, "The shortcut uses Control");
             await c.KeyAsync(gesture.Key, RawInputModifiers.Control);
             var second = c.Window.ActivePanel.Session.SortOrder;

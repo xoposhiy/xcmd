@@ -5,8 +5,7 @@ using Avalonia.Controls.Presenters;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
 using Avalonia.Media;
-using Xcmd.Core;
-using Xcmd.Desktop.Features.Viewer;
+using Xcmd.Core.Reader;
 
 namespace Xcmd.Desktop.Features.Viewer.Syntax;
 

@@ -3,8 +3,8 @@ using System.Text;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
-using Xcmd.Core;
-using Xcmd.Infrastructure;
+using Xcmd.Core.Reader;
+using Xcmd.Infrastructure.Syntax;
 using Xcmd.Probe.Infrastructure;
 using static Xcmd.Probe.Infrastructure.ProbeContext;
 

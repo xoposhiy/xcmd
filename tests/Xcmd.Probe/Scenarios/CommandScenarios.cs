@@ -1,13 +1,10 @@
 // @tests open-external-tool, external-launch, integration-verification
-using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.VisualTree;
-using Xcmd.Core;
-using Xcmd.Infrastructure;
+using Xcmd.Core.Commands;
+using Xcmd.Infrastructure.ExternalTools;
 using Xcmd.Probe.Infrastructure;
 using static Xcmd.Probe.Infrastructure.CommandProbe;
 using static Xcmd.Probe.Infrastructure.ProbeContext;
-using static Xcmd.Probe.Infrastructure.WorkspaceProbe;
 
 namespace Xcmd.Probe.Scenarios;
 

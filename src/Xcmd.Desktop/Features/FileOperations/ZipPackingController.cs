@@ -1,5 +1,7 @@
 // @implements create-archive
-using Xcmd.Core;
+using Xcmd.Core.Browsing;
+using Xcmd.Core.Transfers;
+using Xcmd.Desktop.Features.FileOperations.Dialogs;
 using Xcmd.Desktop.Features.Panels;
 
 namespace Xcmd.Desktop.Features.FileOperations;

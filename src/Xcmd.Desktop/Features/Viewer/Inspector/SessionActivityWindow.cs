@@ -7,14 +7,18 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Xcmd.Core;
 using Xcmd.Desktop.Features.Feedback;
-using Xcmd.Desktop.Features.Panels;
-using Xcmd.Infrastructure;
 
-namespace Xcmd.Desktop.Features.Viewer;
+namespace Xcmd.Desktop.Features.Viewer.Inspector;
 
-using static InspectorStyle;
+using Xcmd.Core.Browsing;
+using Xcmd.Core.Reader;
+using Xcmd.Core.Sessions;
+using Xcmd.Desktop.Features.Panels.Table;
+using Xcmd.Desktop.Features.Viewer.Inspector.Activity;
+using Xcmd.Desktop.Features.Viewer.Inspector.Files;
+using Xcmd.Infrastructure.SessionInspection;
+using static Xcmd.Desktop.Features.Viewer.Inspector.Presentation.InspectorStyle;
 
 internal sealed class SessionActivityWindow : Window
 {

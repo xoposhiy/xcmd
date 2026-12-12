@@ -1,9 +1,9 @@
 // @tests see-repository-state, delegate-commit, sync-repository, external-launch
-using Avalonia.Controls;
 using Avalonia.Input;
-using Xcmd.Core;
+using Xcmd.Core.Commands;
 using Xcmd.Desktop.Features.Panels.Git;
-using Xcmd.Infrastructure;
+using Xcmd.Infrastructure.ExternalTools;
+using Xcmd.Infrastructure.Git;
 using Xcmd.Probe.Infrastructure;
 using static Xcmd.Probe.Infrastructure.ProbeContext;
 

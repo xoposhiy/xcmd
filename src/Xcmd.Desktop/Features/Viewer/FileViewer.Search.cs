@@ -1,7 +1,8 @@
 // @implements open-search-match, find-viewer-text, read-working-file-diff
 using Avalonia.Input;
-using Xcmd.Core;
-using Xcmd.Infrastructure;
+using Xcmd.Core.Reader;
+using Xcmd.Infrastructure.Commands;
+using Xcmd.Infrastructure.Text;
 
 namespace Xcmd.Desktop.Features.Viewer;
 
@@ -85,7 +86,7 @@ public sealed partial class FileViewer
     private void RememberSearch(string text)
     { if (text.Length > 0) { RememberedSearch = text; SearchTextChanged?.Invoke(text); } }
 
-    private void ClearSearch(bool focus = true)
+    private protected override void ClearSearch(bool focus = true)
     {
         altSearchArmed = false; suppressSearchText = false;
         searching?.Cancel(); match = null; diffMatchPosition = null;

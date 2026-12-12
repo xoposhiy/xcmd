@@ -1,10 +1,11 @@
 // @tests navigate-panels, view-recent-agent-sessions, resume-agent-session, agent-session-overview
-using Avalonia.Controls;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
-using Xcmd.Core;
+using Xcmd.Core.Commands;
+using Xcmd.Core.Sessions;
 using Xcmd.Desktop.Features.Panels;
 
 namespace Xcmd.Probe.Infrastructure;

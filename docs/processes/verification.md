@@ -69,7 +69,9 @@ prose or relax them to make a change pass.
 
 The Desktop compiler analyzer checks module ownership and allowed dependencies.
 Find the allowed directions in [DesktopModules.cs](../../tools/UiChecks/DesktopModules.cs).
-The architecture test checks project boundaries and cycles between assemblies.
+The architecture test checks project boundaries and cycles between assemblies
+and production namespaces. Static checks also enforce namespace size limits.
+The compiler runs IDE0130 to check that production namespaces match their folders.
 
 The code-health command prints the generated report path. Inspect measurements
 in context: partial classes span files, coupling is not additive, and static

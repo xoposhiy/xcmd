@@ -1,7 +1,7 @@
 // @implements browse-agentic-skills
 using System.Text.Json;
 
-namespace Xcmd.Infrastructure;
+namespace Xcmd.Infrastructure.AgentSkills;
 
 internal static class JunieExtensions
 {

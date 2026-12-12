@@ -1,11 +1,11 @@
 // @implements find-files, find-file-text, inspect-search-scope
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Interactivity;
 using Avalonia.VisualTree;
-using Xcmd.Core;
+using Xcmd.Core.Browsing;
 
 namespace Xcmd.Desktop.Features.Search;
 

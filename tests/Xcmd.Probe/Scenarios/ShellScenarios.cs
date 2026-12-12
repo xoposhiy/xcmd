@@ -1,7 +1,7 @@
 // @tests navigate-panels, mark-entries, shell-actions, windows-file-actions
 using Avalonia;
 using Avalonia.Input;
-using Xcmd.Infrastructure;
+using Xcmd.Infrastructure.Shell;
 using Xcmd.Probe.Infrastructure;
 using static Xcmd.Probe.Infrastructure.ProbeContext;
 

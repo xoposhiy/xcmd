@@ -1,5 +1,7 @@
 // @implements panel-return-state
-using Xcmd.Core;
+
+using Xcmd.Core.Browsing;
+using Xcmd.Core.Repository;
 
 namespace Xcmd.Desktop.Features.Panels;
 

@@ -2,9 +2,8 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Layout;
 using Avalonia.Media;
-using Xcmd.Core;
+using Xcmd.Core.Transfers;
 
 namespace Xcmd.Desktop.Features.FileOperations;
 

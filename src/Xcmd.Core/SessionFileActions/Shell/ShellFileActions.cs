@@ -1,6 +1,8 @@
 // @implements agent-session-file-actions
+using Xcmd.Core.SessionFileActions.Model;
+using Xcmd.Core.SessionFileActions.Shell.Commands;
 using Xcmd.Core.SessionFileActions.Shell.Output;
-using Xcmd.Core.SessionFileActions.Shell.PowerShell;
+using Xcmd.Core.SessionFileActions.Shell.Parsing;
 using Xcmd.Core.SessionFileActions.Shell.Scripts;
 
 namespace Xcmd.Core.SessionFileActions.Shell;

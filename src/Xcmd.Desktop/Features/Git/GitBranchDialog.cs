@@ -6,7 +6,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
-using Xcmd.Infrastructure;
+using Xcmd.Infrastructure.Git;
 
 namespace Xcmd.Desktop.Features.Git;
 

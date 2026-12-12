@@ -1,8 +1,10 @@
 // @implements run-command, command-history, complete-command, reuse-paths, search-result-panel, keyboard-layouts
 using Avalonia.Input;
-using Xcmd.Core;
-using Xcmd.Infrastructure;
+using Xcmd.Core.Browsing;
+using Xcmd.Core.Commands;
 using Xcmd.Desktop.Features.Panels;
+using Xcmd.Infrastructure.Archives;
+using Xcmd.Infrastructure.Commands;
 
 namespace Xcmd.Desktop.Features.CommandLine;
 
@@ -74,7 +76,7 @@ internal sealed class CommandLineController(CommandLineView view, IArchiveConten
         running = true;
         try
         {
-            var command = Core.CommandLine.Parse(text);
+            var command = Xcmd.Core.Commands.CommandLine.Parse(text);
             ui.SetStatus(command.ChangesDirectory ? "Opening directory: " + command.Target : "Opening: " + text.Trim());
             string status;
             if (command.ChangesDirectory)
@@ -85,7 +87,7 @@ internal sealed class CommandLineController(CommandLineView view, IArchiveConten
             {
                 var launched = await CommandLayoutRecovery.LaunchAsync(LaunchPlans.RunCommand(command, directory), launch);
                 if (launched.Target != command.Target)
-                    text = Core.CommandLine.FormatArgument(launched.Target) + (launched.Arguments.Length == 0 ? "" : " " + launched.Arguments);
+                    text = Xcmd.Core.Commands.CommandLine.FormatArgument(launched.Target) + (launched.Arguments.Length == 0 ? "" : " " + launched.Arguments);
                 status = "Opened: " + text.Trim();
             }
             view.AddHistory(text.Trim());
@@ -102,7 +104,7 @@ internal sealed class CommandLineController(CommandLineView view, IArchiveConten
 
     private static async Task<string> ChangeDirectoryAsync(PanelView panel, string target, string workingDirectory)
     {
-        var requested = Core.CommandLine.DirectoryPath(target, workingDirectory, PanelView.HomeDirectory);
+        var requested = Xcmd.Core.Commands.CommandLine.DirectoryPath(target, workingDirectory, PanelView.HomeDirectory);
         var previous = panel.Session.DirectoryPath;
         if (!await panel.LoadAsync(requested, nearestExistingParent: true))
             throw new IOException(panel.Session.Error ?? "The directory could not be opened.");

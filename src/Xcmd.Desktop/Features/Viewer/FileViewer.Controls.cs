@@ -1,15 +1,17 @@
 // @implements open-viewers, choose-view-mode, read-large-files, find-viewer-text, highlight-source, follow-log, open-viewed-file, inspect-archives, read-working-file-diff
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
-using Avalonia.Input;
 using Avalonia.Media;
-using Xcmd.Core;
+using Xcmd.Core.Browsing;
+using Xcmd.Core.Reader;
+using Xcmd.Desktop.Features.Viewer.Reading;
+using Xcmd.Desktop.Features.Viewer.Structured;
 
 namespace Xcmd.Desktop.Features.Viewer;
 
 public sealed partial class FileViewer
 {
-    private void UpdateControls()
+    private protected override void UpdateControls()
     {
         UpdateModeItems();
         UpdateEncodingItems();
@@ -25,12 +27,12 @@ public sealed partial class FileViewer
         if (previousFile != null)
         {
             previousFile.IsEnabled = index > 0;
-            previousFile.InputGesture = !structuredReader.IsActive ? ReaderShortcuts.PreviousFileKey.Gesture : null;
+            previousFile.InputGesture = !structuredReader.IsActive ? ReaderKeys.PreviousFileKey.Gesture : null;
         }
         if (nextFile != null)
         {
             nextFile.IsEnabled = index + 1 < paths.Length;
-            nextFile.InputGesture = !structuredReader.IsActive ? ReaderShortcuts.NextFileKey.Gesture : null;
+            nextFile.InputGesture = !structuredReader.IsActive ? ReaderKeys.NextFileKey.Gesture : null;
         }
         UpdateWrapping();
     }

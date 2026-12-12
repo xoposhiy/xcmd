@@ -1,6 +1,7 @@
 // @tests archive-access
-using Xcmd.Core;
-using Xcmd.Infrastructure;
+using Xcmd.Core.Browsing;
+using Xcmd.Core.Reader;
+using Xcmd.Infrastructure.Archives;
 
 namespace Xcmd.Probe.Infrastructure;
 

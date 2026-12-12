@@ -1,7 +1,8 @@
 // @tests navigate-panels, rename-entry, browse-agentic-skills
 using Avalonia.Controls;
 using Avalonia.Input;
-using Xcmd.Desktop.Features.FileOperations;
+using Xcmd.Desktop.Features.FileOperations.Dialogs;
+using Xcmd.Desktop.Features.FileOperations.Shell;
 using Xcmd.Desktop.Features.Panels;
 using Xcmd.Desktop.Workspace;
 
@@ -28,9 +29,9 @@ public sealed partial class ProbeContext
         var probe = Path.Combine(AppContext.BaseDirectory, "launch-probe", "Xcmd.LaunchProbe.exe");
         Window = new CommanderWindow(FileSystem, Launcher, new ExternalToolPaths(probe, probe, probe),
             Path.Combine(outputPath, "archive-cache"), Archives, new ShellInteractionController(Shell, DragDrop), AgentSessions,
-            new Xcmd.Infrastructure.AgentSkills(AgentSkillsFixture.Home(outputPath)));
+            new Xcmd.Infrastructure.AgentSkills.AgentSkills(AgentSkillsFixture.Home(outputPath)));
         OutputPath = outputPath;
-        Window.Feedback.Store = new Xcmd.Infrastructure.IssueStore(Path.Combine(outputPath, "issues"));
+        Window.Feedback.Store = new Xcmd.Infrastructure.Feedback.IssueStore(Path.Combine(outputPath, "issues"));
         Window.Feedback.ListPath = Window.Feedback.Store.DatabasePath;
         FixturePath = Path.Combine(outputPath, "fixture");
         Directory.CreateDirectory(LeftPath);

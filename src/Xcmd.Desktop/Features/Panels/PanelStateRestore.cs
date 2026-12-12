@@ -1,6 +1,8 @@
 // @implements restore-workspace, panel-return-state
 using Avalonia;
-using Xcmd.Core;
+using Xcmd.Core.Browsing;
+using Xcmd.Core.Repository;
+using Xcmd.Desktop.Features.Panels.Files;
 
 namespace Xcmd.Desktop.Features.Panels;
 

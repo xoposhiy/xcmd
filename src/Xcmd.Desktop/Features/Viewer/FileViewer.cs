@@ -1,105 +1,43 @@
 // @implements reusable-file-viewer, open-viewers, quick-view-file, choose-view-mode, read-large-files, find-viewer-text, read-working-file-diff, report-control
-using System.Text;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
-using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
-using Avalonia.Media;
-using Xcmd.Core;
-using Xcmd.Infrastructure;
+using Xcmd.Core.Reader;
 using Xcmd.Desktop.Features.Feedback;
-using Xcmd.Desktop.Features.Viewer.Syntax;
+using Xcmd.Desktop.Features.Viewer.Reading.Differences;
 
 namespace Xcmd.Desktop.Features.Viewer;
 
-public sealed partial class FileViewer : UserControl
+public sealed partial class FileViewer : DiffReaderControl
 {
-    private readonly IViewerFiles files;
-    private readonly FeedbackController feedback;
-    private readonly string[] paths;
     private readonly Func<string, Task> edit;
     private readonly Func<string, Task> open;
     private readonly Action close;
     private readonly ThemeVariantScope themeScope = new ThemeVariantScope().WithFeedbackId("FileViewer.themeScope");
-    private string? previewPath;
-    private bool IsEmbedded => paths.Length == 0;
-    private bool HasFile => !IsEmbedded || previewPath != null;
-    internal event Action<string>? CaptionChanged;
     internal event Action? FileListFocusRequested;
-    private readonly TextBlock information = new TextBlock() { FontSize = UiPalette.MetaSize, TextWrapping = TextWrapping.Wrap, IsVisible = false, Margin = new Thickness(10, 4) }.WithFeedbackId("FileViewerWindow.information");
-    private readonly TextBlock error = new TextBlock() { Foreground = UiPalette.Error, TextWrapping = TextWrapping.Wrap, IsVisible = false, Margin = new Thickness(10, 4) }.WithFeedbackId("FileViewerWindow.error");
-    private readonly TextBlock searchStatus = new TextBlock() { FontSize = UiPalette.MetaSize, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis }.WithFeedbackId("FileViewerWindow.searchStatus");
-    private readonly TextBlock readingStatus = new TextBlock() { Name = "ViewerReadingStatus", FontSize = UiPalette.MetaSize, Margin = new Thickness(8, 2), TextTrimming = TextTrimming.CharacterEllipsis }.WithFeedbackId("FileViewerWindow.readingStatus");
-    private readonly TextBlock feedbackStatus = new TextBlock() { Name = "ViewerFeedbackStatus", FontSize = UiPalette.MetaSize, Margin = new Thickness(8, 2), TextTrimming = TextTrimming.CharacterEllipsis, IsVisible = false }.WithFeedbackId("FileViewerWindow.feedbackStatus");
     private readonly Border statusBar = new Border() { Name = "ViewerStatusBar", BorderThickness = new Thickness(0, 1, 0, 0) }.WithFeedbackId("FileViewerWindow.statusBar");
-    private readonly Image image = new Image() { Stretch = Stretch.Uniform }.WithFeedbackId("FileViewerWindow.image");
     private readonly Grid viewerBody = new Grid() { ColumnDefinitions = new ColumnDefinitions("*,Auto") }.WithFeedbackId("FileViewerWindow.viewerBody");
     private readonly Grid searchPanel = new Grid() { ColumnDefinitions = new ColumnDefinitions("Auto,260,*"), ColumnSpacing = 8, IsVisible = false, Margin = new Thickness(8, 4) }.WithFeedbackId("FileViewerWindow.searchPanel");
     private readonly Dictionary<FileViewMode, MenuItem> modeItems = [];
     private readonly Dictionary<int, MenuItem> encodingItems = [];
     private MenuItem wrapItem = null!;
     private MenuItem informationItem = null!;
-    private MenuItem previousPage = null!;
-    private MenuItem nextPage = null!;
     private MenuItem? previousFile;
     private MenuItem? nextFile;
-    private bool wrapLines = true;
-    private EncodingChoice selectedEncoding = EncodingChoice.All[0];
-    private FileSlice? slice;
-    private ViewerEncoding detected = new(Encoding.UTF8, "UTF-8");
-    private ViewerImage? decodedImage;
-    private CancellationTokenSource? loading;
-    private int index;
     private bool updating;
-    private bool closed;
     private IDisposable? feedbackNotice;
-    private bool automaticMode = true;
-    private bool imageCandidate;
-    private bool binaryFile;
-    private string? imageUnavailable;
-    public FileViewMode Mode { get; private set; }
-    public bool IsLoading { get; private set; }
-    public bool IsArchiveReport { get; private set; }
-    public bool IsSearching { get; private set; }
     public bool IsSearchVisible => searchPanel.IsVisible;
-    public bool IsInformationVisible => information.IsVisible;
     public string SearchStatus => searchStatus.Text ?? "";
-    public string CurrentPath => IsEmbedded ? previewPath ?? "" : paths[index];
-    public string? Error => error.IsVisible ? error.Text : null;
-    public long ByteOffset => slice?.Offset ?? 0;
-    public long FileLength => structuredReader.Length ?? slice?.Length ?? 0;
-    public string Information => information.Text ?? "";
-    public bool HasImage => decodedImage != null;
-    public string ReadingStatus => readingStatus.Text ?? "";
-    public TextBlock Progress { get; } = new TextBlock() { Name = "ViewerProgress", MinWidth = 68, FontSize = UiPalette.MetaSize, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0) }.WithFeedbackId("FileViewerWindow.Progress");
     public Grid TitleBar { get; } = new Grid() { Name = "ViewerTitleBar", Height = UiPalette.TitleHeight, ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"), Background = UiPalette.Canvas }.WithFeedbackId("FileViewerWindow.TitleBar");
-    private readonly TextBlock titlePath = new TextBlock() { FontSize = UiPalette.MetaSize, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(12, 0, 4, 0) }.WithFeedbackId("FileViewerWindow.titlePath");
-    public long VisibleEnd { get; private set; }
-    public double ViewedPercent => FileLength == 0 ? 100 : 100d * VisibleEnd / FileLength;
-    public ScrollBar FileScroll { get; } = new ScrollBar() { Name = "ViewerFileScroll", Orientation = Orientation.Vertical, Width = 16 }.WithFeedbackId("FileViewerWindow.FileScroll");
-    public Menu Commands { get; } = new Menu() { Name = "ViewerMenu", MinHeight = 24 }.WithFeedbackId("FileViewerWindow.Commands");
-    public SyntaxTextBox TextContent { get; } = new SyntaxTextBox()
-    {
-        Name = "ViewerContent",
-        IsReadOnly = true,
-        AcceptsReturn = true,
-        IsUndoEnabled = false,
-        FontFamily = new FontFamily("Consolas"),
-        FontSize = UiPalette.BodySize,
-        TextWrapping = TextWrapping.Wrap,
-        Padding = new Thickness(10, 6),
-        BorderThickness = new Thickness(0),
-        Background = Brushes.Transparent
-    }.WithFeedbackId("FileViewerWindow.TextContent");
-    public TextBox Search { get; } = new TextBox() { Name = "ViewerSearch", PlaceholderText = "Find", MaxLength = 1024, Margin = new Thickness(0, 0, 12, 0) }.WithFeedbackId("FileViewerWindow.Search");
 
     internal FileViewer(string[] paths, int index, IViewerFiles files, FeedbackController feedback,
         Func<string, Task> edit, Func<string, Task> open, Action close, ViewerDocument? document = null)
+        : base(paths, index, files, feedback, document)
     {
-        this.paths = paths; this.index = index; this.files = files; this.feedback = feedback; this.edit = edit; this.open = open;
+        this.edit = edit; this.open = open;
         this.close = close;
         FeedbackTarget.SetContext(TextContent, () =>
         {
@@ -108,11 +46,6 @@ public sealed partial class FileViewer : UserControl
             if (length < selected.Length && length > 0 && char.IsHighSurrogate(selected[length - 1])) length--;
             return new { selectedText = selected[..length], selectedLength = selected.Length, syntax = TextContent.Syntax?.Language?.Name ?? "Plain text" };
         });
-        this.document = document;
-        structuredReader = new(files, TextContent, readingStatus, searchStatus, () => feedback.IsActive || Commands.IsOpen, RunExternal);
-        structuredReader.ReadingPositionChanged += UpdateReadingPosition;
-        structuredReader.IndexReady += SetStructuredMode;
-        structuredReader.IndexFailed += ShowError;
         Focusable = true;
         Background = UiPalette.Canvas;
         ReaderShortcuts.BuildMenu(this);
@@ -175,20 +108,6 @@ public sealed partial class FileViewer : UserControl
         return layout;
     }
 
-    private async void RunExternal(Func<Task> action)
-    {
-        try { await action(); }
-        catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or ArgumentException)
-        { ShowError(failure.Message); }
-    }
-
-    private void ShowError(string message) { error.Text = message; error.IsVisible = true; }
-
-    internal void FocusReader()
-    {
-        if (!TextContent.IsVisible || !TextContent.Focus()) Focus();
-    }
-
     internal void Stop()
     {
         closed = true;
@@ -217,11 +136,5 @@ public sealed partial class FileViewer : UserControl
             feedbackNotice = null;
             if (!closed && !feedback.IsActive) SetFeedbackHint("");
         }, TimeSpan.FromSeconds(3));
-    }
-
-    private sealed record EncodingChoice(string Label, int CodePage)
-    {
-        public static EncodingChoice[] All { get; } = [new("Auto", 0), new("UTF-8", 65001), new("UTF-16 LE", 1200), new("UTF-16 BE", 1201),
-            new("UTF-32 LE", 12000), new("UTF-32 BE", 12001), new("Windows-1251", 1251), new("Windows-1252", 1252), new("DOS 866", 866), new("KOI8-R", 20866)];
     }
 }

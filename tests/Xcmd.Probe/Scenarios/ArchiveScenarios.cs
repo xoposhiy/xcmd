@@ -1,10 +1,9 @@
 // @tests open-viewers, browse-archives, inspect-archives, extract-entries, open-external-tool, run-command, reuse-paths, restore-workspace, archive-access
 using Avalonia.Input;
-using Xcmd.Core;
-using Xcmd.Infrastructure;
+using Xcmd.Core.Browsing;
 using Xcmd.Probe.Infrastructure;
-using static Xcmd.Probe.Infrastructure.ProbeContext;
 using static Xcmd.Probe.Infrastructure.FileOperationProbe;
+using static Xcmd.Probe.Infrastructure.ProbeContext;
 
 namespace Xcmd.Probe.Scenarios;
 

@@ -6,7 +6,8 @@ using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Xcmd.Core;
+using Xcmd.Core.Browsing;
+using Xcmd.Desktop.Workspace.Help;
 
 namespace Xcmd.Desktop.Workspace;
 

@@ -1,13 +1,19 @@
 // @implements navigate-panels, view-recent-agent-sessions, resume-agent-session, agent-session-overview, recent-locations, favorite-locations, browse-agentic-skills
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Input;
-using Xcmd.Core;
+using Xcmd.Core.Browsing;
+using Xcmd.Core.Reader;
+using Xcmd.Core.Sessions;
+using Xcmd.Core.Skills;
 using Xcmd.Desktop.Features.Panels;
-using Xcmd.Desktop.Features.Viewer;
+using Xcmd.Desktop.Features.Panels.Table;
+using Xcmd.Desktop.Features.Viewer.Inspector;
+using Xcmd.Desktop.Features.Viewer.Inspector.Files;
 using Xcmd.Desktop.Shared.Platform;
-using Xcmd.Infrastructure;
+using Xcmd.Desktop.Workspace.Shortcuts;
+using Xcmd.Infrastructure.AgentSkills;
+using Xcmd.Infrastructure.SessionCatalog;
 
 namespace Xcmd.Desktop.Workspace;
 

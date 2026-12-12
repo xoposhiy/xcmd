@@ -1,7 +1,10 @@
 // @tests search-result-panel, compare-panel-files, external-launch
 using Avalonia.Input;
 using Avalonia.Input.Platform;
-using Xcmd.Core;
+using Xcmd.Core.Browsing;
+using Xcmd.Core.Commands;
+using Xcmd.Core.Reader;
+using Xcmd.Core.Repository;
 using Xcmd.Probe.Infrastructure;
 using static Xcmd.Probe.Infrastructure.FileOperationProbe;
 using static Xcmd.Probe.Infrastructure.ProbeContext;

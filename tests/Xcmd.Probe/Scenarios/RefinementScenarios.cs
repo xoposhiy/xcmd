@@ -1,14 +1,18 @@
 // @tests navigate-panels, sort-entries, jump-to-name, recent-locations, readable-panels, refresh-entries, discover-shortcuts, create-folder, restore-workspace, report-control, keep-feedback, try-local-release, shared-controls, file-icons, keyboard-layouts, feedback-queue, headless-verification
-using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
-using Xcmd.Core;
-using Xcmd.Desktop.Features.Panels;
-using Xcmd.Desktop.Workspace;
-using Xcmd.Infrastructure;
+using Xcmd.Core.Feedback;
+using Xcmd.Core.Lifecycle;
+using Xcmd.Desktop.Features.Panels.Table;
+using Xcmd.Desktop.Workspace.Lifecycle;
+using Xcmd.Infrastructure.Commands;
+using Xcmd.Infrastructure.Feedback;
+using Xcmd.Infrastructure.Lifecycle;
+using Xcmd.Infrastructure.SessionCatalog;
+using Xcmd.Infrastructure.Shell;
 using Xcmd.Probe.Infrastructure;
 using static Xcmd.Probe.Infrastructure.ProbeContext;
 using static Xcmd.Probe.Infrastructure.WorkspaceProbe;

@@ -6,8 +6,8 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.VisualTree;
-using Xcmd.Core;
-using Xcmd.Infrastructure;
+using Xcmd.Core.Feedback;
+using Xcmd.Infrastructure.Feedback;
 
 namespace Xcmd.Desktop.Features.Feedback;
 

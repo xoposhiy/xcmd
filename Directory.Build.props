@@ -18,6 +18,9 @@
     <AnalysisLevel>10.0</AnalysisLevel>
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Xcmd.Core' Or '$(MSBuildProjectName)' == 'Xcmd.Infrastructure' Or '$(MSBuildProjectName)' == 'Xcmd.Desktop'">
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+  </PropertyGroup>
   <ItemGroup>
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)CodeMetricsConfig.txt" />
   </ItemGroup>

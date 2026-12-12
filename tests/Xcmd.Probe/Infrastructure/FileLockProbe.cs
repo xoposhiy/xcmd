@@ -2,8 +2,8 @@
 using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
-using Xcmd.Core;
-using Xcmd.Desktop.Features.FileOperations;
+using Xcmd.Core.Transfers;
+using Xcmd.Desktop.Features.FileOperations.Dialogs;
 
 namespace Xcmd.Probe.Infrastructure;
 

@@ -1,10 +1,10 @@
 // @tests rename-entry, transfer-entries, delete-entries, recover-operations, report-control, windows-file-actions
-using Avalonia.Input;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.VisualTree;
-using Xcmd.Core;
-using Xcmd.Desktop.Features.FileOperations;
-using Xcmd.Infrastructure;
+using Xcmd.Core.Transfers;
+using Xcmd.Desktop.Features.FileOperations.Dialogs;
+using Xcmd.Infrastructure.LocalFiles;
 using Xcmd.Probe.Infrastructure;
 using static Xcmd.Probe.Infrastructure.ProbeContext;
 

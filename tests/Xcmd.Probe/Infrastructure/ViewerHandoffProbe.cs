@@ -3,8 +3,8 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Input;
-using Xcmd.Core;
-using Xcmd.Desktop.Features.Viewer;
+using Xcmd.Core.Sessions;
+using Xcmd.Desktop.Features.Viewer.Hosting;
 using Xcmd.Desktop.Workspace;
 
 namespace Xcmd.Probe.Infrastructure;

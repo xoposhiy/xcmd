@@ -1,7 +1,7 @@
 // @implements transfer-entries, duplicate-entry, discover-shortcuts, create-file, create-folder, clipboard-transfer, delete-entries, rename-entry, compare-panel-files, open-external-tool, shell-actions, find-files, open-viewers, quick-view-file, browse-archives, register-shortcuts
-using Avalonia.Input;
-using Xcmd.Core;
-using Xcmd.Desktop.Features.Panels;
+using Xcmd.Core.Transfers;
+using Xcmd.Desktop.Features.Panels.Table;
+using Xcmd.Desktop.Workspace.Shortcuts;
 
 namespace Xcmd.Desktop.Workspace;
 

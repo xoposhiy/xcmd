@@ -1,7 +1,6 @@
 // @implements syntax-spans
 using Avalonia.Media;
-using Xcmd.Core;
-using Xcmd.Desktop.Features.Viewer;
+using Xcmd.Core.Reader;
 
 namespace Xcmd.Desktop.Features.Viewer.Syntax;
 

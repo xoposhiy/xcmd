@@ -1,10 +1,11 @@
 // @implements transfer-entries, duplicate-entry, delete-entries, queue-operations, extract-entries
 using Avalonia.Controls;
-using Avalonia.Input;
 using Avalonia.Interactivity;
-using Xcmd.Core;
+using Xcmd.Core.Browsing;
+using Xcmd.Core.Transfers;
 using Xcmd.Desktop.Features.FileOperations;
-using Xcmd.Desktop.Features.Panels;
+using Xcmd.Desktop.Features.FileOperations.Dialogs;
+using Xcmd.Desktop.Features.Panels.Table;
 
 namespace Xcmd.Desktop.Workspace;
 

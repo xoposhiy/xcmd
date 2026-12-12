@@ -10,10 +10,10 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
-using Xcmd.Core;
-using Xcmd.Infrastructure;
-using Xcmd.Desktop.Features.Panels;
-using Xcmd.Desktop.Features.Viewer;
+using Xcmd.Core.Browsing;
+using Xcmd.Core.Commands;
+using Xcmd.Core.Feedback;
+using Xcmd.Infrastructure.Feedback;
 
 namespace Xcmd.Desktop.Features.Feedback;
 

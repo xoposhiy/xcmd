@@ -1,8 +1,12 @@
 // @implements agent-session-overview, open-viewers, view-recent-agent-sessions
 using System.Text.Json;
-using Xcmd.Core;
+using Xcmd.Core.Sessions;
+using Xcmd.Infrastructure.Archives;
+using Xcmd.Infrastructure.SessionInspection.Codex;
+using Xcmd.Infrastructure.SessionInspection.Json;
+using Xcmd.Infrastructure.SessionInspection.Trace;
 
-namespace Xcmd.Infrastructure;
+namespace Xcmd.Infrastructure.SessionInspection;
 
 public sealed class SessionTranscriptReader(string codexHome, string claudeHome)
 {

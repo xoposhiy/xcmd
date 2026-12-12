@@ -5,9 +5,16 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Xcmd.Core;
-using Xcmd.Infrastructure;
+using Xcmd.Core.Browsing;
+using Xcmd.Core.Repository;
+using Xcmd.Core.Sessions;
+using Xcmd.Core.Transfers;
+using Xcmd.Desktop.Features.Panels.Files;
 using Xcmd.Desktop.Features.Panels.Git;
+using Xcmd.Desktop.Features.Panels.Sources;
+using Xcmd.Desktop.Features.Panels.Table;
+using Xcmd.Infrastructure.Git;
+using Xcmd.Infrastructure.LocalFiles;
 
 namespace Xcmd.Desktop.Features.Panels;
 

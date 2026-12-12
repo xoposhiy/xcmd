@@ -1,16 +1,17 @@
 // @tests choose-view-mode, read-large-files, find-viewer-text, open-external-tool, report-control, external-launch, shared-controls
 using System.Diagnostics;
 using System.Text;
-using SkiaSharp;
-using Avalonia.Controls;
-using Avalonia.Input;
 using Avalonia;
+using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.Input;
 using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
-using Xcmd.Core;
+using SkiaSharp;
 using Xcmd.Desktop.Features.Viewer;
-using Xcmd.Infrastructure;
+using Xcmd.Desktop.Features.Viewer.Hosting;
+using Xcmd.Infrastructure.ExternalTools;
+using Xcmd.Infrastructure.Reader;
 
 namespace Xcmd.Probe.Infrastructure;
 

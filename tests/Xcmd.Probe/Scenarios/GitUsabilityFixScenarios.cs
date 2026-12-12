@@ -1,8 +1,9 @@
 // @tests open-other-panel, refresh-entries, discover-shortcuts, transfer-entries, duplicate-entry, browse-history, browse-snapshot, inspect-working-changes, read-diff, panel-return-state, view-selection-size
 using Avalonia.Controls;
 using Avalonia.Input;
-using Xcmd.Core;
-using Xcmd.Desktop.Workspace;
+using Xcmd.Core.Browsing;
+using Xcmd.Core.Repository;
+using Xcmd.Desktop.Workspace.Lifecycle;
 using Xcmd.Probe.Infrastructure;
 using static Xcmd.Probe.Infrastructure.ProbeContext;
 

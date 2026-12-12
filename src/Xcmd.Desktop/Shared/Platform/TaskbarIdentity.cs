@@ -1,6 +1,6 @@
 // @implements stable-shortcut
 using Avalonia.Controls;
-using Xcmd.Infrastructure;
+using Xcmd.Infrastructure.Lifecycle;
 
 namespace Xcmd.Desktop.Shared.Platform;
 

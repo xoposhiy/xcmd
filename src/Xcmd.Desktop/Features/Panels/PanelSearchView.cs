@@ -1,5 +1,8 @@
 // @implements sort-entries, refresh-entries, rename-entry, search-result-panel, restore-workspace
-using Xcmd.Core;
+
+using Xcmd.Core.Browsing;
+using Xcmd.Desktop.Features.Panels.Files;
+using Xcmd.Desktop.Features.Panels.Table;
 
 namespace Xcmd.Desktop.Features.Panels;
 

@@ -1,9 +1,9 @@
 // @implements see-repository-state
+using Xcmd.Core.Commands;
+using Xcmd.Desktop.Features.FileOperations.Dialogs;
 using Xcmd.Desktop.Features.Git;
-using Xcmd.Core;
-using Xcmd.Desktop.Features.FileOperations;
 using Xcmd.Desktop.Features.Panels;
-using Xcmd.Infrastructure;
+using Xcmd.Infrastructure.Git;
 
 namespace Xcmd.Desktop.Workspace;
 

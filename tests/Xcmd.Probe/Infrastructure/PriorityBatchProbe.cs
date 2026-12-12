@@ -2,7 +2,7 @@
 using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
-using Xcmd.Core;
+using Xcmd.Core.Transfers;
 
 namespace Xcmd.Probe.Infrastructure;
 

@@ -1,7 +1,7 @@
 // @implements browse-history, delegate-commit, sync-repository, inspect-ci-status
-using Xcmd.Infrastructure;
+using Xcmd.Core.Commands;
 using Xcmd.Desktop.Features.Panels;
-using Xcmd.Core;
+using Xcmd.Infrastructure.Git;
 
 namespace Xcmd.Desktop.Features.Git;
 

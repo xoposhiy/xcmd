@@ -3,9 +3,8 @@ using System.Text.Json;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Input.Raw;
 using Avalonia.VisualTree;
-using Xcmd.Core;
+using Xcmd.Core.Skills;
 using Xcmd.Desktop.Features.Panels;
 
 namespace Xcmd.Probe.Infrastructure;

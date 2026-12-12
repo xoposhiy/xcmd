@@ -20,8 +20,8 @@ internal static class ArchitectureRules
         ("Test infrastructure has no scenario dependencies", NoNamespaceDependencies("^Xcmd\\.Probe\\.Infrastructure($|\\.)", "^Xcmd\\.Probe\\.Scenarios($|\\.)")),
         ("Scenarios keep native and headless setup in infrastructure", NoNamespaceDependencies("^Xcmd\\.Probe\\.Scenarios($|\\.)", "^(System\\.(Diagnostics|Runtime\\.InteropServices)|Avalonia\\.Headless)($|\\.)")),
         ("Projects have no dependency cycles", NoProjectCycles()),
-        ("Core is included", Types().That().ResideInAssembly(typeof(Core.PanelSession).Assembly.FullName!).Should().Exist()),
-        ("Infrastructure is included", Types().That().ResideInAssembly(typeof(Xcmd.Infrastructure.LocalFileSystem).Assembly.FullName!).Should().Exist()),
+        ("Core is included", Types().That().ResideInAssembly(typeof(Xcmd.Core.Browsing.PanelSession).Assembly.FullName!).Should().Exist()),
+        ("Infrastructure is included", Types().That().ResideInAssembly(typeof(Xcmd.Infrastructure.LocalFiles.LocalFileSystem).Assembly.FullName!).Should().Exist()),
         ("Desktop is included", Types().That().ResideInAssembly(typeof(Desktop.Workspace.CommanderWindow).Assembly.FullName!).Should().Exist()),
         ("Scenario group is included", Types().That().ResideInNamespaceMatching("Xcmd.Probe.Scenarios").Should().Exist()),
         ("Test infrastructure group is included", Types().That().ResideInNamespaceMatching("Xcmd.Probe.Infrastructure").Should().Exist())

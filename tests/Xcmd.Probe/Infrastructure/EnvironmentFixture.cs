@@ -1,6 +1,6 @@
 // @tests run-command, external-launch
-using Microsoft.Win32;
 using System.Text;
+using Microsoft.Win32;
 
 namespace Xcmd.Probe.Infrastructure;
 

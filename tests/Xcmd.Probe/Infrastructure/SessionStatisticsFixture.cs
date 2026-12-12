@@ -2,7 +2,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
-using Xcmd.Core;
+using Xcmd.Core.Sessions;
 using Xcmd.Desktop.Features.Panels;
 using Xcmd.Desktop.Shared.Ui;
 

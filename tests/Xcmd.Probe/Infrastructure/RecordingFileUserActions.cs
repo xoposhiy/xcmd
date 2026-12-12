@@ -1,6 +1,6 @@
 // @tests recover-operations, windows-file-actions
-using Xcmd.Core;
-using Xcmd.Infrastructure;
+using Xcmd.Core.Transfers;
+using Xcmd.Infrastructure.LocalFiles;
 
 namespace Xcmd.Probe.Infrastructure;
 

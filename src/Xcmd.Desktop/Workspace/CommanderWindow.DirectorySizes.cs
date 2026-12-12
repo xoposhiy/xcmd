@@ -1,7 +1,7 @@
 // @implements measure-folders
-using Avalonia.Input;
-using Xcmd.Core;
+using Xcmd.Core.Browsing;
 using Xcmd.Desktop.Features.Panels;
+using Xcmd.Desktop.Features.Panels.Table;
 
 namespace Xcmd.Desktop.Workspace;
 

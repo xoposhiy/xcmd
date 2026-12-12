@@ -1,7 +1,7 @@
 // @tests recent-locations, delete-entries, browse-history, browse-snapshot
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
-using Avalonia;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 

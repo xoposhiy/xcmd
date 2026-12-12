@@ -1,6 +1,5 @@
 // @tests compare-panel-files, external-launch
-using Xcmd.Core;
-using Xcmd.Infrastructure;
+using Xcmd.Infrastructure.ExternalTools;
 using static Xcmd.Probe.Infrastructure.ProbeContext;
 
 namespace Xcmd.Probe.Infrastructure;

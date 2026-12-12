@@ -1,9 +1,11 @@
 // @tests readable-panels, mark-entries, measure-folders, view-selection-size, create-file, transfer-entries, queue-operations, recover-operations, follow-log, command-history, complete-command, shell-actions, windows-file-actions, external-launch
-using Avalonia.Controls;
 using Avalonia.Input;
-using Xcmd.Core;
-using Xcmd.Desktop.Features.FileOperations;
-using Xcmd.Infrastructure;
+using Xcmd.Core.Commands;
+using Xcmd.Core.Transfers;
+using Xcmd.Desktop.Features.FileOperations.Dialogs;
+using Xcmd.Infrastructure.Commands;
+using Xcmd.Infrastructure.ExternalTools;
+using Xcmd.Infrastructure.Shell;
 using Xcmd.Probe.Infrastructure;
 using static Xcmd.Probe.Infrastructure.PriorityBatchProbe;
 using static Xcmd.Probe.Infrastructure.ProbeContext;

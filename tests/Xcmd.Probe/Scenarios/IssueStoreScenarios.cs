@@ -3,9 +3,10 @@ using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
-using Xcmd.Core;
-using Xcmd.Desktop.Workspace;
-using Xcmd.Infrastructure;
+using Xcmd.Core.Feedback;
+using Xcmd.Desktop.Workspace.Lifecycle;
+using Xcmd.Infrastructure.Feedback;
+using Xcmd.Infrastructure.SessionCatalog;
 using Xcmd.Probe.Infrastructure;
 using static Xcmd.Probe.Infrastructure.ProbeContext;
 

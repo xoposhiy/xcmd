@@ -1,5 +1,6 @@
 // @tests prioritize-search
-using Xcmd.Core;
+
+using Xcmd.Core.Browsing;
 
 namespace Xcmd.Probe.Infrastructure;
 

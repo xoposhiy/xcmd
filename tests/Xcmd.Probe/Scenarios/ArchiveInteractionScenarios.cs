@@ -1,10 +1,12 @@
 // @tests open-other-panel, refresh-entries, resolve-conflicts, queue-operations, search-result-panel, choose-view-mode, browse-archives, inspect-archives, extract-entries, open-external-tool
 using Avalonia.Controls;
 using Avalonia.Input;
-using Xcmd.Core;
+using Xcmd.Core.Browsing;
+using Xcmd.Core.Reader;
+using Xcmd.Core.Transfers;
 using Xcmd.Probe.Infrastructure;
-using static Xcmd.Probe.Infrastructure.ProbeContext;
 using static Xcmd.Probe.Infrastructure.FileOperationProbe;
+using static Xcmd.Probe.Infrastructure.ProbeContext;
 
 namespace Xcmd.Probe.Scenarios;
 

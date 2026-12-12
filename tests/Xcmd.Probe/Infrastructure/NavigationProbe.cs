@@ -3,9 +3,8 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
-using Xcmd.Core;
+using Xcmd.Core.Browsing;
 using Xcmd.Desktop.Features.Navigation;
-using Xcmd.Desktop.Features.Panels;
 using Xcmd.Desktop.Shared.Ui;
 using static Xcmd.Probe.Infrastructure.ProbeContext;
 

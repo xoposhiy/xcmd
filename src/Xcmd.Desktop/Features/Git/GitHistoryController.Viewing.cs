@@ -1,5 +1,6 @@
 // @implements browse-snapshot, inspect-commit-changes, inspect-working-changes, read-diff, read-working-file-diff
-using Xcmd.Core;
+using Xcmd.Core.Browsing;
+using Xcmd.Core.Repository;
 using Xcmd.Desktop.Features.Panels;
 
 namespace Xcmd.Desktop.Features.Git;

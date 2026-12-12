@@ -1,9 +1,10 @@
 // @implements register-shortcuts, navigate-panels, open-other-panel, sort-entries, refresh-entries, browse-archives, recent-locations, favorite-locations, run-command, view-recent-agent-sessions, measure-folders, browse-agentic-skills
-using Avalonia.Input;
-using Xcmd.Core;
+using Xcmd.Core.Browsing;
 using Xcmd.Desktop.Features.CommandLine;
 using Xcmd.Desktop.Features.Navigation;
 using Xcmd.Desktop.Features.Panels;
+using Xcmd.Desktop.Features.Panels.Table;
+using Xcmd.Desktop.Workspace.Shortcuts;
 
 namespace Xcmd.Desktop.Workspace;
 
@@ -67,7 +68,7 @@ public sealed partial class CommanderWindow
                 item.IsVisible = window.Operations.Jobs.Count > 0;
                 window.Operations.Changed += () => item.IsVisible = window.Operations.Jobs.Count > 0;
             });
-            commands.Bind(Features.Viewer.FileViewer.QuickViewFocus, ShortcutCategory.Reader, "Switch focus between Quick View and the file list", () =>
+            commands.Bind(Features.Viewer.Reading.ReaderKeys.QuickViewFocus, ShortcutCategory.Reader, "Switch focus between Quick View and the file list", () =>
             {
                 window.CommandLine.Completions.Close();
                 window.viewing.SwitchQuickViewFocus();

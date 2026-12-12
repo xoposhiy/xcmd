@@ -1,8 +1,8 @@
 // @tests create-archive, shared-controls
 using System.IO.Compression;
 using Avalonia.Input;
-using Xcmd.Desktop.Features.FileOperations;
-using Xcmd.Infrastructure;
+using Xcmd.Desktop.Features.FileOperations.Dialogs;
+using Xcmd.Infrastructure.Shell;
 
 namespace Xcmd.Probe.Infrastructure;
 

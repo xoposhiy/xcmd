@@ -4,8 +4,8 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Xcmd.Core;
-using Xcmd.Infrastructure;
+using Xcmd.Core.Commands;
+using Xcmd.Infrastructure.Commands;
 
 namespace Xcmd.Desktop.Features.CommandLine;
 
@@ -78,7 +78,7 @@ public sealed class CommandCompletionPopup
         if (token == null || Items.SelectedIndex < 0) return;
         var value = suggestions[Items.SelectedIndex].Value;
         var text = token.Replace(original, value);
-        var caret = token.Start + Core.CommandLine.FormatArgument(value).Length;
+        var caret = token.Start + Xcmd.Core.Commands.CommandLine.FormatArgument(value).Length;
         Close(); editor.Text = text; editor.CaretIndex = caret; editor.Focus();
     }
 }

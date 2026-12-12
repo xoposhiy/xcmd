@@ -1,8 +1,9 @@
 // @tests restore-workspace, stable-shortcut, headless-verification, integration-verification, release-handoff
 using System.Diagnostics;
 using System.Text.Json;
-using Xcmd.Core;
+using Xcmd.Core.Lifecycle;
 using Xcmd.Infrastructure;
+using Xcmd.Infrastructure.SessionCatalog;
 using static Xcmd.Probe.Infrastructure.ProbeContext;
 using static Xcmd.Probe.Infrastructure.WorkspaceProbe;
 

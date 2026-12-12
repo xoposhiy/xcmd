@@ -6,9 +6,9 @@ using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Input;
 using Avalonia.VisualTree;
-using Xcmd.Core;
-using Xcmd.Desktop.Features.Viewer;
-using Xcmd.Infrastructure;
+using Xcmd.Core.Reader;
+using Xcmd.Desktop.Features.Viewer.Hosting;
+using Xcmd.Infrastructure.Reader;
 
 namespace Xcmd.Probe.Infrastructure;
 

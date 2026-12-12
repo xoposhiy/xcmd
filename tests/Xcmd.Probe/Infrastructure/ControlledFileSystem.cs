@@ -1,6 +1,7 @@
 // @tests file-system-access
-using Xcmd.Core;
-using Xcmd.Infrastructure;
+using Xcmd.Core.Browsing;
+using Xcmd.Core.Transfers;
+using Xcmd.Infrastructure.LocalFiles;
 
 namespace Xcmd.Probe.Infrastructure;
 

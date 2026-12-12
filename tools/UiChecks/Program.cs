@@ -1,3 +1,4 @@
+// @implements quality-checks
 // @tests feedback-identity, quality-checks
 using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
@@ -26,6 +27,7 @@ internal static class Program
 
     public static async Task<int> Main(string[] args)
     {
+        if (args is ["--check-namespace-size", var root]) return NamespaceSize.Check(root);
         if (args is not ["--self-test"]) return 2;
         var cases = new (string Source, string[] Expected)[]
         {
@@ -59,6 +61,7 @@ internal static class Program
         }
         Console.WriteLine($"PASS feedback identity analyzer ({cases.Length} compiler fixtures)");
         await DesktopArchitectureChecks.CheckAsync(references);
+        NamespaceSizeChecks.Check();
         return 0;
     }
 }

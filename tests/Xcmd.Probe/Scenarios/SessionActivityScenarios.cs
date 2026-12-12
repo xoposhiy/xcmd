@@ -1,14 +1,14 @@
 // @tests agent-session-overview, agent-session-turns-spending, agent-session-file-spending, agent-session-orientation, agent-session-file-actions, agent-session-failures, open-viewers, recognize-file-types, file-icons
 using System.Globalization;
 using Avalonia;
+using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
-using Avalonia.Automation;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Media;
 using Avalonia.VisualTree;
-using Xcmd.Core;
+using Xcmd.Core.Sessions;
 using Xcmd.Probe.Infrastructure;
 using static Xcmd.Probe.Infrastructure.AgentSessionFixture;
 using static Xcmd.Probe.Infrastructure.ProbeContext;

@@ -1,10 +1,16 @@
 // @implements agent-session-overview, agent-session-turns-spending
 using Avalonia;
 using Avalonia.Controls;
-using Xcmd.Core;
-using Xcmd.Desktop.Features.Panels;
+using Xcmd.Core.Browsing;
+using Xcmd.Core.Reader;
+using Xcmd.Core.Sessions;
+using Xcmd.Desktop.Features.Panels.Table;
+using Xcmd.Desktop.Features.Viewer.Inspector.Activity;
+using Xcmd.Desktop.Features.Viewer.Inspector.Files;
+using Xcmd.Desktop.Features.Viewer.Inspector.Presentation;
+using Xcmd.Desktop.Features.Viewer.Inspector.Summary;
 
-namespace Xcmd.Desktop.Features.Viewer;
+namespace Xcmd.Desktop.Features.Viewer.Inspector;
 
 internal sealed class SessionActivityPage : UserControl
 {

@@ -4,9 +4,9 @@ using TextMateSharp.Internal.Grammars.Reader;
 using TextMateSharp.Internal.Types;
 using TextMateSharp.Registry;
 using TextMateSharp.Themes;
-using Xcmd.Core;
+using Xcmd.Core.Reader;
 
-namespace Xcmd.Infrastructure;
+namespace Xcmd.Infrastructure.Syntax;
 
 internal sealed class SyntaxGrammarCatalog : IRegistryOptions
 {

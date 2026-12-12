@@ -1,7 +1,7 @@
 // @tests view-recent-agent-sessions
 using System.Diagnostics;
-using Xcmd.Core;
-using Xcmd.Infrastructure;
+using Xcmd.Core.Sessions;
+using Xcmd.Infrastructure.SessionCatalog;
 
 namespace Xcmd.Probe.Infrastructure;
 

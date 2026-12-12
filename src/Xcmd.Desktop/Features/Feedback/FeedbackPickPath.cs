@@ -3,7 +3,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.VisualTree;
-using Xcmd.Infrastructure;
+using Xcmd.Infrastructure.Feedback;
 
 namespace Xcmd.Desktop.Features.Feedback;
 

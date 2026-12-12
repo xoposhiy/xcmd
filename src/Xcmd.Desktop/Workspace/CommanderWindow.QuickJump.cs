@@ -1,7 +1,7 @@
 // @implements jump-to-name, recent-locations, browse-agentic-skills
 using Avalonia.Input;
-using Xcmd.Core;
-using Xcmd.Infrastructure;
+using Xcmd.Core.Browsing;
+using Xcmd.Infrastructure.Commands;
 
 namespace Xcmd.Desktop.Workspace;
 

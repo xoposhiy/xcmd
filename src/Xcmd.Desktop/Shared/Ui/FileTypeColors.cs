@@ -1,6 +1,6 @@
 // @implements recognize-file-types
 using Avalonia.Media;
-using Xcmd.Core;
+using Xcmd.Core.Browsing;
 
 namespace Xcmd.Desktop.Shared.Ui;
 

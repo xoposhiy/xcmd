@@ -1,7 +1,9 @@
 // @implements browse-agentic-skills
-using Xcmd.Core;
 
-namespace Xcmd.Infrastructure;
+using Xcmd.Core.Skills;
+using Xcmd.Infrastructure.LocalFiles;
+
+namespace Xcmd.Infrastructure.AgentSkills;
 
 public sealed class AgentSkills : IAgentSkills
 {

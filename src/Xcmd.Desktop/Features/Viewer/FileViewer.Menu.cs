@@ -2,7 +2,8 @@
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Xcmd.Core;
+using Xcmd.Desktop.Features.Viewer.Reading;
+
 
 namespace Xcmd.Desktop.Features.Viewer;
 
@@ -38,7 +39,7 @@ public sealed partial class FileViewer
                 var items = new List<MenuItem>();
                 foreach (var command in Shortcuts.Where(c => c.Menu == menu))
                 {
-                    if (command.Key == QuickViewFocus && !reader.IsEmbedded || reader.IsEmbedded && (command.Key == PreviousFileKey || command.Key == NextFileKey)) continue;
+                    if (command.Key == ReaderKeys.QuickViewFocus && !reader.IsEmbedded || reader.IsEmbedded && (command.Key == ReaderKeys.PreviousFileKey || command.Key == ReaderKeys.NextFileKey)) continue;
                     var item = MenuCommand(reader, command.Title, "viewer." + command.Id, () => command.Run(reader), command.Key.Gesture);
                     command.Attach?.Invoke(reader, item);
                     if (command.TextOnly) reader.textCommands.Add(item);

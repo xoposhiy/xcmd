@@ -31,12 +31,12 @@ public static class ArchiveProbe
     {
         var file = await FindFileAsync(context.Window.Left.Session.FileSystem, context.Window.Left.Session.DirectoryPath)
             ?? throw new InvalidOperationException("The archive sample has no files.");
-        await context.Window.Left.LoadAsync(Xcmd.Core.ArchivePath.Parent(file.FullPath)!);
+        await context.Window.Left.LoadAsync(Xcmd.Core.Browsing.ArchivePath.Parent(file.FullPath)!);
         await context.SelectAsync(file.Name);
         await context.KeyAsync(Avalonia.Input.Key.F3);
     }
 
-    private static async Task<Xcmd.Core.FileEntry?> FindFileAsync(Xcmd.Core.IFileSystem files, string directory)
+    private static async Task<Xcmd.Core.Browsing.FileEntry?> FindFileAsync(Xcmd.Core.Browsing.IFileSystem files, string directory)
     {
         var entries = await files.ReadDirectoryAsync(directory, CancellationToken.None);
         if (entries.FirstOrDefault(entry => !entry.IsDirectory && !entry.IsLink) is { } file) return file;

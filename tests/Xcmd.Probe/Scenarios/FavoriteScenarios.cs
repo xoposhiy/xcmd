@@ -2,9 +2,10 @@
 using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Xcmd.Core;
-using Xcmd.Desktop.Workspace;
-using Xcmd.Infrastructure;
+using Xcmd.Core.Browsing;
+using Xcmd.Core.Lifecycle;
+using Xcmd.Desktop.Workspace.Lifecycle;
+using Xcmd.Infrastructure.SessionCatalog;
 using Xcmd.Probe.Infrastructure;
 using static Xcmd.Probe.Infrastructure.FavoritesProbe;
 using static Xcmd.Probe.Infrastructure.ProbeContext;

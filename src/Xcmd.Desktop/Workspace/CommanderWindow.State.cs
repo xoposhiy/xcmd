@@ -1,5 +1,7 @@
 // @implements recent-locations, restore-workspace, keep-feedback, agent-session-overview
-using Xcmd.Core;
+
+using Xcmd.Core.Lifecycle;
+using Xcmd.Core.Reader;
 
 namespace Xcmd.Desktop.Workspace;
 

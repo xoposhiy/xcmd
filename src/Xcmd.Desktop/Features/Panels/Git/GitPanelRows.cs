@@ -1,15 +1,16 @@
 // @implements see-repository-state, browse-snapshot
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Data;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Xcmd.Core;
-using Xcmd.Infrastructure;
-using Xcmd.Desktop.Features.Panels;
 
 namespace Xcmd.Desktop.Features.Panels.Git;
+
+using Core.Browsing;
+using Core.Repository;
+using Infrastructure.Git;
+using Table;
 
 internal sealed class GitPanelRows
 {

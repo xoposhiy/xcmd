@@ -4,8 +4,10 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.VisualTree;
-using Xcmd.Core;
-using Xcmd.Infrastructure;
+using Xcmd.Core.Reader;
+using Xcmd.Infrastructure.Git;
+using Xcmd.Infrastructure.Reader;
+using Xcmd.Infrastructure.Syntax;
 using Xcmd.Probe.Infrastructure;
 using static Xcmd.Probe.Infrastructure.ProbeContext;
 

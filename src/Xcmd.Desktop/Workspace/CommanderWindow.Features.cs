@@ -1,9 +1,9 @@
 // @implements open-search-match, search-result-panel, open-viewers, quick-view-file, compare-panel-files, report-control, browse-history, agent-session-overview, recent-locations, browse-agentic-skills
 using Avalonia.Controls;
 using Avalonia.VisualTree;
-using Xcmd.Core;
-using Xcmd.Desktop.Features.Viewer;
+using Xcmd.Core.Browsing;
 using Xcmd.Desktop.Features.Panels;
+using Xcmd.Desktop.Features.Viewer;
 
 namespace Xcmd.Desktop.Workspace;
 

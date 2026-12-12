@@ -1,7 +1,8 @@
 // @implements agent-session-file-actions
 using System.Text.Json;
+using Xcmd.Infrastructure.SessionInspection.Json;
 
-namespace Xcmd.Infrastructure;
+namespace Xcmd.Infrastructure.SessionInspection;
 
 internal static class ClaudeToolSummary
 {

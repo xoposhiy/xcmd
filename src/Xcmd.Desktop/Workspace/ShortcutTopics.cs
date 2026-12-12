@@ -1,15 +1,16 @@
 // @implements discover-shortcuts, register-shortcuts
 using Xcmd.Desktop.Features.CommandLine;
 using Xcmd.Desktop.Features.Feedback;
-using Xcmd.Desktop.Features.FileOperations;
+using Xcmd.Desktop.Features.FileOperations.Dialogs;
 using Xcmd.Desktop.Features.Navigation;
-using Xcmd.Desktop.Features.Panels;
+using Xcmd.Desktop.Features.Panels.Table;
 using Xcmd.Desktop.Features.Search;
 using Xcmd.Desktop.Features.Viewer;
+using Xcmd.Desktop.Features.Viewer.Inspector;
+using Xcmd.Desktop.Features.Viewer.Structured;
+using Xcmd.Desktop.Workspace.Help;
 
 namespace Xcmd.Desktop.Workspace;
-
-internal sealed record ShortcutTopic(string Title, (string Keys, string Action)[] Entries);
 
 internal static class ShortcutTopics
 {

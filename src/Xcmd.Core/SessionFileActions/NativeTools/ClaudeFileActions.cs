@@ -1,5 +1,6 @@
 // @implements agent-session-file-actions
 using System.Text.RegularExpressions;
+using Xcmd.Core.SessionFileActions.Model;
 
 namespace Xcmd.Core.SessionFileActions.NativeTools;
 

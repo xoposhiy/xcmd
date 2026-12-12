@@ -5,7 +5,7 @@ using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Xcmd.Core;
+using Xcmd.Core.Commands;
 
 namespace Xcmd.Desktop.Features.CommandLine;
 
@@ -18,7 +18,7 @@ public sealed class CommandLineView : Border
     {
         Name = "CommandLine",
         Text = "",
-        MaxLength = Core.CommandLine.MaximumLength,
+        MaxLength = Xcmd.Core.Commands.CommandLine.MaximumLength,
         AcceptsReturn = false,
         PlaceholderText = "Command",
         MinHeight = UiPalette.ControlHeight,
@@ -81,7 +81,7 @@ public sealed class CommandLineView : Border
         var text = Editor.Text ?? "";
         var start = Math.Min(Editor.SelectionStart, Editor.SelectionEnd);
         var separator = start > 0 && !char.IsWhiteSpace(text[start - 1]) ? " " : "";
-        var argument = Core.CommandLine.FormatArgument(value);
+        var argument = Xcmd.Core.Commands.CommandLine.FormatArgument(value);
         InsertText(separator + argument + " ");
         Editor.SelectionStart = start + separator.Length;
         Editor.SelectionEnd = Editor.SelectionStart + argument.Length;

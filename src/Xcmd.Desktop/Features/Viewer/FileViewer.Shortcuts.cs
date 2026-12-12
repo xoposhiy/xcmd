@@ -1,15 +1,17 @@
 // @implements register-shortcuts, choose-view-mode, find-viewer-text, open-viewers, open-viewed-file, follow-log, read-large-files, read-working-file-diff, report-highlighting, quick-view-file
 using Avalonia.Controls;
 using Avalonia.Input;
-using Xcmd.Core;
+using Xcmd.Core.Reader;
 using Xcmd.Desktop.Features.Feedback;
+using Xcmd.Desktop.Features.Viewer.Reading;
+using Xcmd.Desktop.Features.Viewer.Structured;
 
 namespace Xcmd.Desktop.Features.Viewer;
 
 public sealed partial class FileViewer
 {
     internal static readonly Shortcut QuickViewToggle = new("Ctrl+Q", matchPhysical: true);
-    internal static readonly Shortcut QuickViewFocus = new("Ctrl+Tab");
+
     private void OpenExternally() { if (AllowExternalAction()) RunExternal(() => open(CurrentPath)); }
     private void EditFromKeyboard()
     {
@@ -32,9 +34,9 @@ public sealed partial class FileViewer
             string Topic = ShortcutCategory.Reader, string? Description = null, Func<FileViewer, bool>? When = null,
             Action<FileViewer, MenuItem>? Attach = null, bool TextOnly = false, Action<FileViewer>? OnKey = null);
         internal static readonly Shortcut EditKey = new("F4");
-        internal static readonly Shortcut DiffKey = new("Ctrl+D", matchPhysical: true);
-        internal static readonly Shortcut NextChangeKey = new("Ctrl+PageDown"), PreviousChangeKey = new("Ctrl+PageUp");
-        internal static readonly Shortcut PreviousFileKey = new("Alt+Left"), NextFileKey = new("Alt+Right");
+
+
+
         internal static readonly Shortcut ReportKey = new("Ctrl+Shift+F12");
 
         internal static readonly ViewerCommand[] Shortcuts =
@@ -49,7 +51,7 @@ public sealed partial class FileViewer
                 When: v => v.IsSearchVisible, TextOnly: true),
             new(new("Escape / Ctrl+W"), "Close", "close", "File", ViewerScope.Close, v => v.close(), Description: "Close the viewer"),
             .. ModeCommands(),
-            new(DiffKey, "Show Diff", "diff", "View", ViewerScope.External, v => v.ToggleDiff(), ShortcutCategory.Git,
+            new(ReaderKeys.DiffKey, "Show Diff", "diff", "View", ViewerScope.External, v => v.ToggleDiff(), ShortcutCategory.Git,
                 "In the viewer, switch between file text and its Git diff", Attach: (v, i) => v.diffItem = i),
             new(new("W / Ctrl+R"), "Word wrap", "wrap", "View", ViewerScope.Reading, v => v.ToggleWrapping(),
                 Description: "Toggle word wrap", Attach: (v, i) => v.wrapItem = CheckItem(i)),
@@ -62,13 +64,13 @@ public sealed partial class FileViewer
             new(new("PageDown / Space"), "Page down", "next-page", "Navigate", ViewerScope.Reading, v => v.Page(1), Attach: (v, i) => v.nextPage = i),
             new(new("Ctrl+Home"), "Beginning of file", "first-page", "Navigate", ViewerScope.Reading, v => v.Run(t => v.SeekBoundaryAsync(false, t)), TextOnly: true),
             new(new("Ctrl+End"), "End of file", "last-page", "Navigate", ViewerScope.Reading, v => v.Run(t => v.SeekBoundaryAsync(true, t)), TextOnly: true),
-            new(QuickViewFocus, "Return to file list", "focus-file-list", "Navigate", ViewerScope.External, v => v.FileListFocusRequested?.Invoke()),
-            new(PreviousFileKey, "Previous file", "previous-file", "Navigate", ViewerScope.File, v => v.RunExternal(() => v.NavigateAsync(-1)),
+            new(ReaderKeys.QuickViewFocus, "Return to file list", "focus-file-list", "Navigate", ViewerScope.External, v => v.FileListFocusRequested?.Invoke()),
+            new(ReaderKeys.PreviousFileKey, "Previous file", "previous-file", "Navigate", ViewerScope.File, v => v.RunExternal(() => v.NavigateAsync(-1)),
                 When: CanNavigateFiles, Attach: (v, i) => v.previousFile = i),
-            new(NextFileKey, "Next file", "next-file", "Navigate", ViewerScope.File, v => v.RunExternal(() => v.NavigateAsync(1)),
+            new(ReaderKeys.NextFileKey, "Next file", "next-file", "Navigate", ViewerScope.File, v => v.RunExternal(() => v.NavigateAsync(1)),
                 When: CanNavigateFiles, Attach: (v, i) => v.nextFile = i),
-            new(PreviousChangeKey, "Previous Change", "previous-change", "Navigate", ViewerScope.External, v => v.MoveToChange(true), ShortcutCategory.Git, Attach: (v, i) => v.previousChange = i),
-            new(NextChangeKey, "Next Change", "next-change", "Navigate", ViewerScope.External, v => v.MoveToChange(false), ShortcutCategory.Git, Attach: (v, i) => v.nextChange = i),
+            new(ReaderKeys.PreviousChangeKey, "Previous Change", "previous-change", "Navigate", ViewerScope.External, v => v.MoveToChange(true), ShortcutCategory.Git, Attach: (v, i) => v.previousChange = i),
+            new(ReaderKeys.NextChangeKey, "Next Change", "next-change", "Navigate", ViewerScope.External, v => v.MoveToChange(false), ShortcutCategory.Git, Attach: (v, i) => v.nextChange = i),
             new(new("Alt+PageUp"), "Read the previous block of file data", "previous-block", null, ViewerScope.Reading, v => v.MoveBlock(-1)),
             new(new("Alt+PageDown"), "Read the next block of file data", "next-block", null, ViewerScope.Reading, v => v.MoveBlock(1)),
             new(ReportKey, "Report highlighting problem…", "syntax-report", "Help", ViewerScope.Early, v => v.ReportSyntaxProblem(v.menuSelection),

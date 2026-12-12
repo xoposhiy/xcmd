@@ -1,5 +1,5 @@
 // @tests shell-actions, windows-file-actions
-using Xcmd.Infrastructure;
+using Xcmd.Infrastructure.Shell;
 
 namespace Xcmd.Probe.Infrastructure;
 

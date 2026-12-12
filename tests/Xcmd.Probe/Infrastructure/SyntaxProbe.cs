@@ -1,16 +1,17 @@
 // @tests highlight-source, reader-themes, report-highlighting, syntax-spans
 using System.Text;
 using System.Text.Json;
-using Avalonia.Controls;
 using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Controls.Presenters;
 using Avalonia.Headless;
 using Avalonia.Input;
-using Avalonia.Controls.Presenters;
 using Avalonia.Media;
 using Avalonia.VisualTree;
-using Xcmd.Core;
-using Xcmd.Desktop.Features.Viewer;
-using Xcmd.Infrastructure;
+using Xcmd.Core.Reader;
+using Xcmd.Desktop.Features.Viewer.Hosting;
+using Xcmd.Infrastructure.Reader;
+using Xcmd.Infrastructure.Syntax;
 
 namespace Xcmd.Probe.Infrastructure;
 

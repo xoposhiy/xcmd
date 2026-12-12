@@ -1,7 +1,9 @@
 // @implements readable-panels, view-selection-size, browse-history, search-result-panel, browse-archives
 using Avalonia.Controls;
-using Xcmd.Core;
+using Xcmd.Core.Browsing;
+using Xcmd.Core.Repository;
 using Xcmd.Desktop.Features.Panels.Git;
+using Xcmd.Desktop.Features.Panels.Table;
 
 namespace Xcmd.Desktop.Features.Panels;
 

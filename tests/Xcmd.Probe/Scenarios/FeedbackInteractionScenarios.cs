@@ -3,17 +3,17 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
-using Xcmd.Core;
-using Xcmd.Infrastructure;
-using Xcmd.Desktop.Features.Feedback;
-using Xcmd.Desktop.Features.Panels;
-using Xcmd.Desktop.Features.Search;
+using Xcmd.Core.Commands;
+using Xcmd.Core.Feedback;
+using Xcmd.Core.Repository;
 using Xcmd.Desktop.Features.Viewer;
 using Xcmd.Desktop.Shared.Ui;
-using Xcmd.Desktop.Workspace;
+using Xcmd.Desktop.Workspace.Lifecycle;
+using Xcmd.Infrastructure.Feedback;
+using Xcmd.Infrastructure.SessionCatalog;
 using Xcmd.Probe.Infrastructure;
-using static Xcmd.Probe.Infrastructure.ProbeContext;
 using static Xcmd.Probe.Infrastructure.FeedbackProbe;
+using static Xcmd.Probe.Infrastructure.ProbeContext;
 
 namespace Xcmd.Probe.Scenarios;
 

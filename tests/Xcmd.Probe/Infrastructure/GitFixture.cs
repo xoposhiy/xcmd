@@ -1,6 +1,6 @@
 // @tests repository-status
 using System.Diagnostics;
-using Xcmd.Infrastructure;
+using Xcmd.Infrastructure.Git;
 
 namespace Xcmd.Probe.Infrastructure;
 

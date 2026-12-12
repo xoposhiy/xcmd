@@ -1,4 +1,6 @@
 // @implements agent-session-file-actions
+using Xcmd.Core.SessionFileActions.Model;
+
 namespace Xcmd.Core.SessionFileActions.NativeTools;
 
 // A tool without its own file rule, such as an MCP tool, names the path from its `file_path`, `notebook_path` or `path` argument.

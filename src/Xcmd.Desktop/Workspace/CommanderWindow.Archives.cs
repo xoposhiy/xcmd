@@ -1,5 +1,5 @@
 // @implements rename-entry, browse-archives, open-external-tool
-using Xcmd.Core;
+using Xcmd.Core.Browsing;
 using Xcmd.Desktop.Features.Panels;
 
 namespace Xcmd.Desktop.Workspace;

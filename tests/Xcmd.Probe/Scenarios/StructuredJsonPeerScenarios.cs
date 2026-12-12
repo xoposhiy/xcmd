@@ -1,8 +1,9 @@
 // @tests choose-view-mode
 using System.Text;
 using Avalonia.Input;
-using Xcmd.Core;
-using Xcmd.Infrastructure;
+using Xcmd.Core.StructuredJson;
+using Xcmd.Infrastructure.Reader;
+using Xcmd.Infrastructure.StructuredJson;
 using Xcmd.Probe.Infrastructure;
 using static Xcmd.Probe.Infrastructure.ProbeContext;
 using static Xcmd.Probe.Infrastructure.StructuredJsonProbe;

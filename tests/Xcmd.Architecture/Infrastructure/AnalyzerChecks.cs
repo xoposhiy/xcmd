@@ -16,7 +16,7 @@ internal static class AnalyzerChecks
         File.Copy(Path.Combine(root, "src", "Xcmd.Core", "packages.lock.json"), Path.Combine(folder, "packages.lock.json"));
         var restore = await RunAsync(folder, "restore", project, "-r", "win-x64", "-p:Configuration=Release", "--configfile", Path.Combine(root, "NuGet.Config"), "--locked-mode", "--disable-parallel");
         if (restore.ExitCode != 0) throw new InvalidOperationException(restore.Output);
-        await File.WriteAllTextAsync(Path.Combine(folder, "Allowed.cs"), "public static class Allowed { public static async Task<string> ReadAsync(string path, CancellationToken token) { await Task.Delay(1, token); return Path.GetFileName(path); } }");
+        await File.WriteAllTextAsync(Path.Combine(folder, "Allowed.cs"), "namespace Xcmd.Core; public static class Allowed { public static async Task<string> ReadAsync(string path, CancellationToken token) { await Task.Delay(1, token); return Path.GetFileName(path); } }");
         var positive = await BuildAsync(folder, project);
         if (positive.ExitCode != 0) throw new InvalidOperationException("The API policy rejects pure paths or awaited work: " + positive.Output);
 
@@ -39,13 +39,16 @@ internal static class AnalyzerChecks
         ];
         foreach (var (name, body, _) in cases)
             await File.WriteAllTextAsync(Path.Combine(folder, name + ".cs"), $"public static class {name} {{ {body} }}");
+        await File.WriteAllTextAsync(Path.Combine(folder, "WrongNamespace.cs"), "namespace Wrong; public class WrongNamespace { }");
         var negative = await BuildAsync(folder, project);
         await File.WriteAllTextAsync(Path.Combine(folder, "diagnostics.txt"), negative.Output);
         if (negative.ExitCode == 0) throw new InvalidOperationException("The compiler accepted deliberate architecture violations.");
         foreach (var (name, _, diagnostic) in cases)
             if (!negative.Output.Split('\n').Any(line => line.Contains(name + ".cs(", StringComparison.Ordinal) && line.Contains("error " + diagnostic, StringComparison.Ordinal)))
                 throw new InvalidOperationException($"{name}: expected {diagnostic}. See {folder}/diagnostics.txt");
-        Console.WriteLine($"PASS analyzer checks ({cases.Length} deliberate violations and allowed pure paths/async work)");
+        if (!negative.Output.Split('\n').Any(line => line.Contains("WrongNamespace.cs(", StringComparison.Ordinal) && line.Contains("error IDE0130", StringComparison.Ordinal)))
+            throw new InvalidOperationException($"WrongNamespace: expected IDE0130. See {folder}/diagnostics.txt");
+        Console.WriteLine($"PASS analyzer checks ({cases.Length + 1} deliberate violations and allowed code)");
     }
 
     private static Task<(int ExitCode, string Output)> BuildAsync(string folder, string project) =>

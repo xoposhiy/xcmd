@@ -4,9 +4,8 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Media;
 using Avalonia.VisualTree;
-using Xcmd.Core;
+using Xcmd.Core.Commands;
 
 namespace Xcmd.Desktop.Features.Search;
 

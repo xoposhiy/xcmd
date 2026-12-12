@@ -1,6 +1,6 @@
 // @implements create-file
-using Xcmd.Core;
-using Xcmd.Desktop.Features.FileOperations;
+using Xcmd.Core.Browsing;
+using Xcmd.Desktop.Features.FileOperations.Dialogs;
 
 namespace Xcmd.Desktop.Workspace;
 

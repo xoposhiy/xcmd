@@ -2,9 +2,9 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
-using Xcmd.Desktop.Features.Panels;
-using Xcmd.Desktop.Workspace;
-using Xcmd.Infrastructure;
+using Xcmd.Desktop.Features.Panels.Table;
+using Xcmd.Desktop.Workspace.Lifecycle;
+using Xcmd.Infrastructure.SessionCatalog;
 using Xcmd.Probe.Infrastructure;
 using static Xcmd.Probe.Infrastructure.DirectorySizeProbe;
 using static Xcmd.Probe.Infrastructure.ProbeContext;

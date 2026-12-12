@@ -7,8 +7,9 @@ using Avalonia.Headless;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Xcmd.Desktop.Shared.Platform;
-using Xcmd.Desktop.Workspace;
-using Xcmd.Infrastructure;
+using Xcmd.Desktop.Workspace.Lifecycle;
+using Xcmd.Infrastructure.Lifecycle;
+using Xcmd.Infrastructure.SessionCatalog;
 
 namespace Xcmd.Probe.Infrastructure;
 

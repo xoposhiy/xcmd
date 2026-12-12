@@ -3,8 +3,7 @@ using Avalonia;
 using Avalonia.Controls.Presenters;
 using Avalonia.Media;
 using Avalonia.Media.TextFormatting;
-using Xcmd.Core;
-using Xcmd.Desktop.Features.Viewer;
+using Xcmd.Core.Reader;
 
 namespace Xcmd.Desktop.Features.Viewer.Syntax;
 

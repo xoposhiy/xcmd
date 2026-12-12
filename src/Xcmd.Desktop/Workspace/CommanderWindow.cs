@@ -1,25 +1,32 @@
 // @implements navigate-panels, jump-to-name, recent-locations, favorite-locations, recognize-file-types, create-folder, create-file, queue-operations, find-files, quick-view-file, browse-archives, open-external-tool, run-command, try-local-release, view-recent-agent-sessions, resume-agent-session, inspect-ci-status
 using System.Diagnostics;
-using Avalonia;
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Layout;
-using Avalonia.Media;
-using Xcmd.Core;
-using Xcmd.Infrastructure;
+using Xcmd.Core.Browsing;
+using Xcmd.Core.Commands;
+using Xcmd.Core.Lifecycle;
+using Xcmd.Core.Sessions;
+using Xcmd.Core.Skills;
+using Xcmd.Core.Transfers;
 using Xcmd.Desktop.Features.CommandLine;
 using Xcmd.Desktop.Features.Feedback;
 using Xcmd.Desktop.Features.FileOperations;
+using Xcmd.Desktop.Features.FileOperations.Dialogs;
+using Xcmd.Desktop.Features.FileOperations.Shell;
 using Xcmd.Desktop.Features.Git;
 using Xcmd.Desktop.Features.Navigation;
 using Xcmd.Desktop.Features.Panels;
 using Xcmd.Desktop.Features.Search;
-using Xcmd.Desktop.Features.Viewer;
-using Xcmd.Desktop.Shared.Platform;
+using Xcmd.Desktop.Features.Viewer.Hosting;
+using Xcmd.Desktop.Workspace.Shortcuts;
+using Xcmd.Infrastructure.Archives;
+using Xcmd.Infrastructure.ExternalTools;
+using Xcmd.Infrastructure.LocalFiles;
 
 namespace Xcmd.Desktop.Workspace;
+
+using Xcmd.Desktop.Workspace.Frame;
 
 public sealed record ExternalToolPaths(string? Editor, string? Claude, string? Comparison);
 
@@ -150,10 +157,10 @@ public sealed partial class CommanderWindow : Window
         panelClipboard = new PanelClipboardController(this, operationStore, Operations, [Left, Right], ui);
         AttachPanelEvents();
         shortcuts = new WindowShortcuts(this);
-        frame = new CommanderFrame(this, mainMenu = shortcuts.BuildMenu(), status, updateMessage);
+        frame = new CommanderFrame(this, mainMenu = shortcuts.BuildMenu(), status, updateMessage, () => ReleaseCaption, () => UptimeText);
         keyboardHelp = new KeyboardHelpPane(this, viewing.QuickViewControl).WithFeedbackId("CommanderFrame.help");
         CommandLine.Focused += () => { Left.SetActive(false); Right.SetActive(false); };
-        root.Children.Add(frame.BuildLayout(this, viewing.QuickViewControl, keyboardHelp, panelSources.FilterHost));
+        root.Children.Add(frame.BuildLayout(Left, Right, OperationsView, CommandLine, viewing.QuickViewControl, keyboardHelp, panelSources.FilterHost));
         Content = root;
         WorkspaceGitActions.Attach(this, operationDialogs, ui, RestoreFocusAfterGitAction, LaunchExternalAsync, tools.Claude);
         var shellContext = new ShellInteractionContext(this, [Left, Right], Activate, ui, RecordActivity);

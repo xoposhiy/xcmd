@@ -1,7 +1,7 @@
 // @implements restore-workspace, open-viewers
 using Avalonia;
 using Avalonia.Controls;
-using Xcmd.Core;
+using Xcmd.Core.Lifecycle;
 
 namespace Xcmd.Desktop.Shared.Ui;
 

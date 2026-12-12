@@ -1,13 +1,14 @@
 // @tests readable-panels, mark-entries, view-selection-size, see-repository-state, inspect-ci-status, repository-status
-using Avalonia.Input;
 using Avalonia.Controls;
-using Avalonia.VisualTree;
+using Avalonia.Input;
 using Avalonia.Media;
-using Xcmd.Desktop.Features.Panels;
+using Avalonia.VisualTree;
+using Xcmd.Core.Commands;
+using Xcmd.Core.Repository;
 using Xcmd.Desktop.Features.Panels.Git;
+using Xcmd.Desktop.Features.Panels.Table;
 using Xcmd.Desktop.Shared.Ui;
-using Xcmd.Infrastructure;
-using Xcmd.Core;
+using Xcmd.Infrastructure.Git;
 using Xcmd.Probe.Infrastructure;
 using static Xcmd.Probe.Infrastructure.ProbeContext;
 

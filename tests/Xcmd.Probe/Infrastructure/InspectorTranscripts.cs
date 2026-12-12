@@ -1,7 +1,7 @@
 // @tests agent-session-overview, open-viewers
 using System.Text.Json;
-using Xcmd.Core;
-using Xcmd.Infrastructure;
+using Xcmd.Core.Sessions;
+using Xcmd.Infrastructure.SessionInspection;
 
 namespace Xcmd.Probe.Infrastructure;
 

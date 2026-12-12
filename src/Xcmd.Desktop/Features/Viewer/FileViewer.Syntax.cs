@@ -1,19 +1,18 @@
 // @implements highlight-source, report-highlighting, read-working-file-diff
 using Avalonia.Controls;
-using Avalonia.Input;
-using Xcmd.Core;
-using Xcmd.Infrastructure;
+using Xcmd.Core.Reader;
+using Xcmd.Desktop.Features.Viewer.Structured;
+using Xcmd.Infrastructure.Syntax;
 
 namespace Xcmd.Desktop.Features.Viewer;
 
 public sealed partial class FileViewer
 {
-    private readonly SyntaxHighlighter highlighter = new();
+
     private readonly Dictionary<string, MenuItem> syntaxItems = new(StringComparer.Ordinal);
-    private string? syntaxLanguage;
     private MenuItem reportSyntax = null!;
     private MenuItem reportSyntaxContext = null!;
-    public string SyntaxStatus => TextContent.Syntax?.Notice ?? TextContent.Syntax?.Language?.Name ?? "Plain text";
+    public override string SyntaxStatus => TextContent.Syntax?.Notice ?? TextContent.Syntax?.Language?.Name ?? "Plain text";
 
     private MenuItem BuildSyntaxMenu()
     {
@@ -63,7 +62,7 @@ public sealed partial class FileViewer
         reportSyntaxContext.IsEnabled = reportSyntax.IsEnabled;
     }
 
-    private async Task HighlightPageAsync(CancellationToken token)
+    private protected override async Task HighlightPageAsync(CancellationToken token)
     {
         if (diff is { } display)
         {

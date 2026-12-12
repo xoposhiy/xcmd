@@ -1,8 +1,9 @@
 // @implements browse-agentic-skills
 using System.Text.Json;
-using Xcmd.Core;
+using Xcmd.Core.Browsing;
+using Xcmd.Core.Skills;
 
-namespace Xcmd.Infrastructure;
+namespace Xcmd.Infrastructure.AgentSkills;
 
 internal sealed class SkillRoots(string home, string? codexHome, string? claudeHome, string? configHome, string? junieExtensions)
 {

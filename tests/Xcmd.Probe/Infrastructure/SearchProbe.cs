@@ -1,7 +1,7 @@
 // @tests find-files, find-file-text
 using System.Diagnostics;
 using Avalonia.Input;
-using Xcmd.Core;
+using Xcmd.Core.Browsing;
 using Xcmd.Desktop.Features.Search;
 
 namespace Xcmd.Probe.Infrastructure;

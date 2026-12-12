@@ -3,9 +3,10 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
-using Xcmd.Core;
+using Xcmd.Core.Repository;
 using Xcmd.Desktop.Features.Panels;
-using Xcmd.Desktop.Features.Viewer;
+using Xcmd.Desktop.Features.Panels.Table;
+using Xcmd.Desktop.Features.Viewer.Hosting;
 
 namespace Xcmd.Probe.Infrastructure;
 

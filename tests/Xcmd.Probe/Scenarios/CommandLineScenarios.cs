@@ -1,14 +1,16 @@
 // @tests navigate-panels, jump-to-name, recent-locations, discover-shortcuts, rename-entry, run-command, command-history, reuse-paths, open-external-tool, restore-workspace, report-control, try-local-release, external-launch, keyboard-layouts
 using System.Text.Json;
-using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Media.TextFormatting;
 using Avalonia.VisualTree;
-using Xcmd.Core;
-using Xcmd.Infrastructure;
+using Xcmd.Core.Commands;
+using Xcmd.Core.Lifecycle;
+using Xcmd.Infrastructure.Commands;
+using Xcmd.Infrastructure.ExternalTools;
+using Xcmd.Infrastructure.SessionCatalog;
 using Xcmd.Probe.Infrastructure;
 using static Xcmd.Probe.Infrastructure.CommandProbe;
 using static Xcmd.Probe.Infrastructure.ProbeContext;

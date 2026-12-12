@@ -1,7 +1,8 @@
 // @implements syntax-spans
-using Xcmd.Core;
 
-namespace Xcmd.Infrastructure;
+using Xcmd.Core.Reader;
+
+namespace Xcmd.Infrastructure.Syntax;
 
 internal static class SyntaxScopes
 {

@@ -2,7 +2,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
-using Xcmd.Infrastructure;
+using Xcmd.Infrastructure.LocalFiles;
 
 namespace Xcmd.Desktop.Features.Navigation;
 
@@ -17,7 +17,7 @@ public sealed partial class DirectoryNavigationDialog
 
     public async Task RefreshAvailabilityAsync()
     {
-        var paths = Directories.Items.OfType<string>().Concat(FavoriteLocations().Select(item => item is Xcmd.Core.FavoriteDirectory favorite ? favorite.Path : (string)item)).ToArray();
+        var paths = Directories.Items.OfType<string>().Concat(FavoriteLocations().Select(item => item is Xcmd.Core.Browsing.FavoriteDirectory favorite ? favorite.Path : (string)item)).ToArray();
         missingLocations = await DirectoryAvailability.MissingAsync(paths);
         foreach (var (label, path) in locationLabels) ApplyAvailability(label, path);
     }

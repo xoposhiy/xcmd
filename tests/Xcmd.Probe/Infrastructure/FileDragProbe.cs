@@ -2,7 +2,7 @@
 using System.Runtime.InteropServices;
 using Avalonia;
 using Avalonia.Input;
-using Xcmd.Infrastructure;
+using Xcmd.Infrastructure.Shell;
 
 namespace Xcmd.Probe.Infrastructure;
 

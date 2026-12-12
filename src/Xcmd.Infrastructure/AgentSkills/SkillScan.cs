@@ -3,7 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 
-namespace Xcmd.Infrastructure;
+namespace Xcmd.Infrastructure.AgentSkills;
 
 internal sealed class SkillScan(CancellationToken token)
 {

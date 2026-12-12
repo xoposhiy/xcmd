@@ -1,0 +1,91 @@
+// @implements agent-session-file-actions
+using System.Text.RegularExpressions;
+
+namespace Xcmd.Core.SessionFileActions.Shell.Commands;
+
+// PowerShell variables that hold literal paths, and path expressions built from them.
+internal sealed class PowerShellVariables
+{
+    public const string ArgumentPattern = """(?:'[^']*'|"[^"]*"|\$[\w:.]+|[\w./\\:-]+)""";
+    private readonly Dictionary<string, string?> values = new(StringComparer.OrdinalIgnoreCase);
+
+    // Joins the words of a `(Join-Path ...)` argument that the shell tokenizer split apart.
+    public static IEnumerable<string> GroupPathExpressions(IEnumerable<string> arguments)
+    {
+        List<string>? expression = null;
+        var depth = 0;
+        foreach (var argument in arguments)
+        {
+            if (expression == null && !argument.StartsWith("(Join-Path", StringComparison.OrdinalIgnoreCase))
+            {
+                yield return argument;
+                continue;
+            }
+            expression ??= [];
+            expression.Add(argument.Any(char.IsWhiteSpace) ? "'" + argument + "'" : argument);
+            depth += argument.Count(character => character == '(') - argument.Count(character => character == ')');
+            if (depth > 0) continue;
+            yield return string.Join(' ', expression);
+            expression = null;
+            depth = 0;
+        }
+    }
+
+    public PowerShellVariables Copy()
+    {
+        var copy = new PowerShellVariables();
+        foreach (var value in values) copy.values[value.Key] = value.Value;
+        return copy;
+    }
+
+    public void Set(string name, string? value) => values[name] = value;
+
+    // Binds the words after `$name =` in a parsed command.
+    public void Assign(string name, string[] words, string directory) => values[name] = words switch
+    {
+        [var literal] => Expand(literal, directory),
+        [var command, var parent, var child] when command.Equals("Join-Path", StringComparison.OrdinalIgnoreCase) =>
+            JoinPath(parent, child, directory),
+        _ => PathExpression(string.Join(' ', words), directory)
+    };
+
+    // Binds the source text after `$name =` in a script line.
+    public void AssignExpression(string name, string expression, string directory) =>
+        values[name] = PathExpression(expression, directory);
+
+    public string? Expand(string text, string directory)
+    {
+        text = text.Trim();
+        if (Regex.IsMatch(text, @"^\(\s*Get-Location\s*\)(?:\.Path)?$", RegexOptions.IgnoreCase)) return directory;
+        if (Regex.IsMatch(text, @"^\(\[(?:System\.)?IO\.Path\]::GetTempPath\(\)\)$", RegexOptions.IgnoreCase)) return "%TEMP%";
+        var created = Regex.Match(text, @"^\(New-Item -ItemType Directory -Path (\(Join-Path .+\))\)\.FullName$", RegexOptions.IgnoreCase);
+        if (created.Success) text = created.Groups[1].Value;
+        if (text.StartsWith('(') && text.EndsWith(')')) text = text[1..^1].Trim();
+        var join = Regex.Match(text, @"^Join-Path\s+(.+?)\s+(" + ArgumentPattern + ")$", RegexOptions.IgnoreCase);
+        if (join.Success)
+            return JoinPath(join.Groups[1].Value, join.Groups[2].Value, directory);
+        if (text.StartsWith('\'') && text.EndsWith('\'')) return text.Trim('\'');
+        text = text.Trim('"');
+        var result = Regex.Replace(text, @"\$\{([\w:.]+)\}|\$([\w:.]+)", m =>
+        {
+            var name = m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value;
+            return name.StartsWith("env:", StringComparison.OrdinalIgnoreCase) ? "%" + name[4..].ToUpperInvariant() + "%" : values.GetValueOrDefault(name) ?? "$";
+        });
+        return result.Contains('$') ? null : result;
+    }
+
+    private string? JoinPath(string parent, string child, string directory)
+    {
+        var root = Expand(parent, directory);
+        var name = Expand(child, directory);
+        return root == null || name == null ? null : root.TrimEnd('/', '\\') + "/" + name;
+    }
+
+    private string? PathExpression(string expression, string directory)
+    {
+        if (Regex.IsMatch(expression, @"^(?:\(?Join-Path\b|\((?:Get-Location|New-Item|\[(?:System\.)?IO\.Path\]))", RegexOptions.IgnoreCase) ||
+            Regex.IsMatch(expression, """^(?:'[^']*'|"[^"]*")$""") ||
+            !expression.Any(char.IsWhiteSpace)) return Expand(expression, directory);
+        return null;
+    }
+}

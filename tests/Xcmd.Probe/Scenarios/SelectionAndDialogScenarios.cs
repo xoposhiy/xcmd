@@ -1,13 +1,13 @@
 // @tests recent-locations, favorite-locations, readable-panels, mark-entries, rename-entry, create-folder, transfer-entries, delete-entries, resolve-conflicts, report-control, shared-controls
 using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Presenters;
+using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.VisualTree;
-using Xcmd.Desktop.Features.FileOperations;
+using Xcmd.Desktop.Features.FileOperations.Dialogs;
 using Xcmd.Probe.Infrastructure;
 using static Xcmd.Probe.Infrastructure.DialogProbe;
 using static Xcmd.Probe.Infrastructure.FileOperationProbe;

@@ -4,7 +4,7 @@ using System.Diagnostics;
 using System.Text.Json;
 using Avalonia;
 using Avalonia.Headless;
-using Xcmd.Desktop.Workspace;
+using Xcmd.Desktop.Workspace.Lifecycle;
 using Xcmd.Probe.Infrastructure;
 using Xcmd.Probe.Scenarios;
 

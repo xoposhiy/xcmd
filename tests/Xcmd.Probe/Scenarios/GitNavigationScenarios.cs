@@ -2,7 +2,8 @@
 using Avalonia.Media;
 using Xcmd.Desktop.Features.Panels;
 using Xcmd.Desktop.Features.Panels.Git;
-using Xcmd.Infrastructure;
+using Xcmd.Infrastructure.Git;
+using Xcmd.Infrastructure.LocalFiles;
 using Xcmd.Probe.Infrastructure;
 using static Xcmd.Probe.Infrastructure.ProbeContext;
 using static Xcmd.Probe.Infrastructure.WorkspaceProbe;

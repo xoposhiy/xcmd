@@ -4,6 +4,8 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.VisualTree;
+using Xcmd.Desktop.Features.Panels.Files;
+using Xcmd.Desktop.Features.Panels.Table;
 
 namespace Xcmd.Desktop.Features.Panels;
 

@@ -1,8 +1,9 @@
 // @implements agent-session-file-spending
 using System.ComponentModel;
-using Xcmd.Core;
+using Xcmd.Core.Sessions;
+using Xcmd.Infrastructure.FileSearch;
 
-namespace Xcmd.Infrastructure;
+namespace Xcmd.Infrastructure.SessionInspection;
 
 public static class SessionActivityLocalFiles
 {

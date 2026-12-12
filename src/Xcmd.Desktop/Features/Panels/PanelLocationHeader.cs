@@ -4,9 +4,10 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Xcmd.Core;
-using Xcmd.Infrastructure;
+using Xcmd.Core.Browsing;
 using Xcmd.Desktop.Features.Panels.Git;
+using Xcmd.Desktop.Features.Panels.Table;
+using Xcmd.Infrastructure.Git;
 
 namespace Xcmd.Desktop.Features.Panels;
 

@@ -1,6 +1,6 @@
 // @tests highlight-source
-using Xcmd.Core;
-using Xcmd.Infrastructure;
+using Xcmd.Core.Reader;
+using Xcmd.Infrastructure.Reader;
 
 namespace Xcmd.Probe.Infrastructure;
 

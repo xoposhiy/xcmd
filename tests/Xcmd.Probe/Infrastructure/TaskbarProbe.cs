@@ -1,7 +1,8 @@
 // @tests stable-shortcut, integration-verification
 using System.ComponentModel;
 using System.Runtime.InteropServices;
-using Xcmd.Infrastructure;
+using Xcmd.Infrastructure.Lifecycle;
+using Xcmd.Infrastructure.Shell;
 using static Xcmd.Probe.Infrastructure.ProbeContext;
 
 namespace Xcmd.Probe.Infrastructure;

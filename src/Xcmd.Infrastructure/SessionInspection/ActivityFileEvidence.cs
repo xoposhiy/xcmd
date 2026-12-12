@@ -1,8 +1,11 @@
 // @implements agent-session-file-actions
-using Xcmd.Core;
 using Xcmd.Core.SessionFileActions;
+using Xcmd.Core.SessionFileActions.Model;
+using Xcmd.Core.Sessions;
+using Xcmd.Infrastructure.SessionInspection.ToolCalls;
+using Xcmd.Infrastructure.SessionInspection.Trace;
 
-namespace Xcmd.Infrastructure;
+namespace Xcmd.Infrastructure.SessionInspection;
 
 internal static class ActivityFileEvidence
 {

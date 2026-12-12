@@ -1,4 +1,6 @@
 // @implements agent-session-file-actions
+using Xcmd.Core.SessionFileActions.Model;
+
 namespace Xcmd.Core.SessionFileActions.NativeTools;
 
 // Codex apply_patch and image view calls.

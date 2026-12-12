@@ -1,8 +1,6 @@
 // @tests browse-history, browse-snapshot, inspect-working-changes, read-diff
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.VisualTree;
-using Xcmd.Core;
 
 namespace Xcmd.Probe.Infrastructure;
 

@@ -1,6 +1,9 @@
 // @implements navigate-panels, refresh-entries, browse-history
-using Xcmd.Core;
+using Xcmd.Core.Browsing;
+using Xcmd.Core.Repository;
+using Xcmd.Desktop.Features.Panels.Files;
 using Xcmd.Desktop.Features.Panels.Git;
+using Xcmd.Desktop.Features.Panels.Table;
 
 namespace Xcmd.Desktop.Features.Panels;
 

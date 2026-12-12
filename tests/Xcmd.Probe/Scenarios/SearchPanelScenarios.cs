@@ -1,9 +1,9 @@
 // @tests open-other-panel, sort-entries, readable-panels, refresh-entries, mark-entries, rename-entry, transfer-entries, search-result-panel, open-viewers, browse-archives, run-command, restore-workspace, panel-return-state
-using Avalonia.Input;
 using Avalonia.Automation;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.VisualTree;
-using Xcmd.Infrastructure;
+using Xcmd.Infrastructure.SessionCatalog;
 using Xcmd.Probe.Infrastructure;
 using static Xcmd.Probe.Infrastructure.ProbeContext;
 
@@ -75,7 +75,7 @@ public static class SearchPanelScenarios
             Equal(Path.GetDirectoryName(wanted), c.Window.Right.Session.DirectoryPath, "Ctrl+Right opens containing directory");
             Equal(wanted, c.Window.Right.Current?.Entry.FullPath, "Ctrl+Right selects exact file");
             Check(c.Window.ActivePanel == panel && panel.IsSearchResults, "Source panel and keyboard focus stay in results");
-            using (var updates = new Xcmd.Desktop.Workspace.DirectoryUpdates(c.Window)) await updates.PollAsync();
+            using (var updates = new Xcmd.Desktop.Workspace.Lifecycle.DirectoryUpdates(c.Window)) await updates.PollAsync();
             Check(panel.IsSearchResults, "Monitoring cannot replace search results");
             await c.KeyAsync(Key.F6, RawInputModifiers.Control);
             Equal(wanted, panel.Current?.Entry.FullPath, "Sorting keeps cursor identity");
@@ -171,11 +171,11 @@ public static class SearchPanelScenarios
             await c.KeyAsync(Key.P, RawInputModifiers.Alt, search);
             var panel = c.Window.Left;
             Equal(2, panel.Rows.Count, "Ordinary file and archive member transferred");
-            var member = panel.Rows.Single(row => Xcmd.Core.ArchivePath.IsEntry(row.Entry.FullPath));
+            var member = panel.Rows.Single(row => Xcmd.Core.Browsing.ArchivePath.IsEntry(row.Entry.FullPath));
             panel.SelectRow(member);
             await c.KeyAsync(Key.Right, RawInputModifiers.Control);
             Equal(member.Entry.FullPath, c.Window.Right.Current?.Entry.FullPath, "Archive location selected in opposite panel");
-            var ordinary = panel.Rows.Single(row => !Xcmd.Core.ArchivePath.IsEntry(row.Entry.FullPath));
+            var ordinary = panel.Rows.Single(row => !Xcmd.Core.Browsing.ArchivePath.IsEntry(row.Entry.FullPath));
             File.Delete(ordinary.Entry.FullPath);
             await c.KeyAsync(Key.R, RawInputModifiers.Control);
             Check(panel.IsSearchResults && panel.Rows.Count == 1, "Reload removes missing entries and keeps results mode");

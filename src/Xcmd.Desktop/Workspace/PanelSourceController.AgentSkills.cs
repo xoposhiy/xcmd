@@ -2,8 +2,10 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
-using Xcmd.Core;
+using Xcmd.Core.Skills;
 using Xcmd.Desktop.Features.Panels;
+using Xcmd.Desktop.Features.Panels.Table;
+using Xcmd.Desktop.Workspace.SkillSearch;
 
 namespace Xcmd.Desktop.Workspace;
 

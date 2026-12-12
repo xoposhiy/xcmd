@@ -1,7 +1,8 @@
 // @tests delete-entries, queue-operations
 using System.Diagnostics;
 using Avalonia.Headless;
-using Xcmd.Core;
+using Xcmd.Core.Browsing;
+using Xcmd.Core.Transfers;
 
 namespace Xcmd.Probe.Infrastructure;
 

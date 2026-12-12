@@ -1,7 +1,7 @@
 // @implements keep-feedback
 using Avalonia.Controls;
-using Xcmd.Core;
-using Xcmd.Infrastructure;
+using Xcmd.Core.Feedback;
+using Xcmd.Infrastructure.Feedback;
 
 namespace Xcmd.Desktop.Features.Feedback;
 

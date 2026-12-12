@@ -2,7 +2,9 @@
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
-using Xcmd.Core;
+using Xcmd.Core.Browsing;
+using Xcmd.Core.Transfers;
+using Xcmd.Desktop.Features.Panels.Table;
 
 namespace Xcmd.Desktop.Features.Panels;
 

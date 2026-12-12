@@ -1,9 +1,9 @@
 // @implements find-saved-location
 using Avalonia.Controls;
 using Avalonia.Input;
-using Xcmd.Core;
-using Xcmd.Infrastructure;
+using Xcmd.Core.Browsing;
 using Xcmd.Desktop.Features.Feedback;
+using Xcmd.Infrastructure.Commands;
 
 namespace Xcmd.Desktop.Features.Navigation;
 

@@ -1,6 +1,6 @@
 // @tests measure-folders, view-selection-size
 using System.Diagnostics;
-using Xcmd.Core;
+using Xcmd.Core.Browsing;
 
 namespace Xcmd.Probe.Infrastructure;
 

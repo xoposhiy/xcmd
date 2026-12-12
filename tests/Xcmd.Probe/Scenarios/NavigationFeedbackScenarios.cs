@@ -1,13 +1,10 @@
 // @tests recent-locations, favorite-locations, find-saved-location, delete-entries, read-large-files, browse-history, browse-snapshot, windows-file-actions, shared-controls
-using Avalonia;
 using Avalonia.Controls;
-using Avalonia.Controls.Presenters;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
-using Xcmd.Core;
-using Xcmd.Desktop.Workspace;
-using Xcmd.Infrastructure;
+using Xcmd.Desktop.Workspace.Lifecycle;
+using Xcmd.Infrastructure.LocalFiles;
 using Xcmd.Probe.Infrastructure;
 using static Xcmd.Probe.Infrastructure.FileOperationProbe;
 using static Xcmd.Probe.Infrastructure.ProbeContext;

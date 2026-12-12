@@ -1,9 +1,9 @@
 // @tests navigate-panels, jump-to-name, readable-panels, mark-entries, restore-workspace
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.VisualTree;
 using Avalonia.Media;
-using Xcmd.Infrastructure;
+using Avalonia.VisualTree;
+using Xcmd.Infrastructure.SessionCatalog;
 using Xcmd.Probe.Infrastructure;
 using static Xcmd.Probe.Infrastructure.PanelPresentationProbe;
 using static Xcmd.Probe.Infrastructure.ProbeContext;

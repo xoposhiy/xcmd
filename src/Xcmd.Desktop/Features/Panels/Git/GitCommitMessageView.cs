@@ -4,13 +4,15 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
-using Avalonia.Media;
 using Avalonia.Layout;
-using Xcmd.Core;
-using Xcmd.Infrastructure;
-using Xcmd.Desktop.Features.Panels;
+using Avalonia.Media;
 
 namespace Xcmd.Desktop.Features.Panels.Git;
+
+using Core.Browsing;
+using Core.Repository;
+using Infrastructure.Git;
+using Table;
 
 internal sealed class GitCommitMessageView : Border
 {

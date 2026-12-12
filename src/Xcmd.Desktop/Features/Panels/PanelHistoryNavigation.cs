@@ -1,5 +1,8 @@
 // @implements browse-history
-using Xcmd.Core;
+
+using Xcmd.Core.Browsing;
+using Xcmd.Core.Repository;
+using Xcmd.Desktop.Features.Panels.Files;
 
 namespace Xcmd.Desktop.Features.Panels;
 

@@ -1,6 +1,6 @@
 // @tests agent-session-file-actions
-using Xcmd.Core.SessionFileActions;
-using Xcmd.Infrastructure;
+using Xcmd.Core.SessionFileActions.Model;
+using Xcmd.Infrastructure.SessionInspection.ToolCalls;
 using Xcmd.Probe.Infrastructure;
 using static Xcmd.Probe.Infrastructure.FileActionFixture;
 using static Xcmd.Probe.Infrastructure.ProbeContext;

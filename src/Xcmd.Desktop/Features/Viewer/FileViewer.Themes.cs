@@ -6,13 +6,14 @@ using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using Xcmd.Desktop.Features.Viewer.Syntax;
 
 namespace Xcmd.Desktop.Features.Viewer;
 
 public sealed partial class FileViewer
 {
     private readonly Dictionary<string, MenuItem> themeItems = new(StringComparer.Ordinal);
-    private ReaderTheme activeTheme = ReaderThemes.Default;
+
     public string ThemeId => activeTheme.Id;
     public event Action<string>? ThemeChanged;
     private ReaderSelection? menuSelection;
@@ -52,7 +53,7 @@ public sealed partial class FileViewer
         menuSelection = null;
     }
 
-    internal void ApplyTheme(string? id)
+    internal override void ApplyTheme(string? id)
     {
         var originalText = TextContent.Text;
         var caret = TextContent.CaretIndex;

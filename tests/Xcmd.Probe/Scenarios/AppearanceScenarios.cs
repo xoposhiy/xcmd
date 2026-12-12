@@ -2,12 +2,11 @@
 using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Xcmd.Desktop.Features.Viewer;
-using Xcmd.Desktop.Workspace;
-using Xcmd.Infrastructure;
+using Xcmd.Desktop.Workspace.Lifecycle;
+using Xcmd.Infrastructure.SessionCatalog;
 using Xcmd.Probe.Infrastructure;
-using static Xcmd.Probe.Infrastructure.ProbeContext;
 using static Xcmd.Probe.Infrastructure.AppearanceProbe;
+using static Xcmd.Probe.Infrastructure.ProbeContext;
 
 namespace Xcmd.Probe.Scenarios;
 

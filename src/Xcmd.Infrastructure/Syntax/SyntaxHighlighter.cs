@@ -3,9 +3,10 @@ using System.Diagnostics;
 using System.Text;
 using TextMateSharp.Grammars;
 using TextMateSharp.Registry;
-using Xcmd.Core;
+using Xcmd.Core.Reader;
+using Xcmd.Infrastructure.Text;
 
-namespace Xcmd.Infrastructure;
+namespace Xcmd.Infrastructure.Syntax;
 
 public sealed class SyntaxHighlighter
 {

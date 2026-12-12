@@ -1,0 +1,108 @@
+// @implements agent-session-file-actions
+using System.Text.RegularExpressions;
+using Xcmd.Core.SessionFileActions.Model;
+using Xcmd.Core.SessionFileActions.Shell.Parsing;
+
+namespace Xcmd.Core.SessionFileActions.Shell.Commands;
+
+// Reads a PowerShell script line by line to follow path variables and simple functions.
+internal sealed class PowerShellScriptScan
+{
+    private sealed record Function(string[] Parameters, string[] Body);
+    private readonly PowerShellVariables variables;
+    private readonly Dictionary<string, Function> functions;
+    private readonly ShellResult result;
+    private readonly RecordedPaths paths;
+    private readonly List<RecognizedFile> files;
+
+    private PowerShellScriptScan(PowerShellVariables variables, Dictionary<string, Function> functions, ShellResult result,
+        RecordedPaths paths, List<RecognizedFile> files)
+    {
+        this.variables = variables;
+        this.functions = functions;
+        this.result = result;
+        this.paths = paths;
+        this.files = files;
+    }
+
+    private string Directory => paths.WorkingDirectory;
+
+    public static List<RecognizedFile> Recognize(ShellInput input, ShellResult result, RecordedPaths paths)
+    {
+        var files = new List<RecognizedFile>();
+        if (!Regex.IsMatch(input.Command, @"Join-Path|\[\s*(?:System\.)?IO\.File\]|\bStart-Process\b|\(Get-Content\b", RegexOptions.IgnoreCase)) return files;
+        var source = Regex.Replace(input.Command, """(?ms)@(['"])[ \t]*\r?\n.*?^[ \t]*\1@""", "");
+        var lines = source.Replace("\r", "").Split('\n');
+        new PowerShellScriptScan(new(), new(StringComparer.OrdinalIgnoreCase), result, paths, files).Scan(lines, allowCalls: true);
+        return files;
+    }
+
+    private void Scan(string[] lines, bool allowCalls)
+    {
+        var scope = new Stack<bool>();
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var line = lines[i].Trim();
+            var syntax = Regex.Replace(line, """'[^']*'|"[^"]*"|#.*""", "");
+            var declaration = Regex.Match(line, @"^function\s+([\w-]+)\s*\(([^()]*)\)\s*\{$", RegexOptions.IgnoreCase);
+            if (declaration.Success)
+            {
+                var start = ++i;
+                var depth = 1;
+                for (; i < lines.Length; i++)
+                {
+                    var code = Regex.Replace(lines[i], """'[^']*'|"[^"]*"|#.*""", "");
+                    depth += code.Count(c => c == '{') - code.Count(c => c == '}');
+                    if (depth <= 0) break;
+                }
+                if (depth == 0 && !scope.Contains(true))
+                    functions[declaration.Groups[1].Value] = new(Regex.Matches(declaration.Groups[2].Value, @"\$(\w+)").Select(m => m.Groups[1].Value).ToArray(), lines[start..i]);
+                continue;
+            }
+            if (syntax.StartsWith('}') && scope.Count > 0) scope.Pop();
+            if (syntax.EndsWith('{')) { scope.Push(!Regex.IsMatch(syntax, @"^(try|}\s*finally)\s*{", RegexOptions.IgnoreCase)); continue; }
+            if (scope.Contains(true) || syntax.Length == 0 || syntax.StartsWith('}')) continue;
+            if (Regex.IsMatch(syntax, @"^(return|throw|exit)\b", RegexOptions.IgnoreCase)) break;
+            var assignment = Regex.Match(line, @"^\$(\w+)\s*=\s*(.+)");
+            var expr = assignment.Success ? assignment.Groups[2].Value : line;
+            RecognizeLine(line);
+            var invocation = Regex.Match(expr, @"^([\w-]+)((?:\s+" + PowerShellVariables.ArgumentPattern + ")+)$");
+            if (allowCalls && invocation.Success && functions.TryGetValue(invocation.Groups[1].Value, out var function))
+                ScanCall(function, invocation.Groups[2].Value);
+            if (assignment.Success) variables.AssignExpression(assignment.Groups[1].Value, expr, Directory);
+        }
+    }
+
+    private void ScanCall(Function function, string arguments)
+    {
+        var args = Regex.Matches(arguments, PowerShellVariables.ArgumentPattern).Select(m => variables.Expand(m.Value, Directory)).ToArray();
+        if (args.Length != function.Parameters.Length) return;
+        var nested = new PowerShellScriptScan(variables.Copy(), functions, result, paths, files);
+        for (var p = 0; p < args.Length; p++) nested.variables.Set(function.Parameters[p], args[p]);
+        nested.Scan(function.Body, allowCalls: false);
+    }
+
+    private void RecognizeLine(string line)
+    {
+        void Capture(string pattern, Func<Match, FileAction?> action)
+        {
+            foreach (Match m in Regex.Matches(line, pattern, RegexOptions.IgnoreCase))
+                if (variables.Expand(m.Groups[^1].Value, Directory) is { } path && paths.ToRecognizedFile(path, action(m)) is { } file)
+                    files.Add(file);
+        }
+        Capture(@"^\[(?:System\.)?IO\.File\]::WriteAll(?:Text|Bytes)\(\s*([^,]+),", _ => result.ClassifyWrite(FileAction.WriteFull));
+        Capture(@"^\[(?:System\.)?IO\.File\]::AppendAll(?:Text|Lines)\(\s*([^,]+),", _ => result.ClassifyWrite(FileAction.WritePart));
+        if (Regex.IsMatch(line, @"^(?:\$\w+\s*=\s*)?Start-Process\b", RegexOptions.IgnoreCase))
+            foreach (var command in ShellSyntax.Parse(line, Directory, paths))
+                files.AddRange(StartProcessCommand.Recognize(command, variables, result, paths));
+        if (Regex.IsMatch(line, @"^(?:&\s+)?go\s+.*\bbuild\b", RegexOptions.IgnoreCase))
+            Capture(@"(?:\s-o\s+|\s\d?>\s*)(" + PowerShellVariables.ArgumentPattern + ")", _ => result.ClassifyWrite(FileAction.WriteFull));
+        if (line.StartsWith("Copy-Item ", StringComparison.OrdinalIgnoreCase))
+            Capture(@"-(LiteralPath|Path|Destination)\s+(" + PowerShellVariables.ArgumentPattern + ")", _ => null);
+        Capture(@"\b(Get-Content|Set-Content|Test-Path|Get-FileHash)\s+(?:-[\w]+\s+)*(\(Join-Path\s+[^)]+\))",
+            m => m.Groups[1].Value.ToLowerInvariant() switch { "get-content" => result.DiagnosticOnly ? null : FileAction.ReadPart, "set-content" => result.ClassifyWrite(FileAction.WriteFull), _ => null });
+        Capture(@"\(Get-Content\s+(?:-LiteralPath\s+)?(" + PowerShellVariables.ArgumentPattern + @")\)\s*-(?:c|i)?replace.*\|\s*Set-Content\b",
+            _ => null);
+        Capture(@"-OutFile\s+(\$\w+)", _ => result.ClassifyWrite(FileAction.WriteFull));
+    }
+}

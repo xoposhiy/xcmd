@@ -3,7 +3,8 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Xcmd.Core.SessionFileActions;
-using Xcmd.Infrastructure;
+using Xcmd.Core.SessionFileActions.Model;
+using Xcmd.Infrastructure.SessionInspection.ToolCalls;
 
 namespace Xcmd.Probe.Infrastructure;
 

@@ -1,9 +1,11 @@
 // @implements browse-history, browse-snapshot, inspect-commit-changes, inspect-working-changes, read-diff, open-other-panel
 using Avalonia.Controls;
 using Avalonia.Input;
-using Xcmd.Core;
-using Xcmd.Infrastructure;
+using Xcmd.Core.Browsing;
+using Xcmd.Core.Reader;
+using Xcmd.Core.Repository;
 using Xcmd.Desktop.Features.Panels;
+using Xcmd.Infrastructure.Git;
 
 namespace Xcmd.Desktop.Features.Git;
 

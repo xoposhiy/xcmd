@@ -1,5 +1,9 @@
 // @implements browse-agentic-skills, jump-to-name
-using Xcmd.Core;
+
+using Xcmd.Core.Browsing;
+using Xcmd.Core.Skills;
+using Xcmd.Desktop.Features.Panels.Sources;
+using Xcmd.Desktop.Features.Panels.Table;
 
 namespace Xcmd.Desktop.Features.Panels;
 

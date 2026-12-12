@@ -13,8 +13,8 @@ internal static class Program
             var root = Path.GetFullPath(args.Single());
             await ProjectInspection.CheckAsync(root);
             var architecture = new ArchLoader().LoadAssemblies(
-                typeof(Core.PanelSession).Assembly,
-                typeof(Xcmd.Infrastructure.LocalFileSystem).Assembly,
+                typeof(Xcmd.Core.Browsing.PanelSession).Assembly,
+                typeof(Xcmd.Infrastructure.LocalFiles.LocalFileSystem).Assembly,
                 typeof(Desktop.Workspace.CommanderWindow).Assembly,
                 typeof(Probe.Infrastructure.ProbeContext).Assembly).Build();
             var rules = ArchitectureRules.Production();
@@ -25,6 +25,7 @@ internal static class Program
                     throw new InvalidOperationException(name + ": " + string.Join(Environment.NewLine, violations.Select(result => result.Description)));
                 Console.WriteLine("PASS " + name);
             }
+            NamespaceCycles.Check(architecture);
             ArchitectureRuleChecks.Check();
             await AnalyzerChecks.CheckAsync(root);
             Console.WriteLine($"Architecture: {rules.Length} rules and deliberate-violation checks passed.");

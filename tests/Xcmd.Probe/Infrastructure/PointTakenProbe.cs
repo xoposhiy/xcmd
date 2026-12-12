@@ -1,10 +1,10 @@
 // @tests report-control, integration-verification
-using Avalonia;
-using Avalonia.Controls;
-using Avalonia.Headless;
 using System.IO.Pipes;
 using System.Security.Principal;
 using System.Text.Json;
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Headless;
 using static Xcmd.Probe.Infrastructure.ProbeContext;
 
 namespace Xcmd.Probe.Infrastructure;

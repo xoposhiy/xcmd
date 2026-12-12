@@ -1,5 +1,6 @@
 // @tests agent-session-overview
-using Xcmd.Core;
+
+using Xcmd.Core.Sessions;
 
 namespace Xcmd.Probe.Infrastructure;
 

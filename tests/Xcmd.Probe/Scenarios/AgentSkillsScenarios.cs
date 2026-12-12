@@ -1,10 +1,9 @@
 // @tests browse-agentic-skills, jump-to-name, sort-entries, open-other-panel, open-viewers
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Input.Raw;
 using Avalonia.VisualTree;
-using Xcmd.Core;
-using Xcmd.Infrastructure;
+using Xcmd.Core.Skills;
+using Xcmd.Infrastructure.AgentSkills;
 using Xcmd.Probe.Infrastructure;
 using static Xcmd.Probe.Infrastructure.ProbeContext;
 

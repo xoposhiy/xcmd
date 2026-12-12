@@ -9,7 +9,8 @@ using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.VisualTree;
-using Xcmd.Core;
+using Xcmd.Core.Browsing;
+using Xcmd.Core.Lifecycle;
 using Xcmd.Desktop.Features.Feedback;
 
 namespace Xcmd.Desktop.Features.Navigation;

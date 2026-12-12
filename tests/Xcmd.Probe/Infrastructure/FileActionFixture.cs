@@ -1,5 +1,6 @@
 // @tests agent-session-file-actions
 using Xcmd.Core.SessionFileActions;
+using Xcmd.Core.SessionFileActions.Model;
 
 namespace Xcmd.Probe.Infrastructure;
 

@@ -4,7 +4,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Templates;
 using Avalonia.Media;
-using Xcmd.Infrastructure;
+using Xcmd.Infrastructure.Git;
 
 namespace Xcmd.Desktop.Features.Panels.Git;
 

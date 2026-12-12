@@ -1,10 +1,13 @@
 // @implements agent-session-overview, agent-session-file-actions
 using System.Text.Json;
-using Xcmd.Core;
-using Xcmd.Core.SessionFileActions;
-using Xcmd.Infrastructure.SessionInspection.FileActions.Claude;
+using Xcmd.Core.SessionFileActions.Model;
+using Xcmd.Core.Sessions;
 
-namespace Xcmd.Infrastructure;
+namespace Xcmd.Infrastructure.SessionInspection;
+
+using Json;
+using ToolCalls;
+using Trace;
 
 internal sealed class ClaudeTraceReader(TraceRecords trace, string agent, string directory, TranscriptStream stream,
     string? forkCall = null)

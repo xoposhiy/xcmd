@@ -6,7 +6,7 @@ using Avalonia.Controls.Documents;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Xcmd.Core;
+using Xcmd.Core.Repository;
 
 namespace Xcmd.Desktop.Features.Panels.Git;
 

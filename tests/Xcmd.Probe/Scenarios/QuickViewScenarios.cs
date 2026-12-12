@@ -2,7 +2,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
-using Xcmd.Core;
+using Xcmd.Core.Reader;
 using Xcmd.Desktop.Features.Viewer;
 using Xcmd.Probe.Infrastructure;
 using static Xcmd.Probe.Infrastructure.FileOperationProbe;

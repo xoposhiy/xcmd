@@ -2,7 +2,7 @@
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
-using Xcmd.Infrastructure;
+using Xcmd.Infrastructure.Git;
 
 namespace Xcmd.Probe.Infrastructure;
 

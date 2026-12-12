@@ -1,7 +1,8 @@
 // @implements browse-archives, inspect-archives
-using Xcmd.Core;
-using Xcmd.Infrastructure;
+using Xcmd.Core.Browsing;
+using Xcmd.Core.Commands;
 using Xcmd.Desktop.Features.Panels;
+using Xcmd.Infrastructure.Archives;
 
 namespace Xcmd.Desktop.Features.FileOperations;
 

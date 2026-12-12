@@ -24,6 +24,12 @@ can catch violations before delivering a change.
   acyclic.
   Codex session ID `01a1f5e2-3079-76e0-a7c6-63d59f6ad70e`.
 
+- Check production namespaces for dependency cycles, size, and folder matches.
+  Count nonblank C# lines by exact namespace. Warn above the warning limit and fail
+  above the error limit. Track existing violations individually so the checks can
+  run before the larger namespaces are split. Remove exceptions as violations are
+  fixed. Codex session ID `01a26c13-0bc7-73c3-a8f3-5a34f0cffe8a`.
+
 - Before committing code, run affected scenarios, recent CI failures and static checks.
   Keep static checks out of the feedback run. CI runs the full suite; run it locally
   only on explicit request. Claude Code session ID `c7d35818-b6e8-46fe-85c3-924d4af231e2`.
