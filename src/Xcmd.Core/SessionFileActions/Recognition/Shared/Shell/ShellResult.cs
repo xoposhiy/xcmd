@@ -1,48 +1,7 @@
 // @implements agent-session-file-actions
 using System.Text.RegularExpressions;
 
-namespace Xcmd.Core.SessionFileActions;
-
-internal sealed class ShellFileActions
-{
-    private readonly ShellInput input;
-    internal List<ShellCommand> Commands { get; }
-    internal ShellResult Result { get; }
-
-    internal ShellFileActions(ShellInput input, ToolResult? result, RecordedPaths paths, string directory)
-    {
-        this.input = input;
-        Commands = ShellSyntax.Parse(input.Command, directory, paths);
-        Result = new(result, Commands);
-    }
-
-    internal static void ObserveCommands(Recognition evidence)
-    {
-        if (evidence.Shell is not { } shell) return;
-        var variables = new PowerShellPaths();
-        foreach (var command in shell.Commands)
-        {
-            variables.Bind(command, shell.Result, evidence);
-            new CommandOperands(command, shell.Result, evidence).Observe(variables);
-        }
-        if (shell.input.Shell is null or ShellKind.PowerShell)
-            variables.ScanScript(shell.input, shell.Result, evidence);
-    }
-
-    internal static void ObserveScripts(Recognition evidence)
-    {
-        if (evidence.Shell is not { } shell) return;
-        EmbeddedScripts.ObserveCommands(shell.Commands, shell.Result, evidence);
-        EmbeddedScripts.ObserveLoops(shell.input, shell.Result, evidence);
-        ShellLoopReads.Observe(shell.input, shell.Result, evidence);
-    }
-
-    internal static void ObserveOutput(Recognition evidence)
-    {
-        if (evidence.Shell is not { } shell || shell.Result.DiagnosticOnly) return;
-        new ShellOutput(evidence.Paths, shell.Commands, shell.Result.Output).Observe(evidence);
-    }
-}
+namespace Xcmd.Core.SessionFileActions.Recognition.Shared;
 
 internal sealed class ShellResult(ToolResult? result, List<ShellCommand> commands)
 {

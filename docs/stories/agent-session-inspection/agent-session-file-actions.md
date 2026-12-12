@@ -45,6 +45,9 @@ the inspector gets wrong.
   commands that return file content before a later failure. Point Taken #205.
 - Use the same recognizer in the inspector and the
   [offline benchmark](../reliable-delivery/benchmark-file-action-recognition.md).
+- Keep Codex and Claude Code tool formats separate from shared file action
+  rules. Group shared rules by the evidence they use and keep one recognition
+  entry point. Codex session ID `01a267f2-1401-7291-847a-b642179da404`.
 
 ### Rejected Decisions
 

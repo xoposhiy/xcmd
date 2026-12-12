@@ -2,6 +2,7 @@
 using System.Text.Json;
 using Xcmd.Core;
 using Xcmd.Core.SessionFileActions;
+using Xcmd.Infrastructure.SessionInspection.FileActions.Codex;
 
 namespace Xcmd.Infrastructure;
 
@@ -21,7 +22,7 @@ internal static class CodexToolItem
         {
             case "CommandExecution":
                 output = item.Str("aggregated_output");
-                command = CommandText(item.Field("command"));
+                command = RecordedToolCall.CommandText(item.Field("command"));
                 shell = item.Field("command").Items().FirstOrDefault().Words();
                 input = command;
                 break;
@@ -54,7 +55,7 @@ internal static class CodexToolItem
         };
         var fileInput = RecordedToolCall.Input(type == "McpToolCall" ? name : type, fileArgs, input,
             type == "CommandExecution" ? command : null, shell);
-        var status = RecordedToolCall.Status(item);
+        var status = CodexToolCall.Status(item);
         var failed = status == ToolStatus.Failed;
         var recordType = type switch
         {
@@ -82,14 +83,4 @@ internal static class CodexToolItem
         item.Str("type") == "CollabAgentToolCall" && item.Str("tool").Contains("spawn", StringComparison.OrdinalIgnoreCase)
             ? item.Field("receiver_thread_ids").Items().Select(id => id.Words()).Where(id => id.Length > 0).ToArray()
             : [];
-
-    internal static string CommandText(JsonElement args)
-    {
-        var parts = args.Items().Select(a => a.Words()).ToArray();
-        if (parts.Length == 0) return args.Words();
-        var index = CommandSwitch(parts);
-        return index >= 0 ? string.Join(" ", parts.Skip(index + 1)) : string.Join(" ", parts);
-    }
-
-    private static int CommandSwitch(string[] parts) => Array.FindIndex(parts, x => x.ToLowerInvariant() is "-command" or "-c" or "-lc" or "/c");
 }

@@ -1,7 +1,7 @@
 // @implements agent-session-file-actions
 using System.Text.RegularExpressions;
 
-namespace Xcmd.Core.SessionFileActions;
+namespace Xcmd.Core.SessionFileActions.Recognition.Shared;
 
 internal sealed record ShellCommand(string Name, string[] Args, string Directory, string? Body, string Separator)
 {
@@ -15,15 +15,6 @@ internal sealed record ShellCommand(string Name, string[] Args, string Directory
 
 internal static class ShellSyntax
 {
-    internal static bool FileLikeOrUri(string path) => FileLike(path) || path.StartsWith("file:///");
-
-    internal static bool FileLike(string path)
-    {
-        if (path.Length == 0 || path.StartsWith('-') || path.StartsWith('$') || path.Contains("://") || path.Contains("...") ||
-            path.IndexOfAny(['<', '>', '{', '}', '|', '=', '*', '?', '\r', '\n', '\t']) >= 0) return false;
-        return Regex.IsMatch(path.Replace('\\', '/').Split('/')[^1], @"^(?:\.[\w-]+|[^/\s][^/]*\.[a-z][\w-]{0,15}|makefile|dockerfile|license|readme)$", RegexOptions.IgnoreCase);
-    }
-
     private static readonly Regex Tokens = new("""(?:"(?:\\["\\]|`"|""|[^"])*"|'(?:[^']|'')*'|(?:\d?>>?|&&|\|\||[;|&,\n])|[^\s;|,&'">]+)""");
     private static readonly Regex HereDocument = new("""(?m)<<-?[ \t]*['"]?(\w+)['"]?(?<suffix>[^\r\n]*)\r?\n(?<body>[\s\S]*?)^\1[ \t]*\r?$""");
 

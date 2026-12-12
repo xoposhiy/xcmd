@@ -2,7 +2,7 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 
-namespace Xcmd.Infrastructure;
+namespace Xcmd.Infrastructure.SessionInspection.FileActions.Codex;
 
 internal static partial class CodexCommandResult
 {

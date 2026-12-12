@@ -2,7 +2,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 
-namespace Xcmd.Core.SessionFileActions;
+namespace Xcmd.Core.SessionFileActions.Recognition.Shared;
 
 // Recognize the literal subset used by recorded helpers. Unsupported expressions have no value.
 internal sealed class PythonFileExpressions(string[] argv, Action<string, FileAction?> add, ShellResult result,

@@ -1,7 +1,7 @@
 // @implements agent-session-file-actions
 using System.Text.RegularExpressions;
 
-namespace Xcmd.Core.SessionFileActions;
+namespace Xcmd.Core.SessionFileActions.Recognition.Shared;
 
 internal static class PathMentions
 {
@@ -26,7 +26,7 @@ internal static class PathMentions
         return homes.Count == 1 ? homes.Single() : null;
     }
 
-    internal static void Observe(Recognition evidence)
+    internal static void Observe(FileActionEvidence evidence)
     {
         var output = evidence.Call.Result?.Output;
         if (string.IsNullOrEmpty(output)) return;
@@ -60,7 +60,7 @@ internal static class PathMentions
 
     private static IEnumerable<string> AbsoluteMentions(string text) => Mentions(text).Select(path => path.Replace('\\', '/'))
         .Where(path => RecordedPaths.IsAbsolute(path) || path.StartsWith("file:///"))
-        .Where(ShellSyntax.FileLikeOrUri);
+        .Where(RecordedPaths.LooksLikeFileOrUri);
 
     private static string Parent(string path)
     {

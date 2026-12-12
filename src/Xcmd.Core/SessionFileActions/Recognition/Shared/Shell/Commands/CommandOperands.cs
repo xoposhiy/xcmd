@@ -1,9 +1,9 @@
 // @implements agent-session-file-actions
 using System.Text.RegularExpressions;
 
-namespace Xcmd.Core.SessionFileActions;
+namespace Xcmd.Core.SessionFileActions.Recognition.Shared;
 
-internal sealed class CommandOperands(ShellCommand command, ShellResult result, Recognition evidence)
+internal sealed class CommandOperands(ShellCommand command, ShellResult result, FileActionEvidence evidence)
 {
     private static readonly Regex Redirect = new(@"^\d?>>?$");
     private static readonly Regex NumberedMatch = new(@"^\s*\d+[:-](.*)");
@@ -25,7 +25,7 @@ internal sealed class CommandOperands(ShellCommand command, ShellResult result, 
             (arg.Contains('l') || arg.Contains('c')));
 
     internal static IEnumerable<string> ReadTargets(ShellCommand c, PowerShellPaths? variables = null) =>
-        Operands(c, variables).Where(path => c.Is("cat", "gc", "get-content", "type") || ShellSyntax.FileLike(path) || Explicit(path));
+        Operands(c, variables).Where(path => c.Is("cat", "gc", "get-content", "type") || RecordedPaths.LooksLikeFile(path) || Explicit(path));
 
     internal static bool WholeRead(ShellCommand c) => c.Is("cat", "gc", "get-content", "type") &&
         !c.Args.Intersect(["-head", "-totalcount", "-tail", "-first", "-last"], StringComparer.OrdinalIgnoreCase).Any();
@@ -45,7 +45,7 @@ internal sealed class CommandOperands(ShellCommand command, ShellResult result, 
         else if (c.Is("python", "python3", "py", "node", "bash", "sh", "pwsh", "powershell", "dotnet", "ruby", "perl"))
         {
             if (!c.Args.Intersect(["-c", "-Command", "-m", "-", "-e", "--eval"], StringComparer.OrdinalIgnoreCase).Any())
-                foreach (var path in operands.Where(p => ShellSyntax.FileLike(p) || Explicit(p))) Add(path);
+                foreach (var path in operands.Where(p => RecordedPaths.LooksLikeFile(p) || Explicit(p))) Add(path);
         }
         else if (!c.Is("git", "echo", "write-output", "printf") && !c.Name.StartsWith('$') && !c.Name.StartsWith('['))
         {
@@ -58,7 +58,7 @@ internal sealed class CommandOperands(ShellCommand command, ShellResult result, 
     private void Read(ShellCommand c, string[] operands)
     {
         var edits = c.Is("sed") && c.Args.Any(arg => arg == "-i" || arg.StartsWith("--in-place"));
-        var paths = operands.Where(path => c.Is("cat", "gc", "get-content", "type") || ShellSyntax.FileLike(path) || Explicit(path)).ToArray();
+        var paths = operands.Where(path => c.Is("cat", "gc", "get-content", "type") || RecordedPaths.LooksLikeFile(path) || Explicit(path)).ToArray();
         var whole = WholeRead(c) || paths.Length == 1 && result.DeliveredBelowLineLimit(c);
         foreach (var path in paths)
             Add(path, edits ? result.Write(FileAction.WritePart) : result.Read(c, path, whole));
@@ -71,7 +71,7 @@ internal sealed class CommandOperands(ShellCommand command, ShellResult result, 
         var namedPattern = c.After("-e", "--regexp", "-Pattern");
         var pattern = namedPattern ?? positional.FirstOrDefault();
         var files = positional.Skip(namedPattern == null ? 1 : 0)
-            .Where(path => ShellSyntax.FileLike(path) || Explicit(path)).ToArray();
+            .Where(path => RecordedPaths.LooksLikeFile(path) || Explicit(path)).ToArray();
         foreach (var file in files)
         {
             var hit = files.Length == 1 && !ListsSearchPaths(c) && !result.DiagnosticOnly &&
@@ -84,7 +84,7 @@ internal sealed class CommandOperands(ShellCommand command, ShellResult result, 
     {
         if (string.IsNullOrEmpty(pattern) || !ShellSyntax.Visible(result.Output) || result.Sink(c)) return false;
         var lines = result.Output.Split('\n').Select(line => line.TrimEnd('\r'))
-            .Where(line => ShellOutput.SearchPath(line) == null && !SearchDiagnostic.IsMatch(line)).ToArray();
+            .Where(line => SearchOutput.MatchPath(line) == null && !SearchDiagnostic.IsMatch(line)).ToArray();
         var ownOutput = result.OwnsOutput(c);
         if (ownOutput && result.IsOnlySearch && lines.Any(line => NumberedMatch.IsMatch(line))) return true;
         var matcher = SearchMatcher(c, pattern);

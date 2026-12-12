@@ -1,7 +1,7 @@
 // @implements agent-session-file-actions
 using System.Text.RegularExpressions;
 
-namespace Xcmd.Core.SessionFileActions;
+namespace Xcmd.Core.SessionFileActions.Recognition.Shared;
 
 internal sealed class GitFileEvidence
 {
@@ -62,7 +62,7 @@ internal sealed class GitFileEvidence
         Directory = (git.Args.Contains("--full-name") ? HeaderBase(git) : Directory(git)) ?? ""
     };
 
-    internal void ObserveArguments(ShellCommand git, ShellResult result, Recognition evidence)
+    internal void ObserveArguments(ShellCommand git, ShellResult result, FileActionEvidence evidence)
     {
         var action = Array.FindIndex(git.Args, arg => arg == "show");
         if (action < 0) return;

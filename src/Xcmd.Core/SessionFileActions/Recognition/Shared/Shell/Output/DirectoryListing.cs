@@ -1,9 +1,9 @@
 // @implements agent-session-file-actions
 using System.Text.RegularExpressions;
 
-namespace Xcmd.Core.SessionFileActions;
+namespace Xcmd.Core.SessionFileActions.Recognition.Shared;
 
-internal sealed class DirectoryListing(RecordedPaths paths, ShellCommand[] lists, ShellCommand? fileList, string directory, Recognition evidence)
+internal sealed class DirectoryListing(RecordedPaths paths, ShellCommand[] lists, ShellCommand? fileList, string directory, FileActionEvidence evidence)
 {
     private static readonly Regex LongListing = new(@"^([-dl])[rwxstST-]{9}[+@.]?\s+\d+\s+\S+\s+\S+\s+\d+\s+\S+\s+\d+\s+\S+\s+(.+)$");
     private string? header;
@@ -34,7 +34,7 @@ internal sealed class DirectoryListing(RecordedPaths paths, ShellCommand[] lists
         PlainName(name, onlyCommand, baseDirForLine);
     }
 
-    private static bool IsDirectoryOperand(string arg) => !arg.StartsWith('-') && !ShellSyntax.FileLike(arg) && !arg.Contains('*') && !arg.StartsWith('$');
+    private static bool IsDirectoryOperand(string arg) => !arg.StartsWith('-') && !RecordedPaths.LooksLikeFile(arg) && !arg.Contains('*') && !arg.StartsWith('$');
 
     private void PlainName(string name, bool onlyCommand, string baseDirForLine)
     {
@@ -43,7 +43,7 @@ internal sealed class DirectoryListing(RecordedPaths paths, ShellCommand[] lists
         { Add(name, null, fileList.Directory); return; }
         if (lists.Length > 0) name = name.TrimEnd('*');
         var withoutDrive = Regex.Replace(name, @"^[A-Za-z]:", "");
-        if (ShellSyntax.FileLike(name) && !Regex.IsMatch(withoutDrive, """[\t:"'{}()\[\]#;=]| \| | \.\.\. """) &&
+        if (RecordedPaths.LooksLikeFile(name) && !Regex.IsMatch(withoutDrive, """[\t:"'{}()\[\]#;=]| \| | \.\.\. """) &&
             (!name.Contains(' ') || name.Replace('\\', '/').Contains('/') && !name.Contains("  ")))
             Add(name, null, header ?? (fileList?.Directory ?? baseDirForLine));
     }

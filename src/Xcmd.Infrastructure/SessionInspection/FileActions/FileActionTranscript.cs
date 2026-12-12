@@ -1,6 +1,8 @@
 // @implements benchmark-file-action-recognition
 using System.Text.Json;
 using Xcmd.Core.SessionFileActions;
+using Xcmd.Infrastructure.SessionInspection.FileActions.Claude;
+using Xcmd.Infrastructure.SessionInspection.FileActions.Codex;
 
 namespace Xcmd.Infrastructure;
 
@@ -61,8 +63,8 @@ public sealed record FileActionTranscript(IReadOnlyList<TranscriptToolCall> Call
                 Call = item.Call with
                 {
                     Tool = request.Call.Tool,
-                    Input = RecordedToolCall.Merge(item.Call.Input, request.Call.Input),
-                    Result = RecordedToolCall.MergeResult(item.Call.Result, results.For(request.Line))
+                    Input = CodexToolCall.MergeInput(item.Call.Input, request.Call.Input),
+                    Result = CodexToolCall.MergeResult(item.Call.Result, results.For(request.Line))
                 }
             };
         }
@@ -98,7 +100,7 @@ public sealed record FileActionTranscript(IReadOnlyList<TranscriptToolCall> Call
                 _ => item.Field("arguments")
             };
             var input = RecordedToolCall.Input(name, args, type == "ImageView" ? item.Str("path") : args.Words());
-            var status = RecordedToolCall.Status(item);
+            var status = CodexToolCall.Status(item);
             var output = item.Field("aggregated_output");
             var result = new ToolResult(output.ValueKind == JsonValueKind.String ? output.GetString() : null, status,
                 RecordedToolCall.Truncated(item), type == "ImageView" && status == ToolStatus.Succeeded);
@@ -147,7 +149,7 @@ public sealed record FileActionTranscript(IReadOnlyList<TranscriptToolCall> Call
                 }
                 else if (type == "tool_result" && pending.Remove(part.Str("tool_use_id"), out var request))
                 {
-                    var result = RecordedToolCall.ClaudeResult(part, nativeResult);
+                    var result = ClaudeToolCall.ReadResult(part, nativeResult);
                     claude.Add(request with { End = line, Call = request.Call with { Result = result } });
                 }
             }

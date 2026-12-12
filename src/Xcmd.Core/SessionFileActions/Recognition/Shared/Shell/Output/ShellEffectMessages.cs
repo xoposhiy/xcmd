@@ -1,7 +1,7 @@
 // @implements agent-session-file-actions
 using System.Text.RegularExpressions;
 
-namespace Xcmd.Core.SessionFileActions;
+namespace Xcmd.Core.SessionFileActions.Recognition.Shared;
 
 internal sealed class ShellEffectMessages
 {
@@ -36,7 +36,7 @@ internal sealed class ShellEffectMessages
         {
             if (command == null || pattern.Match(line) is not { Success: true } match) return false;
             var path = match.Groups[1].Value.Trim();
-            if (!ShellSyntax.FileLike(path)) return false;
+            if (!RecordedPaths.LooksLikeFile(path)) return false;
             add(path, action, command.Directory);
             return true;
         }

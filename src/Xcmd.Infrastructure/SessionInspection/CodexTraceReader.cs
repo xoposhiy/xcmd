@@ -2,6 +2,7 @@
 using System.Text.Json;
 using Xcmd.Core;
 using Xcmd.Core.SessionFileActions;
+using Xcmd.Infrastructure.SessionInspection.FileActions.Codex;
 
 namespace Xcmd.Infrastructure;
 
@@ -251,7 +252,7 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
             DeliveredResult = delivered,
             Output = output,
             FileInput = StructuredFileInput(call.FileInput, rawCall?.FileInput, pendingCall),
-            FileResult = RecordedToolCall.MergeResult(call.FileResult,
+            FileResult = CodexToolCall.MergeResult(call.FileResult,
                 rawCall == null ? null : fileResults.For(rawCall.EmissionOrder)),
             JavaScript = scripts.GetValueOrDefault(order),
             ToolName = StructuredToolName(call.ToolName, rawCall, pendingCall),
@@ -267,7 +268,7 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
         if (input == null) return null;
         if (originalInput == null && pendingCall != null)
             originalInput = RecordedToolCall.Input(pendingCall.Name, TraceJson.Object(pendingCall.Input), pendingCall.Input);
-        return originalInput == null ? input : RecordedToolCall.Merge(input, originalInput);
+        return originalInput == null ? input : CodexToolCall.MergeInput(input, originalInput);
     }
 
     private static long RecordedStart(TraceCall call, TraceCall? rawCall, PendingTool? pendingCall) =>

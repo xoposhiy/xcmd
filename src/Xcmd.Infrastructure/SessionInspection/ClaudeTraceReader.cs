@@ -2,6 +2,7 @@
 using System.Text.Json;
 using Xcmd.Core;
 using Xcmd.Core.SessionFileActions;
+using Xcmd.Infrastructure.SessionInspection.FileActions.Claude;
 
 namespace Xcmd.Infrastructure;
 
@@ -102,7 +103,7 @@ internal sealed class ClaudeTraceReader(TraceRecords trace, string agent, string
     {
         var input = TraceJson.Object(tool.Input);
         var content = part.Field("content");
-        var fileResult = RecordedToolCall.ClaudeResult(part, result);
+        var fileResult = ClaudeToolCall.ReadResult(part, result);
         var command = input.Str("command");
         var call = TraceRecords.Call(agent, tool, at, command, fileResult.Output ?? "", fileResult.Status == ToolStatus.Failed) with
         {

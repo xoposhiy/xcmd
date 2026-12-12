@@ -61,6 +61,15 @@ public sealed class RecordedPaths
         return result.Length == 0 ? "." : result;
     }
 
+    internal static bool LooksLikeFileOrUri(string path) => LooksLikeFile(path) || path.StartsWith("file:///");
+
+    internal static bool LooksLikeFile(string path)
+    {
+        if (path.Length == 0 || path.StartsWith('-') || path.StartsWith('$') || path.Contains("://") || path.Contains("...") ||
+            path.IndexOfAny(['<', '>', '{', '}', '|', '=', '*', '?', '\r', '\n', '\t']) >= 0) return false;
+        return Regex.IsMatch(path.Replace('\\', '/').Split('/')[^1], @"^(?:\.[\w-]+|[^/\s][^/]*\.[a-z][\w-]{0,15}|makefile|dockerfile|license|readme)$", RegexOptions.IgnoreCase);
+    }
+
     internal static bool IsAbsolute(string path) => Drive(path) || path.StartsWith('/');
     internal static bool IsWindows(string path) => Drive(path) || path.StartsWith("//");
     internal static string Key(string path) => IsWindows(path) ? path.ToUpperInvariant() : path;

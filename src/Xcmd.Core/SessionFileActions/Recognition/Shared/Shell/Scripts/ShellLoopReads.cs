@@ -1,7 +1,7 @@
 // @implements agent-session-file-actions
 using System.Text.RegularExpressions;
 
-namespace Xcmd.Core.SessionFileActions;
+namespace Xcmd.Core.SessionFileActions.Recognition.Shared;
 
 internal static class ShellLoopReads
 {
@@ -27,7 +27,7 @@ internal static class ShellLoopReads
     private static readonly Regex CharacterFilter = new(
         """\A[ \t]*tr[ \t]+'\\n'[ \t]+' '[ \t]*\z""", RegexOptions.NonBacktracking);
 
-    internal static void Observe(ShellInput input, ShellResult result, Recognition evidence)
+    internal static void Observe(ShellInput input, ShellResult result, FileActionEvidence evidence)
     {
         if (input.Shell is not (null or ShellKind.Bash) || result.DiagnosticOnly || !ShellSyntax.Visible(result.Output)) return;
         var loop = Loop.Match(input.Command);
@@ -81,7 +81,7 @@ internal static class ShellLoopReads
         var source = name == Value(loop, "item") && Value(template, "prefix") == "" && Value(template, "suffix") == "";
         prefix = source ? Value(loop, "folder") : Value(template, "prefix");
         suffix = source ? Value(loop, "extension") : Value(template, "suffix");
-        return template.Success && (source || name == Value(loop, "name")) && ShellSyntax.FileLike(prefix + "id" + suffix);
+        return template.Success && (source || name == Value(loop, "name")) && RecordedPaths.LooksLikeFile(prefix + "id" + suffix);
     }
 
     private static bool MatchesTarget(string command, string target, string directory, RecordedPaths paths) =>

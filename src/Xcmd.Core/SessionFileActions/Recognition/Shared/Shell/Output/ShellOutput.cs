@@ -1,13 +1,11 @@
 // @implements agent-session-file-actions
 using System.Text.RegularExpressions;
 
-namespace Xcmd.Core.SessionFileActions;
+namespace Xcmd.Core.SessionFileActions.Recognition.Shared;
 
 internal sealed class ShellOutput(RecordedPaths paths, List<ShellCommand> commands, string output)
 {
     private readonly GitFileEvidence gitFiles = new(paths, commands, output);
-    private static readonly Regex SearchHit = new(@"^((?:[A-Za-z]:)?[^:\r\n]+?)(?::\d+(?::\d+)?[:-]|-\d+-)");
-    private static readonly Regex SearchText = new(@"^((?:[A-Za-z]:)?[^:\r\n]+?):[ \t]*\S");
     private static readonly Regex Ansi = new(@"\x1b\[[\d;]*m");
     private static readonly Regex PowerShellDiagnostic = new(
         @"\A\s*(?<source>[\w-]+):[ \t]*\r?\n[ \t]*Line[ \t]*\|[ \t]*\r?\n[ \t]*\d+[ \t]*\|[^\r\n]*" +
@@ -28,7 +26,7 @@ internal sealed class ShellOutput(RecordedPaths paths, List<ShellCommand> comman
         return match.Success ? match.Groups["source"].Value : null;
     }
 
-    internal void Observe(Recognition evidence)
+    internal void Observe(FileActionEvidence evidence)
     {
         if (evidence.Shell is { } shell)
             foreach (var command in commands.Where(c => c.Is("git")))
@@ -78,16 +76,9 @@ internal sealed class ShellOutput(RecordedPaths paths, List<ShellCommand> comman
 
     private static bool SearchLine(string line, ShellCommand? search, Action<string, FileAction?, string?> add)
     {
-        if (search == null || SearchPath(line) is not { } path) return false;
+        if (search == null || SearchOutput.MatchPath(line) is not { } path) return false;
         add(path, FileAction.ReadPart, search.Directory);
         return true;
-    }
-
-    internal static string? SearchPath(string line)
-    {
-        var hit = SearchHit.Match(line);
-        if (!hit.Success) hit = SearchText.Match(line);
-        return hit.Success && ShellSyntax.FileLike(hit.Groups[1].Value) ? hit.Groups[1].Value : null;
     }
 
     private static bool MessageLine(string line, List<ShellCommand> commands, Action<string, FileAction?, string?> add)
@@ -96,12 +87,12 @@ internal sealed class ShellOutput(RecordedPaths paths, List<ShellCommand> comman
         {
             var m = pattern.Match(line);
             var value = m.Groups.Cast<Group>().Skip(1).FirstOrDefault(group => group.Success)?.Value.Trim();
-            if (value == null || !ShellSyntax.FileLike(value)) continue;
+            if (value == null || !RecordedPaths.LooksLikeFile(value)) continue;
             add(value, null, commands.LastOrDefault()?.Directory);
             return true;
         }
 
-        if (commands.Any(c => c.Is("wc")) && Regex.Match(line, @"^\s*\d+\s+([^\s]+)$") is { Success: true } wc && ShellSyntax.FileLike(wc.Groups[1].Value))
+        if (commands.Any(c => c.Is("wc")) && Regex.Match(line, @"^\s*\d+\s+([^\s]+)$") is { Success: true } wc && RecordedPaths.LooksLikeFile(wc.Groups[1].Value))
         { add(wc.Groups[1].Value, null, commands.First(c => c.Is("wc")).Directory); return true; }
         if (commands.Any(c => c.Is("get-command")) && Regex.Match(line, @"^\s*(\S+)\s+((?:[A-Za-z]:[/\\]|/).+)$") is { Success: true } executable &&
             string.Equals(executable.Groups[2].Value.Replace('\\', '/').Split('/')[^1], executable.Groups[1].Value, StringComparison.OrdinalIgnoreCase))

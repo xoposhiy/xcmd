@@ -3,7 +3,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Xcmd.Core.SessionFileActions;
 
-namespace Xcmd.Infrastructure;
+namespace Xcmd.Infrastructure.SessionInspection.FileActions.Codex;
 
 internal sealed class CodexFileResults
 {
@@ -22,7 +22,7 @@ internal sealed class CodexFileResults
         var (result, process) = Parse(output);
         if (name == "apply_patch")
         {
-            results[line] = RecordedToolCall.PatchResult(result);
+            results[line] = CodexToolCall.PatchResult(result);
             return;
         }
         if (name == "write_stdin")
@@ -54,7 +54,7 @@ internal sealed class CodexFileResults
         var running = Running.Match(text);
         var process = running.Success ? running.Groups["session"].Value : ProcessId(json);
         var status = exit.HasValue ? exit == 0 ? ToolStatus.Succeeded : ToolStatus.Failed :
-            RecordedToolCall.Status(json) ?? (process.Length > 0 ? ToolStatus.Running :
+            CodexToolCall.Status(json) ?? (process.Length > 0 ? ToolStatus.Running :
                 Regex.IsMatch(output, @"\A(?:Failed to execute command|apply_patch verification failed)\b", RegexOptions.IgnoreCase)
                     ? ToolStatus.Failed : null);
         return (new(running.Success ? text[running.Length..] : output, status, RecordedToolCall.Truncated(json)), process);

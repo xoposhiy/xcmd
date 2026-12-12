@@ -1,7 +1,7 @@
 // @implements agent-session-file-actions
 using System.Text.RegularExpressions;
 
-namespace Xcmd.Core.SessionFileActions;
+namespace Xcmd.Core.SessionFileActions.Recognition.Shared;
 
 internal sealed class PowerShellPaths
 {
@@ -57,7 +57,7 @@ internal sealed class PowerShellPaths
         return result.Contains('$') ? null : result;
     }
 
-    internal void Bind(ShellCommand c, ShellResult result, Recognition evidence)
+    internal void Bind(ShellCommand c, ShellResult result, FileActionEvidence evidence)
     {
         ObserveProcess(c, result, evidence);
         if (!c.Name.StartsWith('$') || c.Args.FirstOrDefault() != "=")
@@ -87,7 +87,7 @@ internal sealed class PowerShellPaths
         reads[name] = new(paths, c.Directory, CommandOperands.WholeRead(read));
     }
 
-    private void ObserveProcess(ShellCommand c, ShellResult result, Recognition evidence)
+    private void ObserveProcess(ShellCommand c, ShellResult result, FileActionEvidence evidence)
     {
         var args = c.Is("Start-Process", "saps") ? c.Args :
             c.Name.StartsWith('$') && c.Args is ["=", var name, .. var rest] &&
@@ -104,7 +104,7 @@ internal sealed class PowerShellPaths
         }
     }
 
-    private void ObservePrintedValue(ShellCommand c, ShellResult result, Recognition evidence)
+    private void ObservePrintedValue(ShellCommand c, ShellResult result, FileActionEvidence evidence)
     {
         var expression = c.Is("write-output") && c.Args is [var argument] ? argument :
             c.Args.Length == 0 ? c.Name : "";
@@ -114,7 +114,7 @@ internal sealed class PowerShellPaths
             evidence.Record(path, result.Read(c, path, read.Whole && !variable.Groups[2].Success), cwd: read.Directory);
     }
 
-    internal void ScanScript(ShellInput input, ShellResult result, Recognition evidence)
+    internal void ScanScript(ShellInput input, ShellResult result, FileActionEvidence evidence)
     {
         if (!Regex.IsMatch(input.Command, @"Join-Path|\[\s*(?:System\.)?IO\.File\]|\bStart-Process\b|\(Get-Content\b", RegexOptions.IgnoreCase)) return;
         var source = Regex.Replace(input.Command, """(?ms)@(['"])[ \t]*\r?\n.*?^[ \t]*\1@""", "");
@@ -122,7 +122,7 @@ internal sealed class PowerShellPaths
         new PowerShellPaths().Scan(lines, new(StringComparer.OrdinalIgnoreCase), evidence, result);
     }
 
-    private void Scan(string[] lines, Dictionary<string, Function> functions, Recognition evidence, ShellResult result, bool allowCalls = true)
+    private void Scan(string[] lines, Dictionary<string, Function> functions, FileActionEvidence evidence, ShellResult result, bool allowCalls = true)
     {
         var scope = new Stack<bool>();
         for (var i = 0; i < lines.Length; i++)
@@ -175,7 +175,7 @@ internal sealed class PowerShellPaths
         return null;
     }
 
-    private void FileOperands(string line, Recognition evidence, ShellResult result)
+    private void FileOperands(string line, FileActionEvidence evidence, ShellResult result)
     {
         void Capture(string pattern, Func<Match, FileAction?> action)
         {

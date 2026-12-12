@@ -1,11 +1,11 @@
 // @implements agent-session-file-actions
 using System.Text.RegularExpressions;
 
-namespace Xcmd.Core.SessionFileActions;
+namespace Xcmd.Core.SessionFileActions.Recognition.Shared;
 
 internal static class EmbeddedScripts
 {
-    internal static void ObserveCommands(List<ShellCommand> commands, ShellResult result, Recognition evidence)
+    internal static void ObserveCommands(List<ShellCommand> commands, ShellResult result, FileActionEvidence evidence)
     {
         var scripts = new Dictionary<string, string>(evidence.Paths.Comparer);
         foreach (var operation in commands)
@@ -22,7 +22,7 @@ internal static class EmbeddedScripts
         }
     }
 
-    private static bool Observe(ShellCommand c, ShellResult result, Recognition evidence,
+    private static bool Observe(ShellCommand c, ShellResult result, FileActionEvidence evidence,
         Dictionary<string, string>? scripts = null)
     {
         void Add(string path, FileAction? action)
@@ -42,7 +42,7 @@ internal static class EmbeddedScripts
         return true;
     }
 
-    private static string? Key(ShellCommand command, string path, Recognition evidence) =>
+    private static string? Key(ShellCommand command, string path, FileActionEvidence evidence) =>
         evidence.Paths.Absolute(path, command.Directory);
 
     private static bool ReadOnly(ShellCommand command, ShellResult result) => !result.Sink(command) &&
@@ -55,7 +55,7 @@ internal static class EmbeddedScripts
         foreach (Match m in Regex.Matches(js, """\b(readFileSync|writeFileSync|appendFileSync|require|saveAs)\(\s*['"]([^$'"]+)['"]"""))
         {
             var path = m.Groups[2].Value;
-            if (ShellSyntax.FileLike(path)) add(path, m.Groups[1].Value switch
+            if (RecordedPaths.LooksLikeFile(path)) add(path, m.Groups[1].Value switch
             {
                 "writeFileSync" or "saveAs" => result.Write(FileAction.WriteFull),
                 "appendFileSync" => result.Write(FileAction.WritePart),
@@ -65,7 +65,7 @@ internal static class EmbeddedScripts
         }
     }
 
-    internal static void ObserveLoops(ShellInput input, ShellResult result, Recognition evidence)
+    internal static void ObserveLoops(ShellInput input, ShellResult result, FileActionEvidence evidence)
     {
         foreach (var iteration in ShellLoops.Iterations(input.Command, result.Output))
         {
