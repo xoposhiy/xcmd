@@ -14,26 +14,13 @@ internal sealed class GitFileEvidence
     {
         this.paths = paths;
         patches = commands.Where(IsPatchCommand).ToArray();
-        if (RootLine(commands, output) is not { } path || paths.Absolute(path, "") is not { } root) return;
-        foreach (var probe in commands.Where(IsRootProbe))
+        if (GitRootLine.Find(commands, output) is not { } path || paths.Absolute(path, "") is not { } root) return;
+        foreach (var probe in commands.Where(GitRootLine.IsProbe))
         {
             var directory = Directory(probe);
             if (Within(directory, root)) roots.Add((directory, root));
         }
     }
-
-    internal static string? RootLine(List<ShellCommand> commands, string output)
-    {
-        if (!commands.Any(IsRootProbe)) return null;
-        var lines = output.Split('\n').Select(line => line.Trim()).Where(line => line.Length > 0);
-        if (IsRootProbe(commands[0])) return lines.FirstOrDefault() is { } first && IsAbsolute(first) ? first : null;
-        return lines.Where(IsAbsolute).Take(2).ToArray() is [var line] ? line : null;
-
-        static bool IsAbsolute(string line) => RecordedPaths.IsAbsolute(line.Replace('\\', '/'));
-    }
-
-    private static bool IsRootProbe(ShellCommand command) =>
-        command.Is("git") && command.Args.TakeLast(2).SequenceEqual(["rev-parse", "--show-toplevel"]);
 
     internal static bool IsPatchCommand(ShellCommand command) =>
         command.Is("git") && (command.Args.Contains("diff") ||

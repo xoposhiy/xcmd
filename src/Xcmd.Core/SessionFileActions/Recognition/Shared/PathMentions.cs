@@ -26,9 +26,8 @@ internal static class PathMentions
         return homes.Count == 1 ? homes.Single() : null;
     }
 
-    internal static void Observe(FileActionEvidence evidence)
+    internal static void Observe(FileActionEvidence evidence, string? output)
     {
-        var output = evidence.Call.Result?.Output;
         if (string.IsNullOrEmpty(output)) return;
         var directories = evidence.ContentFiles.Select(Parent).DistinctBy(RecordedPaths.Key).Take(2).ToArray();
         var directory = directories.Length switch

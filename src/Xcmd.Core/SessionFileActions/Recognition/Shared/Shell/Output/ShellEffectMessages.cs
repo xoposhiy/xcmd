@@ -46,21 +46,10 @@ internal sealed class ShellEffectMessages
     {
         // A shell result merges the output from separate commands, including commands that print old logs.
         return commands.Where((c, i) => !IsAssignment(c) && !c.Is("get-process", "gps", "false", "true", "exit", "throw", "write-error") &&
-            !(i > 0 && commands[i - 1].Separator == "|" && IsOutputFilter(c))).ToArray();
+            !ShellPipes.FiltersPreviousOutput(commands, i)).ToArray();
     }
 
     private static bool IsAssignment(ShellCommand c) => c.Name.StartsWith('$') && c.Args.FirstOrDefault() == "=";
-
-    internal static bool IsOutputFilter(ShellCommand c) =>
-        c.Is("out-string") || c.Is("select-object") && !c.Args.Contains("-InputObject", StringComparer.OrdinalIgnoreCase) ||
-        c.Is("foreach-object", "%") && c.Args is [var value] && value.Equals("Line", StringComparison.OrdinalIgnoreCase) ||
-        c.Is("sed") && c.Args is ["-n", var range] && Regex.IsMatch(range, @"^[\d,$]+p$") ||
-        c.Is("cut") && c.Args is [var columns] && Regex.IsMatch(columns, @"^-c[\d,-]+$") ||
-        c.Is("head", "tail") && HasOnlyLineLimit(c.Args);
-
-    private static bool HasOnlyLineLimit(string[] args) =>
-        args is [] || args is ["-n" or "--lines", var count] && int.TryParse(count, out _) ||
-        args is [var limit] && limit.StartsWith('-') && int.TryParse(limit, out _);
 
     private static bool RunsBuild(ShellCommand c) => c.Is("msbuild", "msbuild.exe") ||
         c.Is("dotnet", "dotnet.exe") && c.Args.FirstOrDefault()?.ToLowerInvariant() is "build" or "test" or "publish" or "pack" or "msbuild";

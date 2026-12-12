@@ -5,18 +5,14 @@ internal sealed class FileActionEvidence
 {
     private readonly List<RecognizedFile> predictions = [];
 
-    internal FileActionEvidence(ToolCall call)
+    internal FileActionEvidence(string? workingDirectory, string? home)
     {
-        Call = call;
-        Paths = new(call.WorkingDirectory ?? "", PathMentions.Home(call));
-        Directory = Paths.Absolute(call.WorkingDirectory ?? "", "");
-        Shell = call.Input is ShellInput input ? new(input, call.Result, Paths, Directory ?? "") : null;
+        Paths = new(workingDirectory ?? "", home);
+        Directory = Paths.Absolute(workingDirectory ?? "", "");
     }
 
-    internal ToolCall Call { get; }
     internal RecordedPaths Paths { get; }
     internal string? Directory { get; }
-    internal ShellFileActions? Shell { get; }
     internal IEnumerable<string> ContentFiles => predictions
         .Where(file => file.Action is FileAction.ReadFull or FileAction.ReadPart).Select(file => file.Path);
 
@@ -26,6 +22,7 @@ internal sealed class FileActionEvidence
             predictions.Add(new(path, action));
     }
 
+    // A path with an action replaces mentions of the same path; Windows paths match without case.
     internal IReadOnlyList<RecognizedFile> Files()
     {
         var paths = new Dictionary<string, string>(StringComparer.Ordinal);

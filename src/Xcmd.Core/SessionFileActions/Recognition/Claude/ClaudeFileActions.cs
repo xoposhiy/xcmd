@@ -10,9 +10,8 @@ internal static class ClaudeFileActions
     private static readonly Regex CountLine = new(@"^(?<path>.+):\d+$");
     private static readonly Regex ListedPath = new(@"^[\w./\\-]+$");
 
-    internal static void Observe(FileActionEvidence evidence, string tool, NativeInput input)
+    internal static void Observe(FileActionEvidence evidence, string tool, NativeInput input, ToolResult? result)
     {
-        var result = evidence.Call.Result;
         if (tool is "glob" or "grep")
         {
             ObserveSearch(evidence, input, result);

@@ -3,27 +3,31 @@ using System.Text.RegularExpressions;
 
 namespace Xcmd.Core.SessionFileActions.Recognition.Shared;
 
+// What one shell result proves about the reads and writes of its commands.
 internal sealed class ShellResult(ToolResult? result, List<ShellCommand> commands)
 {
-    private readonly string? gitRootLine = GitFileEvidence.RootLine(commands, result?.Output ?? "");
+    private static readonly Regex Ansi = new(@"\x1b\[[\d;]*m");
     private static readonly Regex Missing = new("cannot find|does not exist|no such file|not found|cannot open",
         RegexOptions.IgnoreCase);
     private static readonly Regex Diagnostic = new(
         @"(?m)^\s*[\w-]+:[ \t]*\r?\n[ \t]*Line[ \t]*\|");
-    private static readonly Regex RedirectOutput = new(@"^(?:1)?>+?$");
-    private readonly bool clipped = result?.Truncated == true || ContainsClipping(result?.Output ?? "");
-    private readonly bool powerShellDiagnostic = result is { Status: ToolStatus.Failed, Output: { } output } &&
-        ShellOutput.PowerShellDiagnosticSource(output) != null;
+    private static readonly Regex PowerShellDiagnostic = new(
+        @"\A\s*(?<source>[\w-]+):[ \t]*\r?\n[ \t]*Line[ \t]*\|[ \t]*\r?\n[ \t]*\d+[ \t]*\|[^\r\n]*" +
+        @"(?:\r?\n[ \t]*(?:\d+[ \t]*)?\|[^\r\n]*)+\s*\z");
+    private static readonly Regex NumberedMatchLine = new(@"^(?:[^:]+:)?\d+[:-]");
     private static readonly Regex Clipping = new(
         @"(?i)^(?:\[\.\.\.\]|…|\.{3}[ \t]*$|\.{3}\s*\d+\s+(?:tokens|lines) (?:truncated|omitted)\b|(?:\[\s*)?output (?:was )?(?:truncated|clipped)\b)");
+    private readonly string? gitRootLine = GitRootLine.Find(commands, result?.Output ?? "");
+    private readonly bool clipped = result?.Truncated == true || ContainsClipping(result?.Output ?? "");
+    private readonly bool powerShellDiagnostic = result is { Status: ToolStatus.Failed, Output: { } output } &&
+        PowerShellDiagnostic.IsMatch(Ansi.Replace(output, ""));
 
     internal string Output => result?.Output ?? "";
-    internal bool IsOnlySearch => commands.Count(CommandOperands.IsSearch) == 1;
     internal bool Failed => result?.Status == ToolStatus.Failed;
-    internal bool ParserError => result?.Status != ToolStatus.Succeeded &&
-        Regex.IsMatch(Output, @"(?im)^\s*(?:\x1b\[[\d;]*m)*ParserError:");
     internal bool DiagnosticOnly => ParserError || powerShellDiagnostic;
     internal bool Complete => result?.Status == ToolStatus.Succeeded && !clipped;
+    private bool ParserError => result?.Status != ToolStatus.Succeeded &&
+        Regex.IsMatch(Output, @"(?im)^\s*(?:\x1b\[[\d;]*m)*ParserError:");
 
     internal FileAction? Read(ShellCommand operation, string file, bool wholeFile)
     {
@@ -35,29 +39,8 @@ internal sealed class ShellResult(ToolResult? result, List<ShellCommand> command
 
     internal FileAction? Write(FileAction kind) => Failed || ParserError ? null : kind;
 
-    internal bool DeliveredBelowLineLimit(ShellCommand operation)
-    {
-        if (!Complete || commands.Count != 1 || !ShellSyntax.Visible(Output)) return false;
-        var limit = ReadLineLimit(operation);
-        if (limit == null || !limit.All(char.IsAsciiDigit) || !int.TryParse(limit, out var count)) return false;
-        if (operation.Args.Any(arg => arg.StartsWith("-c", StringComparison.Ordinal) || arg.StartsWith("--bytes") ||
-            arg.Equals("-Delimiter", StringComparison.OrdinalIgnoreCase))) return false;
-        var lines = Output.Count(character => character == '\n') + (Output.EndsWith('\n') ? 0 : 1);
-        return lines < count;
-    }
-
-    private static string? ReadLineLimit(ShellCommand operation)
-    {
-        if (operation.Is("head", "tail"))
-            return operation.After("-n", "--lines") ?? operation.Args.FirstOrDefault(arg =>
-                arg.Length > 1 && arg[0] == '-' && arg.Skip(1).All(char.IsAsciiDigit))?[1..];
-        return operation.Is("get-content", "gc", "cat", "type")
-            ? operation.After("-Head", "-TotalCount", "-Tail", "-First", "-Last")
-            : null;
-    }
-
     private bool BlocksRead(ShellCommand operation, string file) =>
-        DiagnosticOnly || Sink(operation) || result?.Status != ToolStatus.Succeeded && ReportedMissing(file);
+        DiagnosticOnly || ShellPipes.Sink(commands, operation) || result?.Status != ToolStatus.Succeeded && ReportedMissing(file);
 
     private bool DeliversWholeFile(ShellCommand operation, bool content)
     {
@@ -86,7 +69,7 @@ internal sealed class ShellResult(ToolResult? result, List<ShellCommand> command
 
     private bool DeliversFileContent(ShellCommand operation)
     {
-        if (DiagnosticOnly || Sink(operation)) return false;
+        if (DiagnosticOnly || ShellPipes.Sink(commands, operation)) return false;
         var beforeError = Diagnostic.Match(Output) is { Success: true } match && Failed ? Output[..match.Index] : Output;
         return beforeError.Split('\n').Any(line => IsFileContentLine(line.Trim(), operation));
     }
@@ -96,8 +79,10 @@ internal sealed class ShellResult(ToolResult? result, List<ShellCommand> command
         if (!ShellSyntax.Visible(value) || Clipping.IsMatch(value) || value == gitRootLine) return false;
         if (Failed && Missing.IsMatch(value) && value.Contains(':')) return false;
         if (commands.Any(c => c.Is("echo", "write-output", "printf") && c.Args.Contains(value))) return false;
-        return !commands.Any(c => CommandOperands.IsSearch(c) && c != operation && Regex.IsMatch(value, @"^(?:[^:]+:)?\d+[:-]"));
+        return !commands.Any(c => PrintsNumberedMatches(c) && c != operation && NumberedMatchLine.IsMatch(value));
     }
+
+    private static bool PrintsNumberedMatches(ShellCommand c) => c.Is("rg", "grep", "select-string", "sls");
 
     private bool FailsAfter(ShellCommand operation)
     {
@@ -112,20 +97,4 @@ internal sealed class ShellResult(ToolResult? result, List<ShellCommand> command
         return Output.Replace('\\', '/').Split('\n').Any(line => Missing.IsMatch(line) &&
             line.Contains(name, StringComparison.OrdinalIgnoreCase));
     }
-
-    internal bool Sink(ShellCommand operation)
-    {
-        if (RedirectsOutput(operation)) return true;
-        for (var index = commands.IndexOf(operation); index >= 0 && index + 1 < commands.Count && commands[index].Separator == "|"; index++)
-            if (RedirectsOutput(commands[index + 1]) ||
-                commands[index + 1].Is("out-null", "measure-object", "convertfrom-json", "set-content", "add-content", "out-file", "wc"))
-                return true;
-        return false;
-    }
-
-    private static bool RedirectsOutput(ShellCommand operation) => operation.Args.Any(arg => RedirectOutput.IsMatch(arg));
-
-    internal bool OwnsOutput(ShellCommand operation) => commands.Where((c, i) =>
-        !(i > 0 && commands[i - 1].Separator == "|" && ShellEffectMessages.IsOutputFilter(c))).All(c =>
-        c == operation || Sink(c) || c.Is("true", "false", "wait", "set-content", "add-content", "out-file", "mkdir", "chmod"));
 }

@@ -71,7 +71,7 @@ internal static class ShellLoopReads
 
         bool IsFilter(string part) => CharacterFilter.IsMatch(part) ||
             ShellSyntax.Parse(part, directory, paths) is [var filter] &&
-            filter.Separator.Length == 0 && filter.Is("sed", "cut", "head", "tail") && ShellEffectMessages.IsOutputFilter(filter);
+            filter.Separator.Length == 0 && filter.Is("sed", "cut", "head", "tail") && ShellPipes.IsOutputFilter(filter);
     }
 
     private static bool TryTemplate(string target, Match loop, out string prefix, out string suffix)

@@ -9,12 +9,11 @@ internal static class CodexFileActions
 
     internal static bool IsImageView(string tool) => tool is "view_image" or "imageview";
 
-    internal static void ObserveImageView(FileActionEvidence evidence, NativeInput input) =>
-        evidence.Record(input.Path, NativeReadResult.Classify(input, evidence.Call.Result));
+    internal static void ObserveImageView(FileActionEvidence evidence, NativeInput input, ToolResult? result) =>
+        evidence.Record(input.Path, NativeReadResult.Classify(input, result));
 
-    internal static void ObserveChanges(FileActionEvidence evidence, FileChangesInput changes)
+    internal static void ObserveChanges(FileActionEvidence evidence, FileChangesInput changes, ToolResult? result)
     {
-        var result = evidence.Call.Result;
         var confirmedChanges = result?.ConfirmedChanges ?? [];
         foreach (var change in changes.Changes.Concat(confirmedChanges).Distinct())
         {

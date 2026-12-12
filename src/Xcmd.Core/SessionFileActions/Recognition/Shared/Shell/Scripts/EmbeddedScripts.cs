@@ -18,7 +18,7 @@ internal static class EmbeddedScripts
                 continue;
             }
             if (Observe(operation, result, evidence, scripts)) continue;
-            if (!ReadOnly(operation, result)) scripts.Clear();
+            if (!ReadOnly(commands, operation)) scripts.Clear();
         }
     }
 
@@ -45,7 +45,7 @@ internal static class EmbeddedScripts
     private static string? Key(ShellCommand command, string path, FileActionEvidence evidence) =>
         evidence.Paths.Absolute(path, command.Directory);
 
-    private static bool ReadOnly(ShellCommand command, ShellResult result) => !result.Sink(command) &&
+    private static bool ReadOnly(List<ShellCommand> commands, ShellCommand command) => !ShellPipes.Sink(commands, command) &&
         (command.Is("ls", "dir", "head", "tail", "cat", "rg", "grep", "type", "get-content", "test-path", "true", "wait") ||
          command.Is("echo", "printf") && !command.Args.Any(arg => arg.Contains('>')));
 

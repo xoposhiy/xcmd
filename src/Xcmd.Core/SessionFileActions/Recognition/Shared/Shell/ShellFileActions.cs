@@ -4,35 +4,38 @@ namespace Xcmd.Core.SessionFileActions.Recognition.Shared;
 internal sealed class ShellFileActions
 {
     private readonly ShellInput input;
-    internal List<ShellCommand> Commands { get; }
-    internal ShellResult Result { get; }
+    private readonly FileActionEvidence evidence;
+    private readonly List<ShellCommand> commands;
+    private readonly ShellResult result;
 
-    internal ShellFileActions(ShellInput input, ToolResult? result, RecordedPaths paths, string directory)
+    internal ShellFileActions(ShellInput input, ToolResult? toolResult, FileActionEvidence evidence)
     {
         this.input = input;
-        Commands = ShellSyntax.Parse(input.Command, directory, paths);
-        Result = new(result, Commands);
+        this.evidence = evidence;
+        commands = ShellSyntax.Parse(input.Command, evidence.Directory ?? "", evidence.Paths);
+        result = new(toolResult, commands);
     }
 
-    internal void Observe(FileActionEvidence evidence)
+    internal void Observe()
     {
-        ObserveCommands(evidence);
-        EmbeddedScripts.ObserveCommands(Commands, Result, evidence);
-        EmbeddedScripts.ObserveLoops(input, Result, evidence);
-        ShellLoopReads.Observe(input, Result, evidence);
-        if (!Result.DiagnosticOnly)
-            new ShellOutput(evidence.Paths, Commands, Result.Output).Observe(evidence);
+        ObserveCommands();
+        EmbeddedScripts.ObserveCommands(commands, result, evidence);
+        EmbeddedScripts.ObserveLoops(input, result, evidence);
+        ShellLoopReads.Observe(input, result, evidence);
+        if (!result.DiagnosticOnly)
+            new ShellOutput(evidence.Paths, commands, result).Observe(evidence);
     }
 
-    private void ObserveCommands(FileActionEvidence evidence)
+    private void ObserveCommands()
     {
-        var variables = new PowerShellPaths();
-        foreach (var command in Commands)
+        var variableReads = new PowerShellVariableReads(commands, result, evidence);
+        foreach (var command in commands)
         {
-            variables.Bind(command, Result, evidence);
-            new CommandOperands(command, Result, evidence).Observe(variables);
+            PowerShellProcesses.Observe(command, variableReads.Variables, result, evidence);
+            variableReads.Observe(command);
+            new CommandOperands(commands, command, result, evidence).Observe(variableReads.Variables);
         }
         if (input.Shell is null or ShellKind.PowerShell)
-            variables.ScanScript(input, Result, evidence);
+            PowerShellScriptScan.Observe(input, result, evidence);
     }
 }

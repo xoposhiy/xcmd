@@ -3,13 +3,11 @@ using System.Text.RegularExpressions;
 
 namespace Xcmd.Core.SessionFileActions.Recognition.Shared;
 
-internal sealed class ShellOutput(RecordedPaths paths, List<ShellCommand> commands, string output)
+internal sealed class ShellOutput(RecordedPaths paths, List<ShellCommand> commands, ShellResult result)
 {
-    private readonly GitFileEvidence gitFiles = new(paths, commands, output);
+    private readonly string output = result.Output;
+    private readonly GitFileEvidence gitFiles = new(paths, commands, result.Output);
     private static readonly Regex Ansi = new(@"\x1b\[[\d;]*m");
-    private static readonly Regex PowerShellDiagnostic = new(
-        @"\A\s*(?<source>[\w-]+):[ \t]*\r?\n[ \t]*Line[ \t]*\|[ \t]*\r?\n[ \t]*\d+[ \t]*\|[^\r\n]*" +
-        @"(?:\r?\n[ \t]*(?:\d+[ \t]*)?\|[^\r\n]*)+\s*\z");
     private static readonly Regex[] LocatedPaths =
     [
         new(@"^\s*Restored (.+?)(?: \(in [^)]+\)\.)?$"),
@@ -20,19 +18,12 @@ internal sealed class ShellOutput(RecordedPaths paths, List<ShellCommand> comman
         new(@"^Ready:\s+((?:\.[/\\]|[A-Za-z]:[/\\]|/).+)$|^\s*(file:///\S+)\s*$")
     ];
 
-    internal static string? PowerShellDiagnosticSource(string output)
-    {
-        var match = PowerShellDiagnostic.Match(Ansi.Replace(output, ""));
-        return match.Success ? match.Groups["source"].Value : null;
-    }
-
     internal void Observe(FileActionEvidence evidence)
     {
-        if (evidence.Shell is { } shell)
-            foreach (var command in commands.Where(c => c.Is("git")))
-                gitFiles.ObserveArguments(command, shell.Result, evidence);
+        foreach (var command in commands.Where(c => c.Is("git")))
+            gitFiles.ObserveArguments(command, result, evidence);
         if (output.Length == 0) return;
-        var (git, search, lists, fileList, statusCommand) = Sources(commands, evidence.Shell?.Result);
+        var (git, search, lists, fileList, statusCommand) = Sources(commands);
         if (fileList?.Is("git") == true) { fileList = gitFiles.Listing(fileList); }
         var gitCwd = git == null ? evidence.Directory ?? "" : gitFiles.Directory(git);
         var directoryListing = new DirectoryListing(paths, lists, fileList, gitCwd, evidence);
@@ -50,13 +41,13 @@ internal sealed class ShellOutput(RecordedPaths paths, List<ShellCommand> comman
     }
 
     private static (ShellCommand? Git, ShellCommand? Search, ShellCommand[] Listings, ShellCommand? FileList, ShellCommand? Status) Sources(
-        List<ShellCommand> commands, ShellResult? result)
+        List<ShellCommand> commands)
     {
         var git = commands.LastOrDefault(c => GitFileEvidence.IsPatchCommand(c) ||
             c.Is("git") && c.Args.Any(arg => arg is "show" or "status"));
-        var search = commands.FirstOrDefault(c => CommandOperands.IsSearch(c) && !CommandOperands.ListsSearchPaths(c) && result?.Sink(c) != true);
+        var search = commands.FirstOrDefault(c => SearchCommand.IsSearch(c) && !SearchCommand.ListsPaths(c) && !ShellPipes.Sink(commands, c));
         var lists = commands.Where(c => c.Is("ls", "dir", "gci", "get-childitem")).ToArray();
-        var fileList = commands.FirstOrDefault(c => c.Is("glob", "find") || CommandOperands.IsSearch(c) && CommandOperands.ListsSearchPaths(c) || c.Is("git") && c.Args.Contains("ls-files"));
+        var fileList = commands.FirstOrDefault(c => c.Is("glob", "find") || SearchCommand.IsSearch(c) && SearchCommand.ListsPaths(c) || c.Is("git") && c.Args.Contains("ls-files"));
         var statusCommand = commands.FirstOrDefault(c => c.Is("git") && c.Args.Contains("status"));
         return (git, search, lists, fileList, statusCommand);
     }
