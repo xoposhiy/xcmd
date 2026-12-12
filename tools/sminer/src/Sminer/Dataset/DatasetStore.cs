@@ -18,6 +18,7 @@ public sealed class DatasetStore(string root, AgentHomes homes)
     private readonly HashSet<string> dirty = new(StringComparer.OrdinalIgnoreCase);
 
     public string Root { get; } = Path.GetFullPath(root);
+    public AgentHomes Homes => homes;
     public string CallsDirectory => Path.Combine(Root, "calls");
     public string DroppedFile => Path.Combine(Root, "dropped.jsonl");
     public string LogFile => Path.Combine(Root, "collector.log");

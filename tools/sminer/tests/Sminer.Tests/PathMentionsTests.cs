@@ -51,7 +51,28 @@ public class PathMentionsTests
     {
         const string accessed = @"C:\games\race-game\.vscode\settings.json";
         Assert.Equal([accessed], PathMentions.FindAccessed($"cat {mention}",
-            [accessed, @"C:\games\race-game\.vscode\old-settings.json"]));
+            [Opened(accessed), Opened(@"C:\games\race-game\.vscode\old-settings.json")]));
+    }
+
+    [Fact]
+    public void A_suffix_that_matches_several_accessed_paths_names_none_of_them() =>
+        Assert.Empty(PathMentions.FindAccessed("cat README.md",
+            [Opened(@"C:\runtime\node_modules\sharp\README.md"), Opened(@"C:\runtime\node_modules\semver\README.md")]));
+
+    [Fact]
+    public void A_longer_suffix_can_name_one_of_the_files_that_share_a_name()
+    {
+        const string accessed = @"C:\runtime\node_modules\sharp\README.md";
+        Assert.Equal([accessed], PathMentions.FindAccessed("cat sharp/README.md",
+            [Opened(accessed), Opened(@"C:\runtime\node_modules\semver\README.md")]));
+    }
+
+    [Fact]
+    public void A_file_that_was_only_opened_gives_way_to_the_file_that_the_call_wrote()
+    {
+        const string written = @"C:\work\artifacts\run-2\review.log";
+        Assert.Equal([written], PathMentions.FindAccessed("Join-Path $dir 'review.log'",
+            [Opened(@"C:\work\artifacts\run-1\review.log"), (written, AccessKind.Open | AccessKind.Replace)]));
     }
 
     [Theory]
@@ -59,5 +80,7 @@ public class PathMentionsTests
     [InlineData("game/.vscode/settings.json")]
     [InlineData("D:/games/race-game/.vscode/settings.json")]
     public void Suffix_matching_preserves_the_directories_in_the_mention(string mention) =>
-        Assert.Empty(PathMentions.FindAccessed($"cat {mention}", [@"C:\games\race-game\.vscode\settings.json"]));
+        Assert.Empty(PathMentions.FindAccessed($"cat {mention}", [Opened(@"C:\games\race-game\.vscode\settings.json")]));
+
+    private static (string Path, AccessKind Accesses) Opened(string path) => (path, AccessKind.Open);
 }

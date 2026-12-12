@@ -67,7 +67,11 @@ A candidate is a file that can get a label. Candidates come from two sources:
   an existing file. Relative paths resolve against the call working directory.
   A relative path also names a file from ETW if it matches the end of the full
   path at a directory boundary. The match ignores case and treats both slash
-  styles as the same separator.
+  styles as the same separator. The relative path names a file only when it
+  matches one accessed file. A file name such as `README.md` often matches
+  many files that a runtime or a build opens, and then it names none of them.
+  A file that the call only opened, for example in a directory listing, gives
+  way to the one matching file that the call read, wrote, mapped, or created.
 
 Snapshots skip files that are too large or binary. The collector ignores its own
 file accesses and the marker files in `dataset/.barrier`.
@@ -198,8 +202,9 @@ A labeled call refers to its session file and has:
 
 The relevant candidates give the same labels as all candidates under the rules
 used to collect them. [Refreshing the reference labels](../README.md#refresh-reference-labels)
-applies the current rules to the saved transcript and candidates. It can
-recover a path match for a saved ETW candidate.
+applies the current rules to the saved transcript and candidates. It finds
+the mentions of the saved ETW candidates again in the transcript text, so it
+can add or remove a path match for such a candidate.
 
 ### Call ID
 

@@ -27,14 +27,37 @@ public static partial class PathMentions
         return found;
     }
 
-    public static IEnumerable<string> FindAccessed(string text, IEnumerable<string> accessedPaths)
+    /// <summary>
+    /// Finds the accessed files that a relative path in the text names. The path
+    /// names a file only when it matches the end of exactly one accessed path. A
+    /// name such as <c>README.md</c> that matches many files of a package tree
+    /// does not show which file the agent saw. A file with only an open, such as
+    /// a directory listing or an existence check, gives way to the one matching
+    /// file that the call read, wrote, mapped, or created.
+    /// </summary>
+    public static IEnumerable<string> FindAccessed(string text, IEnumerable<(string Path, AccessKind Accesses)> accessed)
     {
         var suffixes = Tokens(text).Take(MaxTokens)
             .Select(token => token.Replace('\\', '/'))
             .Select(WithoutCurrentDirectory)
             .Where(token => token.Length > 0 && !Path.IsPathRooted(token))
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        return accessedPaths.Where(path => HasSuffix(path.Replace('\\', '/'), suffixes));
+        var matches = new Dictionary<string, Dictionary<string, AccessKind>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (path, accesses) in accessed)
+            foreach (var suffix in Suffixes(path.Replace('\\', '/')).Where(suffixes.Contains))
+            {
+                if (!matches.TryGetValue(suffix, out var files))
+                    matches[suffix] = files = new Dictionary<string, AccessKind>(StringComparer.OrdinalIgnoreCase);
+                files[path] = files.GetValueOrDefault(path) | accesses;
+            }
+        return matches.Values.Select(OnlyMatch).OfType<string>().Distinct(StringComparer.OrdinalIgnoreCase);
+    }
+
+    private static string? OnlyMatch(Dictionary<string, AccessKind> files)
+    {
+        if (files.Count == 1) return files.Keys.Single();
+        var used = files.Where(file => (file.Value & ~AccessKind.Open) != AccessKind.None).ToList();
+        return used.Count == 1 ? used[0].Key : null;
     }
 
     private static string WithoutCurrentDirectory(string token)
@@ -43,11 +66,10 @@ public static partial class PathMentions
         return token;
     }
 
-    private static bool HasSuffix(string path, HashSet<string> suffixes)
+    private static IEnumerable<string> Suffixes(string path)
     {
         for (var separator = path.IndexOf('/'); separator >= 0; separator = path.IndexOf('/', separator + 1))
-            if (suffixes.Contains(path[(separator + 1)..])) return true;
-        return false;
+            yield return path[(separator + 1)..];
     }
 
     private static IEnumerable<string> Tokens(string text)

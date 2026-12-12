@@ -34,8 +34,8 @@ public static class CallLabeler
         var output = new CallLines(call.Output);
         var candidatesWithImage = candidates.ToList();
         var suffixMentions = PathMentions.FindAccessed(call.Input + "\n" + call.Output, candidatesWithImage
-            .Where(candidate => !candidate.Mentioned && candidate.Accesses != AccessKind.None)
-            .Select(candidate => candidate.Path)).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            .Where(candidate => candidate.Accesses != AccessKind.None)
+            .Select(candidate => (candidate.Path, candidate.Accesses))).ToHashSet(StringComparer.OrdinalIgnoreCase);
         for (var index = 0; index < candidatesWithImage.Count; index++)
         {
             var candidate = candidatesWithImage[index];

@@ -113,7 +113,7 @@ public sealed class Collector(
         var hookText = JsonStrings.Text(post.Payload["tool_input"], post.Payload["tool_response"]);
         var mentions = new HashSet<string>(
             PathMentions.Find(hookText, post.WorkingDirectory, homes.UserHome, File.Exists), StringComparer.OrdinalIgnoreCase);
-        mentions.UnionWith(PathMentions.FindAccessed(hookText, accesses.Keys).Where(File.Exists));
+        mentions.UnionWith(PathMentions.FindAccessed(hookText, accesses.Select(access => (access.Key, access.Value))).Where(File.Exists));
         AtomicSaves.Mark(accesses, mentions, call.Started);
         var snapshot = Snapshots.Take(SnapshotOrder(accesses, mentions));
 

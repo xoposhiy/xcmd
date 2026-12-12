@@ -72,12 +72,28 @@ public static class RelabelCommand
         if (TranscriptCalls.Find(transcriptLines, JsonStrings.Value(record["callId"]) ?? "") is not { } text)
             return Outcome.NoTranscript;
 
-        var candidates = CallRecords.ReadCandidates(savedCandidates, store.LoadSnapshot);
+        var candidates = WithTranscriptMentions(
+            CallRecords.ReadCandidates(savedCandidates, store.LoadSnapshot), text, JsonStrings.Value(record["cwd"]), store.Homes.UserHome);
         var (newLabels, relevant) = CallLabeler.Run(text, candidates);
         // The git state belongs to the time of the call, so labels keep the stored state of their file.
         record["labels"] = CallRecords.WithGitStates(CallRecords.Labels(newLabels), GitStatus.Classify, CallRecords.GitStates(record["labels"]));
         record["candidates"] = CallRecords.Candidates(relevant, store.SaveSnapshot);
         return Outcome.Relabeled;
+    }
+
+    /// <summary>
+    /// Finds the mentions of the accessed candidates again in the transcript
+    /// text. The saved flag can come from an older suffix rule. A candidate
+    /// without accesses is saved only because the text names it.
+    /// </summary>
+    private static IReadOnlyList<Candidate> WithTranscriptMentions(
+        IReadOnlyList<Candidate> candidates, CallText text, string? workingDirectory, string homeDirectory)
+    {
+        var paths = candidates.Select(candidate => candidate.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var named = PathMentions.Find(text.Input + "\n" + text.Output, workingDirectory, homeDirectory, paths.Contains);
+        return [.. candidates.Select(candidate => candidate.Accesses == AccessKind.None
+            ? candidate
+            : candidate with { Mentioned = named.Contains(candidate.Path) })];
     }
 
     private static void Count(JsonNode? labels, Dictionary<string, int> counts)
