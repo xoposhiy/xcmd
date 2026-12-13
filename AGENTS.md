@@ -25,7 +25,7 @@ Ask about material product choices or blockers. Choose routine methods independe
 Goal: the user sees each change working as soon as possible and gives feedback.
 Accepted work keeps `main` clean. CI catches what the faster local checks skip.
 
-1. Feedback, after each behavior change: run
+1. Feedback, after each behavior or structural change: run
    `./scripts/Run-Tests.ps1 -Filter '<scenario-ids>'`. It runs the selected
    scenarios and publishes the tested build. Give the user the path and wait for
    feedback. Target: under a minute.
