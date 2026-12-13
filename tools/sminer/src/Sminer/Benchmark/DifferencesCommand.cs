@@ -4,8 +4,8 @@ using System.Text.Json.Nodes;
 using Sminer.Dataset;
 using Sminer.Review;
 using Sminer.Transcripts;
-using Xcmd.Core.SessionFileActions;
-using Xcmd.Infrastructure;
+using Xcmd.Core.SessionFileActions.Model;
+using Xcmd.Infrastructure.SessionInspection.ToolCalls;
 
 namespace Sminer.Benchmark;
 
