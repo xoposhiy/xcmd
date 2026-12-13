@@ -14,6 +14,8 @@ internal sealed class PowerShellScriptScan
     private readonly ShellResult result;
     private readonly RecordedPaths paths;
     private readonly List<RecognizedFile> files;
+    // Variables that hold the content of a file, by variable name.
+    private readonly Dictionary<string, string> contents = new(StringComparer.OrdinalIgnoreCase);
 
     private PowerShellScriptScan(PowerShellVariables variables, Dictionary<string, Function> functions, ShellResult result,
         RecordedPaths paths, List<RecognizedFile> files)
@@ -69,9 +71,31 @@ internal sealed class PowerShellScriptScan
             var invocation = Regex.Match(expr, @"^([\w-]+)((?:\s+" + PowerShellVariables.ArgumentPattern + ")+)$");
             if (allowCalls && invocation.Success && functions.TryGetValue(invocation.Groups[1].Value, out var function))
                 ScanCall(function, invocation.Groups[2].Value);
-            if (assignment.Success) variables.AssignExpression(assignment.Groups[1].Value, expr, Directory);
+            if (assignment.Success)
+            {
+                variables.AssignExpression(assignment.Groups[1].Value, expr, Directory);
+                TrackContent(assignment.Groups[1].Value, expr);
+            }
         }
     }
+
+    // `$s = [IO.File]::ReadAllText($p)` puts the content of the file in $s, and `$s = $s.Replace(a, b)` keeps it there.
+    private void TrackContent(string name, string expression)
+    {
+        var read = Regex.Match(expression, @"^\[(?:System\.)?IO\.File\]::ReadAll(?:Text|Lines)\(\s*([^,)]+)|" +
+            @"^Get-Content\s+(?:-Raw\s+)?(?:-(?:Literal)?Path\s+)?(" + PowerShellVariables.ArgumentPattern + @")(?:\s+-Raw)?\s*$", RegexOptions.IgnoreCase);
+        var source = read.Success ? variables.Expand(read.Groups.Cast<Group>().Skip(1).First(group => group.Success).Value, Directory) : ContentIn(expression);
+        if (source == null) contents.Remove(name);
+        else contents[name] = source;
+    }
+
+    private string? ContentIn(string expression) => Regex.Matches(expression, @"\$(\w+)")
+        .Select(m => contents.GetValueOrDefault(m.Groups[1].Value)).FirstOrDefault(path => path != null);
+
+    // The written text comes from the content of the same file, so the call changes part of the file.
+    private bool WritesOwnContent(string target, string text) =>
+        variables.Expand(target.Trim(), Directory) is { } path && ContentIn(text) is { } source &&
+        paths.Comparer.Equals(paths.Resolve(path, Directory), paths.Resolve(source, Directory));
 
     private void ScanCall(Function function, string arguments)
     {
@@ -90,7 +114,8 @@ internal sealed class PowerShellScriptScan
                 if (variables.Expand(m.Groups[^1].Value, Directory) is { } path && paths.ToRecognizedFile(path, action(m)) is { } file)
                     files.Add(file);
         }
-        Capture(@"^\[(?:System\.)?IO\.File\]::WriteAll(?:Text|Bytes)\(\s*([^,]+),", _ => result.ClassifyWrite(FileAction.WriteFull));
+        Capture(@"^\[(?:System\.)?IO\.File\]::WriteAll(?:Text|Bytes|Lines)\(\s*([^,]+),", m => result.ClassifyWrite(
+            WritesOwnContent(m.Groups[1].Value, line[(m.Index + m.Length)..]) ? FileAction.WritePart : FileAction.WriteFull));
         Capture(@"^\[(?:System\.)?IO\.File\]::AppendAll(?:Text|Lines)\(\s*([^,]+),", _ => result.ClassifyWrite(FileAction.WritePart));
         if (Regex.IsMatch(line, @"^(?:\$\w+\s*=\s*)?Start-Process\b", RegexOptions.IgnoreCase))
             foreach (var command in ShellSyntax.Parse(line, Directory, paths))

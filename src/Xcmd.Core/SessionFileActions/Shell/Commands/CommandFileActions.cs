@@ -16,7 +16,7 @@ internal sealed class CommandFileActions(List<ShellCommand> commands, ShellComma
         var operands = CommandArguments.FileOperands(c, variables).ToArray();
         if (ReadCommands.IsRead(c)) files.AddRange(ReadCommands.Recognize(c, operands, commands, result, paths));
         else if (SearchCommand.IsSearch(c)) files.AddRange(new SearchCommand(commands, c, result, paths).Recognize());
-        else if (c.Is("set-content", "add-content", "out-file", "tee", "new-item")) RecognizeWrite(c, operands);
+        else if (c.Is("set-content", "add-content", "out-file", "tee", "new-item")) RecognizeWrite(c, operands, variables);
         else if (c.Is("cp", "copy", "copy-item", "mv", "move", "move-item", "rename-item", "rm", "del", "remove-item", "touch",
             "get-item", "test-path", "get-filehash", "wc", "source", "."))
         {
@@ -36,12 +36,13 @@ internal sealed class CommandFileActions(List<ShellCommand> commands, ShellComma
         return files;
     }
 
-    private void RecognizeWrite(ShellCommand c, string[] operands)
+    private void RecognizeWrite(ShellCommand c, string[] operands, PowerShellVariables variables)
     {
         if (c.Is("new-item") && c.Args.Contains("Directory", StringComparer.OrdinalIgnoreCase)) return;
-        var target = operands.FirstOrDefault();
-        if (c.FindOptionValue("-Path", "-LiteralPath", "-FilePath") is { } named)
-            target = operands.FirstOrDefault(path => path == named) ?? target;
+        // A named path with an unknown value, such as `-LiteralPath $script`, still names the target, so other operands are not the target.
+        var named = c.FindOptionValue("-Path", "-LiteralPath", "-FilePath");
+        // A named `(Join-Path ...)` spans several words, which only the grouped operands keep together.
+        var target = named == null || named.StartsWith('(') ? operands.FirstOrDefault() : variables.Expand(named, c.Directory);
         if (target == null) return;
         var append = c.Is("add-content") || c.Args.Intersect(["-a", "--append", "-Append"], StringComparer.OrdinalIgnoreCase).Any();
         var pipelineEdit = PreviousReadsTarget(c, target);

@@ -11,7 +11,7 @@ internal static class ReadCommands
     public static bool IsRead(ShellCommand c) => c.Is("cat", "gc", "get-content", "type", "head", "tail", "more", "bat", "sed");
 
     public static IEnumerable<string> ReadTargets(ShellCommand c, PowerShellVariables? variables = null) =>
-        CommandArguments.FileOperands(c, variables).Where(path => IsTarget(c, path));
+        Targets(c, CommandArguments.FileOperands(c, variables));
 
     public static bool ReadsWholeFile(ShellCommand c) => PrintsWholeFiles(c) &&
         !c.Args.Intersect(["-head", "-totalcount", "-tail", "-first", "-last"], StringComparer.OrdinalIgnoreCase).Any();
@@ -21,7 +21,7 @@ internal static class ReadCommands
     {
         var files = new List<RecognizedFile>();
         var edits = c.Is("sed") && c.Args.Any(arg => arg == "-i" || arg.StartsWith("--in-place"));
-        var targets = operands.Where(path => IsTarget(c, path)).ToArray();
+        var targets = Targets(c, operands).ToArray();
         var whole = ReadsWholeFile(c) || targets.Length == 1 && DeliveredBelowLineLimit(c, commands, result);
         foreach (var target in targets)
         {
@@ -32,6 +32,18 @@ internal static class ReadCommands
     }
 
     private static bool PrintsWholeFiles(ShellCommand c) => c.Is("cat", "gc", "get-content", "type");
+
+    private static IEnumerable<string> Targets(ShellCommand c, IEnumerable<string> operands)
+    {
+        var script = SedScript(c);
+        return operands.Where(path => path != script && IsTarget(c, path));
+    }
+
+    // Without -e or -f, the first positional value of sed is its script, for example `/^start/,/^end/p`.
+    private static string? SedScript(ShellCommand c) =>
+        c.Is("sed") && c.FindOptionValue("-e", "--expression", "-f", "--file") == null
+            ? CommandArguments.PositionalValues(c).FirstOrDefault()
+            : null;
 
     private static bool IsTarget(ShellCommand c, string path) =>
         PrintsWholeFiles(c) || RecordedPaths.LooksLikeFile(path) || CommandArguments.IsExplicitPath(path);

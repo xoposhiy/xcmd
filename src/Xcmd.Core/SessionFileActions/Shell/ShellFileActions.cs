@@ -19,6 +19,8 @@ internal static class ShellFileActions
         files.AddRange(EmbeddedScripts.RecognizeCommands(commands, result, paths));
         files.AddRange(EmbeddedScripts.RecognizeLoops(input, result, paths));
         files.AddRange(ShellLoopReads.Recognize(input, result, paths));
+        if (input.Shell is null or ShellKind.Bash)
+            files.AddRange(ShellLoopReads.RecognizeNumbered(commands, result, paths));
         if (!result.DiagnosticOnly)
             files.AddRange(new ShellOutput(paths, commands, result).Recognize());
         return files;

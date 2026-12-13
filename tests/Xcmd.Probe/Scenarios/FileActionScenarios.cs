@@ -32,6 +32,22 @@ internal static class FileActionScenarios
         Expect(Shell("cat C:/other/notes.txt", "notes", directory: null), ("C:/other/notes.txt", FileAction.ReadFull));
         Expect(Shell("rg --files", "spec.md\nreadme"), ("spec.md", null), ("readme", null));
         Expect(Shell("cd sub && rg --files", "a.md"), ("sub/a.md", null));
+        const string SearchAfterScript = """
+            cd sub && python - <<'EOF'
+            print('done')
+            EOF
+            grep -n "Value" Output/a.txt; cd .. && grep -rn "Value" docs
+            """;
+        Expect(Shell(SearchAfterScript, "done\n3:Value\ndocs/help.md:3:Value"), ("sub/Output/a.txt", FileAction.ReadPart), ("docs/help.md", FileAction.ReadPart));
+        Expect(Shell("grep -rnoE 'Value' . | sed -E 's/:[0-9]+:/: /' | sort | uniq -c",
+            "      2 ./docs/help.md: Value\n      1 ./notes.md: Value"),
+            ("docs/help.md", FileAction.ReadPart), ("notes.md", FileAction.ReadPart));
+        Expect(Shell("cat docs/guide.md", "Run ./scripts/build.ps1 first."),
+            ("docs/guide.md", FileAction.ReadFull), ("scripts/build.ps1", null));
+        Expect(Shell("git diff --stat", " .../Shared/Output}/ShellOutput.cs |  4 ++--\n 1 file changed"));
+        Expect(Shell("cat Tool.csproj", "<Reference HintPath=\"$(ToolsPath)/Roslyn/Compiler.dll\" />"), ("Tool.csproj", FileAction.ReadFull));
+        Expect(Shell("cmd /d /c check.cmd; robocopy src out /E /NFL"));
+        Expect(Shell("cat app.js", "//console.log(value)"), ("app.js", FileAction.ReadFull));
         Expect(Shell("git diff", "--- a/docs/help.md\n+++ b/docs/help.md\n@@ -1 +1 @@"));
         Expect(Shell("git diff -- docs/help.md", "--- a/docs/help.md\n+++ b/docs/help.md\n@@ -1 +1 @@"),
             ("docs/help.md", FileAction.ReadPart));
@@ -127,6 +143,14 @@ internal static class FileActionScenarios
 
     private static void Writes()
     {
+        Expect(Shell("sed -i '/^using Old;/d' Program.cs"), ("Program.cs", FileAction.WritePart));
+        Expect(Shell("tool report | sed -n '/^Input/,/^Output/p'", "Input\nOutput"));
+        Expect(Shell("$probe = Join-Path (Resolve-Path artifacts/probe) 'check.cmd'; Set-Content -LiteralPath $probe -Value 'echo'"),
+            ("artifacts/probe/check.cmd", FileAction.WriteFull));
+        Expect(Shell("$dir = (Resolve-Path artifacts/probe).Path; Set-Content -LiteralPath (Join-Path $dir 'run.cmd') -Value 'echo'"),
+            ("artifacts/probe/run.cmd", FileAction.WriteFull));
+        Expect(Shell("$script = (Get-Item a.cmd).FullName; Set-Content -LiteralPath $script -Value @('@echo off', ('set PATH=' + $tools))"));
+        Expect(Shell("if (Test-Path a.log) { Get-Content a.log -Tail 5 }", "last line"), ("a.log", FileAction.ReadPart));
         Expect(Shell("Set-Content a.md 'text'", status: null), ("a.md", FileAction.WriteFull));
         Expect(Shell("Set-Content a.md 'text'", "Set-Content: permission denied", ToolStatus.Failed), ("a.md", null));
         Expect(Shell("$logs = 'build logs'; $proc = Start-Process -FilePath tool.exe -RedirectStandardOutput (Join-Path $logs 'out.log') -RedirectStandardError errors.log"),
@@ -157,10 +181,60 @@ internal static class FileActionScenarios
             ("build.log", null), ("copy.log", FileAction.WriteFull), ("note.txt", FileAction.WriteFull), ("bin/Example.dll", null));
         Expect(Shell("python -c \"print(open('build.log').read())\"", log),
             ("build.log", FileAction.ReadFull), ("bin/Example.dll", null));
+        Expect(Shell("cat notes.txt; grep -rn Value docs", "notes.md:1:summary\ndocs/help.md:3:Value"),
+            ("notes.txt", FileAction.ReadPart), ("docs/help.md", FileAction.ReadPart));
+        Expect(Shell("cat notes.txt; grep -rn Value .", "build.cs:12:error happened\n./docs/help.md:3:Value"),
+            ("notes.txt", FileAction.ReadPart), ("docs/help.md", FileAction.ReadPart));
+        Expect(Shell("$lines = tool check; $lines | Select-String '^ERROR'", "ERROR Namespace Tool.Core: 3017 lines"));
+        Expect(Shell("tool report | Select-String 'input'", "src/Reader.cs:4:var input = Read();"),
+            ("src/Reader.cs", FileAction.ReadPart));
     }
 
     private static void Scripts()
     {
+        const string HereString = """
+            @'
+            cat sample.txt
+            echo changed > sample.txt
+            '@ | Set-Content script.ps1
+            """;
+        Expect(Shell(HereString), ("script.ps1", FileAction.WriteFull));
+        const string PythonEdits = """
+            python - <<'PY'
+            import io
+            def write(path, text): open(path, 'w').write(text)
+            for path in ('one.txt', 'two.txt'):
+                text = io.open(path, encoding='utf-8').read()
+                write(path, text.replace('old', 'new'))
+            PY
+            """;
+        Expect(Shell(PythonEdits), ("one.txt", FileAction.WritePart), ("two.txt", FileAction.WritePart));
+        const string PythonReplacements = """
+            python - <<'PY'
+            p = 'notes.md'
+            s = open(p, encoding='utf-8').read()
+            replacements = {'old': 'new', 'draft': 'final'}
+            for a, b in replacements.items():
+                s = s.replace(a, b)
+            open(p, 'w', encoding='utf-8').write(s)
+            PY
+            """;
+        Expect(Shell(PythonReplacements), ("notes.md", FileAction.WritePart));
+
+        const string Numbered = """
+            cd reports
+            for file in summary.txt logs/*.txt; do
+                echo "=== $file"
+                cat -n "$file"
+            done
+            """;
+        const string NumberedOutput = "=== summary.txt\n     1\tSummary\n=== logs/build.txt\n     1\tBuild\n" +
+            "=== logs/deep/other.txt\n     1\tOther\n=== logs/empty.txt\n";
+        Expect(Shell(Numbered, NumberedOutput), ("reports/summary.txt", FileAction.ReadFull),
+            ("reports/logs/build.txt", FileAction.ReadFull));
+        Expect(Shell(Numbered, NumberedOutput, truncated: true), ("reports/summary.txt", FileAction.ReadPart),
+            ("reports/logs/build.txt", FileAction.ReadPart));
+
         const string Excerpts = """
             cd reports
             for f in incoming/*.pdf; do
@@ -239,6 +313,12 @@ internal static class FileActionScenarios
         Expect(Shell("[IO.File]::WriteAllText((Join-Path (Get-Location) 'src/Main.cs'), $value)", directory: Root + "/project"),
             ("project/src/Main.cs", FileAction.WriteFull));
         Expect(Shell("""
+            $p = (Resolve-Path 'src/Main.cs').Path
+            $s = [IO.File]::ReadAllText($p)
+            [IO.File]::WriteAllText($p, $s.Replace('old', 'new'))
+            [IO.File]::WriteAllText((Join-Path (Get-Location) 'src/Copy.cs'), $s)
+            """), ("src/Main.cs", FileAction.WritePart), ("src/Copy.cs", FileAction.WriteFull));
+        Expect(Shell("""
             python - <<'PY'
             from pathlib import Path
             p = Path('notes.md')
@@ -310,6 +390,10 @@ internal static class FileActionScenarios
             """{"type":"user","cwd":"C:/repo","message":{"content":[{"type":"tool_result","tool_use_id":"i","content":[{"type":"image","source":{"type":"base64","media_type":"image/png","data":"AA=="}}]}]}}""",
             """{"type":"assistant","cwd":"C:/repo","message":{"content":[{"type":"tool_use","id":"b","name":"Bash","input":{"command":"cat example.md"}}]}}""",
             """{"type":"user","cwd":"C:/repo","toolUseResult":{"stdout":"Hidden tail refers to C:/repo/hidden.md","persistedOutputPath":"C:/repo/tool-result.txt"},"message":{"content":[{"type":"tool_result","tool_use_id":"b","is_error":false,"content":"<persisted-output>\nFull output saved to: C:/repo/tool-result.txt\n\nPreview:\nFirst paragraph\n...\n</persisted-output>"}]}}"""]);
+        var textRead = FileActionTranscript.Read([
+            """{"type":"assistant","cwd":"C:/repo","message":{"content":[{"type":"tool_use","id":"text","name":"Read","input":{"file_path":"notes.txt"}}]}}""",
+            """{"type":"user","toolUseResult":{"type":"text","file":{"content":"first line","startLine":1,"numLines":1,"totalLines":1}},"message":{"content":[{"type":"tool_result","tool_use_id":"text","content":"1\tfirst line"}]}}"""]);
+        Expect(textRead.Calls.Single().Call, ("notes.txt", FileAction.ReadFull));
         Expect(delivered.Calls[0].Call, ("image.png", FileAction.ReadFull));
         Expect(delivered.Calls[1].Call, ("example.md", FileAction.ReadPart), ("tool-result.txt", null));
     }

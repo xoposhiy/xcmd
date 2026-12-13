@@ -19,6 +19,21 @@ internal sealed class SearchCommand(List<ShellCommand> commands, ShellCommand co
         arg.Length > 2 && arg[0] == '-' && arg[1] != '-' && arg.Skip(1).All(char.IsAsciiLetter) &&
             (arg.Contains('l') || arg.Contains('c')));
 
+    // Returns null when the line text cannot show the answer: the search inverts, replaces or reads its patterns,
+    // has several patterns, or uses a pattern that .NET cannot run.
+    public static bool? MatchesPattern(ShellCommand c, string text)
+    {
+        var pattern = c.FindOptionValue("-e", "--regexp", "-Pattern") ?? CommandArguments.PositionalValues(c).FirstOrDefault();
+        if (ChangesMatches(c) || pattern == null || c.Is("select-string", "sls") && pattern.Contains(',')) return null;
+        return Matcher(c, pattern)?.IsMatch(text);
+    }
+
+    private static bool ChangesMatches(ShellCommand c) =>
+        c.Args.Any(arg => arg is "--invert-match" or "--files" or "--file" or "--replace" or "--multiline" ||
+            arg.Equals("-NotMatch", StringComparison.OrdinalIgnoreCase)) ||
+        HasFlag(c, 'v') || HasFlag(c, 'f') || HasFlag(c, 'U') || c.Is("rg") && HasFlag(c, 'r') ||
+        c.Args.Count(arg => arg is "-e" or "--regexp") > 1;
+
     public List<RecognizedFile> Recognize()
     {
         var recognized = new List<RecognizedFile>();
@@ -67,7 +82,7 @@ internal sealed class SearchCommand(List<ShellCommand> commands, ShellCommand co
     {
         var expression = Expression(c, pattern);
         if (expression.Length > MaxPatternLength) return null;
-        var ignoreCase = c.Args.Contains("--ignore-case") || HasFlag(c, 'i') ||
+        var ignoreCase = c.Args.Contains("--ignore-case") || c.Args.Contains("--smart-case") || HasFlag(c, 'i') || HasFlag(c, 'S') ||
             c.Is("select-string", "sls") && !c.Args.Contains("-CaseSensitive", StringComparer.OrdinalIgnoreCase);
         var options = RegexOptions.CultureInvariant | RegexOptions.NonBacktracking;
         if (ignoreCase) options |= RegexOptions.IgnoreCase;

@@ -36,10 +36,14 @@ internal static class ShellSyntax
             bodies.Add(key, m.Groups[1].Value);
             return m.Groups[2].Value + " - " + key;
         });
+        // A PowerShell here-string is one argument even when its text looks like shell commands.
+        script = Regex.Replace(script, """(?ms)@(?<quote>['"])[ \t]*\r?\n.*?^\k<quote>@""", _ => " $__xcmd_here_string ");
         script = HereDocument.Replace(script, Body);
         var result = new List<ShellCommand>();
         var words = new List<string>();
         var stack = new Stack<string>();
+        // Open braces, true for a statement block and false for a script block argument.
+        var blocks = new Stack<bool>();
         string? body = null;
         void Finish(string separator)
         {
@@ -70,6 +74,13 @@ internal static class ShellSyntax
         {
             var word = token.Value;
             if (word is ";" or "|" or "&&" or "||" or "\n" or "&") Finish(word);
+            // The braces of a statement block, as in `if (x) { Get-Content a }`, separate commands.
+            // A script block argument, as in `ForEach-Object { $_ }`, stays with its command.
+            else if (word == "{" && OpensStatementBlock(words)) { blocks.Push(true); Finish(";"); }
+            // A brace without an open brace word closes a block that started inside a word, as in `if(x){`.
+            else if (word == "}" && (!blocks.TryPop(out var statementBlock) || statementBlock)) Finish(";");
+            else if (word == "{") { blocks.Push(false); words.Add(word); }
+            else if (word.Length > 2 && word.EndsWith("){")) { words.Add(word[..^1]); blocks.Push(true); Finish(";"); }
             else if (word == ",") continue;
             else if (bodies.TryGetValue(word, out var source)) body = source;
             else words.Add(word.Trim('"', '\''));
@@ -77,6 +88,9 @@ internal static class ShellSyntax
         Finish("");
         return result;
     }
+
+    private static bool OpensStatementBlock(List<string> words) => words.Count == 0 || words[^1].EndsWith(')') ||
+        words is [var keyword] && keyword.ToLowerInvariant() is "try" or "else" or "finally" or "do";
 
     // The output is not empty and is not a placeholder for empty output.
     public static bool HasOutput(string output) => output.Trim() is not ("" or "(Bash completed with no output)");

@@ -9,14 +9,14 @@ internal sealed class PowerShellVariables
     public const string ArgumentPattern = """(?:'[^']*'|"[^"]*"|\$[\w:.]+|[\w./\\:-]+)""";
     private readonly Dictionary<string, string?> values = new(StringComparer.OrdinalIgnoreCase);
 
-    // Joins the words of a `(Join-Path ...)` argument that the shell tokenizer split apart.
+    // Joins the words of a `(Join-Path ...)` or another expression argument that the shell tokenizer split apart.
     public static IEnumerable<string> GroupPathExpressions(IEnumerable<string> arguments)
     {
         List<string>? expression = null;
         var depth = 0;
         foreach (var argument in arguments)
         {
-            if (expression == null && !argument.StartsWith("(Join-Path", StringComparison.OrdinalIgnoreCase))
+            if (expression == null && !argument.StartsWith('('))
             {
                 yield return argument;
                 continue;
@@ -60,11 +60,16 @@ internal sealed class PowerShellVariables
         if (Regex.IsMatch(text, @"^\(\[(?:System\.)?IO\.Path\]::GetTempPath\(\)\)$", RegexOptions.IgnoreCase)) return "%TEMP%";
         var created = Regex.Match(text, @"^\(New-Item -ItemType Directory -Path (\(Join-Path .+\))\)\.FullName$", RegexOptions.IgnoreCase);
         if (created.Success) text = created.Groups[1].Value;
-        if (text.StartsWith('(') && text.EndsWith(')')) text = text[1..^1].Trim();
+        var resolved = Regex.Match(text, @"^\(\s*(?:Resolve-Path|Convert-Path)\s+(?:-(?:Literal)?Path\s+)?(" + ArgumentPattern + @")\s*\)(?:\.Path)?$", RegexOptions.IgnoreCase);
+        if (resolved.Success) text = resolved.Groups[1].Value;
+        var command = text.StartsWith('(') && text.EndsWith(')');
+        if (command) text = text[1..^1].Trim();
         var join = Regex.Match(text, @"^Join-Path\s+(.+?)\s+(" + ArgumentPattern + ")$", RegexOptions.IgnoreCase);
         if (join.Success)
             return JoinPath(join.Groups[1].Value, join.Groups[2].Value, directory);
         if (text.StartsWith('\'') && text.EndsWith('\'')) return text.Trim('\'');
+        // Another command or expression in parentheses has an unknown value, such as `(Get-Item x).FullName`.
+        if (command && !text.StartsWith('"') || text.StartsWith('(')) return null;
         text = text.Trim('"');
         var result = Regex.Replace(text, @"\$\{([\w:.]+)\}|\$([\w:.]+)", m =>
         {
@@ -83,7 +88,7 @@ internal sealed class PowerShellVariables
 
     private string? PathExpression(string expression, string directory)
     {
-        if (Regex.IsMatch(expression, @"^(?:\(?Join-Path\b|\((?:Get-Location|New-Item|\[(?:System\.)?IO\.Path\]))", RegexOptions.IgnoreCase) ||
+        if (Regex.IsMatch(expression, @"^(?:\(?Join-Path\b|\((?:Get-Location|New-Item|Resolve-Path|Convert-Path|\[(?:System\.)?IO\.Path\]))", RegexOptions.IgnoreCase) ||
             Regex.IsMatch(expression, """^(?:'[^']*'|"[^"]*")$""") ||
             !expression.Any(char.IsWhiteSpace)) return Expand(expression, directory);
         return null;

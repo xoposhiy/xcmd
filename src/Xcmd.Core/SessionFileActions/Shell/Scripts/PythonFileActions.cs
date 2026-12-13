@@ -59,7 +59,11 @@ internal sealed class PythonFileActions(string[] argv, ShellResult result, Shell
                 while (end < statements.Count && statements[end].Indent > indent) end++;
                 var body = statements.GetRange(index + 1, end - index - 1);
                 if (code[0] == "def" && allowCalls)
+                {
+                    var colon = TopLevelOperator(code, ":");
+                    if (colon >= 0 && colon < code.Length - 1) body.Insert(0, new(indent + 1, code[(colon + 1)..]));
                     functions[code[1]] = new(Arguments(code, 2).Select(arg => arg[0]).ToArray(), body);
+                }
                 if (code[0] == "for") InspectLoop(code, body, allowCalls);
                 index = end - 1;
             }
@@ -91,10 +95,15 @@ internal sealed class PythonFileActions(string[] argv, ShellResult result, Shell
         var names = code[1..inIndex].Where(token => token != ",").ToArray();
         if (names.Any(name => !Regex.IsMatch(name, @"^[A-Za-z_]\w*$"))) return;
         var iterable = code[(inIndex + 1)..^1];
-        var values = iterable is ["range", "(", .., ")"] ? RangeValues(iterable).Select(value => new string?[] { value }).ToArray() :
-            ListValues(iterable) ?? [];
-        if (values.Any(row => row.Length != names.Length)) return;
         var direct = DirectStatements(body);
+        var values = iterable is ["range", "(", .., ")"] ? RangeValues(iterable).Select(value => new string?[] { value }).ToArray() :
+            ListValues(iterable);
+        if (values == null)
+        {
+            MarkEditedContent(names, direct);
+            return;
+        }
+        if (values.Any(row => row.Length != names.Length)) return;
         if (values.Length * direct.Length > MaxLoopStatements) return;
         foreach (var row in values)
         {
@@ -104,6 +113,19 @@ internal sealed class PythonFileActions(string[] argv, ShellResult result, Shell
             }
             foreach (var stmt in direct)
                 if (stmt[0] is not ("def" or "if" or "while" or "for" or "try" or "class" or "return")) Inspect(stmt, allowCalls);
+        }
+    }
+
+    // A loop over unknown values, such as `for a, b in pairs.items(): s = s.replace(a, b)`, still changes the content in s.
+    private void MarkEditedContent(string[] loopNames, string[][] statements)
+    {
+        foreach (var name in loopNames) bindings[name] = new();
+        foreach (var statement in statements)
+        {
+            if (statement is not [var name, "=", _, ..] || loopNames.Contains(name) ||
+                Known(name).Content is not { } content ||
+                Content(statement[2..]) is not { Modified: true } edited || edited.Path != content.Path) continue;
+            bindings[name] = Known(name) with { Content = edited };
         }
     }
 
@@ -125,11 +147,14 @@ internal sealed class PythonFileActions(string[] argv, ShellResult result, Shell
     private string?[][]? ListValues(string[] expression)
     {
         if (expression is [var name]) return Known(name).Rows;
-        if (expression is not ["[", .., "]"]) return null;
-        var rows = Arguments(expression, 0, "]");
-        if (rows.Count > MaxLoopValues || rows.Any(row => row is not ["(", .., ")"])) return null;
-        var values = rows.Select(row => Arguments(row, 0).Select(Value).ToArray()).ToArray();
-        return values.All(row => row.Length >= 2 && row.All(value => value != null)) ? values : null;
+        if (expression is not (["[", .., "]"] or ["(", .., ")"])) return null;
+        var rows = Arguments(expression, 0, expression[^1]);
+        if (expression[0] == "(" && rows is [var row] && expression[^2] != ",") return ListValues(row);
+        if (rows.Count > MaxLoopValues) return null;
+        var values = rows.Select(row => row is ["(", .., ")"]
+            ? Arguments(row, 0).Select(Value).ToArray()
+            : new[] { Value(row) }).ToArray();
+        return values.All(row => row.Length > 0 && row.All(value => value != null)) ? values : null;
     }
 
     private static void SplitStatements(string source, List<string> statement, Action finish, ref int indent)
@@ -317,8 +342,12 @@ internal sealed class PythonFileActions(string[] argv, ShellResult result, Shell
     {
         if (method < 2 || expression[method] is not ("read_text" or "read_bytes" or "read")) return null;
         var receiver = expression[..(method - 1)];
-        if (expression[method] == "read" && receiver is ["open", "(", .., ")"])
-            receiver = Arguments(receiver, 1).FirstOrDefault() ?? [];
+        if (expression[method] == "read" && receiver is [.., ")"])
+        {
+            var open = Array.IndexOf(receiver, "(");
+            if (open > 0 && receiver[..open] is ["open"] or ["io", ".", "open"])
+                receiver = Arguments(receiver, open).FirstOrDefault() ?? [];
+        }
         return Value(receiver) is { } path ? new(path, false) : null;
     }
 

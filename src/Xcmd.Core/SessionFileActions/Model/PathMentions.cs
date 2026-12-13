@@ -7,7 +7,9 @@ namespace Xcmd.Core.SessionFileActions.Model;
 internal static class PathMentions
 {
     private static readonly Regex Link = new(@"\[[^\]\r\n]*\]\(\s*(?:<(?<target>[^>\r\n]+)>|(?<target>[^\s()]+))");
-    private static readonly Regex Explicit = new("""(?<![\w$:/\\])(?:file:///|[A-Za-z]:[/\\]|\.{1,2}[/\\]|~/|/)(?:[^ \t\r\n"'<>|:()\x60]+)""");
+    // A mention starts after a space, a quote or an opening bracket. Text such as `.../Shared/File.cs` or `$(Tools)/Roslyn/a.dll`
+    // continues a shortened path or an expression.
+    private static readonly Regex Explicit = new("""(?<=^|[\s"'(\[<=,\x60])(?:file:///|[A-Za-z]:[/\\]|\.{1,2}[/\\]|~/|/)(?:[^ \t\r\n"'<>|:()\x60]+)""");
     private static readonly Regex Quoted = new("""["']((?:[A-Za-z]:[/\\]|\.{1,2}[/\\]|~/|/)[^"'\r\n]+)["']""");
 
     // Returns the home directory that a shell call prints, or null when the call does not show one path for `~`.
@@ -29,7 +31,7 @@ internal static class PathMentions
         return homes.Count == 1 ? homes.Single() : null;
     }
 
-    // Relative mentions resolve from the folder of the file that the call read, or from the working directory when it read none.
+    // Relative link targets resolve from the folder of the file that the call read, or from the working directory when it read none.
     public static List<RecognizedFile> Recognize(string? output, IReadOnlyList<RecognizedFile> recognized, RecordedPaths paths)
     {
         var files = new List<RecognizedFile>();
@@ -44,9 +46,10 @@ internal static class PathMentions
         };
         var plainOutput = Link.Replace(output, " ");
         foreach (var path in FindAbsoluteMentions(plainOutput)) Record(path, null);
+        // A plain `./x` mention is usually printed by a command such as find or a script, which names paths from the working directory.
         foreach (var mention in FindMentions(plainOutput))
             if (mention.StartsWith('.') || mention.StartsWith("~/"))
-                RecordFrom(mention, directory);
+                RecordFrom(mention, paths.WorkingDirectory);
         foreach (Match link in Link.Matches(output))
         {
             var target = link.Groups["target"].Value.Split('#', '?')[0];

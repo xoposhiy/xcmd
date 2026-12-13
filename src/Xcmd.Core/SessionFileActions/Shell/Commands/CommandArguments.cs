@@ -40,15 +40,25 @@ internal static class CommandArguments
     {
         var skip = false;
         var optionsEnded = false;
+        // An option value such as `-Value @('a', ('b' + $c))` spans words until its parentheses close.
+        var openValue = 0;
         foreach (var raw in c.Args)
         {
-            if (skip) { skip = false; continue; }
+            if (openValue > 0) { openValue += ParenthesisBalance(raw); continue; }
+            if (skip)
+            {
+                skip = false;
+                if (raw.StartsWith('(') || raw.StartsWith("@(")) openValue = Math.Max(0, ParenthesisBalance(raw));
+                continue;
+            }
             if (raw == "--" && !optionsEnded) { optionsEnded = true; continue; }
             if (IsRedirect(raw) || !optionsEnded && TakesValue(c, raw))
             { skip = true; continue; }
             if (optionsEnded || !raw.StartsWith('-')) yield return raw;
         }
     }
+
+    private static int ParenthesisBalance(string word) => word.Count(character => character == '(') - word.Count(character => character == ')');
 
     private static bool TakesValue(ShellCommand c, string arg) => OptionsWithValue.Contains(arg) ||
         c.Is("head", "tail") && arg is "-n" or "-c" ||

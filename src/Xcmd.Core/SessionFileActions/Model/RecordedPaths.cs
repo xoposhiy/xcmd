@@ -85,7 +85,7 @@ public sealed class RecordedPaths
         var path = Decode(value);
         path = ExpandHome(path);
         if (windows) path = Regex.Replace(path, @"^/(?:cygdrive/|mnt/)?([a-zA-Z])/", "$1:/");
-        if (InvalidFileName(path)) return null;
+        if (InvalidFileName(path) || IsSwitchOrComment(path)) return null;
         if (path == "~" || path.StartsWith("~/") || Regex.IsMatch(path, @"^%\w+%(?:/|$)")) return null;
         if (!IsAbsolute(path))
         {
@@ -94,6 +94,11 @@ public sealed class RecordedPaths
         }
         return Normalize(path);
     }
+
+    // On Windows, `/c` and `/NFL` are command switches. A network path `//server/share/...` has at least two names,
+    // so `//console.log` is a code comment.
+    private bool IsSwitchOrComment(string path) =>
+        windows && Regex.IsMatch(path, @"^/[^/]*$") || Regex.IsMatch(path, @"^//[^/]*/?$");
 
     private string ExpandHome(string path)
     {
