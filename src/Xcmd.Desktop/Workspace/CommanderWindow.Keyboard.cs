@@ -91,7 +91,7 @@ public sealed partial class CommanderWindow
 
     private bool HandlePanelKey(KeyEventArgs e)
     {
-        if (SwitchKey.IsKey(e)) { SwitchPanel(); return true; }
+        if (PanelShortcuts.SwitchKey.IsKey(e)) { SwitchPanel(); return true; }
         return Route(KeyScope.History, e) || Route(KeyScope.Panel, e) || Route(KeyScope.PanelWithModifiers, e) || ActivePanel.HandleCursorKey(e);
     }
 
@@ -101,7 +101,7 @@ public sealed partial class CommanderWindow
 
     private bool HandlePanelEscape(KeyEventArgs e)
     {
-        if (!PanelShortcuts.EscapeKey.Matches(e) || nameJump.Active) return false;
+        if (!PanelShortcuts.EscapeKey.Matches(e) || nameSearch.Active) return false;
         if (directorySizes != null) { CancelDirectorySizes(); return true; }
         if (ActivePanel.IsSearchResults) Execute(ActivePanel.ExitSearchResultsAsync);
         else if (!CancelOpeningArchives()) { CommandLine.Clear(); SetError(null); ActivePanel.ClearMarks(); }
@@ -130,7 +130,7 @@ public sealed partial class CommanderWindow
     private bool HandleQuickViewKey(KeyEventArgs e)
     {
         if (Route(KeyScope.QuickView, e)) return true;
-        if (e.Key != Key.Escape || e.KeyModifiers != KeyModifiers.None || nameJump.Active || directorySizes != null || !viewing.IsQuickViewOpen) return false;
+        if (e.Key != Key.Escape || e.KeyModifiers != KeyModifiers.None || nameSearch.Active || directorySizes != null || !viewing.IsQuickViewOpen) return false;
         return CancelOpeningArchives() || viewing.CloseQuickView();
     }
 

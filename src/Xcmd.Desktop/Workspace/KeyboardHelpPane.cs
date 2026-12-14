@@ -7,14 +7,15 @@ using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Xcmd.Core.Browsing;
+using Xcmd.Desktop.Features.CommandLine;
+using Xcmd.Desktop.Features.Panels.Table;
 using Xcmd.Desktop.Workspace.Help;
 
 namespace Xcmd.Desktop.Workspace;
 
 internal sealed class KeyboardHelpPane : Border
 {
-    private readonly CommanderWindow window;
-    private readonly Control quickView;
+    private readonly WorkspacePanels panels;
     private readonly ShortcutTopic[] catalogue;
     private Control? previousFocus;
     private readonly TextBox search = new TextBox { Name = "HelpSearch", PlaceholderText = "Search shortcuts, actions or topics" }.WithFeedbackId("KeyboardHelp.search");
@@ -27,11 +28,10 @@ internal sealed class KeyboardHelpPane : Border
         VerticalScrollBarVisibility = ScrollBarVisibility.Auto
     }.WithFeedbackId("KeyboardHelp.scroll");
 
-    public KeyboardHelpPane(CommanderWindow window, Control quickView)
+    public KeyboardHelpPane(WorkspacePanels panels, ShortcutTopic[] catalogue)
     {
-        this.window = window;
-        this.quickView = quickView;
-        catalogue = ShortcutTopics.Create(window);
+        this.panels = panels;
+        this.catalogue = catalogue;
         Name = "KeyboardHelp";
         IsVisible = false;
         Background = UiPalette.Surface;
@@ -60,14 +60,14 @@ internal sealed class KeyboardHelpPane : Border
         search.TextChanged += (_, _) => FilterEntries();
     }
 
-    internal void Toggle()
+    internal void Toggle(CommandLineView commandLine, Control quickView, Action stopSearch)
     {
         if (IsVisible) { Close(); return; }
-        window.StopNameSearch();
-        window.CommandLine.Completions.Close();
-        previousFocus = window.FocusManager?.GetFocusedElement() as Control;
-        Grid.SetColumn(this, Grid.GetColumn(window.OppositePanel));
-        var title = CurrentTopic();
+        stopSearch();
+        commandLine.Completions.Close();
+        previousFocus = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control;
+        Grid.SetColumn(this, Grid.GetColumn(panels.Other(panels.Active)));
+        var title = CurrentTopic(commandLine, quickView);
         sections ??= catalogue.Select(topic => new KeyboardHelpSection(topic).WithFeedbackId("KeyboardHelp.section")).ToArray();
         rows.Children.Clear();
         foreach (var section in sections.OrderByDescending(section => section.Title == title))
@@ -78,11 +78,11 @@ internal sealed class KeyboardHelpPane : Border
         search.Focus();
     }
 
-    private string CurrentTopic()
+    private string CurrentTopic(CommandLineView commandLine, Control quickView)
     {
-        var panel = window.ActivePanel;
+        var panel = panels.Active;
         if (quickView.IsKeyboardFocusWithin) return ShortcutCategory.Reader;
-        if (window.CommandLine.HasKeyboardFocus) return ShortcutCategory.Command;
+        if (commandLine.HasKeyboardFocus) return ShortcutCategory.Command;
         if (panel.ShowsAgentSkills) return ShortcutCategory.Skills;
         if (panel.ShowsAgentSessions) return ShortcutCategory.Sessions;
         if (panel.HasHistory) return ShortcutCategory.Git;
@@ -94,8 +94,8 @@ internal sealed class KeyboardHelpPane : Border
     {
         var restore = IsKeyboardFocusWithin ? previousFocus : null;
         HideHelp();
-        if (restore?.Focus() != true && window.FocusManager?.GetFocusedElement() == null)
-            window.ActivePanel.FocusCurrent(scrollIntoView: false);
+        if (restore?.Focus() != true && TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() == null)
+            panels.Active.FocusCurrent(scrollIntoView: false);
     }
 
     internal void HideHelp()
@@ -106,10 +106,10 @@ internal sealed class KeyboardHelpPane : Border
 
     internal static readonly Shortcut Dismiss = new("Escape");
 
-    internal bool RouteKey(KeyEventArgs e)
+    internal bool RouteKey(KeyEventArgs e, Action switchPanel)
     {
         if (IsVisible && Dismiss.Matches(e)) Close();
-        else if (IsKeyboardFocusWithin && CommanderWindow.SwitchKey.Matches(e)) window.SwitchPanel();
+        else if (IsKeyboardFocusWithin && PanelShortcuts.SwitchKey.Matches(e)) switchPanel();
         else if (IsKeyboardFocusWithin)
         {
             e.Handled = Page(e);

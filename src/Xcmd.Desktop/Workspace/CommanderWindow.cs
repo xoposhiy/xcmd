@@ -78,7 +78,7 @@ public sealed partial class CommanderWindow : Window
     public FeedbackController Feedback { get; }
     public DirectoryUsageBook DirectoryUsage { get; } = new();
     private bool restoringVisits;
-    public RestartReadiness Readiness => new(IsBusy, nameJump.Active || pointerHeld || IsActive && CommandLine.HasFocusedDraft || Left.EditingRow != null || Right.EditingRow != null,
+    public RestartReadiness Readiness => new(IsBusy, nameSearch.Active || pointerHeld || IsActive && CommandLine.HasFocusedDraft || Left.EditingRow != null || Right.EditingRow != null,
         HasOpenDialog || FileSearch.IsOpen || IsMenuOpen || keyboardHelp.IsVisible, Feedback.IsActive, Stopwatch.GetElapsedTime(lastInput),
         MainWindowActive: IsActive, ViewerActive: viewing.HasActiveViewer || SessionInspectors.Any(w => w.IsActive));
 
@@ -118,19 +118,18 @@ public sealed partial class CommanderWindow : Window
     public CommanderWindow(IFileSystem? fileSystem, IExternalLauncher? externalLauncher, ExternalToolPaths tools, string? archiveCacheRoot,
         IArchiveContents? archiveContents, ShellInteractionController? shellInteraction, IAgentSessions? agentSessions, IAgentSkills? agentSkills = null)
     {
-        panelSources = new PanelSourceController(this, agentSessions, agentSkills);
         var ui = new UiActions(Execute, SetStatusMessage, SetError, Trace.Add);
         shell = shellInteraction ?? new ShellInteractionController();
         archives = new ArchiveController(archiveCacheRoot, archiveContents, ui, LaunchExternalAsync,
             panel => ActivePanel == panel && !CommandLine.HasKeyboardFocus && !HasOpenDialog);
         commandLineController = new CommandLineController(CommandLine, archives.Files, ui, GetActivePanel, FocusAfterCommandEditor,
-            panel => ActivePanel == panel && !HasOpenDialog && !IsMenuOpen, StopNameSearch, LaunchExternalAsync,
+            panel => ActivePanel == panel && !HasOpenDialog && !IsMenuOpen, ResetQuickJump, LaunchExternalAsync,
             () => launchKeysHeld.Add(Key.Enter), EscapeCommandLine);
         this.externalLauncher = externalLauncher ?? new WindowsExternalLauncher();
         fileSystem ??= new LocalFileSystem();
         fileSystem = archives.Wrap(fileSystem);
         var root = new Grid().WithFeedbackId("CommanderWindow.root");
-        Feedback = new FeedbackController(this, root, new FeedbackActions(Execute, SetUpdateMessage, StopNameSearch,
+        Feedback = new FeedbackController(this, root, new FeedbackActions(Execute, SetUpdateMessage, ResetQuickJump,
             RecordActivity, () => !HasOpenDialog && !IsBusy, RestoreFeedbackFocus, LaunchExternalAsync, Trace.Add));
         viewing = new FileViewingController(this, Feedback, archives.Files, tools.Editor, tools.Comparison, ui,
             LaunchExternalAsync, OpenFileExternallyAsync);
@@ -154,15 +153,22 @@ public sealed partial class CommanderWindow : Window
         Left = new PanelView("left", fileSystem, fileTypes).WithFeedbackId("CommanderWindow.content.2");
         Right = new PanelView("right", fileSystem, fileTypes).WithFeedbackId("CommanderWindow.content.3");
         ActivePanel = Left;
+        var panels = new WorkspacePanels(Left, Right, GetActivePanel, Activate);
+        nameSearch = new PanelNameSearch(panels, SetStatusMessage, () => LastError, RememberDirectory);
+        var host = new WorkspaceHost(this, panels, ui, Feedback, () => HasOpenDialog, RecordActivity, nameSearch);
+        var sourceActions = new PanelSourceActions(PreparePanelSource, BeginLaunchKey, RouteLocationKey,
+            ViewCurrent, ViewLocalFile, LaunchExternalAsync, HideKeyboardHelp);
+        panelSources = new PanelSourceController(host, sourceActions, agentSessions, agentSkills);
         panelClipboard = new PanelClipboardController(this, operationStore, Operations, [Left, Right], ui);
         AttachPanelEvents();
         shortcuts = new WindowShortcuts(this);
         frame = new CommanderFrame(this, mainMenu = shortcuts.BuildMenu(), status, updateMessage, () => ReleaseCaption, () => UptimeText);
-        keyboardHelp = new KeyboardHelpPane(this, viewing.QuickViewControl).WithFeedbackId("CommanderFrame.help");
+        keyboardHelp = new KeyboardHelpPane(panels,
+            ShortcutTopics.Create(shortcuts.ShortcutHelp, Feedback.Connected)).WithFeedbackId("CommanderFrame.help");
         CommandLine.Focused += () => { Left.SetActive(false); Right.SetActive(false); };
         root.Children.Add(frame.BuildLayout(Left, Right, OperationsView, CommandLine, viewing.QuickViewControl, keyboardHelp, panelSources.FilterHost));
         Content = root;
-        WorkspaceGitActions.Attach(this, operationDialogs, ui, RestoreFocusAfterGitAction, LaunchExternalAsync, tools.Claude);
+        WorkspaceGitActions.Attach(host, operationDialogs, () => GitHistory.Open(selectedItem: false), RestoreFocusAfterGitAction, LaunchExternalAsync, tools.Claude);
         var shellContext = new ShellInteractionContext(this, [Left, Right], Activate, ui, RecordActivity);
         var packing = new ZipPackingController(operationDialogs, operationStore, Operations, Execute, () => HasOpenDialog);
         shell.Attach(shellContext, packing, () => !Feedback.IsActive && !HasOpenDialog,
@@ -287,14 +293,14 @@ public sealed partial class CommanderWindow : Window
         if (ActivePanel.EditingRow != null) { HandleRenameKey(e); return; }
         if (HandleQuickViewKey(e)) { e.Handled = true; return; }
         if (HandlePanelShortcut(e)) { e.Handled = true; return; }
-        if (HandleNameSearchKey(e)) return;
+        if (nameSearch.HandleKey(e)) return;
         if (!HandlePanelKey(e)) return;
         Trace.Add($"key: {e.KeyModifiers}+{e.Key}; panel: {ActivePanel.Id}");
         e.Handled = true;
     }
 
     private bool RouteWorkspaceInput(KeyEventArgs e) =>
-        IsMenuOpen || HasOpenDialog || HandleWorkspaceShortcut(KeyScope.Help, e) || keyboardHelp.RouteKey(e) || HandleWorkspaceShortcut(KeyScope.Source, e) ||
+        IsMenuOpen || HasOpenDialog || HandleWorkspaceShortcut(KeyScope.Help, e) || keyboardHelp.RouteKey(e, SwitchPanel) || HandleWorkspaceShortcut(KeyScope.Source, e) ||
         panelSources.RouteSkillFilterKey(e) || panelSources.RouteKey(e) || RouteQuickViewInput(e) || HandleWorkspaceShortcut(KeyScope.PanelSwitch, e);
 
     internal bool HandleWorkspaceShortcut(KeyScope scope, KeyEventArgs e)
@@ -315,14 +321,17 @@ public sealed partial class CommanderWindow : Window
         Activate(panel);
     }
 
-    internal void HideKeyboardHelp() => keyboardHelp.HideHelp();
+    private bool RouteLocationKey(KeyEventArgs e) => HandleFavoritesShortcut(e) ||
+        HandleWorkspaceShortcut(KeyScope.History, e) || HandleWorkspaceShortcut(KeyScope.Directory, e);
+
+    private void HideKeyboardHelp() => keyboardHelp.HideHelp();
 
     private void OnKeyUp(object? sender, KeyEventArgs e)
     {
         launchKeysHeld.Remove(e.Key);
         if (ReleaseFavoritesKey(e)) { e.Handled = true; return; }
         if (e.Key is not (Key.LeftAlt or Key.RightAlt)) return;
-        suppressQuickText = false;
+        nameSearch.ReleaseAlt();
         if (!viewing.IsQuickViewFocused) e.Handled = true;
     }
 
@@ -362,11 +371,10 @@ public sealed partial class CommanderWindow : Window
     {
         if (restarting || Feedback.IsActive || keyboardHelp.IsKeyboardFocusWithin || ActiveSkillFilter?.IsKeyboardFocusWithin == true) return;
         if (ActivePanel.EditingRow != null || HasOpenDialog || IsMenuOpen || viewing.IsQuickViewFocused || CommandLine.HasKeyboardFocus || string.IsNullOrEmpty(e.Text)) return;
-        if (ActivePanel.ShowsSpecialSource && (!ActivePanel.ShowsAgentSkills || !nameJump.Active || !ActivePanel.IsKeyboardFocusWithin)) return;
-        if (!nameJump.Active)
+        if (ActivePanel.ShowsSpecialSource && (!ActivePanel.ShowsAgentSkills || !nameSearch.Active || !ActivePanel.IsKeyboardFocusWithin)) return;
+        if (!nameSearch.Active)
         { CommandLine.InsertText(e.Text); e.Handled = true; return; }
-        if (suppressQuickText) { suppressQuickText = false; e.Handled = true; return; }
-        JumpText(e.Text);
+        nameSearch.JumpText(e.Text);
         e.Handled = true;
     }
 

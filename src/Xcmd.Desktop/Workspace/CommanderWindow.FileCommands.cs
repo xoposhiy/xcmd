@@ -23,16 +23,16 @@ public sealed partial class CommanderWindow
             commands.Bind(new("Shift+F6"), ShortcutCategory.Files, "Rename the selected file or folder", window.RenameCurrent, new("File", 8, "Rename", KeyPolicy: HistoryKey.ReadOnly), KeyScope.PanelWithModifiers);
             commands.Help.Add(new(ShortcutCategory.Archives, PanelShortcuts.ViewKey.Keys, "Read the archive contents report or view a member"));
             commands.Help.Add(new(ShortcutCategory.Git, PanelShortcuts.ViewKey.Keys, "Read commit details or view the selected file’s changes"));
-            commands.Help.Add(new(ShortcutCategory.Git, OpenKey.Keys, "List changed files in the selected commit or working tree"));
+            commands.Help.Add(new(ShortcutCategory.Git, PanelShortcuts.OpenKey.Keys, "List changed files in the selected commit or working tree"));
             commands.Help.Add(new(ShortcutCategory.Sessions, PanelShortcuts.ViewKey.Keys, "Open the session inspector"));
-            commands.Help.Add(new(ShortcutCategory.Sessions, OpenKey.Keys, "Resume the selected session"));
+            commands.Help.Add(new(ShortcutCategory.Sessions, PanelShortcuts.OpenKey.Keys, "Resume the selected session"));
             RegisterClipboardCommands();
             Transfer("F5", "Copy to other panel", 13, FileOperationKind.Copy);
             Transfer("Shift+F5", "Copy in this panel", 14, FileOperationKind.Copy, samePanel: true);
             Transfer("F6", "Move to other panel", 15, FileOperationKind.Move);
             commands.Bind(new("F8 / Delete"), ShortcutCategory.Transfers, "Move files to the Recycle Bin", () => window.DeleteSelected(false), new("File", 16, "Move to Recycle Bin", KeyPolicy: HistoryKey.ReadOnly), once: true);
             commands.Bind(new("Shift+Delete / Shift+F8"), ShortcutCategory.Transfers, "Delete files permanently", () => window.DeleteSelected(true), new("File", 17, "Delete permanently", KeyPolicy: HistoryKey.ReadOnly), once: true);
-            commands.Bind(OpenKey, ShortcutCategory.Archives, "Browse a recognized archive or nested archive", () => window.Execute(() => window.OpenCurrentAsync(window.ActivePanel)),
+            commands.Bind(PanelShortcuts.OpenKey, ShortcutCategory.Archives, "Browse a recognized archive or nested archive", () => window.Execute(() => window.OpenCurrentAsync(window.ActivePanel)),
                 new("File", 18, "Open", true, true), KeyScope.PanelWithModifiers, once: true);
             commands.MenuOnly(new("File", 19, "Open with Windows"), window.OpenWithWindows);
             commands.MenuOnly(new("File", 20, "Exit", true, true), window.Close);

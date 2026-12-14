@@ -14,19 +14,19 @@ namespace Xcmd.Desktop.Workspace;
 
 internal static class ShortcutTopics
 {
-    public static ShortcutTopic[] Create(CommanderWindow window)
+    public static ShortcutTopic[] Create(IEnumerable<ShortcutHelp> commands, bool connected)
     {
         IEnumerable<ShortcutHelp> entries =
         [
-            .. window.shortcuts.ShortcutHelp, CommanderWindow.WindowShortcuts.NameSearchHelp, DirectoryNavigationDialog.NameSearchHelp,
+            .. commands, DirectoryNavigationDialog.NameSearchHelp,
             SessionActivityWindow.RefreshHelp, FeedbackSurface.UseControlHelp,
             .. PanelTable.MarkKeys.Entries,
             .. DirectoryNavigationDialog.Keys.Entries, .. DirectoryNavigationDialog.FavoriteKeys.Entries,
             .. CommandLineController.SharedKeys.Entries, .. CommandLineController.EditorKeys.Entries, .. CommandLineController.PanelKeys.Entries,
             .. FileSearchWindow.Keys.Entries, .. QueryHistoryPopup.Keys.Entries,
-            .. FileViewer.ReaderShortcuts.ShortcutHelp(window.Feedback.Connected), .. StructuredJsonReader.Keys.Entries,
-            .. OperationShortcuts.Keys.Entries, .. CommanderWindow.WindowShortcuts.RenameKeys.Entries,
-            .. window.Feedback.Connected ? [] : CommentDialog.Keys.Entries
+            .. FileViewer.ReaderShortcuts.ShortcutHelp(connected), .. StructuredJsonReader.Keys.Entries,
+            .. OperationShortcuts.Keys.Entries,
+            .. connected ? [] : CommentDialog.Keys.Entries
         ];
         return entries.GroupBy(e => e.Topic).OrderBy(topic => ShortcutCategory.Position(topic.Key)).Select(topic => new ShortcutTopic(topic.Key,
             topic.GroupBy(e => e.Description).Select(row =>

@@ -18,16 +18,16 @@ internal sealed partial class PanelSourceController
 
     internal void OpenSkillFilter(PanelView panel)
     {
-        if (window.HasOpenDialog || !panel.ShowsAgentSkills) return;
+        if (host.HasOpenDialog() || !panel.ShowsAgentSkills) return;
         if (filterOwner == panel) { CloseSkillFilter(restoreFocus: true); return; }
         CloseSkillFilter();
-        window.HideKeyboardHelp();
-        window.StopNameSearch();
-        window.Activate(panel);
+        actions.HideKeyboardHelp();
+        host.NameSearch.Reset();
+        host.Panels.Activate(panel);
         filterOwner = panel;
         panel.SkillInventoryChanged += RefreshSkillFilter;
         panel.SkillsClosed += CloseWhenSkillsLeave;
-        var other = OtherPanel(panel);
+        var other = host.Panels.Other(panel);
         Grid.SetColumn(filterHost, Grid.GetColumn(other));
         other.CancelRename();
         other.IsVisible = false;
@@ -43,13 +43,11 @@ internal sealed partial class PanelSourceController
         panel.SkillsClosed -= CloseWhenSkillsLeave;
         filterHost.Child = null;
         filterHost.IsVisible = false;
-        OtherPanel(panel).IsVisible = true;
+        host.Panels.Other(panel).IsVisible = true;
         if (restoreFocus) panel.FocusCurrent();
     }
 
     private void CloseWhenSkillsLeave() => CloseSkillFilter();
-
-    private PanelView OtherPanel(PanelView panel) => panel == window.Left ? window.Right : window.Left;
 
     private void RefreshSkillFilter()
     {
@@ -78,7 +76,7 @@ internal sealed partial class PanelSourceController
         if (PanelShortcuts.EscapeKey.Matches(e)) EscapeSkills(panel, e);
         else if (PanelShortcuts.FindKey.Matches(e))
         {
-            if (window.BeginLaunchKey(e.Key)) CloseSkillFilter(restoreFocus: true);
+            if (actions.BeginLaunchKey(e.Key)) CloseSkillFilter(restoreFocus: true);
             e.Handled = true;
         }
         else if (PanelShortcuts.ViewKey.Matches(e) || PanelShortcuts.RefreshKey.Matches(e))
@@ -95,27 +93,27 @@ internal sealed partial class PanelSourceController
 
     private void ShowSkills(PanelView panel)
     {
-        window.Execute(() => panel.ShowAgentSkillsAsync(agentSkills));
-        window.Activate(panel);
+        host.Ui.Execute(() => panel.ShowAgentSkillsAsync(agentSkills));
+        host.Panels.Activate(panel);
         panel.FocusCurrent();
     }
 
     private bool RouteSkillsKey(PanelView panel, KeyEventArgs e)
     {
-        if (RouteLocationKey(e)) return true;
+        if (actions.RouteLocationKey(e)) return true;
         if (PanelShortcuts.EscapeKey.Matches(e)) { EscapeSkills(panel, e); return true; }
-        if (window.HandleNameSearchKey(e)) return true;
+        if (host.NameSearch.HandleKey(e)) return true;
 
         if (PanelShortcuts.FindKey.Matches(e))
         {
-            if (window.BeginLaunchKey(e.Key)) OpenSkillFilter(panel);
+            if (actions.BeginLaunchKey(e.Key)) OpenSkillFilter(panel);
         }
-        else if (PanelShortcuts.LocateLeft.Matches(e)) LocateSkill(panel, window.Left);
-        else if (PanelShortcuts.LocateRight.Matches(e)) LocateSkill(panel, window.Right);
+        else if (PanelShortcuts.LocateLeft.Matches(e)) LocateSkill(panel, host.Panels.Left);
+        else if (PanelShortcuts.LocateRight.Matches(e)) LocateSkill(panel, host.Panels.Right);
         else if (PanelShortcuts.RefreshKey.Matches(e)) ShowSkills(panel);
-        else if (PanelShortcuts.ViewKey.Matches(e) || CommanderWindow.OpenKey.Matches(e))
+        else if (PanelShortcuts.ViewKey.Matches(e) || PanelShortcuts.OpenKey.Matches(e))
         {
-            if (window.BeginLaunchKey(e.Key)) window.ViewCurrent();
+            if (actions.BeginLaunchKey(e.Key)) actions.ViewCurrent();
         }
         else
         {
@@ -129,9 +127,9 @@ internal sealed partial class PanelSourceController
     private void EscapeSkills(PanelView panel, KeyEventArgs e)
     {
         e.Handled = true;
-        if (!window.BeginLaunchKey(e.Key)) return;
-        var hadSearch = window.IsNameSearchActive;
-        window.StopNameSearch();
+        if (!actions.BeginLaunchKey(e.Key)) return;
+        var hadSearch = host.NameSearch.Active;
+        host.NameSearch.Reset();
         if (panel.CurrentSkillFilter.IsActive)
         {
             if (filterHost.Child is SkillFilterPane filter && filterOwner == panel)
@@ -149,7 +147,7 @@ internal sealed partial class PanelSourceController
         else if (!hadSearch)
         {
             panel.LeaveSpecialSource();
-            window.Activate(panel);
+            host.Panels.Activate(panel);
             panel.FocusCurrent();
         }
     }
@@ -157,23 +155,23 @@ internal sealed partial class PanelSourceController
     private void LocateSkill(PanelView panel, PanelView target)
     {
         if (target == panel || panel.SelectedSkillPath is not { } path) return;
-        window.Execute(async () =>
+        host.Ui.Execute(async () =>
         {
             if (!await target.LoadAsync(Path.GetDirectoryName(path)!, selectName: Path.GetFileName(path)))
             {
-                window.SetError(target.Session.Error);
+                host.Ui.SetError(target.Session.Error);
                 return;
             }
             if (filterOwner == panel) CloseSkillFilter();
             var restoreFocus = target.IsKeyboardFocusWithin;
             target.LeaveSpecialSource();
-            if (window.ActivePanel == target)
+            if (host.Panels.Active == target)
             {
-                window.Activate(target);
+                host.Panels.Activate(target);
                 if (restoreFocus) target.FocusCurrent();
             }
             if (!string.Equals(target.Current?.Entry.FullPath, path, StringComparison.OrdinalIgnoreCase))
-                window.SetError("The skill file is missing from its folder.");
+                host.Ui.SetError("The skill file is missing from its folder.");
             target.Table.ScrollIntoView(target.Table.SelectedIndex);
         });
     }

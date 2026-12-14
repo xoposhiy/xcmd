@@ -56,14 +56,14 @@ public sealed partial class CommanderWindow
             return item;
         }
 
-        internal IEnumerable<ShortcutHelp> ShortcutHelp => commands.Help;
+        internal IEnumerable<ShortcutHelp> ShortcutHelp => [.. commands.Help, NameSearchHelp, .. RenameKeys.Entries];
 
         private void RegisterHelpCommands()
         {
             commands.Bind(new("Ctrl+H", matchPhysical: true), ShortcutCategory.Help, "Search keyboard shortcuts in the other panel", () =>
             {
                 window.panelSources.CloseSkillFilter(restoreFocus: true);
-                window.keyboardHelp.Toggle();
+                window.keyboardHelp.Toggle(window.CommandLine, window.viewing.QuickViewControl, window.ResetQuickJump);
             },
                 new("Help", 1, "Keyboard help", true, true), KeyScope.Help, once: true);
             commands.Help.Add(new(ShortcutCategory.Help, KeyboardHelpPane.Dismiss.Keys, "Close keyboard help"));

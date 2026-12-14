@@ -10,8 +10,6 @@ namespace Xcmd.Desktop.Workspace;
 
 public sealed partial class CommanderWindow
 {
-    internal static readonly Shortcut SwitchKey = new("Tab / Shift+Tab");
-    internal static readonly Shortcut OpenKey = new("Enter");
     private static readonly Shortcut ParentKey = new("Ctrl+PageUp / Back");
 
     internal sealed partial class WindowShortcuts
@@ -29,7 +27,7 @@ public sealed partial class CommanderWindow
                 () => window.Execute(() => window.OpenArchiveAsync(window.ActivePanel)), new("Navigate", 6, "Open as archive"), KeyScope.PanelWithModifiers);
             commands.Bind(LocationShortcuts.History, ShortcutCategory.History, "Open recent folders", () => window.OpenNavigation(window.ActivePanel, DirectoryList.History), new("Navigate", 7, "Go to directory"), KeyScope.History);
             commands.Bind(LocationShortcuts.Favorites, ShortcutCategory.History, "Open favorite directories", () => window.OpenNavigation(window.ActivePanel, DirectoryList.Favorites), new("Navigate", 8, "Favorite directories"), KeyScope.Favorites);
-            commands.Bind(SwitchKey, ShortcutCategory.Panels, "Switch panels. If keyboard help is open, close it and focus the panel it covered",
+            commands.Bind(PanelShortcuts.SwitchKey, ShortcutCategory.Panels, "Switch panels. If keyboard help is open, close it and focus the panel it covered",
                 window.SwitchPanel, new("Navigate", 9, "Switch panel", true, true), KeyScope.PanelSwitch, when: () => window.ActivePanel.EditingRow == null);
             commands.Bind(CommandLineController.FocusKey, ShortcutCategory.Command, "Focus the command line from the file list. Typing starts a command",
                 window.CommandLine.FocusCommand, new("Navigate", 10, "Focus command line", true), KeyScope.CommandFocus);
@@ -42,7 +40,7 @@ public sealed partial class CommanderWindow
             commands.Help.Add(new(ShortcutCategory.Skills, locateKeys, "Locate the skill’s instructions in the other panel"));
             commands.Help.Add(WindowShortcuts.NameSearchHelp with { Topic = ShortcutCategory.Skills, Description = "Find a skill by name. Use ↑ or ↓ to visit other matches" });
             commands.Help.Add(new(ShortcutCategory.Skills, PanelShortcuts.FindKey.Keys, "Open or close live filters in the other panel"));
-            commands.Help.Add(new(ShortcutCategory.Skills, PanelShortcuts.ViewKey.Keys + " / " + OpenKey.Keys, "Read the skill’s instructions"));
+            commands.Help.Add(new(ShortcutCategory.Skills, PanelShortcuts.ViewKey.Keys + " / " + PanelShortcuts.OpenKey.Keys, "Read the skill’s instructions"));
             commands.Help.Add(new(ShortcutCategory.Skills, PanelShortcuts.RefreshKey.Keys, "Find installed skills again"));
             commands.Help.Add(new(ShortcutCategory.Skills, PanelShortcuts.EscapeKey.Keys, "Clear the skill filter or return to the file panel"));
             commands.Help.Add(new(ShortcutCategory.Search, PanelShortcuts.RefreshKey.Keys, "Refresh the results panel"));
