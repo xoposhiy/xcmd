@@ -211,11 +211,11 @@ public sealed partial class CommanderWindow : Window
             ViewCurrent, ViewLocalFile, LaunchExternalAsync, HideKeyboardHelp);
         panelSources = new PanelSourceController(host, sourceActions, agentSessions, agentSkills);
         panelClipboard = new PanelClipboardController(this, operationStore, Operations, [Left, Right], ui);
+        directorySizes = new(SetStatusMessage);
         AttachPanelEvents();
-        shortcuts = new WindowShortcuts(this);
-        frame = new CommanderFrame(this, mainMenu = shortcuts.BuildMenu(), status, updateMessage, () => ReleaseCaption, () => UptimeText);
+        frame = new CommanderFrame(this, mainMenu = BuildMenu(), status, updateMessage, () => ReleaseCaption, () => UptimeText);
         keyboardHelp = new KeyboardHelpPane(panels,
-            ShortcutTopics.Create(shortcuts.ShortcutHelp, Feedback.Connected)).WithFeedbackId("CommanderFrame.help");
+            ShortcutTopics.Create(ShortcutHelp, Feedback.Connected)).WithFeedbackId("CommanderFrame.help");
         CommandLine.Focused += () => { Left.SetActive(false); Right.SetActive(false); };
         root.Children.Add(frame.BuildLayout(Left, Right, OperationsView, CommandLine, viewing.QuickViewControl, keyboardHelp, panelSources.FilterHost));
         Content = root;
@@ -248,7 +248,7 @@ public sealed partial class CommanderWindow : Window
                     CommandLine.SetDirectory(ArchivePath.WorkingDirectory(current));
                 GitHistory.UpdateCommands();
             };
-            panel.LoadingRequested += source => { if (source == sizePanel) CancelDirectorySizes(); };
+            panel.LoadingRequested += directorySizes.CancelFor;
         }
     }
 
@@ -267,7 +267,7 @@ public sealed partial class CommanderWindow : Window
         Activated += (_, _) => { lastInput = Stopwatch.GetTimestamp(); viewing.RefreshQuickViewAfterActivation(); };
         AddHandler(PointerWheelChangedEvent, (_, _) => { RecordActivity(); ResetQuickJump(); }, RoutingStrategies.Tunnel);
         Deactivated += (_, _) => { pointerHeld = false; launchKeysHeld.Clear(); favoritesKeyHeld = false; viewing.ResetQuickViewKeys(); ResetQuickJump(); };
-        Closing += (_, _) => { Left.LeaveSpecialSource(); Right.LeaveSpecialSource(); CancelDirectorySizes(); archives.CancelOpening(); Operations.CancelAll(); OperationDialog?.Close(); FileSearch.Close(); viewing.CloseAll(); };
+        Closing += (_, _) => { Left.LeaveSpecialSource(); Right.LeaveSpecialSource(); directorySizes.Cancel(); archives.CancelOpening(); Operations.CancelAll(); OperationDialog?.Close(); FileSearch.Close(); viewing.CloseAll(); };
         Closed += async (_, _) => { await Operations.Completion; await Task.Run(archives.Dispose); };
         AddHandler(KeyDownEvent, OnKeyDown, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, OnKeyUp, RoutingStrategies.Tunnel);
@@ -375,7 +375,7 @@ public sealed partial class CommanderWindow : Window
         }
         if (HandleFocusedInput(e))
             return;
-        if (shortcuts.HandleGitKey(e))
+        if (HandleGitKey(e))
         {
             ResetQuickJump();
             e.Handled = true;

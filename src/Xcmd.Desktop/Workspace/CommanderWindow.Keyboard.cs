@@ -65,12 +65,9 @@ public sealed partial class CommanderWindow
         }
     }
 
-    internal sealed partial class WindowShortcuts
-    {
-        internal static readonly ShortcutGroup RenameKeys = new(ShortcutCategory.Dialogs);
-        internal static readonly Shortcut FinishRename = RenameKeys.Define("Enter", "Finish an inline rename");
-        internal static readonly Shortcut SwitchAfterRename = RenameKeys.Define("Tab", "Finish an inline rename and switch panels");
-    }
+    private static readonly ShortcutGroup RenameKeys = new(ShortcutCategory.Dialogs);
+    private static readonly Shortcut FinishRename = RenameKeys.Define("Enter", "Finish an inline rename");
+    private static readonly Shortcut SwitchAfterRename = RenameKeys.Define("Tab", "Finish an inline rename and switch panels");
 
     private void HandleRenameKey(KeyEventArgs e)
     {
@@ -86,11 +83,11 @@ public sealed partial class CommanderWindow
             SetError(null);
             e.Handled = true;
         }
-        else if (WindowShortcuts.FinishRename.Matches(e) || WindowShortcuts.SwitchAfterRename.Matches(e))
+        else if (FinishRename.Matches(e) || SwitchAfterRename.Matches(e))
         {
             e.Handled = true;
             var panel = ActivePanel;
-            var switchPanel = WindowShortcuts.SwitchAfterRename.Matches(e);
+            var switchPanel = SwitchAfterRename.Matches(e);
             Execute(() => CommitRenameAsync(panel, switchPanel));
         }
     }
@@ -132,9 +129,9 @@ public sealed partial class CommanderWindow
     {
         if (!PanelShortcuts.EscapeKey.Matches(e) || nameSearch.Active)
             return false;
-        if (directorySizes != null)
+        if (directorySizes.IsRunning)
         {
-            CancelDirectorySizes();
+            directorySizes.Cancel();
             return true;
         }
         if (ActivePanel.IsSearchResults)
@@ -178,7 +175,7 @@ public sealed partial class CommanderWindow
     {
         if (Route(KeyScope.QuickView, e))
             return true;
-        if (e.Key != Key.Escape || e.KeyModifiers != KeyModifiers.None || nameSearch.Active || directorySizes != null || !viewing.IsQuickViewOpen)
+        if (e.Key != Key.Escape || e.KeyModifiers != KeyModifiers.None || nameSearch.Active || directorySizes.IsRunning || !viewing.IsQuickViewOpen)
             return false;
         return CancelOpeningArchives() || viewing.CloseQuickView();
     }
