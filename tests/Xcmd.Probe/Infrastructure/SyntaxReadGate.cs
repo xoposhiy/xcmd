@@ -12,14 +12,19 @@ public sealed class SyntaxReadGate : IViewerFiles
     private TaskCompletionSource completed = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private bool armed;
     private bool tailRead;
-    public bool WasCancelled { get; private set; }
+    public bool WasCancelled
+    {
+        get; private set;
+    }
 
     public void Arm()
     {
         entered = new(TaskCreationOptions.RunContinuationsAsynchronously);
         released = new(TaskCreationOptions.RunContinuationsAsynchronously);
         completed = new(TaskCreationOptions.RunContinuationsAsynchronously);
-        armed = true; tailRead = false; WasCancelled = false;
+        armed = true;
+        tailRead = false;
+        WasCancelled = false;
     }
 
     public Task WaitForContextAsync() => entered.Task.WaitAsync(TimeSpan.FromSeconds(10));
@@ -33,8 +38,10 @@ public sealed class SyntaxReadGate : IViewerFiles
 
     public async Task<FileSlice> ReadAsync(string path, long offset, CancellationToken cancellationToken)
     {
-        if (armed && offset > 0) tailRead = true;
-        if (!armed || !tailRead || offset != 0) return await files.ReadAsync(path, offset, cancellationToken);
+        if (armed && offset > 0)
+            tailRead = true;
+        if (!armed || !tailRead || offset != 0)
+            return await files.ReadAsync(path, offset, cancellationToken);
         armed = false;
         entered.TrySetResult();
         await released.Task;

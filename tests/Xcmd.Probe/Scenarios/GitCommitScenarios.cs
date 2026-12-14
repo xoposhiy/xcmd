@@ -11,7 +11,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class GitCommitScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("git-switch-branch-recent", "Switch from four dated local branches at the bottom of the repository menu", async c =>
         {

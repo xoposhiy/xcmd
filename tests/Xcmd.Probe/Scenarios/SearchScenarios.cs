@@ -12,7 +12,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class SearchScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("search-scheduling-regex-and-case", "UC23; ordinary results during blocked archive and large-file work; cancellation, regex and text case", async c =>
         {

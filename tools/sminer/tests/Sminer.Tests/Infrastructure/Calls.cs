@@ -74,7 +74,9 @@ public static class Calls
             ["role"] = "assistant",
             ["content"] = new JsonArray(new JsonObject
             {
-                ["type"] = "tool_use", ["id"] = id, ["name"] = "Bash",
+                ["type"] = "tool_use",
+                ["id"] = id,
+                ["name"] = "Bash",
                 ["input"] = new JsonObject { ["command"] = command },
             }),
         },
@@ -90,7 +92,9 @@ public static class Calls
             ["role"] = "user",
             ["content"] = new JsonArray(new JsonObject
             {
-                ["type"] = "tool_result", ["tool_use_id"] = id, ["content"] = content,
+                ["type"] = "tool_result",
+                ["tool_use_id"] = id,
+                ["content"] = content,
             }),
         },
     }.ToJsonString();
@@ -100,7 +104,9 @@ public static class Calls
         ["type"] = "response_item",
         ["payload"] = new JsonObject
         {
-            ["type"] = "function_call", ["name"] = "shell_command", ["call_id"] = callId,
+            ["type"] = "function_call",
+            ["name"] = "shell_command",
+            ["call_id"] = callId,
             ["arguments"] = new JsonObject { ["command"] = command, ["workdir"] = Repo }.ToJsonString(),
         },
     }.ToJsonString();
@@ -110,7 +116,8 @@ public static class Calls
         ["type"] = "response_item",
         ["payload"] = new JsonObject
         {
-            ["type"] = "function_call_output", ["call_id"] = callId,
+            ["type"] = "function_call_output",
+            ["call_id"] = callId,
             ["output"] = new JsonArray(
                 new JsonObject { ["type"] = "input_text", ["text"] = "Script completed\nOutput:\n" },
                 new JsonObject { ["type"] = "input_text", ["text"] = new JsonObject { ["exit_code"] = 0, ["output"] = output }.ToJsonString() }),
@@ -125,7 +132,8 @@ public static class Calls
             ["type"] = "item_completed",
             ["item"] = new JsonObject
             {
-                ["type"] = "CommandExecution", ["id"] = itemId,
+                ["type"] = "CommandExecution",
+                ["id"] = itemId,
                 ["command"] = new JsonArray("pwsh.exe", "-Command", command),
                 ["cwd"] = "file:///C:/repo",
                 ["aggregated_output"] = output,

@@ -18,7 +18,8 @@ public sealed class IssueStore(string directory)
     public static IssueStore ForApplication()
     {
         for (var location = new DirectoryInfo(AppContext.BaseDirectory); location != null; location = location.Parent)
-            if (File.Exists(Path.Combine(location.FullName, "Xcmd.slnx"))) return new(Path.Combine(location.FullName, "issues"));
+            if (File.Exists(Path.Combine(location.FullName, "Xcmd.slnx")))
+                return new(Path.Combine(location.FullName, "issues"));
         throw new IOException("Cannot find the Xcmd repository. Keep releases inside the repository so feedback can be saved to issues/issues.db.");
     }
 
@@ -40,11 +41,14 @@ public sealed class IssueStore(string directory)
     public Task ImportAsync(IEnumerable<FeedbackNote> notes, bool once = false) => Task.Run(() => Import(notes, once));
     public void Import(IEnumerable<FeedbackNote> notes, bool once = false) => Write(database =>
     {
-        if (once && database.Query("SELECT completed FROM legacy_import").Length != 0) return false;
+        if (once && database.Query("SELECT completed FROM legacy_import").Length != 0)
+            return false;
         var ids = Read(database).Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
         foreach (var note in notes)
-            if (ids.Add(note.Id)) Insert(database, FeedbackIssue.FromLegacy(note));
-        if (once) database.Execute("INSERT INTO legacy_import (completed) VALUES (1)");
+            if (ids.Add(note.Id))
+                Insert(database, FeedbackIssue.FromLegacy(note));
+        if (once)
+            database.Execute("INSERT INTO legacy_import (completed) VALUES (1)");
         return true;
     });
 
@@ -54,7 +58,8 @@ public sealed class IssueStore(string directory)
         if (command == "start" && issues.Any(item => item.Status == FeedbackIssue.InProgress))
             throw new InvalidOperationException("Stop: work is already in progress. Coordinate with the current worker before starting anything.\n" +
                 string.Join("\n", issues.Where(item => item.Status == FeedbackIssue.InProgress).Select(item => item.Id + ": " + item.Text)));
-        if (ids.Length == 0) throw new ArgumentException("Specify at least one issue ID (an unambiguous prefix is accepted).");
+        if (ids.Length == 0)
+            throw new ArgumentException("Specify at least one issue ID (an unambiguous prefix is accepted).");
         var selected = ids.Select(id => Resolve(issues, id)).DistinctBy(item => item.Id).ToArray();
         var (before, after) = command switch
         {
@@ -64,15 +69,18 @@ public sealed class IssueStore(string directory)
             "reopen" => (FeedbackIssue.Closed, FeedbackIssue.New),
             _ => throw new ArgumentException("Unknown issue command: " + command)
         };
-        if (selected.Any(item => item.Status != before)) throw new InvalidOperationException(command + " requires every selected issue to be " + before + ". Nothing changed.");
-        foreach (var issue in selected) database.Execute("UPDATE issues SET status = ?1 WHERE id = ?2", after, issue.Id);
+        if (selected.Any(item => item.Status != before))
+            throw new InvalidOperationException(command + " requires every selected issue to be " + before + ". Nothing changed.");
+        foreach (var issue in selected)
+            database.Execute("UPDATE issues SET status = ?1 WHERE id = ?2", after, issue.Id);
         return selected.Select(item => item with { Status = after }).ToArray();
     });
 
     public Task RemoveAsync(string id) => Task.Run(() => Write(database =>
     {
         var selected = Resolve(Read(database), id);
-        if (selected.Status == FeedbackIssue.InProgress) throw new InvalidOperationException("This issue is in progress. Release it before removing it.");
+        if (selected.Status == FeedbackIssue.InProgress)
+            throw new InvalidOperationException("This issue is in progress. Release it before removing it.");
         database.Execute("DELETE FROM issues WHERE id = ?1", selected.Id);
         return true;
     }));

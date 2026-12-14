@@ -12,7 +12,8 @@ public sealed record StructuredJsonSource(string Text, StructuredJsonTree Tree, 
     public static async Task<StructuredJsonSource> ReadAsync(IViewerFiles files, string path, Encoding encoding, CancellationToken token)
     {
         var extension = Path.GetExtension(path);
-        if (ViewerText.IsUnsupportedJsonExtension(extension)) throw new FormatException("Structured view supports JSON and JSONC.");
+        if (ViewerText.IsUnsupportedJsonExtension(extension))
+            throw new FormatException("Structured view supports JSON and JSONC.");
         var jsonc = extension.Equals(".jsonc", StringComparison.OrdinalIgnoreCase);
         var version = await files.VersionAsync(path, token).ConfigureAwait(false);
         await using var stream = await files.OpenTextAsync(path, token).ConfigureAwait(false);
@@ -40,7 +41,8 @@ public sealed record StructuredJsonSource(string Text, StructuredJsonTree Tree, 
             stream.Position = 0;
             var prefix = new byte[bomLength];
             var count = await stream.ReadAtLeastAsync(prefix, prefix.Length, throwOnEndOfStream: false, token).ConfigureAwait(false);
-            if (count != bomLength || !encoding.Preamble.SequenceEqual(prefix)) bomLength = 0;
+            if (count != bomLength || !encoding.Preamble.SequenceEqual(prefix))
+                bomLength = 0;
         }
         return (text, bomLength);
     }

@@ -12,7 +12,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class SearchInteractionScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("search-interaction-alt-highlight-and-cycle", "UC03; highlighted name matches, arrow cycling, Escape and command reset", async c =>
         {

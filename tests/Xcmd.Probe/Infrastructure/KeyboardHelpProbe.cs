@@ -27,7 +27,10 @@ public static class KeyboardHelpProbe
     public static async Task ReplaceQueryAsync(ProbeContext c, string query)
     {
         await c.KeyAsync(Key.A, RawInputModifiers.Control);
-        if (query.Length == 0) await c.KeyAsync(Key.Back); else await c.TextAsync(query);
+        if (query.Length == 0)
+            await c.KeyAsync(Key.Back);
+        else
+            await c.TextAsync(query);
     }
 
     public static async Task<IReadOnlyDictionary<string, string>> ReadAsync(ProbeContext c, string sectionTitle)

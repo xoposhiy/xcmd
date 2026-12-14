@@ -31,9 +31,11 @@ public static class StructuredJsonProbe
     {
         context.AddFile(name, text);
         await context.Window.Left.LoadAsync(context.LeftPath);
-        await context.SelectAsync(name); await context.KeyAsync(Key.F3);
+        await context.SelectAsync(name);
+        await context.KeyAsync(Key.F3);
         var viewer = context.Window.Viewer!;
-        if (enter) await context.KeyAsync(Key.D4, target: viewer);
+        if (enter)
+            await context.KeyAsync(Key.D4, target: viewer);
         return viewer;
     }
 
@@ -51,14 +53,16 @@ public static class StructuredJsonProbe
         ProbeContext.Check(index >= 0, "The compact container has a clickable fold marker");
         var point = TextPoint(viewer, index + 2);
         viewer.MouseMove(point);
-        viewer.MouseDown(point, MouseButton.Left); viewer.MouseUp(point, MouseButton.Left);
+        viewer.MouseDown(point, MouseButton.Left);
+        viewer.MouseUp(point, MouseButton.Left);
         await context.SettleAsync();
     }
 
     public static async Task<ContextMenu> OpenContextMenuAsync(ProbeContext context, FileViewerWindow viewer)
     {
         var point = TextPoint(viewer, viewer.Reader.TextContent.CaretIndex);
-        viewer.MouseDown(point, MouseButton.Right); viewer.MouseUp(point, MouseButton.Right);
+        viewer.MouseDown(point, MouseButton.Right);
+        viewer.MouseUp(point, MouseButton.Right);
         await context.SettleAsync();
         var menu = viewer.Reader.TextContent.ContextMenu!;
         ProbeContext.Check(menu.IsOpen, "The reader context menu is open");
@@ -102,7 +106,10 @@ public sealed class StructuredReadGate : IViewerFiles
     private readonly TaskCompletionSource opened = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly TaskCompletionSource released = new(TaskCreationOptions.RunContinuationsAsynchronously);
 
-    public bool WasCancelled { get; private set; }
+    public bool WasCancelled
+    {
+        get; private set;
+    }
     public Task WaitForIndexAsync() => opened.Task.WaitAsync(TimeSpan.FromSeconds(10));
     public void Release() => released.TrySetResult();
 

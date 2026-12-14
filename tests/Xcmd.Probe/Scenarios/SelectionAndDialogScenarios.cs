@@ -17,7 +17,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class SelectionAndDialogScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("polish-marks-cursor-and-toggle", "UC20; Separate file marks from the cursor; toggle marks", async c =>
         {

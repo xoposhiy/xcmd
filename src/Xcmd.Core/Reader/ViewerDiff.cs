@@ -1,9 +1,15 @@
 // @implements read-working-file-diff
 namespace Xcmd.Core.Reader;
 
-public enum ViewerGitStatus { OutsideRepository, NotTracked, Ignored, Unchanged, Changed, Staged, PartiallyStaged, Conflicted, Unavailable, Snapshot }
+public enum ViewerGitStatus
+{
+    OutsideRepository, NotTracked, Ignored, Unchanged, Changed, Staged, PartiallyStaged, Conflicted, Unavailable, Snapshot
+}
 
-public enum ViewerDiffKind { Context, StagedAddition, StagedDeletion, UnstagedAddition, UnstagedDeletion, Addition, Deletion }
+public enum ViewerDiffKind
+{
+    Context, StagedAddition, StagedDeletion, UnstagedAddition, UnstagedDeletion, Addition, Deletion
+}
 
 public sealed record ViewerDiffRow(string Text, ViewerDiffKind Kind, int WorkingLine, bool OnDisk = false, int SourceLine = 0);
 public sealed record ViewerDiffRange(int BeforeStart, int BeforeCount, int AfterStart, int AfterCount);
@@ -12,7 +18,8 @@ public static class ViewerDiff
 {
     public static string[] Lines(string text)
     {
-        if (text.Length == 0) return [];
+        if (text.Length == 0)
+            return [];
         var lines = text.Split('\n');
         return text.EndsWith('\n') ? lines[..^1] : lines;
     }
@@ -69,7 +76,8 @@ public static class ViewerDiff
             }
 
             // A line added to the index and then removed on disk belongs to both changes.
-            if (staged) items.Add(new(text, kind, workingLine, SourceLine: position));
+            if (staged)
+                items.Add(new(text, kind, workingLine, SourceLine: position));
             var deletion = twoWay ? ViewerDiffKind.Deletion : ViewerDiffKind.UnstagedDeletion;
             items.Add(new(text, deletion, workingLine, SourceLine: position));
         }
@@ -78,7 +86,8 @@ public static class ViewerDiff
     private static bool[] MarkLines(int length, IEnumerable<(int Start, int Count)> ranges)
     {
         var result = new bool[length];
-        foreach (var (start, count) in ranges) Array.Fill(result, true, start, count);
+        foreach (var (start, count) in ranges)
+            Array.Fill(result, true, start, count);
         return result;
     }
 }

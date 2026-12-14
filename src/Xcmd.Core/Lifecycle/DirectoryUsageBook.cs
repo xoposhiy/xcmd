@@ -14,7 +14,8 @@ public sealed class DirectoryUsageBook
 
     public void RecordWork(string path)
     {
-        if (path.Length > 0) recent.Visit(path);
+        if (path.Length > 0)
+            recent.Visit(path);
     }
 
     public string[] HistoryFor(string current, bool includeCurrent)
@@ -36,7 +37,8 @@ public sealed class DirectoryUsageBook
 
     private void RememberRestoredDirectory(PanelState saved, string current)
     {
-        if (current.Length > 0 && !current.Equals(saved.DirectoryPath, StringComparison.OrdinalIgnoreCase)) recent.Visit(current);
+        if (current.Length > 0 && !current.Equals(saved.DirectoryPath, StringComparison.OrdinalIgnoreCase))
+            recent.Visit(current);
     }
 
     public DirectoryUsage[] Capture() => locations.Values.ToArray();
@@ -44,27 +46,32 @@ public sealed class DirectoryUsageBook
     public void Restore(IEnumerable<DirectoryUsage> saved)
     {
         locations.Clear();
-        foreach (var location in saved.Where(location => Qualifies(location.Path)).Take(Capacity)) locations[location.Path] = location;
+        foreach (var location in saved.Where(location => Qualifies(location.Path)).Take(Capacity))
+            locations[location.Path] = location;
     }
 
     public void Seed(IEnumerable<string> paths)
     {
         foreach (var path in paths)
         {
-            if (!Qualifies(path)) continue;
-            if (locations.Count == Capacity) break;
+            if (!Qualifies(path))
+                continue;
+            if (locations.Count == Capacity)
+                break;
             locations.TryAdd(path, new(path, 0, 0, DateTimeOffset.MinValue));
         }
     }
 
     public void Visit(string path, DateTimeOffset now)
     {
-        if (!Qualifies(path)) return;
+        if (!Qualifies(path))
+            return;
         var previous = locations.GetValueOrDefault(path);
         var weight = previous == null ? 0 : Score(previous, now);
         var visits = previous == null ? 1 : Math.Min(previous.Visits, long.MaxValue - 1) + 1;
         locations[path] = new(path, visits, weight + 1, now);
-        if (locations.Count <= Capacity) return;
+        if (locations.Count <= Capacity)
+            return;
         var lowest = locations.Values.OrderBy(location => Score(location, now)).ThenBy(location => location.LastVisited).First();
         locations.Remove(lowest.Path);
     }

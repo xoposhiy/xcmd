@@ -25,9 +25,13 @@ internal static class UiStyles
         });
         // Static text needs a hit-test surface for feedback, including disabled content.
         app.Styles.Add(new Style(s => s.Is<TextBlock>())
-        { Setters = { new Setter(TextBlock.BackgroundProperty, Brushes.Transparent) } });
+        {
+            Setters = { new Setter(TextBlock.BackgroundProperty, Brushes.Transparent) }
+        });
         app.Styles.Add(new Style(s => s.Is<TemplatedControl>())
-        { Setters = { new Setter(TemplatedControl.CornerRadiusProperty, new CornerRadius(0)) } });
+        {
+            Setters = { new Setter(TemplatedControl.CornerRadiusProperty, new CornerRadius(0)) }
+        });
         app.Styles.Add(new Style(s => s.OfType<Button>())
         {
             Setters =
@@ -78,7 +82,9 @@ internal static class UiStyles
     private static void AddListRows(Application app)
     {
         app.Styles.Add(new Style(s => s.OfType<ListBoxItem>())
-        { Setters = { new Setter(Control.FocusAdornerProperty, null) } });
+        {
+            Setters = { new Setter(Control.FocusAdornerProperty, null) }
+        });
         foreach (var selected in new[] { false, true })
             app.Styles.Add(new Style(s => s.OfType<ListBoxItem>().PropertyEquals(ListBoxItem.IsSelectedProperty, selected)
                 .Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"))

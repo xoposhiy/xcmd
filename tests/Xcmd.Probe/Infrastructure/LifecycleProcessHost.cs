@@ -33,11 +33,19 @@ public static class LifecycleProcessHost
                 var failureWatch = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(100) };
                 failureWatch.Tick += async (_, _) =>
                 {
-                    if (lifecycle.UpdateError == null) return;
+                    if (lifecycle.UpdateError == null)
+                        return;
                     failureWatch.Stop();
-                    var report = new { window.IsEnabled, consoleAttached, state = window.CaptureWorkspace(), lifecycle.UpdateError };
+                    var report = new
+                    {
+                        window.IsEnabled,
+                        consoleAttached,
+                        state = window.CaptureWorkspace(),
+                        lifecycle.UpdateError
+                    };
                     await WriteReportAsync(Path.Combine(reports, id + "-failed-update.json"), report);
-                    lifecycle.Dispose(); window.Close();
+                    lifecycle.Dispose();
+                    window.Close();
                 };
                 window.Closed += (_, _) => failureWatch.Stop();
                 window.Opened += (_, _) => Dispatcher.UIThread.Post(async () =>
@@ -57,7 +65,11 @@ public static class LifecycleProcessHost
                         var parentExited = true;
                         if (settings.WaitForProcess is { } previous)
                         {
-                            try { using var process = Process.GetProcessById(previous); parentExited = process.HasExited; }
+                            try
+                            {
+                                using var process = Process.GetProcessById(previous);
+                                parentExited = process.HasExited;
+                            }
                             catch (ArgumentException) { }
                         }
                         var report = new
@@ -72,13 +84,19 @@ public static class LifecycleProcessHost
                             window.UpdateMessage
                         };
                         await WriteReportAsync(Path.Combine(reports, id + ".json"), report);
-                        if (settings.WaitForProcess != null) { lifecycle.Dispose(); window.Close(); }
-                        else failureWatch.Start();
+                        if (settings.WaitForProcess != null)
+                        {
+                            lifecycle.Dispose();
+                            window.Close();
+                        }
+                        else
+                            failureWatch.Start();
                     }
                     catch (Exception error)
                     {
                         await File.WriteAllTextAsync(Path.Combine(reports, "host-error.txt"), error.ToString());
-                        lifecycle.Dispose(); window.Close();
+                        lifecycle.Dispose();
+                        window.Close();
                     }
                 });
                 return lifecycle;

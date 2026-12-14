@@ -56,7 +56,8 @@ internal static class FileDragNative
 
     internal static void Release(object? value)
     {
-        if (value != null && OperatingSystem.IsWindows() && Marshal.IsComObject(value)) Marshal.ReleaseComObject(value);
+        if (value != null && OperatingSystem.IsWindows() && Marshal.IsComObject(value))
+            Marshal.ReleaseComObject(value);
     }
 
     internal static IShellDropTarget Target(string path, nint owner)

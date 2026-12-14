@@ -30,7 +30,11 @@ public static class LauncherProbe
             Check(report.RootElement.GetProperty("ready").GetBoolean(), "The complete report is read after unlocking");
         }
         await File.WriteAllTextAsync(path, "invalid JSON");
-        try { using var report = await ReadWorkspaceReportAsync(path); throw new InvalidOperationException("Invalid report contents must fail the check."); }
+        try
+        {
+            using var report = await ReadWorkspaceReportAsync(path);
+            throw new InvalidOperationException("Invalid report contents must fail the check.");
+        }
         catch (JsonException) { }
     }
 
@@ -56,7 +60,11 @@ public static class LauncherProbe
     private static void WriteReleaseEvidence(LauncherFixture fixture, string id)
     {
         var directory = Path.GetDirectoryName(fixture.ReleaseExecutable(id))!;
-        File.WriteAllText(Path.Combine(directory, "release.json"), JsonSerializer.Serialize(new { id, restartProtocol = 1 }));
+        File.WriteAllText(Path.Combine(directory, "release.json"), JsonSerializer.Serialize(new
+        {
+            id,
+            restartProtocol = 1
+        }));
         File.WriteAllText(Path.Combine(directory, "verification.json"), "{\"total\":1,\"failures\":0,\"nativeApplicationWindows\":0}");
     }
 
@@ -71,7 +79,8 @@ public static class LauncherProbe
     public static async Task<int> RunAsync(LauncherFixture fixture, string workingDirectory, params string[] args)
     {
         var start = new ProcessStartInfo(fixture.Launcher) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = workingDirectory };
-        foreach (var argument in args) start.ArgumentList.Add(argument);
+        foreach (var argument in args)
+            start.ArgumentList.Add(argument);
         using var process = Process.Start(start) ?? throw new IOException("The launcher fixture did not start.");
         await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
         return process.ExitCode;
@@ -80,11 +89,17 @@ public static class LauncherProbe
     public static async Task InstallAsync(LauncherFixture fixture, string? source = null, string? icon = null)
     {
         var project = new DirectoryInfo(AppContext.BaseDirectory);
-        while (project != null && !File.Exists(Path.Combine(project.FullName, "scripts", "Install-Launcher.ps1"))) project = project.Parent;
+        while (project != null && !File.Exists(Path.Combine(project.FullName, "scripts", "Install-Launcher.ps1")))
+            project = project.Parent;
         var script = Path.Combine(project?.FullName ?? throw new IOException("The install script was not found."), "scripts", "Install-Launcher.ps1");
         var start = new ProcessStartInfo("pwsh") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
-        foreach (var argument in new[] { "-NoProfile", "-File", script, "-Destination", fixture.Root, "-SourcePath", source ?? fixture.Launcher }) start.ArgumentList.Add(argument);
-        if (icon != null) { start.ArgumentList.Add("-IconPath"); start.ArgumentList.Add(icon); }
+        foreach (var argument in new[] { "-NoProfile", "-File", script, "-Destination", fixture.Root, "-SourcePath", source ?? fixture.Launcher })
+            start.ArgumentList.Add(argument);
+        if (icon != null)
+        {
+            start.ArgumentList.Add("-IconPath");
+            start.ArgumentList.Add(icon);
+        }
         using var process = Process.Start(start) ?? throw new IOException("The installer fixture did not start.");
         var output = process.StandardOutput.ReadToEndAsync();
         var error = process.StandardError.ReadToEndAsync();
@@ -116,7 +131,11 @@ public static class LauncherProbe
         WriteReleaseEvidence(fixture, NewId);
         File.WriteAllText(Path.Combine(directory, "release.json"), "{\"id\":\"wrong\",\"restartProtocol\":1}");
         await RejectAsync();
-        File.WriteAllText(Path.Combine(directory, "release.json"), JsonSerializer.Serialize(new { id = NewId, restartProtocol = 2 }));
+        File.WriteAllText(Path.Combine(directory, "release.json"), JsonSerializer.Serialize(new
+        {
+            id = NewId,
+            restartProtocol = 2
+        }));
         await RejectAsync();
         Check(!File.Exists(Path.Combine(directory, "launch-report.json")), "Rejected releases never execute.");
         Equal(10, errors.Count, "Every rejected launch reports one error");
@@ -142,7 +161,10 @@ public static class LauncherProbe
 
     public static async Task CheckWorkerShortcutAsync(LauncherFixture fixture)
     {
-        var worker = fixture with { Shortcut = Path.Combine(fixture.Root, "worker.lnk") };
+        var worker = fixture with
+        {
+            Shortcut = Path.Combine(fixture.Root, "worker.lnk")
+        };
         await Task.Run(() => WindowsShortcut.Create(worker.Shortcut, worker.Launcher));
         TaskbarProbe.CheckShortcut(worker);
     }
@@ -176,12 +198,20 @@ public static class LauncherProbe
 
     private static async Task CloseStartupHostAsync(string report)
     {
-        if (!File.Exists(report + ".pid")) return;
+        if (!File.Exists(report + ".pid"))
+            return;
         Process process;
-        try { process = Process.GetProcessById(int.Parse(File.ReadAllText(report + ".pid"), System.Globalization.CultureInfo.InvariantCulture)); }
+        try
+        {
+            process = Process.GetProcessById(int.Parse(File.ReadAllText(report + ".pid"), System.Globalization.CultureInfo.InvariantCulture));
+        }
         catch (ArgumentException) { return; }
         using var host = new RunningApplication(process);
-        try { await host.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10)); Equal(0, host.ExitCode, "The startup host exits cleanly"); }
+        try
+        {
+            await host.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
+            Equal(0, host.ExitCode, "The startup host exits cleanly");
+        }
         finally { await host.StopAsync(); }
     }
 
@@ -194,7 +224,8 @@ public static class LauncherProbe
         File.Copy(original, fixture.ReleaseExecutable(OldId), overwrite: true);
         SelectRelease(fixture, OldId);
         var start = new ProcessStartInfo(fixture.Launcher) { UseShellExecute = false, CreateNoWindow = true };
-        foreach (var argument in new[] { "--lifecycle-host", "--session", session }) start.ArgumentList.Add(argument);
+        foreach (var argument in new[] { "--lifecycle-host", "--session", session })
+            start.ArgumentList.Add(argument);
         start.Environment["XCMD_TEST_RELEASES"] = fixture.Releases;
         start.Environment["XCMD_TEST_REPORTS"] = reports;
         using var launcher = Process.Start(start) ?? throw new IOException("The headless launcher did not start.");

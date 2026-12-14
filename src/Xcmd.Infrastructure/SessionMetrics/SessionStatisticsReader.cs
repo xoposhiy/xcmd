@@ -17,10 +17,12 @@ public static class SessionStatisticsReader
         {
             var home = Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude");
             var projects = Path.Combine(home, "projects");
-            if (!Directory.Exists(projects)) return null;
+            if (!Directory.Exists(projects))
+                return null;
             path = Directory.EnumerateDirectories(projects).Select(dir => Path.Combine(dir, session.Id + ".jsonl")).FirstOrDefault(File.Exists);
         }
-        if (path == null) return null;
+        if (path == null)
+            return null;
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 65536, FileOptions.SequentialScan);
         using var reader = new StreamReader(stream);
         TranscriptStatistics stats = session.Agent == SessionAgent.Codex ? new CodexStatistics(session.Id) : new ClaudeStatistics();
@@ -31,7 +33,8 @@ public static class SessionStatisticsReader
             try
             {
                 using var doc = JsonDocument.Parse(line);
-                if (doc.RootElement.Field("type").ValueKind != JsonValueKind.String) continue;
+                if (doc.RootElement.Field("type").ValueKind != JsonValueKind.String)
+                    continue;
                 hasRecords = true;
                 stats.Record(doc.RootElement);
             }

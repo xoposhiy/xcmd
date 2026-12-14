@@ -10,7 +10,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class DesignSystemScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("design-system-shared-surfaces", "UI design system; consistent tables, forms, actions and offscreen layout at 100/150%", async c =>
         {

@@ -10,7 +10,8 @@ internal static class OtherToolPaths
     public static List<RecognizedFile> Recognize(ToolCall call, RecordedPaths paths)
     {
         var tool = call.ShortToolName;
-        if (call.Input is not NativeInput input || ClaudeFileActions.Handles(tool) || CodexFileActions.IsImageView(tool)) return [];
+        if (call.Input is not NativeInput input || ClaudeFileActions.Handles(tool) || CodexFileActions.IsImageView(tool))
+            return [];
         return paths.ToRecognizedFile(input.Path, null) is { } file ? [file] : [];
     }
 }

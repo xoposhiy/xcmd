@@ -19,7 +19,10 @@ public sealed partial class DirectoryNavigationDialog
 
     private void ResetNameSearch()
     {
-        nameSearch.Reset(); searchStrokes.Clear(); physicalSearch = true; suppressSearchText = false;
+        nameSearch.Reset();
+        searchStrokes.Clear();
+        physicalSearch = true;
+        suppressSearchText = false;
         searchHint.Text = "Type to find · ←/→ columns";
     }
 
@@ -30,41 +33,54 @@ public sealed partial class DirectoryNavigationDialog
         {
             var matches = activeList.Items.Cast<object>().Where(MatchesSearch).ToArray();
             var index = Array.IndexOf(matches, activeList.SelectedItem);
-            if (matches.Length > 0) SelectSearchResult(matches[(index + (e.Key == Key.Down ? 1 : matches.Length - 1) + matches.Length) % matches.Length]);
+            if (matches.Length > 0)
+                SelectSearchResult(matches[(index + (e.Key == Key.Down ? 1 : matches.Length - 1) + matches.Length) % matches.Length]);
             return true;
         }
-        if (e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Meta)) { ResetNameSearch(); return false; }
+        if (e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Meta))
+        {
+            ResetNameSearch();
+            return false;
+        }
         var stroke = KeyboardLayouts.FromPhysicalSymbol(e.PhysicalKey.ToQwertyKeySymbol(false), e.KeyModifiers.HasFlag(KeyModifiers.Shift));
         if (stroke == null)
         {
-            if (e.Key is not (Key.LeftShift or Key.RightShift or Key.LeftAlt or Key.RightAlt)) ResetNameSearch();
+            if (e.Key is not (Key.LeftShift or Key.RightShift or Key.LeftAlt or Key.RightAlt))
+                ResetNameSearch();
             return false;
         }
         var text = string.IsNullOrEmpty(e.KeySymbol) ? stroke.Fallback : e.KeySymbol;
         var preview = NameSearchPrefix + text;
         var strokes = searchStrokes.Append(stroke).ToArray();
-        if (AppendSearch(text, physicalSearch ? new[] { preview }.Concat(KeyboardLayouts.PhysicalPrefixes(strokes)) : KeyboardLayouts.PrefixCandidates(preview))) searchStrokes.Add(stroke);
+        if (AppendSearch(text, physicalSearch ? new[] { preview }.Concat(KeyboardLayouts.PhysicalPrefixes(strokes)) : KeyboardLayouts.PrefixCandidates(preview)))
+            searchStrokes.Add(stroke);
         suppressSearchText = true;
         return true;
     }
 
     private void HandleSearchText(TextInputEventArgs e, FeedbackController comments)
     {
-        if (comments.IsPickingIn(this) || IsOpening || !(Directories.IsKeyboardFocusWithin || Favorites.IsKeyboardFocusWithin) || string.IsNullOrEmpty(e.Text)) return;
-        if (suppressSearchText) suppressSearchText = false;
-        else foreach (var character in e.Text.EnumerateRunes())
+        if (comments.IsPickingIn(this) || IsOpening || !(Directories.IsKeyboardFocusWithin || Favorites.IsKeyboardFocusWithin) || string.IsNullOrEmpty(e.Text))
+            return;
+        if (suppressSearchText)
+            suppressSearchText = false;
+        else
+            foreach (var character in e.Text.EnumerateRunes())
             {
                 var text = character.ToString();
-                if (AppendSearch(text, KeyboardLayouts.PrefixCandidates(NameSearchPrefix + text))) physicalSearch = false;
+                if (AppendSearch(text, KeyboardLayouts.PrefixCandidates(NameSearchPrefix + text)))
+                    physicalSearch = false;
             }
         e.Handled = true;
     }
 
     private bool AppendSearch(string text, IEnumerable<string> candidates)
     {
-        if (!nameSearch.Active) nameSearch.Begin();
+        if (!nameSearch.Active)
+            nameSearch.Begin();
         var items = activeList.Items.Cast<object>().ToArray();
-        if (nameSearch.Append(text, candidates, items.Select(SearchText)) == null) return false;
+        if (nameSearch.Append(text, candidates, items.Select(SearchText)) == null)
+            return false;
         SelectSearchResult(items.First(MatchesSearch));
         searchHint.Text = "Find: " + NameSearchPrefix + " · ↑/↓ matches · Esc clears";
         return true;

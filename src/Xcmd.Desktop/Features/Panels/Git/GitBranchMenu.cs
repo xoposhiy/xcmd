@@ -30,7 +30,8 @@ internal static class GitBranchMenu
             .WithFeedbackId("GitBranchMenu.item");
         item.Click += (_, _) =>
         {
-            if (item.IsEnabled && item.Header is GitBranchTip tip) switchBranch(tip.Name);
+            if (item.IsEnabled && item.Header is GitBranchTip tip)
+                switchBranch(tip.Name);
         };
         return item;
     }

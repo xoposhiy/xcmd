@@ -14,7 +14,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class FavoriteScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("favorites-add-rename-and-remove", "UC16; keyboard workflow", async c =>
         {

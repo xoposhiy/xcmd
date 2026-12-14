@@ -45,7 +45,8 @@ internal sealed partial class PanelSourceController
         agentSkills = skills ?? new AgentSkills();
         host.Owner.Closed += (_, _) =>
         {
-            foreach (var viewer in inspectors.ToArray()) viewer.Close();
+            foreach (var viewer in inspectors.ToArray())
+                viewer.Close();
         };
         host.Owner.Activated += (_, _) => SetWindowActive(true);
         host.Owner.Deactivated += (_, _) => SetWindowActive(false);
@@ -75,7 +76,10 @@ internal sealed partial class PanelSourceController
             AddItem(drive, !panel.ShowsSpecialSource && drive == root, () => host.Ui.Execute(async () =>
             {
                 if (!await panel.LoadAsync(panel.Session.DirectoryForDrive(drive), nearestExistingParent: true))
-                { host.Ui.SetError(panel.Session.Error); return; }
+                {
+                    host.Ui.SetError(panel.Session.Error);
+                    return;
+                }
                 panel.LeaveSpecialSource();
                 host.Panels.Activate(panel);
                 panel.FocusCurrent();
@@ -105,7 +109,8 @@ internal sealed partial class PanelSourceController
             item.PointerMoved += (_, _) => { if (!item.IsSelected) item.Focus(NavigationMethod.Pointer); };
             item.Click += (_, _) => { menu.Close(); action(); };
             menu.Items.Add(item);
-            if (isCurrent) current = item;
+            if (isCurrent)
+                current = item;
             return item;
         }
     }
@@ -120,12 +125,15 @@ internal sealed partial class PanelSourceController
     internal bool RouteKey(KeyEventArgs e)
     {
         var panel = host.Panels.Active;
-        if (!panel.ShowsSpecialSource || !panel.IsKeyboardFocusWithin || PanelShortcuts.SwitchKey.IsKey(e)) return false;
-        if (panel.ShowsAgentSkills) return RouteSkillsKey(panel, e);
+        if (!panel.ShowsSpecialSource || !panel.IsKeyboardFocusWithin || PanelShortcuts.SwitchKey.IsKey(e))
+            return false;
+        if (panel.ShowsAgentSkills)
+            return RouteSkillsKey(panel, e);
         if (PanelShortcuts.LocateLeft.Matches(e) || PanelShortcuts.LocateRight.Matches(e))
         {
             var target = PanelShortcuts.LocateLeft.Matches(e) ? host.Panels.Left : host.Panels.Right;
-            if (target != panel && panel.SelectedSession is { } session) host.Ui.Execute(() => OpenProjectAsync(target, session));
+            if (target != panel && panel.SelectedSession is { } session)
+                host.Ui.Execute(() => OpenProjectAsync(target, session));
             e.Handled = true;
             return true;
         }
@@ -136,24 +144,36 @@ internal sealed partial class PanelSourceController
         }
         else if (PanelShortcuts.OpenKey.Matches(e))
         {
-            if (actions.BeginLaunchKey(e.Key)) host.Ui.Execute(() => ResumeAsync(panel));
+            if (actions.BeginLaunchKey(e.Key))
+                host.Ui.Execute(() => ResumeAsync(panel));
             e.Handled = true;
         }
-        else e.Handled = actions.RouteLocationKey(e) ||
+        else
+            e.Handled = actions.RouteLocationKey(e) ||
             (e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None) || panel.HandleCursorKey(e);
         return true;
     }
 
     private async Task OpenProjectAsync(PanelView target, AgentSession session)
     {
-        if (!Path.IsPathFullyQualified(session.ProjectDirectory)) { host.Ui.SetError("The session has no local project folder."); return; }
-        if (await target.LoadAsync(session.ProjectDirectory)) target.LeaveSpecialSource();
-        else host.Ui.SetError(target.Session.Error);
+        if (!Path.IsPathFullyQualified(session.ProjectDirectory))
+        {
+            host.Ui.SetError("The session has no local project folder.");
+            return;
+        }
+        if (await target.LoadAsync(session.ProjectDirectory))
+            target.LeaveSpecialSource();
+        else
+            host.Ui.SetError(target.Session.Error);
     }
 
     internal void Inspect(PanelView panel)
     {
-        if (panel.SelectedSession is not { } session) { host.Ui.SetError("Select a session to inspect."); return; }
+        if (panel.SelectedSession is not { } session)
+        {
+            host.Ui.SetError("Select a session to inspect.");
+            return;
+        }
         OpenInspector(session);
     }
 
@@ -167,7 +187,8 @@ internal sealed partial class PanelSourceController
 
     internal void SetFileTypes(FileTypes types)
     {
-        foreach (var inspector in inspectors) inspector.SetFileTypes(types);
+        foreach (var inspector in inspectors)
+            inspector.SetFileTypes(types);
     }
 
     private void UseSessionFile(string path, SessionFileCommand command)
@@ -182,7 +203,11 @@ internal sealed partial class PanelSourceController
             var panel = command == SessionFileCommand.LocateLeft ? host.Panels.Left : host.Panels.Right;
             var loaded = await panel.LoadAsync(Path.GetDirectoryName(path)!, selectName: Path.GetFileName(path));
             host.Owner.Activate();
-            if (!loaded) { host.Ui.SetError(panel.Session.Error); return; }
+            if (!loaded)
+            {
+                host.Ui.SetError(panel.Session.Error);
+                return;
+            }
             panel.LeaveSpecialSource();
             host.Panels.Activate(panel);
             panel.FocusCurrent();
@@ -198,7 +223,8 @@ internal sealed partial class PanelSourceController
         {
             inspectors.Remove(viewer);
             host.RecordActivity();
-            if (host.Owner.IsActive) host.Panels.Active.FocusCurrent();
+            if (host.Owner.IsActive)
+                host.Panels.Active.FocusCurrent();
         };
     }
 

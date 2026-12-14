@@ -19,18 +19,22 @@ internal sealed class TypeReferences(string path, SemanticModel semantic, Source
 
     public override void VisitCompilationUnit(CompilationUnitSyntax node)
     {
-        foreach (var attribute in node.AttributeLists) Visit(attribute);
-        foreach (var member in node.Members) Visit(member);
+        foreach (var attribute in node.AttributeLists)
+            Visit(attribute);
+        foreach (var member in node.Members)
+            Visit(member);
     }
 
     public override void Visit(SyntaxNode? node)
     {
-        if (node is null) return;
+        if (node is null)
+            return;
         if (node is BaseNamespaceDeclarationSyntax declaration)
         {
             var previous = currentNamespace;
             currentNamespace = SourceAnalysis.Namespace(declaration.Name);
-            foreach (var member in declaration.Members) Visit(member);
+            foreach (var member in declaration.Members)
+                Visit(member);
             currentNamespace = previous;
             return;
         }
@@ -55,7 +59,8 @@ internal sealed class TypeReferences(string path, SemanticModel semantic, Source
         {
             case IdentifierNameSyntax or GenericNameSyntax or AttributeSyntax:
                 var symbol = semantic.GetSymbolInfo(node).Symbol;
-                if (symbol is ILocalSymbol or IRangeVariableSymbol) LocalNames.Add(node.SpanStart);
+                if (symbol is ILocalSymbol or IRangeVariableSymbol)
+                    LocalNames.Add(node.SpanStart);
                 Record(symbol, node.SpanStart);
                 break;
             case ImplicitObjectCreationExpressionSyntax or ImplicitArrayCreationExpressionSyntax or CollectionExpressionSyntax or
@@ -102,7 +107,8 @@ internal sealed class TypeReferences(string path, SemanticModel semantic, Source
                 break;
             case IMethodSymbol method:
                 RecordType((method.ReducedFrom ?? method).ContainingType, position);
-                foreach (var argument in method.TypeArguments) RecordType(argument, position);
+                foreach (var argument in method.TypeArguments)
+                    RecordType(argument, position);
                 RecordType(method.ReturnType, position);
                 break;
             case IPropertySymbol property:
@@ -137,7 +143,8 @@ internal sealed class TypeReferences(string path, SemanticModel semantic, Source
                     var line = text.Lines.GetLineFromPosition(position).LineNumber + 1;
                     Uses.Add(new TypeUse(currentNamespace, Id(definition), new Location(path, line)));
                 }
-                foreach (var argument in named.TypeArguments) RecordType(argument, position);
+                foreach (var argument in named.TypeArguments)
+                    RecordType(argument, position);
                 break;
             case IArrayTypeSymbol array:
                 RecordType(array.ElementType, position);
@@ -147,7 +154,8 @@ internal sealed class TypeReferences(string path, SemanticModel semantic, Source
                 break;
             case IFunctionPointerTypeSymbol pointer:
                 RecordType(pointer.Signature.ReturnType, position);
-                foreach (var parameter in pointer.Signature.Parameters) RecordType(parameter.Type, position);
+                foreach (var parameter in pointer.Signature.Parameters)
+                    RecordType(parameter.Type, position);
                 break;
         }
     }

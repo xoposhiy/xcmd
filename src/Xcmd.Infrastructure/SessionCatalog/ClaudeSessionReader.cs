@@ -16,7 +16,8 @@ internal static class ClaudeSessionReader
         await worker.StandardInput.FlushAsync(token).ConfigureAwait(false);
         while (await worker.StandardOutput.ReadLineAsync(token).ConfigureAwait(false) is { } line)
         {
-            if (line.Length == 0) return;
+            if (line.Length == 0)
+                return;
             using var page = JsonDocument.Parse(line);
             var rows = page.RootElement.EnumerateArray().Select(row => new AgentSession(SessionAgent.ClaudeCode,
                 row.GetProperty("id").GetGuid(), row.GetProperty("topic").GetString() ?? "", row.GetProperty("cwd").GetString() ?? "",
@@ -24,7 +25,8 @@ internal static class ClaudeSessionReader
             {
                 TranscriptBytes = row.Field("fileSize") is { ValueKind: JsonValueKind.Number } size && size.TryGetInt64(out var bytes) && bytes >= 0 ? bytes : null
             }).ToArray();
-            if (rows.Length != 0) await showPage(rows).ConfigureAwait(false);
+            if (rows.Length != 0)
+                await showPage(rows).ConfigureAwait(false);
         }
         throw new EndOfStreamException("The Claude session reader closed before finishing.");
     }
@@ -46,7 +48,8 @@ internal static class ClaudeSessionReader
             var python = Path.Combine(tools, "claude-session-sdk", "Scripts", "python.exe");
             start.FileName = File.Exists(python) ? python : FeedbackAgentLauncher.FindConsoleTool("python.exe")
                 ?? throw new IOException("Install the Claude Agent SDK for Node.js or Python to list Claude Code sessions.");
-            start.ArgumentList.Add("-X"); start.ArgumentList.Add("utf8");
+            start.ArgumentList.Add("-X");
+            start.ArgumentList.Add("utf8");
             start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "claude_sessions.py"));
         }
         return start;

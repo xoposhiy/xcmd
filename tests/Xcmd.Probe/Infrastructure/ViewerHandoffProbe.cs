@@ -48,7 +48,8 @@ internal static class ViewerHandoffProbe
         await OpenAsync(window, LockedFile);
         await OpenDiffAsync(window);
         OpenInspectors(window);
-        foreach (var viewer in window.Viewers) InputDriver.Deactivate(viewer);
+        foreach (var viewer in window.Viewers)
+            InputDriver.Deactivate(viewer);
         InputDriver.Deactivate(window);
         ProbeContext.Check(window.Readiness.CanRestart, "The background fixture allows updates with its viewers open.");
     }
@@ -63,7 +64,8 @@ internal static class ViewerHandoffProbe
             new(session, new(40, 60, 720, 530, false)) { ActivityRows = ["turn/1"] },
             new(session with { Id = Guid.NewGuid(), Topic = "Second inspection" }, new(100, 120, 680, 480, false, Minimized: true))
         ]);
-        foreach (var inspector in window.SessionInspectors) InputDriver.Deactivate(inspector);
+        foreach (var inspector in window.SessionInspectors)
+            InputDriver.Deactivate(inspector);
     }
 
     public static object Describe(CommanderWindow window) => window.Viewers.Select(viewer => new

@@ -43,7 +43,8 @@ public sealed class Collector(
 
     public async Task OnHook(HookMessage message)
     {
-        if (message.SessionId is not { } sessionId || message.CallId is not { } callId) return;
+        if (message.SessionId is not { } sessionId || message.CallId is not { } callId)
+            return;
         var key = new CallKey(message.Agent, sessionId, callId);
         switch (message.Event)
         {
@@ -58,20 +59,26 @@ public sealed class Collector(
 
     public void OnFileAccess(FileAccessEvent access)
     {
-        if (watchedCount == 0 || !IsDrivePath(access.Path) || IsIgnored(access.Path) || homes.IsHarnessFile(access.Path)) return;
+        if (watchedCount == 0 || !IsDrivePath(access.Path) || IsIgnored(access.Path) || homes.IsHarnessFile(access.Path))
+            return;
         lock (gate)
         {
             var roots = open.Values.Select(call => call.AgentProcessId).Concat(closed.Select(call => call.AgentProcessId)).ToHashSet();
-            if (processes.RootOf(access.ProcessId, roots) is not { } root) return;
-            if (string.Equals(processes.Image(access.ProcessId), "sminer.exe", StringComparison.OrdinalIgnoreCase)) return;
+            if (processes.RootOf(access.ProcessId, roots) is not { } root)
+                return;
+            if (string.Equals(processes.Image(access.ProcessId), "sminer.exe", StringComparison.OrdinalIgnoreCase))
+                return;
             var taken = false;
             foreach (var call in open.Values)
             {
-                if (call.AgentProcessId != root || access.Time < call.Started) continue;
-                if (call.Ended is { } ended && access.Time > ended) continue;
+                if (call.AgentProcessId != root || access.Time < call.Started)
+                    continue;
+                if (call.Ended is { } ended && access.Time > ended)
+                    continue;
                 var known = call.Accesses.GetValueOrDefault(access.Path);
                 var kind = access.Kind;
-                if (kind.HasFlag(AccessKind.Read) && !known.HasFlag(AccessKind.Write)) kind |= AccessKind.ReadBeforeWrite;
+                if (kind.HasFlag(AccessKind.Read) && !known.HasFlag(AccessKind.Write))
+                    kind |= AccessKind.ReadBeforeWrite;
                 call.Accesses[access.Path] = known | kind;
                 taken = true;
             }
@@ -108,7 +115,8 @@ public sealed class Collector(
             call.Ended = DateTime.Now;
         }
 
-        if (!await waitForFileEvents()) Counters.AddLateFileEvents();
+        if (!await waitForFileEvents())
+            Counters.AddLateFileEvents();
 
         Dictionary<string, AccessKind> accesses;
         lock (gate)
@@ -143,7 +151,8 @@ public sealed class Collector(
         DropCallsWithoutPost(DateTime.Now);
 
         List<PendingCall> waiting;
-        lock (gate) waiting = [.. pending];
+        lock (gate)
+            waiting = [.. pending];
 
         foreach (var call in waiting)
         {
@@ -155,12 +164,14 @@ public sealed class Collector(
             if (found.Text is not null)
             {
                 Complete(call, found.File, found.Text, files);
-                lock (gate) pending.Remove(call);
+                lock (gate)
+                    pending.Remove(call);
             }
             else if (DateTime.Now - call.Ended > TranscriptTimeout)
             {
                 Drop(call.Key, call.Post, files.Count == 0 ? "transcript not found" : "no result in transcript");
-                lock (gate) pending.Remove(call);
+                lock (gate)
+                    pending.Remove(call);
             }
         }
         lock (gate)
@@ -183,10 +194,24 @@ public sealed class Collector(
         }
     }
 
-    public int PendingCount { get { lock (gate) return pending.Count; } }
+    public int PendingCount
+    {
+        get
+        {
+            lock (gate)
+                return pending.Count;
+        }
+    }
 
     /// <summary>Calls that started and are not labeled or dropped yet.</summary>
-    public int InProgressCount { get { lock (gate) return open.Count + pending.Count; } }
+    public int InProgressCount
+    {
+        get
+        {
+            lock (gate)
+                return open.Count + pending.Count;
+        }
+    }
 
     private void Complete(PendingCall call, string transcript, CallText text, IReadOnlyList<string> sessionFiles)
     {
@@ -237,7 +262,8 @@ public sealed class Collector(
     {
         lock (gate)
         {
-            if (!transcripts.TryGetValue(file, out var cached)) transcripts[file] = cached = new TranscriptLines(file);
+            if (!transcripts.TryGetValue(file, out var cached))
+                transcripts[file] = cached = new TranscriptLines(file);
             return cached.Current();
         }
     }
@@ -258,7 +284,10 @@ public sealed class Collector(
         public HookMessage Pre { get; } = pre;
         public int AgentProcessId { get; } = agentProcessId;
         public DateTime Started { get; } = started;
-        public DateTime? Ended { get; set; }
+        public DateTime? Ended
+        {
+            get; set;
+        }
         public Dictionary<string, AccessKind> Accesses { get; } = new(StringComparer.OrdinalIgnoreCase);
     }
 
@@ -288,7 +317,8 @@ public sealed class Collector(
             try
             {
                 var size = new FileInfo(path).Length;
-                if (size == length) return lines;
+                if (size == length)
+                    return lines;
                 using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
                 using var reader = new StreamReader(stream);
                 lines = reader.ReadToEnd().Split('\n');

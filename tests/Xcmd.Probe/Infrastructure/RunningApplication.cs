@@ -9,7 +9,8 @@ public sealed class RunningApplication(Process process) : IDisposable
     public Task WaitForExitAsync() => process.WaitForExitAsync();
     public async Task StopAsync()
     {
-        if (process.HasExited) return;
+        if (process.HasExited)
+            return;
         process.Kill(entireProcessTree: true);
         await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
     }

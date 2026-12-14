@@ -19,7 +19,8 @@ internal sealed class PanelSearchView(PanelSession session, PanelContentLoader l
         loader.InvalidateNavigation();
         returnLocations.ClearHistory();
         loader.PrepareSearch();
-        if (returnLocations.Search == null) returnLocations.SaveSearch(captureReturnPoint());
+        if (returnLocations.Search == null)
+            returnLocations.SaveSearch(captureReturnPoint());
         results = new PanelSearchResults(root, items);
         table.Selection.SetKeyboardMarks(false);
         ShowRows([], results.LabelFor(selectedPath));
@@ -38,13 +39,20 @@ internal sealed class PanelSearchView(PanelSession session, PanelContentLoader l
         var selection = table.Selection;
         var saved = new SearchPanelState(search.Root, search.Capture(), selection.Current?.Name, selection.CaptureRowSelection(),
             selection.HasKeyboardMarks, session.SortOrder, offset.X, offset.Y);
-        return returnLocations.Search!.State with { Columns = table.Columns.Capture(), SearchResults = saved };
+        return returnLocations.Search!.State with
+        {
+            Columns = table.Columns.Capture(),
+            SearchResults = saved
+        };
     }
 
     public void Restore(SearchPanelState saved)
     {
         Show(saved.Root, saved.Results);
-        session.RestoreNavigation(returnLocations.Search!.State with { Sort = saved.Sort });
+        session.RestoreNavigation(returnLocations.Search!.State with
+        {
+            Sort = saved.Sort
+        });
         table.Selection.SetKeyboardMarks(saved.HasMarks);
         ShowRows(saved.Selected, saved.Cursor);
         table.Selection.RestoreEmptySelection(saved.Selected);
@@ -58,7 +66,8 @@ internal sealed class PanelSearchView(PanelSession session, PanelContentLoader l
 
     public void Rename(FileEntry entry, string name)
     {
-        if (results == null) return;
+        if (results == null)
+            return;
         var (oldLabel, newLabel) = results.Rename(entry, name);
         var selection = table.Selection;
         var selected = selection.CaptureRowSelection().Select(label => label == oldLabel ? newLabel : label).ToArray();
@@ -69,9 +78,11 @@ internal sealed class PanelSearchView(PanelSession session, PanelContentLoader l
     public async Task<bool> RefreshAsync(Func<bool> canApply)
     {
         var search = results!;
-        if (loader.BeginRefresh() is not { } request) return false;
+        if (loader.BeginRefresh() is not { } request)
+            return false;
         bool StillCurrent() => results == search && loader.CanRefresh(request);
-        if (!await search.RefreshAsync(session.FileSystem, () => StillCurrent() && canApply()) || !StillCurrent()) return false;
+        if (!await search.RefreshAsync(session.FileSystem, () => StillCurrent() && canApply()) || !StillCurrent())
+            return false;
         table.RefreshRows(session, CreateRows(), showMeasurements: false);
         return true;
     }

@@ -36,20 +36,24 @@ public static class GitStatus
         {
             if (group.Key is not { } root)
             {
-                foreach (var path in group) result[path] = GitState.Outside;
+                foreach (var path in group)
+                    result[path] = GitState.Outside;
                 continue;
             }
             var relative = group.ToLookup(path => Path.GetRelativePath(root, path).Replace('\\', '/'), StringComparer.OrdinalIgnoreCase);
             var names = relative.Select(paths => paths.Key).ToArray();
-            if (Tracked(root, names) is not { } tracked) continue;
+            if (Tracked(root, names) is not { } tracked)
+                continue;
             var untracked = names.Except(tracked, StringComparer.OrdinalIgnoreCase).ToList();
             var ignored = untracked.Count == 0 ? [] : Git(root, ["check-ignore", "-z", "--stdin"], untracked);
-            if (ignored is null) continue;
+            if (ignored is null)
+                continue;
             foreach (var aliases in relative)
             {
                 var name = aliases.Key;
                 var state = tracked.Contains(name) ? GitState.Tracked : ignored.Contains(name) ? GitState.Ignored : GitState.Untracked;
-                foreach (var path in aliases) result[path] = state;
+                foreach (var path in aliases)
+                    result[path] = state;
             }
         }
         return result;
@@ -61,7 +65,8 @@ public static class GitStatus
         var tracked = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var part in names.Chunk(100))
         {
-            if (Git(root, ["--literal-pathspecs", "ls-files", "-z", "--", .. part], []) is not { } found) return null;
+            if (Git(root, ["--literal-pathspecs", "ls-files", "-z", "--", .. part], []) is not { } found)
+                return null;
             tracked.UnionWith(found);
         }
         return tracked;
@@ -75,12 +80,18 @@ public static class GitStatus
         string? root = null;
         for (; directory != null; directory = Path.GetDirectoryName(directory))
         {
-            if (known.TryGetValue(directory, out root)) break;
+            if (known.TryGetValue(directory, out root))
+                break;
             visited.Add(directory);
             var marker = Path.Combine(directory, ".git");
-            if (Directory.Exists(marker) || File.Exists(marker)) { root = directory; break; }
+            if (Directory.Exists(marker) || File.Exists(marker))
+            {
+                root = directory;
+                break;
+            }
         }
-        foreach (var item in visited) known[item] = root;
+        foreach (var item in visited)
+            known[item] = root;
         return root;
     }
 
@@ -105,11 +116,17 @@ public static class GitStatus
             using var process = Process.Start(start)!;
             var output = process.StandardOutput.ReadToEndAsync();
             _ = process.StandardError.ReadToEndAsync();
-            foreach (var name in names) process.StandardInput.Write(name + "\0");
+            foreach (var name in names)
+                process.StandardInput.Write(name + "\0");
             process.StandardInput.Close();
-            if (!process.WaitForExit(Timeout)) { process.Kill(); return null; }
+            if (!process.WaitForExit(Timeout))
+            {
+                process.Kill();
+                return null;
+            }
             // check-ignore exits with 1 when no name is ignored.
-            if (process.ExitCode is not (0 or 1)) return null;
+            if (process.ExitCode is not (0 or 1))
+                return null;
             return new HashSet<string>(output.Result.Split('\0', StringSplitOptions.RemoveEmptyEntries), StringComparer.OrdinalIgnoreCase);
         }
         catch (Exception exception) when (exception is System.ComponentModel.Win32Exception or IOException or InvalidOperationException)

@@ -7,7 +7,8 @@ public static class Measurement
         bool includeClusterEvidence = true)
     {
         var problems = configuration.Validate().ToList();
-        if (problems.Count != 0) return new Report(scope, 0, [], problems);
+        if (problems.Count != 0)
+            return new Report(scope, 0, [], problems);
         var sources = model.Files.Where(file => file.Measured).ToArray();
         var files = sources.GroupBy(file => file.Path, StringComparer.Ordinal).Select(Merge)
             .OrderBy(file => file.Path, StringComparer.Ordinal).ToArray();
@@ -131,11 +132,19 @@ public static class Measurement
 
             var (reading, index) = matches[0];
             var (_, poor) = configuration.Limits(metric, reading.Module.Kind);
-            if (reading.Exception is not null) problems.Add($"Duplicate exception for {label}.");
-            else if (reading.Level != Level.Critical) problems.Add($"Stale exception for {label}. Value {reading.Value} fits the limit {poor}.");
-            else if (exception.Allowed <= poor) problems.Add($"Exception for {label} must allow more than {poor}.");
-            else if (reading.Value > exception.Allowed) problems.Add($"Exception for {label} allows {exception.Allowed}. Value is {reading.Value}.");
-            else values[metric][index] = reading with { Exception = exception };
+            if (reading.Exception is not null)
+                problems.Add($"Duplicate exception for {label}.");
+            else if (reading.Level != Level.Critical)
+                problems.Add($"Stale exception for {label}. Value {reading.Value} fits the limit {poor}.");
+            else if (exception.Allowed <= poor)
+                problems.Add($"Exception for {label} must allow more than {poor}.");
+            else if (reading.Value > exception.Allowed)
+                problems.Add($"Exception for {label} allows {exception.Allowed}. Value is {reading.Value}.");
+            else
+                values[metric][index] = reading with
+                {
+                    Exception = exception
+                };
         }
     }
 

@@ -26,12 +26,14 @@ public sealed class ArchiveContents(string? cacheDirectory = null) : IArchiveCon
         var prefix = ArchivePath.EntryName(path);
         if (prefix.Length > 0 && !catalog.Items.Any(item => item.Name == prefix && item.Directory || item.Name.StartsWith(prefix + "/", StringComparison.Ordinal)))
             throw new DirectoryNotFoundException("The archive folder no longer exists.");
-        if (prefix.Length > 0) prefix += "/";
+        if (prefix.Length > 0)
+            prefix += "/";
         var rows = new Dictionary<string, FileEntry>(StringComparer.OrdinalIgnoreCase);
         foreach (var item in catalog.Items)
         {
             token.ThrowIfCancellationRequested();
-            if (!item.Name.StartsWith(prefix, StringComparison.Ordinal) || item.Name.Length == prefix.Length) continue;
+            if (!item.Name.StartsWith(prefix, StringComparison.Ordinal) || item.Name.Length == prefix.Length)
+                continue;
             var rest = item.Name[prefix.Length..];
             var separator = rest.IndexOf('/');
             var name = separator < 0 ? rest : rest[..separator];
@@ -50,11 +52,16 @@ public sealed class ArchiveContents(string? cacheDirectory = null) : IArchiveCon
         var physical = Materialize(path, token);
         using var input = new ArchiveInput(physical, token);
         bool archive;
-        try { archive = HasArchiveContent(input, path); }
+        try
+        {
+            archive = HasArchiveContent(input, path);
+        }
         catch (Exception error) when (IsArchiveError(error)) { archive = false; }
-        if (!archive && !ArchivePath.OpensOnEnter(path)) return new ViewerSource(physical);
+        if (!archive && !ArchivePath.OpensOnEnter(path))
+            return new ViewerSource(physical);
         var catalog = Get(path, token);
-        if (reports.TryGetValue(catalog, out var report)) return new ViewerSource(report, true);
+        if (reports.TryGetValue(catalog, out var report))
+            return new ViewerSource(report, true);
         report = TemporaryFile("archive-info.txt");
         File.WriteAllText(report, FormatReport(path, catalog), new UTF8Encoding(false));
         reports[catalog] = report;
@@ -65,19 +72,26 @@ public sealed class ArchiveContents(string? cacheDirectory = null) : IArchiveCon
     {
         ArchivePath.RequireWritable(destination);
         ArchiveCatalog catalog;
-        lock (gate) catalog = Get(ArchivePath.Source(source), token);
+        lock (gate)
+            catalog = Get(ArchivePath.Source(source), token);
         return WriteEntry(catalog, ArchivePath.EntryName(source), destination, replace, long.MaxValue, progress, token);
     }, token);
 
     private Task<T> Work<T>(Func<T> action, CancellationToken token) => Task.Run(() =>
     {
-        lock (gate) { token.ThrowIfCancellationRequested(); return action(); }
+        lock (gate)
+        {
+            token.ThrowIfCancellationRequested();
+            return action();
+        }
     }, token);
 
     private bool HasArchiveContent(ArchiveInput input, string path)
     {
-        if (!ArchiveFactory.IsArchive(input, out var type)) return ArchiveCompression.Detect(input) != null;
-        if (type != ArchiveType.Tar || ArchivePath.OpensOnEnter(path) || catalogs.ContainsKey(path)) return true;
+        if (!ArchiveFactory.IsArchive(input, out var type))
+            return ArchiveCompression.Detect(input) != null;
+        if (type != ArchiveType.Tar || ArchivePath.OpensOnEnter(path) || catalogs.ContainsKey(path))
+            return true;
         // Empty TAR headers are all zero, which is also common in ordinary binary files.
         input.Position = 0;
         Span<byte> header = stackalloc byte[512];
@@ -89,7 +103,8 @@ public sealed class ArchiveContents(string? cacheDirectory = null) : IArchiveCon
     {
         var physical = Materialize(path, token);
         var info = new FileInfo(physical);
-        if (catalogs.TryGetValue(path, out var existing) && existing.File == physical && existing.Length == info.Length && existing.Modified == info.LastWriteTimeUtc) return existing;
+        if (catalogs.TryGetValue(path, out var existing) && existing.File == physical && existing.Length == info.Length && existing.Modified == info.LastWriteTimeUtc)
+            return existing;
         try
         {
             using var input = new ArchiveInput(physical, token);
@@ -98,13 +113,18 @@ public sealed class ArchiveContents(string? cacheDirectory = null) : IArchiveCon
             return result;
         }
         catch (Exception error) when (IsArchiveError(error))
-        { throw new IOException("Could not read this archive. It may be damaged, encrypted, or unsupported. " + error.Message, error); }
+        {
+            throw new IOException("Could not read this archive. It may be damaged, encrypted, or unsupported. " + error.Message, error);
+        }
     }
 
     private static ArchiveCatalog ReadCatalog(ArchiveInput input, string physical, FileInfo info, CancellationToken token)
     {
         IArchive archive;
-        try { archive = ArchiveFactory.OpenArchive(input, new ReaderOptions { LeaveStreamOpen = true }); }
+        try
+        {
+            archive = ArchiveFactory.OpenArchive(input, new ReaderOptions { LeaveStreamOpen = true });
+        }
         catch (ArchiveOperationException)
         {
             input.Position = 0;
@@ -128,7 +148,8 @@ public sealed class ArchiveContents(string? cacheDirectory = null) : IArchiveCon
 
     private static IEnumerable<IEntry> SequentialEntries(IReader reader)
     {
-        while (reader.MoveToNextEntry()) yield return reader.Entry;
+        while (reader.MoveToNextEntry())
+            yield return reader.Entry;
     }
 
     private static ArchiveItem[] Collect(IEnumerable<IEntry> entries, string file, CancellationToken token)
@@ -138,10 +159,13 @@ public sealed class ArchiveContents(string? cacheDirectory = null) : IArchiveCon
         foreach (var entry in entries)
         {
             token.ThrowIfCancellationRequested();
-            if (items.Count >= 100_000) throw new IOException("Archive browsing is limited to 100,000 entries.");
+            if (items.Count >= 100_000)
+                throw new IOException("Archive browsing is limited to 100,000 entries.");
             var name = ItemName(entry.Key, file);
-            if (name.Length == 0) continue;
-            if (!names.Add(name)) throw new IOException("The archive contains duplicate entry paths.");
+            if (name.Length == 0)
+                continue;
+            if (!names.Add(name))
+                throw new IOException("The archive contains duplicate entry paths.");
             items.Add(new(name, entry.IsDirectory, entry.Size, entry.CompressedSize, entry.LastModifiedTime?.ToUniversalTime() ?? DateTime.MinValue,
                 entry.IsEncrypted, entry.LinkTarget != null, entry.CompressionType.ToString()));
         }
@@ -150,11 +174,14 @@ public sealed class ArchiveContents(string? cacheDirectory = null) : IArchiveCon
 
     private string Materialize(string path, CancellationToken token)
     {
-        if (!ArchivePath.IsEntry(path)) return path;
-        if (path.Count(character => character == '|') > 8) throw new IOException("Nested archives are limited to eight levels.");
+        if (!ArchivePath.IsEntry(path))
+            return path;
+        if (path.Count(character => character == '|') > 8)
+            throw new IOException("Nested archives are limited to eight levels.");
         var catalog = Get(ArchivePath.Source(path), token);
         var name = ArchivePath.EntryName(path);
-        if (extracted.TryGetValue((catalog, name), out var cached)) return cached;
+        if (extracted.TryGetValue((catalog, name), out var cached))
+            return cached;
         var target = TemporaryFile(Path.GetFileName(name));
         WriteEntry(catalog, name, target, false, PreviewLimit, null, token);
         extracted[(catalog, name)] = target;
@@ -164,9 +191,12 @@ public sealed class ArchiveContents(string? cacheDirectory = null) : IArchiveCon
     private static long WriteEntry(ArchiveCatalog catalog, string name, string destination, bool replace, long limit, IProgress<long>? progress, CancellationToken token)
     {
         var item = catalog.Items.SingleOrDefault(entry => entry.Name == name) ?? throw new FileNotFoundException("The archive entry no longer exists.");
-        if (item.Directory || item.Link) throw new IOException("Archive folders and links cannot be opened as files.");
-        if (item.Encrypted) throw new IOException("This entry is encrypted. Extract it with an archive tool that accepts a password.");
-        if (item.Size > limit) throw new IOException("Archive preview is limited to 256 MiB per file. Copy the file out with F5 first.");
+        if (item.Directory || item.Link)
+            throw new IOException("Archive folders and links cannot be opened as files.");
+        if (item.Encrypted)
+            throw new IOException("This entry is encrypted. Extract it with an archive tool that accepts a password.");
+        if (item.Size > limit)
+            throw new IOException("Archive preview is limited to 256 MiB per file. Copy the file out with F5 first.");
         var temporary = Path.Combine(Path.GetDirectoryName(destination)!, ".xcmd-" + Guid.NewGuid().ToString("N") + ".tmp");
         try
         {
@@ -184,15 +214,19 @@ public sealed class ArchiveContents(string? cacheDirectory = null) : IArchiveCon
                 {
                     token.ThrowIfCancellationRequested();
                     total += count;
-                    if (total > limit) throw new IOException("The decompressed file exceeds the preview limit.");
+                    if (total > limit)
+                        throw new IOException("The decompressed file exceeds the preview limit.");
                     output.Write(buffer, 0, count);
                     progress?.Report(total);
                 }
             }
             token.ThrowIfCancellationRequested();
-            if (item.Size >= 0 && total != item.Size) throw new IOException("The archive entry is incomplete.");
-            if (item.Modified.Year >= 1601) File.SetLastWriteTimeUtc(temporary, item.Modified.ToUniversalTime());
-            if (File.Exists(destination) && File.GetAttributes(destination).HasFlag(FileAttributes.ReparsePoint)) throw new IOException("The destination is a link.");
+            if (item.Size >= 0 && total != item.Size)
+                throw new IOException("The archive entry is incomplete.");
+            if (item.Modified.Year >= 1601)
+                File.SetLastWriteTimeUtc(temporary, item.Modified.ToUniversalTime());
+            if (File.Exists(destination) && File.GetAttributes(destination).HasFlag(FileAttributes.ReparsePoint))
+                throw new IOException("The destination is a link.");
             File.Move(temporary, destination, replace);
             return total;
         }
@@ -205,7 +239,8 @@ public sealed class ArchiveContents(string? cacheDirectory = null) : IArchiveCon
         while (reader.MoveToNextEntry())
         {
             token.ThrowIfCancellationRequested();
-            if (ItemName(reader.Entry.Key, file) == name) return reader.OpenEntryStream();
+            if (ItemName(reader.Entry.Key, file) == name)
+                return reader.OpenEntryStream();
         }
         throw new FileNotFoundException("The archive entry no longer exists.");
     }
@@ -220,8 +255,10 @@ public sealed class ArchiveContents(string? cacheDirectory = null) : IArchiveCon
     private static string SafeName(string? key)
     {
         var name = (key ?? "").Replace('\\', '/').TrimEnd('/');
-        while (name.StartsWith("./", StringComparison.Ordinal)) name = name[2..];
-        if (name == ".") return "";
+        while (name.StartsWith("./", StringComparison.Ordinal))
+            name = name[2..];
+        if (name == ".")
+            return "";
         if (name.StartsWith('/') || name.Split('/').Any(part => part == ".." || part.Length == 0 || PanelRules.ValidateName(part) != null) && name.Length > 0)
             throw new IOException("The archive contains an unsafe or unsupported entry path.");
         return name;
@@ -247,7 +284,11 @@ public sealed class ArchiveContents(string? cacheDirectory = null) : IArchiveCon
     {
         lock (gate)
         {
-            try { if (Directory.Exists(temporaryRoot)) Directory.Delete(temporaryRoot, true); }
+            try
+            {
+                if (Directory.Exists(temporaryRoot))
+                    Directory.Delete(temporaryRoot, true);
+            }
             catch (IOException) { }
             catch (UnauthorizedAccessException) { }
         }

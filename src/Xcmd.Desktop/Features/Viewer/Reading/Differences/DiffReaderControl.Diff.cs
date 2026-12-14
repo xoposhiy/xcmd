@@ -93,14 +93,17 @@ public abstract partial class DiffReaderControl : FileReaderControl
 
     private protected override async Task RefreshGitAsync(bool wantDiff, bool reloadText, CancellationToken token)
     {
-        if (!CanReadGitStatus && document?.CommitComparison == null) return;
+        if (!CanReadGitStatus && document?.CommitComparison == null)
+            return;
         var anchor = FirstVisibleByte;
         var status = document?.CommitComparison == null ? await ReadGitStatusAsync(token) : new ViewerGitFile(ViewerGitStatus.Snapshot);
         token.ThrowIfCancellationRequested();
         wantDiff |= pendingDiffKey;
         pendingDiffKey = false;
-        if (wantDiff && CanShowDiff(status) && await TryShowDiffAsync(status, anchor, token)) return;
-        if (diff != null || reloadText) await ReloadTextAsync(anchor, token);
+        if (wantDiff && CanShowDiff(status) && await TryShowDiffAsync(status, anchor, token))
+            return;
+        if (diff != null || reloadText)
+            await ReloadTextAsync(anchor, token);
         token.ThrowIfCancellationRequested();
         SetGitState(status);
         UpdateDiffCommands();
@@ -114,9 +117,14 @@ public abstract partial class DiffReaderControl : FileReaderControl
 
     private protected async Task<ViewerGitFile> ReadGitStatusAsync(CancellationToken token)
     {
-        try { return await gitDiff.StatusAsync(CurrentPath, token); }
+        try
+        {
+            return await gitDiff.StatusAsync(CurrentPath, token);
+        }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or ArgumentException)
-        { return new(ViewerGitStatus.Unavailable); }
+        {
+            return new(ViewerGitStatus.Unavailable);
+        }
     }
 
     private protected override async Task<bool> TryShowDiffAsync(ViewerGitFile status, long anchor, CancellationToken token)
@@ -160,26 +168,36 @@ public abstract partial class DiffReaderControl : FileReaderControl
     private protected override async Task ReloadTextAsync(long anchor, CancellationToken token)
     {
         var wasDiff = diff != null;
-        if (wasDiff) { ClearSearch(focus: false); ClearDiff(); }
+        if (wasDiff)
+        {
+            ClearSearch(focus: false);
+            ClearDiff();
+        }
         var offset = wasDiff ? Math.Max(0, anchor - FileSlice.PageSize / 4) / 4 * 4 : ByteOffset;
         var page = await files.ReadAsync(CurrentPath, offset, token);
         token.ThrowIfCancellationRequested();
-        if (!wasDiff && slice is { } previous && previous.Length == page.Length && previous.Bytes.AsSpan().SequenceEqual(page.Bytes)) return;
+        if (!wasDiff && slice is { } previous && previous.Length == page.Length && previous.Bytes.AsSpan().SequenceEqual(page.Bytes))
+            return;
         slice = page;
-        if (Mode == FileViewMode.Image) ReleaseImage();
+        if (Mode == FileViewMode.Image)
+            ReleaseImage();
         await RenderPageAsync(token);
         token.ThrowIfCancellationRequested();
-        if (Mode != FileViewMode.Image) RestoreTopByte(anchor);
+        if (Mode != FileViewMode.Image)
+            RestoreTopByte(anchor);
     }
 
     private protected void ToggleDiff()
     {
-        if (!DiffAvailable && diff == null) return;
+        if (!DiffAvailable && diff == null)
+            return;
         PauseFollowing();
         var anchor = FirstVisibleByte;
         ClearSearch();
-        if (diff == null) Run(token => RefreshGitAsync(wantDiff: true, reloadText: false, token));
-        else Run(token => ReloadTextAsync(anchor, token));
+        if (diff == null)
+            Run(token => RefreshGitAsync(wantDiff: true, reloadText: false, token));
+        else
+            Run(token => ReloadTextAsync(anchor, token));
     }
 
     internal void HandleDiffKey(object? sender, KeyEventArgs e)
@@ -188,40 +206,49 @@ public abstract partial class DiffReaderControl : FileReaderControl
         {
             var repeat = diffKeyHeld;
             diffKeyHeld = true;
-            if (ReaderKeys.DiffKey.Matches(e) && TryToggleDiffFromKey(repeat)) e.Handled = true;
+            if (ReaderKeys.DiffKey.Matches(e) && TryToggleDiffFromKey(repeat))
+                e.Handled = true;
             return;
         }
         if (feedback.IsActive || Commands.IsOpen || diff == null
-            || !ReaderKeys.PreviousChangeKey.Matches(e) && !ReaderKeys.NextChangeKey.Matches(e)) return;
+            || !ReaderKeys.PreviousChangeKey.Matches(e) && !ReaderKeys.NextChangeKey.Matches(e))
+            return;
         MoveToChange(ReaderKeys.PreviousChangeKey.Matches(e));
         e.Handled = true;
     }
 
     internal void ReleaseDiffKey(object? sender, KeyEventArgs e)
     {
-        if (!ReaderKeys.DiffKey.IsKey(e)) return;
+        if (!ReaderKeys.DiffKey.IsKey(e))
+            return;
         var sawPress = diffKeyHeld;
         diffKeyHeld = false;
         // A system shortcut can consume the press while Windows still sends the release.
-        if (!sawPress && ReaderKeys.DiffKey.Matches(e) && TryToggleDiffFromKey(repeat: false)) e.Handled = true;
+        if (!sawPress && ReaderKeys.DiffKey.Matches(e) && TryToggleDiffFromKey(repeat: false))
+            e.Handled = true;
     }
 
     private protected bool TryToggleDiffFromKey(bool repeat)
     {
-        if (feedback.IsActive || Commands.IsOpen) return false;
+        if (feedback.IsActive || Commands.IsOpen)
+            return false;
         var waitingForStatus = gitFile == null && IsLoading && CanReadGitStatus;
-        if (!DiffAvailable && diff == null && !waitingForStatus) return false;
+        if (!DiffAvailable && diff == null && !waitingForStatus)
+            return false;
         if (!repeat)
         {
-            if (waitingForStatus) pendingDiffKey = true;
-            else ToggleDiff();
+            if (waitingForStatus)
+                pendingDiffKey = true;
+            else
+                ToggleDiff();
         }
         return true;
     }
 
     private protected override void ClearDiff()
     {
-        if (diff == null) return;
+        if (diff == null)
+            return;
         diff = null;
         diffPageStart = diffPageLength = 0;
         diffNavigationPosition = diffMatchPosition = null;
@@ -239,17 +266,20 @@ public abstract partial class DiffReaderControl : FileReaderControl
         TextContent.Background = brush;
         TextContent.Foreground = diff == null ? Brush.Parse(activeTheme.Foreground) : diffOverlay.Foreground;
         TextContent.CaretBrush = TextContent.Foreground;
-        foreach (var state in new[] { "", "Focused", "PointerOver", "Disabled" }) TextContent.Resources["TextControlBackground" + state] = brush;
+        foreach (var state in new[] { "", "Focused", "PointerOver", "Disabled" })
+            TextContent.Resources["TextControlBackground" + state] = brush;
     }
 
     private protected void MoveToChange(bool backward)
     {
-        if (diff == null) return;
+        if (diff == null)
+            return;
         var origin = diffNavigationPosition ?? DiffTop;
         var changes = diff.Changes;
         var index = Array.BinarySearch(changes, origin);
         index = index < 0 ? ~index - (backward ? 1 : 0) : index + (backward ? -1 : diffNavigationPosition.HasValue ? 1 : 0);
-        if (index < 0 || index >= changes.Length) return;
+        if (index < 0 || index >= changes.Length)
+            return;
         diffNavigationPosition = changes[index];
         FocusReader();
         PlaceDiff(changes[index]);

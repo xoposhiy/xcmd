@@ -12,7 +12,10 @@ namespace Xcmd.Desktop.Features.Panels.Git;
 
 public interface IWorkflowStatusProvider
 {
-    WorkflowStatusCache WorkflowStatuses { get; }
+    WorkflowStatusCache WorkflowStatuses
+    {
+        get;
+    }
 }
 
 internal sealed class GitWorkflowIndicator : Button
@@ -31,7 +34,10 @@ internal sealed class GitWorkflowIndicator : Button
     private WorkflowTarget? target;
     private Task<WorkflowStatus>? lastRead;
 
-    internal Uri? RunUrl { get; private set; }
+    internal Uri? RunUrl
+    {
+        get; private set;
+    }
 
     internal GitWorkflowIndicator(WorkflowStatusCache? cache)
     {
@@ -60,12 +66,15 @@ internal sealed class GitWorkflowIndicator : Button
             lastRead = null;
             ShowStatus(current, current == null ? "" : "Unknown", "Waiting for the workflow status.");
         }
-        if (current == null || !poll || cache == null) return;
+        if (current == null || !poll || cache == null)
+            return;
         var read = cache.ReadAsync(current);
-        if (lastRead == read) return;
+        if (lastRead == read)
+            return;
         lastRead = read;
         var result = await read;
-        if (lastRead != read || target != current) return;
+        if (lastRead != read || target != current)
+            return;
         ShowStatus(current, result.Label, result.Details, result.RunUrl);
     }
 
@@ -76,7 +85,8 @@ internal sealed class GitWorkflowIndicator : Button
         IsEnabled = RunUrl != null;
         Cursor = IsEnabled ? LinkCursor : null;
         text.Inlines!.Clear();
-        if (!IsVisible || current == null) return;
+        if (!IsVisible || current == null)
+            return;
         var (symbol, color) = label switch
         {
             "Passed" => ("●", UiPalette.Success),

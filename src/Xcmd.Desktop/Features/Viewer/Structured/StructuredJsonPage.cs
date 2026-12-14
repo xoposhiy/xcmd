@@ -18,26 +18,33 @@ internal sealed class StructuredJsonPage(SyntaxDocument syntax, IReadOnlyList<St
 
     public int ToDisplay(int position, bool trailing = false)
     {
-        if (position < Start) return 0;
-        if (position >= End) return Syntax.Text.Length;
+        if (position < Start)
+            return 0;
+        if (position >= End)
+            return Syntax.Text.Length;
         var index = Find(segments, segment => trailing ? segment.SourceEnd < position : segment.SourceEnd <= position);
-        if (index == segments.Count) return Syntax.Text.Length;
+        if (index == segments.Count)
+            return Syntax.Text.Length;
         var segment = segments[index];
         if (position <= segment.SourceStart)
             return trailing && index > 0 ? segments[index - 1].End : segment.Start;
-        if (segment.Fold != null) return trailing ? segment.End : segment.Start;
+        if (segment.Fold != null)
+            return trailing ? segment.End : segment.Start;
         return segment.Start + position - segment.SourceStart;
     }
 
     public int ToSource(int position, bool trailing = false)
     {
-        if (position >= Syntax.Text.Length) return End;
+        if (position >= Syntax.Text.Length)
+            return End;
         var index = Find(segments, segment => trailing ? segment.End < position : segment.End <= position);
-        if (index == segments.Count) return End;
+        if (index == segments.Count)
+            return End;
         var segment = segments[index];
         if (position <= segment.Start)
             return trailing && index > 0 ? segments[index - 1].SourceEnd : segment.SourceStart;
-        if (segment.Fold != null) return trailing ? segment.SourceEnd : segment.SourceStart;
+        if (segment.Fold != null)
+            return trailing ? segment.SourceEnd : segment.SourceStart;
         return segment.SourceStart + position - segment.Start;
     }
 
@@ -60,8 +67,10 @@ internal sealed class StructuredJsonPage(SyntaxDocument syntax, IReadOnlyList<St
         while (low < high)
         {
             var middle = low + (high - low) / 2;
-            if (before(values[middle])) low = middle + 1;
-            else high = middle;
+            if (before(values[middle]))
+                low = middle + 1;
+            else
+                high = middle;
         }
         return low;
     }

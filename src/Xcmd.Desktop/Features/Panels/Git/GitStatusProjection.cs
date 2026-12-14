@@ -14,21 +14,26 @@ internal sealed class GitStatusProjection
 
     public GitStatusProjection(GitStatus? status)
     {
-        if (status?.Root == null) return;
+        if (status?.Root == null)
+            return;
         root = Normalize(status.Root);
         ignored.Add(Absolute(".git"));
-        foreach (var path in status.IgnoredPaths) ignored.Add(Absolute(path));
+        foreach (var path in status.IgnoredPaths)
+            ignored.Add(Absolute(path));
         foreach (var relative in status.TrackedIgnoredPaths)
             for (var path = Absolute(relative); UnderRoot(path); path = Path.GetDirectoryName(path)!)
             {
                 trackedIgnored.Add(path);
-                if (path.Equals(root, StringComparison.OrdinalIgnoreCase)) break;
+                if (path.Equals(root, StringComparison.OrdinalIgnoreCase))
+                    break;
             }
         foreach (var entry in status.Paths)
         {
-            if (entry.Unstaged.HasFlag(GitChange.Untracked) && entry.Path.EndsWith('/')) untrackedTrees.Add(Absolute(entry.Path));
+            if (entry.Unstaged.HasFlag(GitChange.Untracked) && entry.Path.EndsWith('/'))
+                untrackedTrees.Add(Absolute(entry.Path));
             Add(entry.Path, entry.Staged, entry.Unstaged);
-            if (entry.OriginalPath != null && (entry.Staged | entry.Unstaged).HasFlag(GitChange.Renamed)) Add(entry.OriginalPath, entry.Staged, entry.Unstaged);
+            if (entry.OriginalPath != null && (entry.Staged | entry.Unstaged).HasFlag(GitChange.Renamed))
+                Add(entry.OriginalPath, entry.Staged, entry.Unstaged);
         }
     }
 
@@ -37,8 +42,10 @@ internal sealed class GitStatusProjection
         var fullPath = Normalize(path);
         for (var current = fullPath; UnderRoot(current); current = Path.GetDirectoryName(current)!)
         {
-            if (ignored.Contains(current)) return changes.ContainsKey(fullPath) || trackedIgnored.Contains(fullPath);
-            if (current.Equals(root, StringComparison.OrdinalIgnoreCase)) return true;
+            if (ignored.Contains(current))
+                return changes.ContainsKey(fullPath) || trackedIgnored.Contains(fullPath);
+            if (current.Equals(root, StringComparison.OrdinalIgnoreCase))
+                return true;
         }
         return false;
     }
@@ -46,12 +53,24 @@ internal sealed class GitStatusProjection
     public GitRowStatus For(string path)
     {
         var fullPath = Normalize(path);
-        var status = (changes.GetValueOrDefault(fullPath) ?? GitRowStatus.Empty) with { TrackedIgnored = trackedIgnored.Contains(fullPath) };
-        if (IsIgnored(fullPath)) return status with { Ignored = true };
+        var status = (changes.GetValueOrDefault(fullPath) ?? GitRowStatus.Empty) with
+        {
+            TrackedIgnored = trackedIgnored.Contains(fullPath)
+        };
+        if (IsIgnored(fullPath))
+            return status with
+            {
+                Ignored = true
+            };
         for (var current = fullPath; UnderRoot(current); current = Path.GetDirectoryName(current)!)
         {
-            if (untrackedTrees.Contains(current)) return status with { Unstaged = status.Unstaged | GitChange.Untracked };
-            if (current.Equals(root, StringComparison.OrdinalIgnoreCase)) break;
+            if (untrackedTrees.Contains(current))
+                return status with
+                {
+                    Unstaged = status.Unstaged | GitChange.Untracked
+                };
+            if (current.Equals(root, StringComparison.OrdinalIgnoreCase))
+                break;
         }
         return status;
     }
@@ -59,8 +78,10 @@ internal sealed class GitStatusProjection
     {
         for (var current = path; UnderRoot(current); current = Path.GetDirectoryName(current)!)
         {
-            if (ignored.Contains(current)) return true;
-            if (current.Equals(root, StringComparison.OrdinalIgnoreCase)) break;
+            if (ignored.Contains(current))
+                return true;
+            if (current.Equals(root, StringComparison.OrdinalIgnoreCase))
+                break;
         }
         return false;
     }
@@ -74,7 +95,8 @@ internal sealed class GitStatusProjection
         {
             var prior = changes.GetValueOrDefault(path) ?? GitRowStatus.Empty;
             changes[path] = new(prior.Staged | staged, prior.Unstaged | unstaged);
-            if (path.Equals(root, StringComparison.OrdinalIgnoreCase)) break;
+            if (path.Equals(root, StringComparison.OrdinalIgnoreCase))
+                break;
         }
     }
 }

@@ -5,7 +5,10 @@ namespace Xcmd.Core.Sessions;
 
 public sealed record TraceFile(string Path, string Action, int FirstLine = 0, int Lines = 0, int TotalLines = 0)
 {
-    public FileAction? RecognizedAction { get; init; }
+    public FileAction? RecognizedAction
+    {
+        get; init;
+    }
     public string DisplayAction => RecognizedAction switch
     {
         FileAction.ReadFull => "Read full",
@@ -18,24 +21,75 @@ public sealed record TraceFile(string Path, string Action, int FirstLine = 0, in
 public sealed record TraceCall(string Agent, string Title, long Start, long End,
     IReadOnlyList<TraceFile> Files, bool Failed = false, string? Evidence = null)
 {
-    public int Id { get; init; }
-    public string? Input { get; init; }
-    public string? Output { get; init; }
-    public string? JavaScript { get; init; }
-    public string? Command { get; init; }
-    public string? ToolName { get; init; }
-    public string? RecordType { get; init; }
-    public string? Shell { get; init; }
-    public string? McpServer { get; init; }
+    public int Id
+    {
+        get; init;
+    }
+    public string? Input
+    {
+        get; init;
+    }
+    public string? Output
+    {
+        get; init;
+    }
+    public string? JavaScript
+    {
+        get; init;
+    }
+    public string? Command
+    {
+        get; init;
+    }
+    public string? ToolName
+    {
+        get; init;
+    }
+    public string? RecordType
+    {
+        get; init;
+    }
+    public string? Shell
+    {
+        get; init;
+    }
+    public string? McpServer
+    {
+        get; init;
+    }
     public IReadOnlyList<string> LinkedAgents { get; init; } = [];
-    public ToolInput? FileInput { get; init; }
-    public ToolResult? FileResult { get; init; }
-    public bool HasMedia { get; init; }
-    public string? InvokedSkill { get; init; }
-    public string? WorkingDirectory { get; init; }
-    public ResponseKey? Response { get; init; }
-    public int EmissionOrder { get; init; }
-    public (long At, int Order)? DeliveredResult { get; init; }
+    public ToolInput? FileInput
+    {
+        get; init;
+    }
+    public ToolResult? FileResult
+    {
+        get; init;
+    }
+    public bool HasMedia
+    {
+        get; init;
+    }
+    public string? InvokedSkill
+    {
+        get; init;
+    }
+    public string? WorkingDirectory
+    {
+        get; init;
+    }
+    public ResponseKey? Response
+    {
+        get; init;
+    }
+    public int EmissionOrder
+    {
+        get; init;
+    }
+    public (long At, int Order)? DeliveredResult
+    {
+        get; init;
+    }
     public bool Completed { get; init; } = true;
     public bool IsStandaloneJavaScript => JavaScript != null && JavaScript == Input;
 }
@@ -46,12 +100,30 @@ public readonly record struct SessionContextReset(string Agent, long At, int Ord
 public sealed class SessionTrace
 {
     public const string MainAgent = "Main agent";
-    public long Start { get; }
-    public long End { get; }
-    public IReadOnlyList<TraceCall> Calls { get; }
-    public IReadOnlyList<string> Agents { get; }
-    public string? Note { get; init; }
-    public string? Model { get; init; }
+    public long Start
+    {
+        get;
+    }
+    public long End
+    {
+        get;
+    }
+    public IReadOnlyList<TraceCall> Calls
+    {
+        get;
+    }
+    public IReadOnlyList<string> Agents
+    {
+        get;
+    }
+    public string? Note
+    {
+        get; init;
+    }
+    public string? Model
+    {
+        get; init;
+    }
     public IReadOnlyList<SessionDialogue> Dialogue { get; init; } = [];
     public IReadOnlyDictionary<string, string> AgentStreams { get; init; } = new Dictionary<string, string>();
     public IReadOnlyList<SessionContextReset> ContextResets { get; init; } = [];
@@ -64,7 +136,10 @@ public sealed class SessionTrace
         var windows = path.StartsWith("//", StringComparison.Ordinal) || path.Length > 1 && path[1] == ':';
         return unix || caseSensitivePaths && !windows ? path : path.ToUpperInvariant();
     }
-    public IReadOnlyList<SessionResponse> Responses { get; }
+    public IReadOnlyList<SessionResponse> Responses
+    {
+        get;
+    }
     public decimal TotalCost => Responses.Sum(response => response.Cost.Usd ?? 0);
     private readonly IReadOnlyDictionary<ResponseKey, SessionResponse> responsesByKey;
     public SessionResponse? ResponseFor(TraceCall call) => call.Response is { } key ? responsesByKey.GetValueOrDefault(key) : null;
@@ -76,7 +151,10 @@ public sealed class SessionTrace
         End = Math.Max(start, end);
         this.caseSensitivePaths = caseSensitivePaths;
         var allCalls = calls.Select((call, index) => call.Response == null
-            ? call with { Response = new("", index.ToString(System.Globalization.CultureInfo.InvariantCulture)) } : call)
+            ? call with
+            {
+                Response = new("", index.ToString(System.Globalization.CultureInfo.InvariantCulture))
+            } : call)
             .OrderBy(call => call.End).ToArray();
         Calls = allCalls.Where(call => call.Completed).ToArray();
         var byResponse = allCalls.ToLookup(call => call.Response!.Value);

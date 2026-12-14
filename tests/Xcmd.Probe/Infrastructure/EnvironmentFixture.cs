@@ -16,11 +16,14 @@ public sealed class EnvironmentFixture : IDisposable
 
     public void SetUser(string? value, bool expandable = false)
     {
-        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("The environment fixture requires Windows.");
+        if (!OperatingSystem.IsWindows())
+            throw new PlatformNotSupportedException("The environment fixture requires Windows.");
         using var key = Registry.CurrentUser.OpenSubKey("Environment", writable: true)
             ?? throw new IOException("The user environment registry key is unavailable.");
-        if (value == null) key.DeleteValue(Name, throwOnMissingValue: false);
-        else key.SetValue(Name, value, expandable ? RegistryValueKind.ExpandString : RegistryValueKind.String);
+        if (value == null)
+            key.DeleteValue(Name, throwOnMissingValue: false);
+        else
+            key.SetValue(Name, value, expandable ? RegistryValueKind.ExpandString : RegistryValueKind.String);
     }
 
     public void SetProcess(string? value) => Environment.SetEnvironmentVariable(Name, value);
@@ -46,7 +49,10 @@ public sealed class EnvironmentFixture : IDisposable
 public sealed class LaunchEnvironmentFixture : IDisposable
 {
     private readonly string? originalPath = Environment.GetEnvironmentVariable("Path");
-    public Dictionary<string, string> Values { get; } = Environment.GetEnvironmentVariables().Cast<System.Collections.DictionaryEntry>()
+    public Dictionary<string, string> Values
+    {
+        get;
+    } = Environment.GetEnvironmentVariables().Cast<System.Collections.DictionaryEntry>()
         .Where(entry => entry.Key is string && entry.Value is string).ToDictionary(entry => (string)entry.Key, entry => (string)entry.Value!, StringComparer.OrdinalIgnoreCase);
 
     public void SetStalePath() => Environment.SetEnvironmentVariable("Path", "C:\\xcmd-missing-path");

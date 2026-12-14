@@ -24,7 +24,8 @@ internal sealed class PowerShellVariables
             expression ??= [];
             expression.Add(argument.Any(char.IsWhiteSpace) ? "'" + argument + "'" : argument);
             depth += argument.Count(character => character == '(') - argument.Count(character => character == ')');
-            if (depth > 0) continue;
+            if (depth > 0)
+                continue;
             yield return string.Join(' ', expression);
             expression = null;
             depth = 0;
@@ -34,7 +35,8 @@ internal sealed class PowerShellVariables
     public PowerShellVariables Copy()
     {
         var copy = new PowerShellVariables();
-        foreach (var value in values) copy.values[value.Key] = value.Value;
+        foreach (var value in values)
+            copy.values[value.Key] = value.Value;
         return copy;
     }
 
@@ -56,20 +58,27 @@ internal sealed class PowerShellVariables
     public string? Expand(string text, string directory)
     {
         text = text.Trim();
-        if (Regex.IsMatch(text, @"^\(\s*Get-Location\s*\)(?:\.Path)?$", RegexOptions.IgnoreCase)) return directory;
-        if (Regex.IsMatch(text, @"^\(\[(?:System\.)?IO\.Path\]::GetTempPath\(\)\)$", RegexOptions.IgnoreCase)) return "%TEMP%";
+        if (Regex.IsMatch(text, @"^\(\s*Get-Location\s*\)(?:\.Path)?$", RegexOptions.IgnoreCase))
+            return directory;
+        if (Regex.IsMatch(text, @"^\(\[(?:System\.)?IO\.Path\]::GetTempPath\(\)\)$", RegexOptions.IgnoreCase))
+            return "%TEMP%";
         var created = Regex.Match(text, @"^\(New-Item -ItemType Directory -Path (\(Join-Path .+\))\)\.FullName$", RegexOptions.IgnoreCase);
-        if (created.Success) text = created.Groups[1].Value;
+        if (created.Success)
+            text = created.Groups[1].Value;
         var resolved = Regex.Match(text, @"^\(\s*(?:Resolve-Path|Convert-Path)\s+(?:-(?:Literal)?Path\s+)?(" + ArgumentPattern + @")\s*\)(?:\.Path)?$", RegexOptions.IgnoreCase);
-        if (resolved.Success) text = resolved.Groups[1].Value;
+        if (resolved.Success)
+            text = resolved.Groups[1].Value;
         var command = text.StartsWith('(') && text.EndsWith(')');
-        if (command) text = text[1..^1].Trim();
+        if (command)
+            text = text[1..^1].Trim();
         var join = Regex.Match(text, @"^Join-Path\s+(.+?)\s+(" + ArgumentPattern + ")$", RegexOptions.IgnoreCase);
         if (join.Success)
             return JoinPath(join.Groups[1].Value, join.Groups[2].Value, directory);
-        if (text.StartsWith('\'') && text.EndsWith('\'')) return text.Trim('\'');
+        if (text.StartsWith('\'') && text.EndsWith('\''))
+            return text.Trim('\'');
         // Another command or expression in parentheses has an unknown value, such as `(Get-Item x).FullName`.
-        if (command && !text.StartsWith('"') || text.StartsWith('(')) return null;
+        if (command && !text.StartsWith('"') || text.StartsWith('('))
+            return null;
         text = text.Trim('"');
         var result = Regex.Replace(text, @"\$\{([\w:.]+)\}|\$([\w:.]+)", m =>
         {
@@ -90,7 +99,8 @@ internal sealed class PowerShellVariables
     {
         if (Regex.IsMatch(expression, @"^(?:\(?Join-Path\b|\((?:Get-Location|New-Item|Resolve-Path|Convert-Path|\[(?:System\.)?IO\.Path\]))", RegexOptions.IgnoreCase) ||
             Regex.IsMatch(expression, """^(?:'[^']*'|"[^"]*")$""") ||
-            !expression.Any(char.IsWhiteSpace)) return Expand(expression, directory);
+            !expression.Any(char.IsWhiteSpace))
+            return Expand(expression, directory);
         return null;
     }
 }

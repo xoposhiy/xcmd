@@ -49,14 +49,19 @@ public static class FeedbackTarget
             {
                 yield return popup;
                 visual = popup.PlacementTarget ?? popup.Parent as Control;
-                if (visual == null) yield break;
+                if (visual == null)
+                    yield break;
             }
-            if (visual is Control ancestor) yield return ancestor;
+            if (visual is Control ancestor)
+                yield return ancestor;
         }
     }
 }
 
 internal interface IFeedbackRow
 {
-    string Name { get; }
+    string Name
+    {
+        get;
+    }
 }

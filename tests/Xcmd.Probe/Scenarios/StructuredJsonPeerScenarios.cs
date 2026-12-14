@@ -12,7 +12,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class StructuredJsonPeerScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("viewer-structured-peer-navigation-and-layout", "Peer commands keep the nearest array scope and apply the current record layout", async c =>
         {

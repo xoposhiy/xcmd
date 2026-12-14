@@ -18,12 +18,14 @@ public sealed class ProcessTree
 
     public void Add(int processId, int parentId, string image)
     {
-        lock (gate) processes[processId] = (parentId, Path.GetFileName(image));
+        lock (gate)
+            processes[processId] = (parentId, Path.GetFileName(image));
     }
 
     public string? Image(int processId)
     {
-        lock (gate) return processes.TryGetValue(processId, out var process) ? process.Image : null;
+        lock (gate)
+            return processes.TryGetValue(processId, out var process) ? process.Image : null;
     }
 
     /// <summary>The nearest ancestor of the hook process that is not a shell or console host.</summary>
@@ -34,8 +36,10 @@ public sealed class ProcessTree
             var current = hookProcessId;
             for (var depth = 0; depth < MaxDepth && processes.TryGetValue(current, out var process); depth++)
             {
-                if (current != hookProcessId && !Launchers.Contains(process.Image)) return current;
-                if (process.Parent == current || process.Parent == 0) return null;
+                if (current != hookProcessId && !Launchers.Contains(process.Image))
+                    return current;
+                if (process.Parent == current || process.Parent == 0)
+                    return null;
                 current = process.Parent;
             }
             return null;
@@ -50,7 +54,8 @@ public sealed class ProcessTree
             var current = processId;
             for (var depth = 0; depth < MaxDepth; depth++)
             {
-                if (roots.Contains(current)) return current;
+                if (roots.Contains(current))
+                    return current;
                 if (!processes.TryGetValue(current, out var process) || process.Parent == current || process.Parent == 0)
                     return null;
                 current = process.Parent;

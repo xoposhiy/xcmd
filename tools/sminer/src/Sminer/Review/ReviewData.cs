@@ -63,7 +63,8 @@ internal sealed class ReviewData(ReviewRun run)
     /// <summary>One call with its labels, scored paths, and the call input and output from the session copy.</summary>
     public JsonObject? Details(CallKey key)
     {
-        if (calls.FirstOrDefault(call => CallKey.From(call.Source) == key) is not { } call) return null;
+        if (calls.FirstOrDefault(call => CallKey.From(call.Source) == key) is not { } call)
+            return null;
         var source = call.Source;
         var text = TextFor(source, key.Call);
         var details = (JsonObject)source.DeepClone();
@@ -91,8 +92,10 @@ internal sealed class ReviewData(ReviewRun run)
 
     private CallText? TextFor(JsonObject source, string callId)
     {
-        if (Text(source["transcript"]) is not { Length: > 0 } transcript) return null;
-        if (run.Summary == null) return TranscriptCalls.Find(ReadLines(Path.Combine(run.Dataset, transcript)), callId);
+        if (Text(source["transcript"]) is not { Length: > 0 } transcript)
+            return null;
+        if (run.Summary == null)
+            return TranscriptCalls.Find(ReadLines(Path.Combine(run.Dataset, transcript)), callId);
         try
         {
             return SavedInputs().Read(transcript, transcript: true) is { } bytes
@@ -159,14 +162,19 @@ internal sealed class ReviewData(ReviewRun run)
 
     private static JsonObject? Parse(string line)
     {
-        if (string.IsNullOrWhiteSpace(line)) return null;
-        try { return JsonNode.Parse(line) as JsonObject; }
+        if (string.IsNullOrWhiteSpace(line))
+            return null;
+        try
+        {
+            return JsonNode.Parse(line) as JsonObject;
+        }
         catch (JsonException) { return null; }
     }
 
     private static IEnumerable<string> ReadLines(string file)
     {
-        if (!File.Exists(file)) return [];
+        if (!File.Exists(file))
+            return [];
         using var stream = new FileStream(file, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
         using var reader = new StreamReader(stream);
         return reader.ReadToEnd().Split('\n');

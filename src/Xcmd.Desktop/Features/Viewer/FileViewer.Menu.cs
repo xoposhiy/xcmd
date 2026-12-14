@@ -39,10 +39,12 @@ public sealed partial class FileViewer
                 var items = new List<MenuItem>();
                 foreach (var command in Shortcuts.Where(c => c.Menu == menu))
                 {
-                    if (command.Key == ReaderKeys.QuickViewFocus && !reader.IsEmbedded || reader.IsEmbedded && (command.Key == ReaderKeys.PreviousFileKey || command.Key == ReaderKeys.NextFileKey)) continue;
+                    if (command.Key == ReaderKeys.QuickViewFocus && !reader.IsEmbedded || reader.IsEmbedded && (command.Key == ReaderKeys.PreviousFileKey || command.Key == ReaderKeys.NextFileKey))
+                        continue;
                     var item = MenuCommand(reader, command.Title, "viewer." + command.Id, () => command.Run(reader), command.Key.Gesture);
                     command.Attach?.Invoke(reader, item);
-                    if (command.TextOnly) reader.textCommands.Add(item);
+                    if (command.TextOnly)
+                        reader.textCommands.Add(item);
                     items.Add(item);
                 }
                 return items;
@@ -55,7 +57,8 @@ public sealed partial class FileViewer
             foreach (var choice in EncodingChoice.All)
             {
                 var item = MenuCommand(reader, choice.Label, "viewer.encoding." + choice.CodePage, () => reader.SelectEncoding(choice));
-                item.ToggleType = MenuItemToggleType.Radio; item.GroupName = "encoding";
+                item.ToggleType = MenuItemToggleType.Radio;
+                item.GroupName = "encoding";
                 reader.encodingItems[choice.CodePage] = item;
             }
             reader.Commands.ItemsSource = new MenuItem[]
@@ -74,28 +77,41 @@ public sealed partial class FileViewer
 
     private void BeginFeedback()
     {
-        if (TopLevel.GetTopLevel(this) is Window window) feedback.Begin(window);
+        if (TopLevel.GetTopLevel(this) is Window window)
+            feedback.Begin(window);
     }
 
     private void ToggleWrapping()
     {
-        if (structuredReader.IsActive) return;
+        if (structuredReader.IsActive)
+            return;
         var anchor = FirstVisibleByte;
         var diffTop = DiffTop;
-        wrapLines = !wrapLines; UpdateControls(); TextContent.UpdateLayout();
-        if (diff == null) RestoreTopByte(anchor);
-        else PlaceDiff(diffTop);
+        wrapLines = !wrapLines;
+        UpdateControls();
+        TextContent.UpdateLayout();
+        if (diff == null)
+            RestoreTopByte(anchor);
+        else
+            PlaceDiff(diffTop);
         TextContent.Focus();
     }
 
-    private void ToggleInformation() { information.IsVisible = !information.IsVisible; UpdateControls(); TextContent.Focus(); }
+    private void ToggleInformation()
+    {
+        information.IsVisible = !information.IsVisible;
+        UpdateControls();
+        TextContent.Focus();
+    }
 
     private void SelectEncoding(EncodingChoice choice)
     {
         selectedEncoding = choice;
         ClearSearch();
-        if (diff == null) Run(RenderPageAsync);
-        else Run(token => RefreshGitAsync(wantDiff: true, reloadText: false, token));
+        if (diff == null)
+            Run(RenderPageAsync);
+        else
+            Run(token => RefreshGitAsync(wantDiff: true, reloadText: false, token));
         TextContent.Focus();
     }
 }

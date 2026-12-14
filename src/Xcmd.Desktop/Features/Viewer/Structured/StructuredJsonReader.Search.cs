@@ -9,12 +9,14 @@ internal sealed partial class StructuredJsonReader
 
     public async Task FindAsync(string query, int direction, CancellationToken token)
     {
-        if (structured is not { } source) return;
+        if (structured is not { } source)
+            return;
         var cursor = CaptureStructuredCursor();
         var from = direction == 0 ? 0 : direction < 0 ? structuredMatch?.Start ?? cursor.Caret : structuredMatch?.End ?? cursor.Caret;
         var (start, wrapped) = await Task.Run(() => FindStructured(source.Text, query, from, direction < 0, token), token);
         token.ThrowIfCancellationRequested();
-        if (structured != source) return;
+        if (structured != source)
+            return;
         if (start < 0)
         {
             ClearSearch();
@@ -36,13 +38,16 @@ internal sealed partial class StructuredJsonReader
     {
         var id = source.Tree.ElementAt(position);
         var element = source.Tree[id];
-        if (element.CanFold && position > element.ValueStart && position < element.End - 1) yield return id;
-        foreach (var ancestor in source.Tree.Ancestors(id)) yield return ancestor;
+        if (element.CanFold && position > element.ValueStart && position < element.End - 1)
+            yield return id;
+        foreach (var ancestor in source.Tree.Ancestors(id))
+            yield return ancestor;
     }
 
     private void ScrollStructuredMatchIntoView()
     {
-        if (presenter == null || textScroll == null) return;
+        if (presenter == null || textScroll == null)
+            return;
         var bounds = presenter.TextLayout.HitTestTextPosition(textContent.CaretIndex);
         if (bounds.X < textScroll.Offset.X || bounds.Right > textScroll.Offset.X + textScroll.Viewport.Width)
             textScroll.Offset = new(Math.Max(0, bounds.X - 20), textScroll.Offset.Y);
@@ -52,22 +57,28 @@ internal sealed partial class StructuredJsonReader
     {
         var previous = structuredMatch;
         structuredMatch = null;
-        if (structured is not { } source || previous == null) return;
+        if (structured is not { } source || previous == null)
+            return;
         CancelStructuredCommand();
         var cursor = CaptureStructuredCursor();
         var hadFolds = !structuredFolds.SearchExpanded.IsEmpty;
         var matchSelected = cursor.Start == previous.Value.Start && cursor.End == previous.Value.End;
         structuredFolds = structuredFolds.ClearSearch();
-        if (!hadFolds && !matchSelected) return;
+        if (!hadFolds && !matchSelected)
+            return;
         var row = new StructuredJsonRows(source, structuredFolds).At(cursor.Caret);
-        cursor = matchSelected ? StructuredCursor.At(cursor.Caret, row.Element) : cursor with { Element = row.Element };
+        cursor = matchSelected ? StructuredCursor.At(cursor.Caret, row.Element) : cursor with
+        {
+            Element = row.Element
+        };
         PlaceStructured(cursor, cursor.Caret, StructuredScreenY(cursor.Caret));
     }
 
     private static (int Start, bool Wrapped) FindStructured(string text, string query, int from, bool backward, CancellationToken token)
     {
         var position = ScanStructured(text, query, backward ? 0 : from, backward ? from : text.Length, backward, token);
-        if (position >= 0 || from == (backward ? text.Length : 0)) return (position, false);
+        if (position >= 0 || from == (backward ? text.Length : 0))
+            return (position, false);
         return (ScanStructured(text, query, 0, text.Length, backward, token), true);
     }
 
@@ -82,9 +93,12 @@ internal sealed partial class StructuredJsonReader
             var portion = text.AsSpan(offset, length);
             var index = backward ? portion.LastIndexOf(query, StringComparison.OrdinalIgnoreCase)
                 : portion.IndexOf(query, StringComparison.OrdinalIgnoreCase);
-            if (index >= 0) return offset + index;
-            if (backward) end -= window;
-            else start += window;
+            if (index >= 0)
+                return offset + index;
+            if (backward)
+                end -= window;
+            else
+                start += window;
         }
         return -1;
     }

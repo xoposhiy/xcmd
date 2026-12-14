@@ -25,13 +25,16 @@ public static class FeedbackRemarksProbe
     public static async Task CheckNativeIconsAsync(ProbeContext context)
     {
         var panels = new[] { context.Window.Left, context.Window.Right };
-        foreach (var panel in panels) await panel.Icons.Completion;
+        foreach (var panel in panels)
+            await panel.Icons.Completion;
         var icons = panels.SelectMany(panel => panel.Table.GetVisualDescendants().OfType<Image>()).Where(image => image.Source is WriteableBitmap).ToArray();
         Check(icons.Length > 0, "Real Windows icons are loaded");
         foreach (var scale in new[] { 1d, 1.25d, 1.5d, 2d, 1.5d, 1d })
         {
-            context.Window.SetScaleForTest(scale); await context.SettleAsync();
-            foreach (var panel in panels) await panel.Icons.Completion;
+            context.Window.SetScaleForTest(scale);
+            await context.SettleAsync();
+            foreach (var panel in panels)
+                await panel.Icons.Completion;
             await context.SettleAsync();
             foreach (var image in icons)
             {
@@ -43,7 +46,8 @@ public static class FeedbackRemarksProbe
                 Equal((int)Math.Ceiling(16 * scale), bitmap.PixelSize.Width, "Windows renders the exact physical width for the display scale");
                 Equal((int)Math.Ceiling(16 * scale), bitmap.PixelSize.Height, "Windows renders the exact physical height for the display scale");
             }
-            if (scale == 1.5) await context.ScreenshotAsync("native-icons-150");
+            if (scale == 1.5)
+                await context.ScreenshotAsync("native-icons-150");
         }
         await context.ScreenshotAsync("native-icons-100");
     }

@@ -20,7 +20,10 @@ public sealed record AgentHomes(string UserHome, string ClaudeProjects, string C
     /// files of Claude background commands. Accesses to these files are not
     /// actions of the call.
     /// </summary>
-    public IReadOnlyList<string> HarnessDirectories { get; init; } =
+    public IReadOnlyList<string> HarnessDirectories
+    {
+        get; init;
+    } =
         [Path.Combine(Path.GetTempPath(), "claude") + Path.DirectorySeparatorChar];
 
     public bool IsHarnessFile(string path) =>
@@ -30,13 +33,16 @@ public sealed record AgentHomes(string UserHome, string ClaudeProjects, string C
     public IReadOnlyList<string> TranscriptFiles(Agent agent, string? transcriptPath, string sessionId)
     {
         var files = new List<string>();
-        if (transcriptPath is not null && File.Exists(transcriptPath)) files.Add(Path.GetFullPath(transcriptPath));
-        else if (agent == Agent.Codex && FindCodexRollout(sessionId) is { } rollout) files.Add(rollout);
+        if (transcriptPath is not null && File.Exists(transcriptPath))
+            files.Add(Path.GetFullPath(transcriptPath));
+        else if (agent == Agent.Codex && FindCodexRollout(sessionId) is { } rollout)
+            files.Add(rollout);
 
         if (agent == Agent.Claude && files.Count == 1)
         {
             var subagents = Path.Combine(Path.ChangeExtension(files[0], null), "subagents");
-            if (Directory.Exists(subagents)) files.AddRange(Directory.GetFiles(subagents, "*.jsonl"));
+            if (Directory.Exists(subagents))
+                files.AddRange(Directory.GetFiles(subagents, "*.jsonl"));
         }
         return files;
     }
@@ -46,9 +52,11 @@ public sealed record AgentHomes(string UserHome, string ClaudeProjects, string C
         foreach (var folder in new[] { "sessions", "archived_sessions" })
         {
             var root = Path.Combine(CodexHome, folder);
-            if (!Directory.Exists(root)) continue;
+            if (!Directory.Exists(root))
+                continue;
             var match = Directory.EnumerateFiles(root, $"*{sessionId}.jsonl", SearchOption.AllDirectories).FirstOrDefault();
-            if (match is not null) return match;
+            if (match is not null)
+                return match;
         }
         return null;
     }

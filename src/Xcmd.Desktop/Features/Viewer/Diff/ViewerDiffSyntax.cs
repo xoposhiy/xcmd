@@ -12,7 +12,8 @@ internal static class ViewerDiffSyntax
     {
         var language = languageId == null ? SyntaxHighlighter.Detect(path, Prefix(comparison.WorkingText))
             : SyntaxHighlighter.Languages.FirstOrDefault(item => item.Id == languageId);
-        if (language == null) return null;
+        if (language == null)
+            return null;
 
         Source HighlightSource(string source) => new(highlighter.Highlight(Prefix(source), language, token));
         var working = HighlightSource(comparison.WorkingText);
@@ -33,7 +34,8 @@ internal static class ViewerDiffSyntax
 
     private static string Prefix(string text)
     {
-        if (text.Length <= SyntaxHighlighter.MaximumContextBytes) return text;
+        if (text.Length <= SyntaxHighlighter.MaximumContextBytes)
+            return text;
         var end = text.LastIndexOf('\n', SyntaxHighlighter.MaximumContextBytes - 1);
         return end < 0 ? "" : text[..(end + 1)];
     }
@@ -45,14 +47,18 @@ internal static class ViewerDiffSyntax
 
         public void CopyLine(int line, int destination, int length, List<SyntaxSpan> result)
         {
-            if (line >= lineStarts.Length || length == 0) return;
+            if (line >= lineStarts.Length || length == 0)
+                return;
             var start = lineStarts[line];
             var end = start + length;
             var spans = document.Spans;
             for (var position = FirstSpanAt(start); position < spans.Count && spans[position].Start < end; position++)
             {
                 var span = spans[position];
-                result.Add(span with { Start = destination + span.Start - start });
+                result.Add(span with
+                {
+                    Start = destination + span.Start - start
+                });
             }
         }
 
@@ -64,8 +70,10 @@ internal static class ViewerDiffSyntax
             while (low < high)
             {
                 var middle = low + (high - low) / 2;
-                if (spans[middle].Start < start) low = middle + 1;
-                else high = middle;
+                if (spans[middle].Start < start)
+                    low = middle + 1;
+                else
+                    high = middle;
             }
             return low;
         }

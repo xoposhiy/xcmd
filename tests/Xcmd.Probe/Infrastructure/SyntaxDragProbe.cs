@@ -62,7 +62,8 @@ internal static class SyntaxDragProbe
         var bounds = PixelRect.FromRect(word.Translate(new Vector(origin.X, origin.Y)), scale);
         for (var y = bounds.Y; y < bounds.Bottom; y++)
             for (var x = bounds.X; x < bounds.Right; x++)
-                if (image.GetPixel(x, y) == expected) return;
+                if (image.GetPixel(x, y) == expected)
+                    return;
         throw new InvalidOperationException("The selected keyword must use the selection foreground.");
     }
 }

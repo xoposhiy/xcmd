@@ -41,7 +41,10 @@ public static class FeedbackProbe
         var pointerSource = "no routed move";
         EventHandler<PointerEventArgs> observe = (_, e) => pointerSource = e.Source?.GetType().Name ?? "no source";
         window.AddHandler(InputElement.PointerMovedEvent, observe, RoutingStrategies.Tunnel, handledEventsToo: true);
-        try { window.MouseMove(middle); }
+        try
+        {
+            window.MouseMove(middle);
+        }
         finally { window.RemoveHandler(InputElement.PointerMovedEvent, observe); }
         await context.ScreenshotAsync(screenshot, window);
         using var image = SKBitmap.Decode(Path.Combine(context.OutputPath, screenshot + ".png"));
@@ -94,7 +97,11 @@ public static class FeedbackProbe
         window.UpdateLayout();
         var point = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
         window.MouseMove(point);
-        for (var i = 0; i < 2; i++) { window.MouseDown(point, MouseButton.Left); window.MouseUp(point, MouseButton.Left); }
+        for (var i = 0; i < 2; i++)
+        {
+            window.MouseDown(point, MouseButton.Left);
+            window.MouseUp(point, MouseButton.Left);
+        }
         await context.SettleAsync();
     }
 
@@ -102,7 +109,9 @@ public static class FeedbackProbe
     {
         window.UpdateLayout();
         var point = control.TranslatePoint(new Point(control.Bounds.Width / 2, control.Bounds.Height / 2), window)!.Value;
-        window.MouseMove(point); window.MouseDown(point, MouseButton.Left); window.MouseUp(point, MouseButton.Left);
+        window.MouseMove(point);
+        window.MouseDown(point, MouseButton.Left);
+        window.MouseUp(point, MouseButton.Left);
     }
 
     public static async Task UseControlAsync(ProbeContext context, Window window, Control control,
@@ -119,8 +128,10 @@ public static class FeedbackProbe
     public static async Task<FeedbackIssue> CommentAsync(ProbeContext context, Window window, Control element, string expectedName, Point? relativePoint = null)
     {
         await context.KeyAsync(Key.F12, target: window);
-        if (relativePoint is { } at) await context.ClickPartAsync(element, at.X, at.Y, window);
-        else await context.ClickAsync(element, target: window);
+        if (relativePoint is { } at)
+            await context.ClickPartAsync(element, at.X, at.Y, window);
+        else
+            await context.ClickAsync(element, target: window);
         var comment = context.Window.Feedback.ActiveComment;
         Check(comment != null, "Clicking a visible element opens a comment.");
         await context.TextAsync("Feedback selection check", comment);

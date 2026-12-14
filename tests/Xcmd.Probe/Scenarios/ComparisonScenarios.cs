@@ -13,7 +13,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class ComparisonScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("comparison-current-files-and-menu", "UC24; Ctrl+Shift+C compares the two cursors in panel order", async c =>
         {

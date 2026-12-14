@@ -31,7 +31,8 @@ internal static class ClaudeToolCall
     {
         var exit = RecordedToolCall.Number(result, "exitCode") ?? RecordedToolCall.Number(result, "exit_code");
         var error = part.Field("is_error").ValueKind;
-        if (error == JsonValueKind.True || exit is not (null or 0)) return ToolStatus.Failed;
+        if (error == JsonValueKind.True || exit is not (null or 0))
+            return ToolStatus.Failed;
         return error == JsonValueKind.False || exit == 0 || media || IsTextFileResult(result) ? ToolStatus.Succeeded : null;
     }
 

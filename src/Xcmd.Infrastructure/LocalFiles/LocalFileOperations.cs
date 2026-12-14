@@ -15,7 +15,8 @@ public sealed class LocalFileOperations(IFileSystem fileSystem) : IFileOperation
         {
             var info = new FileInfo(path);
             var attributes = info.Attributes;
-            if (attributes == (FileAttributes)(-1)) return null;
+            if (attributes == (FileAttributes)(-1))
+                return null;
             var directory = attributes.HasFlag(FileAttributes.Directory);
             return new FileEntry(path, Path.GetFileName(Path.TrimEndingDirectorySeparator(path)), directory,
                 directory ? 0 : info.Length, info.LastWriteTimeUtc, IsLink: attributes.HasFlag(FileAttributes.ReparsePoint));
@@ -41,9 +42,12 @@ public sealed class LocalFileOperations(IFileSystem fileSystem) : IFileOperation
         await using var right = new FileStream(destination.FullPath, FileMode.Open, FileAccess.Read, FileShare.Read, 131072, FileOptions.Asynchronous | FileOptions.SequentialScan);
         const FileAttributes metadata = FileAttributes.ReadOnly | FileAttributes.Hidden | FileAttributes.System | FileAttributes.Archive;
         if (left.Length != right.Length || File.GetLastWriteTimeUtc(source.FullPath) != File.GetLastWriteTimeUtc(destination.FullPath) ||
-            (File.GetAttributes(source.FullPath) & metadata) != (File.GetAttributes(destination.FullPath) & metadata)) return false;
-        if (FileCopyMetadata.Streams(source.FullPath).Length > 0 || FileCopyMetadata.Streams(destination.FullPath).Length > 0) return false;
-        var first = new byte[131072]; var second = new byte[131072];
+            (File.GetAttributes(source.FullPath) & metadata) != (File.GetAttributes(destination.FullPath) & metadata))
+            return false;
+        if (FileCopyMetadata.Streams(source.FullPath).Length > 0 || FileCopyMetadata.Streams(destination.FullPath).Length > 0)
+            return false;
+        var first = new byte[131072];
+        var second = new byte[131072];
         var remaining = left.Length;
         while (remaining > 0)
         {
@@ -51,7 +55,8 @@ public sealed class LocalFileOperations(IFileSystem fileSystem) : IFileOperation
             var length = (int)Math.Min(first.Length, remaining);
             await left.ReadExactlyAsync(first.AsMemory(0, length), cancellationToken);
             await right.ReadExactlyAsync(second.AsMemory(0, length), cancellationToken);
-            if (!first.AsSpan(0, length).SequenceEqual(second.AsSpan(0, length))) return false;
+            if (!first.AsSpan(0, length).SequenceEqual(second.AsSpan(0, length)))
+                return false;
             remaining -= length;
         }
         return true;
@@ -60,7 +65,8 @@ public sealed class LocalFileOperations(IFileSystem fileSystem) : IFileOperation
     public Task CreateFolderAsync(string path, CancellationToken cancellationToken) => Task.Run(() =>
     {
         Directory.CreateDirectory(path);
-        if (File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint)) throw new IOException("The destination became a link. The operation stopped.");
+        if (File.GetAttributes(path).HasFlag(FileAttributes.ReparsePoint))
+            throw new IOException("The destination became a link. The operation stopped.");
     }, cancellationToken);
 
     public Task<long> CopyAsync(string source, string destination, bool replace, IProgress<long> progress, CancellationToken cancellationToken) =>
@@ -89,17 +95,23 @@ public sealed class LocalFileOperations(IFileSystem fileSystem) : IFileOperation
         finally
         {
             if (File.Exists(temporary))
-            { File.SetAttributes(temporary, FileAttributes.Normal); File.Delete(temporary); }
+            {
+                File.SetAttributes(temporary, FileAttributes.Normal);
+                File.Delete(temporary);
+            }
         }
     }
 
     public Task<bool> TryMoveAsync(FileEntry source, string destination, bool replace, CancellationToken cancellationToken) => FileLockDiagnostics.RunAsync(() => Task.Run(() =>
     {
-        if (!string.Equals(Path.GetPathRoot(source.FullPath), Path.GetPathRoot(destination), StringComparison.OrdinalIgnoreCase)) return false;
+        if (!string.Equals(Path.GetPathRoot(source.FullPath), Path.GetPathRoot(destination), StringComparison.OrdinalIgnoreCase))
+            return false;
         try
         {
-            if (source.IsDirectory) Directory.Move(source.FullPath, destination);
-            else File.Move(source.FullPath, destination, replace);
+            if (source.IsDirectory)
+                Directory.Move(source.FullPath, destination);
+            else
+                File.Move(source.FullPath, destination, replace);
             return true;
         }
         catch (IOException error) when ((error.HResult & 0xFFFF) == 17) { return false; }
@@ -107,26 +119,37 @@ public sealed class LocalFileOperations(IFileSystem fileSystem) : IFileOperation
 
     public Task RemoveAsync(FileEntry entry, bool recycle, CancellationToken cancellationToken)
     {
-        if (recycle) return FileLockDiagnostics.RunAsync(() => WindowsRecycleBin.SendAsync(entry.FullPath, cancellationToken), [entry.FullPath], cancellationToken, inspectUsersOnFailure: true);
+        if (recycle)
+            return FileLockDiagnostics.RunAsync(() => WindowsRecycleBin.SendAsync(entry.FullPath, cancellationToken), [entry.FullPath], cancellationToken, inspectUsersOnFailure: true);
         return FileLockDiagnostics.RunAsync(() => Task.Run(() =>
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (entry.IsDirectory) Directory.Delete(entry.FullPath, recursive: false);
-            else RemoveFile(entry.FullPath);
+            if (entry.IsDirectory)
+                Directory.Delete(entry.FullPath, recursive: false);
+            else
+                RemoveFile(entry.FullPath);
         }, cancellationToken), [entry.FullPath], cancellationToken);
     }
 
     private static void RemoveFile(string path)
     {
         FileAttributes attributes;
-        try { attributes = File.GetAttributes(path); }
+        try
+        {
+            attributes = File.GetAttributes(path);
+        }
         catch (FileNotFoundException) { return; }
         catch (DirectoryNotFoundException) { return; }
-        if (attributes.HasFlag(FileAttributes.ReadOnly)) File.SetAttributes(path, attributes & ~FileAttributes.ReadOnly);
-        try { File.Delete(path); }
+        if (attributes.HasFlag(FileAttributes.ReadOnly))
+            File.SetAttributes(path, attributes & ~FileAttributes.ReadOnly);
+        try
+        {
+            File.Delete(path);
+        }
         catch
         {
-            if (File.Exists(path)) File.SetAttributes(path, attributes);
+            if (File.Exists(path))
+                File.SetAttributes(path, attributes);
             throw;
         }
     }

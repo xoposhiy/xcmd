@@ -7,7 +7,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class GitIgnoreScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("git-ignore-indicators", "Ignored files have a faint marker and tracked files matching ignore rules have a warning", async c =>
         {

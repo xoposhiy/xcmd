@@ -12,7 +12,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class FileLockScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("file-lock-console-host", "Ending both command processors in a headless pseudoconsole retries the rename", async c =>
         {

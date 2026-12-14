@@ -1,8 +1,14 @@
 // @implements browse-agentic-skills
 namespace Xcmd.Core.Skills;
 
-public enum SkillLocationFilter { Any, Single, Multiple }
-public enum SkillSortColumn { Name, Agents, Source }
+public enum SkillLocationFilter
+{
+    Any, Single, Multiple
+}
+public enum SkillSortColumn
+{
+    Name, Agents, Source
+}
 
 public sealed record SkillSourceChoice(SkillSourceKind Kind, string? Agent = null)
 {

@@ -25,7 +25,8 @@ internal sealed class WorkspaceWindowPlacement(Window window)
     {
         void Remember()
         {
-            if (window.WindowState == WindowState.Normal) normalPlacement = CurrentPlacement();
+            if (window.WindowState == WindowState.Normal)
+                normalPlacement = CurrentPlacement();
         }
         Remember();
         window.PositionChanged += (_, _) => Remember();
@@ -47,7 +48,8 @@ internal sealed class WorkspaceWindowPlacement(Window window)
         window.Position = position;
         normalPlacement = placement;
         window.WindowState = placement.Maximized ? WindowState.Maximized : WindowState.Normal;
-        if (placement.Minimized) window.WindowState = WindowState.Minimized;
+        if (placement.Minimized)
+            window.WindowState = WindowState.Minimized;
         window.ShowActivated = placement.Active && !placement.Minimized;
     }
 

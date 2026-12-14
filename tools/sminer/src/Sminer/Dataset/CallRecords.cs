@@ -24,8 +24,10 @@ public static class CallRecords
         foreach (var label in objects)
         {
             var name = path(label);
-            if (known?.GetValueOrDefault(name) is { } state) label["git"] = state;
-            else if (states.TryGetValue(name, out var found)) label["git"] = found.Name();
+            if (known?.GetValueOrDefault(name) is { } state)
+                label["git"] = state;
+            else if (states.TryGetValue(name, out var found))
+                label["git"] = found.Name();
         }
         return labels;
     }
@@ -63,7 +65,8 @@ public static class CallRecords
         var result = AccessKind.None;
         foreach (var name in (accesses as JsonArray ?? []).Select(JsonStrings.Value))
             foreach (var kind in Enum.GetValues<AccessKind>())
-                if (AccessName(kind) == name) result |= kind;
+                if (AccessName(kind) == name)
+                    result |= kind;
         return result;
     }
 
@@ -94,7 +97,8 @@ public static class CallRecords
         for (var start = 0; start < lines.Count;)
         {
             var end = start;
-            while (end + 1 < lines.Count && lines[end + 1] == lines[end] + 1) end++;
+            while (end + 1 < lines.Count && lines[end + 1] == lines[end] + 1)
+                end++;
             ranges.Add(new JsonArray(lines[start], lines[end]));
             start = end + 1;
         }

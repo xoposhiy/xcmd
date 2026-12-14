@@ -8,18 +8,39 @@ namespace Xcmd.Infrastructure.SessionInspection.Trace;
 
 internal sealed record PendingTool(string Name, string Input, long Start, string Directory)
 {
-    internal ResponseKey? Response { get; init; }
-    internal int Order { get; init; }
-    internal string? JavaScript { get; init; }
-    internal string? RecordType { get; init; }
-    internal string? Shell { get; init; }
-    internal string? Summary { get; init; }
+    internal ResponseKey? Response
+    {
+        get; init;
+    }
+    internal int Order
+    {
+        get; init;
+    }
+    internal string? JavaScript
+    {
+        get; init;
+    }
+    internal string? RecordType
+    {
+        get; init;
+    }
+    internal string? Shell
+    {
+        get; init;
+    }
+    internal string? Summary
+    {
+        get; init;
+    }
 }
 
 internal sealed class TranscriptStream(string name)
 {
     internal string Name { get; } = name;
-    internal int Line { get; set; }
+    internal int Line
+    {
+        get; set;
+    }
 }
 
 internal sealed class TraceRecords(string project)
@@ -33,23 +54,42 @@ internal sealed class TraceRecords(string project)
     internal Dictionary<Guid, string> Children { get; } = [];
     internal List<SessionContextReset> ContextResets { get; } = [];
     internal HashSet<string> ForkedAgents { get; } = [];
-    internal int Skipped { get; set; }
-    internal int Unfinished { get; set; }
-    internal int MissingAgents { get; set; }
+    internal int Skipped
+    {
+        get; set;
+    }
+    internal int Unfinished
+    {
+        get; set;
+    }
+    internal int MissingAgents
+    {
+        get; set;
+    }
     internal string Project { get; } = project;
     internal Dictionary<string, TranscriptStream> Streams { get; } = [];
-    internal string? Model { get; set; }
+    internal string? Model
+    {
+        get; set;
+    }
 
     internal TranscriptStream ForAgent(string name, string stream) => Streams[name] = new(stream);
 
-    internal void Observe(long at) { First = Math.Min(First, at); Last = Math.Max(Last, at); }
+    internal void Observe(long at)
+    {
+        First = Math.Min(First, at);
+        Last = Math.Max(Last, at);
+    }
 
     internal SessionTrace Finish(AgentSession session)
     {
         var notes = new List<string>();
-        if (Skipped > 0) notes.Add($"Skipped {Skipped:N0} unreadable records.");
-        if (Unfinished > 0) notes.Add($"Awaiting results for {Unfinished:N0} tool calls.");
-        if (MissingAgents > 0) notes.Add($"Local transcripts unavailable for {MissingAgents:N0} linked agents.");
+        if (Skipped > 0)
+            notes.Add($"Skipped {Skipped:N0} unreadable records.");
+        if (Unfinished > 0)
+            notes.Add($"Awaiting results for {Unfinished:N0} tool calls.");
+        if (MissingAgents > 0)
+            notes.Add($"Local transcripts unavailable for {MissingAgents:N0} linked agents.");
         return new(First == long.MaxValue ? session.Updated.ToUnixTimeMilliseconds() : First, Last,
             Calls.Concat(PendingCalls),
             TranscriptPath.IsUnixRoot(Project), Responses.Values)
@@ -91,7 +131,14 @@ internal sealed class TraceRecords(string project)
             var args = TraceJson.Object(tool.Input);
             command = args.Str("cmd") is { Length: > 0 } cmd ? cmd : args.Str("command");
         }
-        PendingCalls.Add(Call(agent, tool with { Directory = RecordedToolCall.Directory(TraceJson.Object(tool.Input), tool.Directory) }, tool.Start, command, "", false) with { Completed = false, Id = tool.Order });
+        PendingCalls.Add(Call(agent, tool with
+        {
+            Directory = RecordedToolCall.Directory(TraceJson.Object(tool.Input), tool.Directory)
+        }, tool.Start, command, "", false) with
+        {
+            Completed = false,
+            Id = tool.Order
+        });
         Unfinished++;
     }
 
@@ -112,7 +159,8 @@ internal sealed class TraceRecords(string project)
 
     internal static bool IsUserText(string text)
     {
-        if (string.IsNullOrWhiteSpace(text)) return false;
+        if (string.IsNullOrWhiteSpace(text))
+            return false;
         var line = text.TrimStart();
         return !line.StartsWith("<environment_context>", StringComparison.Ordinal) && !line.StartsWith("<turn_aborted>", StringComparison.Ordinal) &&
             !line.StartsWith("# AGENTS.md instructions", StringComparison.Ordinal) && !line.StartsWith("<local-command-caveat>", StringComparison.Ordinal);

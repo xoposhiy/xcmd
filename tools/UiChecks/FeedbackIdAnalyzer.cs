@@ -36,9 +36,11 @@ public sealed class FeedbackIdAnalyzer : DiagnosticAnalyzer
             start.RegisterCompilationEndAction(end =>
             {
                 foreach (var pair in declarations.Where(pair => pair.Value.Count > 1))
-                    foreach (var location in pair.Value) end.ReportDiagnostic(Diagnostic.Create(Duplicate, location, pair.Key));
+                    foreach (var location in pair.Value)
+                        end.ReportDiagnostic(Diagnostic.Create(Duplicate, location, pair.Key));
                 foreach (var pair in forwarding.Where(pair => pair.Value.Count > 1))
-                    foreach (var location in pair.Value) end.ReportDiagnostic(Diagnostic.Create(Duplicate, location, pair.Key.Name));
+                    foreach (var location in pair.Value)
+                        end.ReportDiagnostic(Diagnostic.Create(Duplicate, location, pair.Key.Name));
             });
         });
     }
@@ -46,16 +48,19 @@ public sealed class FeedbackIdAnalyzer : DiagnosticAnalyzer
     internal static bool IsControl(ITypeSymbol? type)
     {
         for (var current = type as INamedTypeSymbol; current != null; current = current.BaseType)
-            if (current.ToDisplayString() == "Avalonia.Controls.Control") return true;
+            if (current.ToDisplayString() == "Avalonia.Controls.Control")
+                return true;
         return false;
     }
 
     private static void CheckCreation(SyntaxNodeAnalysisContext context)
     {
-        if (!IsControl(context.SemanticModel.GetTypeInfo(context.Node).Type)) return;
+        if (!IsControl(context.SemanticModel.GetTypeInfo(context.Node).Type))
+            return;
         if (context.Node.Parent is MemberAccessExpressionSyntax { Name.Identifier.ValueText: "WithFeedbackId", Parent: InvocationExpressionSyntax invocation } &&
             context.SemanticModel.GetSymbolInfo(invocation).Symbol is IMethodSymbol method &&
-            method.ContainingType.ToDisplayString() == FeedbackTargetType) return;
+            method.ContainingType.ToDisplayString() == FeedbackTargetType)
+            return;
         context.ReportDiagnostic(Diagnostic.Create(Missing, context.Node.GetLocation(), context.SemanticModel.GetTypeInfo(context.Node).Type!.Name));
     }
 
@@ -73,7 +78,8 @@ public sealed class FeedbackIdAnalyzer : DiagnosticAnalyzer
         ConcurrentDictionary<ISymbol, ConcurrentBag<Location>> forwarding)
     {
         var argument = (IArgumentOperation)context.Operation;
-        if (!IsFeedbackId(argument.Parameter) || argument.IsImplicit) return;
+        if (!IsFeedbackId(argument.Parameter) || argument.IsImplicit)
+            return;
         if (argument.Value.Syntax is LiteralExpressionSyntax literal && literal.IsKind(SyntaxKind.StringLiteralExpression) &&
             !string.IsNullOrWhiteSpace(literal.Token.ValueText))
         {

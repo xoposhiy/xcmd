@@ -40,7 +40,8 @@ internal sealed class SessionFileContextGlyph : Control
 
     private void DrawBar(DrawingContext context, decimal amount, double center, bool read)
     {
-        if (amount <= 0) return;
+        if (amount <= 0)
+            return;
         var width = Math.Clamp(BarLength * (double)(amount / FullWidthTokens), 2, BarLength);
         var height = amount <= FullWidthTokens ? BarHeight
             : Bounds.Height - (Bounds.Height - BarHeight) * (double)(FullWidthTokens / amount);

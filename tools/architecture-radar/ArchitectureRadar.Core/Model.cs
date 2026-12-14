@@ -1,8 +1,14 @@
 // @implements code-health, quality-checks
 namespace ArchitectureRadar.Core;
 
-public enum ModuleKind { Assembly, Namespace, File, Function, Story }
-public enum Level { Ok, Poor, Critical }
+public enum ModuleKind
+{
+    Assembly, Namespace, File, Function, Story
+}
+public enum Level
+{
+    Ok, Poor, Critical
+}
 
 public sealed record Location(string Path, int Line)
 {

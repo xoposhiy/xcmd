@@ -11,9 +11,14 @@ public sealed partial class CommanderWindow
 
     internal async Task LaunchExternalAsync(ExternalLaunch request)
     {
-        if (launching) throw new IOException("A program is already opening. Try again when it finishes.");
+        if (launching)
+            throw new IOException("A program is already opening. Try again when it finishes.");
         launching = true;
-        try { await externalLauncher.LaunchAsync(request); SetError(null); }
+        try
+        {
+            await externalLauncher.LaunchAsync(request);
+            SetError(null);
+        }
         finally { launching = false; }
     }
 }

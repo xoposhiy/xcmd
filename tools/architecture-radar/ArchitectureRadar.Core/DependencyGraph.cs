@@ -23,7 +23,8 @@ internal static class DependencyGraph
             foreach (var use in file.Uses)
                 foreach (var target in declarations[use.Target])
                 {
-                    if (file.Path != target) yield return new Dependency(file.Path, target, use.Location);
+                    if (file.Path != target)
+                        yield return new Dependency(file.Path, target, use.Location);
                 }
     }
 
@@ -41,7 +42,8 @@ internal static class DependencyGraph
         var clusters = new List<Cluster>();
         foreach (var name in names.Order(StringComparer.Ordinal))
         {
-            if (!numbers.ContainsKey(name)) Visit(name);
+            if (!numbers.ContainsKey(name))
+                Visit(name);
         }
         return clusters;
 
@@ -63,7 +65,8 @@ internal static class DependencyGraph
                 }
             }
 
-            if (low[name] != numbers[name]) return;
+            if (low[name] != numbers[name])
+                return;
             var members = new HashSet<string>(StringComparer.Ordinal);
             string member;
             do
@@ -73,7 +76,8 @@ internal static class DependencyGraph
                 members.Add(member);
             } while (member != name);
 
-            if (members.Count <= 1) return;
+            if (members.Count <= 1)
+                return;
             var sortedMembers = members.Order(StringComparer.Ordinal).ToArray();
             var evidence = sortedMembers.SelectMany(source => edges[source].Where(edge => members.Contains(edge.To))).ToArray();
             clusters.Add(new Cluster(sortedMembers, evidence));

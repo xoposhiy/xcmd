@@ -21,9 +21,11 @@ public static class GitPath
     public static GitLocation Parse(string path)
     {
         var index = path.IndexOf(Marker, StringComparison.Ordinal);
-        if (index < 0) throw new ArgumentException("This is not a Git location.", nameof(path));
+        if (index < 0)
+            throw new ArgumentException("This is not a Git location.", nameof(path));
         var parts = path[(index + Marker.Length)..].Replace('\\', '/').Split('/');
-        if (parts.Length < 2) throw new ArgumentException("The Git location is incomplete.", nameof(path));
+        if (parts.Length < 2)
+            throw new ArgumentException("The Git location is incomplete.", nameof(path));
         var tree = parts[1] is "commit" or "tree" or "changes" or "change";
         return new(path[..index], parts[0], parts[1], tree && parts.Length > 2 ? parts[2] : "",
             string.Join('/', parts.Skip(tree ? 3 : 2)));
@@ -36,11 +38,16 @@ public static class GitPath
     public static string Parent(string path)
     {
         var location = Parse(path);
-        if (location.Kind == "log") return location.Repository;
-        if (location.Kind == "changes") return Tree(location.Repository, location.Context, location.Revision, location.RelativePath);
-        if (location.Kind == "change") return Changes(location.Repository, location.Context, location.Revision);
-        if (location.Kind != "tree") return Log(location.Repository, location.Context);
-        if (location.RelativePath.Length == 0) return Commit(location.Repository, location.Context, location.Revision);
+        if (location.Kind == "log")
+            return location.Repository;
+        if (location.Kind == "changes")
+            return Tree(location.Repository, location.Context, location.Revision, location.RelativePath);
+        if (location.Kind == "change")
+            return Changes(location.Repository, location.Context, location.Revision);
+        if (location.Kind != "tree")
+            return Log(location.Repository, location.Context);
+        if (location.RelativePath.Length == 0)
+            return Commit(location.Repository, location.Context, location.Revision);
         return Tree(location.Repository, location.Context, location.Revision, GitHistoryRules.Parent(location.RelativePath));
     }
 

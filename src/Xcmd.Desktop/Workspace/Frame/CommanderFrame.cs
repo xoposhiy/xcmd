@@ -21,7 +21,10 @@ internal sealed class CommanderFrame
     public CommanderFrame(Window window, Menu menu, TextBlock status, TextBlock update, Func<string> releaseCaption, Func<string> uptimeText)
     {
         window.Icon = ApplicationIcon.Load();
-        window.Width = 1280; window.Height = 760; window.MinWidth = 840; window.MinHeight = 400;
+        window.Width = 1280;
+        window.Height = 760;
+        window.MinWidth = 840;
+        window.MinHeight = 400;
         window.Background = UiPalette.Canvas;
         WindowHeader.Configure(window);
         WindowDecorationProperties.SetElementRole(TitleBar, WindowDecorationsElementRole.TitleBar);
@@ -46,20 +49,29 @@ internal sealed class CommanderFrame
         ToolTip.SetTip(uptime, "Time since this application started");
         ToolTip.SetTip(title, window.Title);
         window.PropertyChanged += (_, e) => { if (e.Property == Window.TitleProperty) { title.Text = releaseCaption(); uptime.Text = uptimeText(); ToolTip.SetTip(title, window.Title); } };
-        Grid.SetColumn(title, 1); TitleBar.Children.Add(title);
-        Grid.SetColumn(uptime, 2); TitleBar.Children.Add(uptime);
+        Grid.SetColumn(title, 1);
+        TitleBar.Children.Add(title);
+        Grid.SetColumn(uptime, 2);
+        TitleBar.Children.Add(uptime);
         update.VerticalAlignment = VerticalAlignment.Center;
-        update.MaxWidth = 280; update.TextWrapping = TextWrapping.NoWrap; update.TextTrimming = TextTrimming.CharacterEllipsis;
+        update.MaxWidth = 280;
+        update.TextWrapping = TextWrapping.NoWrap;
+        update.TextTrimming = TextTrimming.CharacterEllipsis;
         update.Margin = new Thickness(8, 0);
         update.PropertyChanged += (_, e) => { if (e.Property == TextBlock.TextProperty) ToolTip.SetTip(update, update.Text); };
-        Grid.SetColumn(update, 3); TitleBar.Children.Add(update);
+        Grid.SetColumn(update, 3);
+        TitleBar.Children.Add(update);
         var caption = WindowHeader.CaptionButtons(window, "Main");
-        Grid.SetColumn(caption, 4); TitleBar.Children.Add(caption);
-        status.TextTrimming = TextTrimming.CharacterEllipsis; status.VerticalAlignment = VerticalAlignment.Center;
+        Grid.SetColumn(caption, 4);
+        TitleBar.Children.Add(caption);
+        status.TextTrimming = TextTrimming.CharacterEllipsis;
+        status.VerticalAlignment = VerticalAlignment.Center;
         status.PropertyChanged += (_, e) => { if (e.Property == TextBlock.TextProperty) ToolTip.SetTip(status, status.Text); };
         StatusBar.Children.Add(status);
-        Grid.SetColumn(feedback, 1); StatusBar.Children.Add(feedback);
-        Grid.SetColumn(notes, 2); StatusBar.Children.Add(notes);
+        Grid.SetColumn(feedback, 1);
+        StatusBar.Children.Add(feedback);
+        Grid.SetColumn(notes, 2);
+        StatusBar.Children.Add(notes);
     }
 
     internal Grid BuildLayout(Control left, Control right, Control operations, Control commandLine, Control quickView, Control help, Control skillsFilter)
@@ -67,17 +79,22 @@ internal sealed class CommanderFrame
         var layout = new Grid { RowDefinitions = new RowDefinitions("*,Auto,Auto,20"), Margin = new Thickness(12, 0, 12, 6) }.WithFeedbackId("CommanderWindow.layout");
         var panels = new Grid { ColumnDefinitions = new ColumnDefinitions("*,8,*") }.WithFeedbackId("CommanderWindow.panels");
         panels.Children.Add(left);
-        Grid.SetColumn(right, 2); panels.Children.Add(right);
+        Grid.SetColumn(right, 2);
+        panels.Children.Add(right);
         panels.Children.Add(quickView);
         panels.Children.Add(help);
         panels.Children.Add(skillsFilter);
         layout.Children.Add(panels);
-        Grid.SetRow(operations, 1); layout.Children.Add(operations);
-        Grid.SetRow(commandLine, 2); layout.Children.Add(commandLine);
-        Grid.SetRow(StatusBar, 3); layout.Children.Add(StatusBar);
+        Grid.SetRow(operations, 1);
+        layout.Children.Add(operations);
+        Grid.SetRow(commandLine, 2);
+        layout.Children.Add(commandLine);
+        Grid.SetRow(StatusBar, 3);
+        layout.Children.Add(StatusBar);
         var applicationLayout = new Grid { RowDefinitions = new RowDefinitions("32,*") }.WithFeedbackId("CommanderWindow.applicationLayout");
         applicationLayout.Children.Add(TitleBar);
-        Grid.SetRow(layout, 1); applicationLayout.Children.Add(layout);
+        Grid.SetRow(layout, 1);
+        applicationLayout.Children.Add(layout);
         return applicationLayout;
     }
 

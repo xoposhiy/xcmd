@@ -11,14 +11,20 @@ internal abstract class TranscriptStatistics
     {
         private DateTimeOffset? first;
         private DateTimeOffset? last;
-        public int Count { get; private set; }
+        public int Count
+        {
+            get; private set;
+        }
         public TimeSpan? Span => last - first;
         public void Add(JsonElement record)
         {
             Count++;
-            if (record.Field("timestamp") is not { ValueKind: JsonValueKind.String } time || !time.TryGetDateTimeOffset(out var at)) return;
-            if (first == null || at < first) first = at;
-            if (last == null || at > last) last = at;
+            if (record.Field("timestamp") is not { ValueKind: JsonValueKind.String } time || !time.TryGetDateTimeOffset(out var at))
+                return;
+            if (first == null || at < first)
+                first = at;
+            if (last == null || at > last)
+                last = at;
         }
     }
 
@@ -28,15 +34,32 @@ internal abstract class TranscriptStatistics
     private int unnamedCalls;
     protected void ToolCall(string id)
     {
-        if (id.Length == 0) unnamedCalls++;
-        else calls.Add(id);
+        if (id.Length == 0)
+            unnamedCalls++;
+        else
+            calls.Add(id);
     }
 
-    protected long? ContextTokens { get; set; }
-    protected long? TotalTokens { get; set; }
-    protected long? ContextWindow { get; set; }
-    protected decimal? Cost { get; set; }
-    protected string? Model { get; set; }
+    protected long? ContextTokens
+    {
+        get; set;
+    }
+    protected long? TotalTokens
+    {
+        get; set;
+    }
+    protected long? ContextWindow
+    {
+        get; set;
+    }
+    protected decimal? Cost
+    {
+        get; set;
+    }
+    protected string? Model
+    {
+        get; set;
+    }
     protected static long? Tokens(JsonElement value, string name) =>
         value.Field(name) is { ValueKind: JsonValueKind.Number } n && n.TryGetInt64(out var amount) && amount >= 0 ? amount : null;
 

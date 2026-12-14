@@ -13,8 +13,14 @@ public abstract partial class FileReaderControl
     internal async void Preview(string? path)
     {
         previewPath = path;
-        if (HasFile) { await OpenAsync(); return; }
-        loading?.Cancel(); loading = null; IsLoading = false;
+        if (HasFile)
+        {
+            await OpenAsync();
+            return;
+        }
+        loading?.Cancel();
+        loading = null;
+        IsLoading = false;
         ResetFile();
         error.IsVisible = false;
         information.Text = "";
@@ -28,19 +34,31 @@ public abstract partial class FileReaderControl
     {
         loading?.Cancel();
         using var request = new CancellationTokenSource();
-        loading = request; IsLoading = true; error.IsVisible = false;
-        try { await action(request.Token); }
+        loading = request;
+        IsLoading = true;
+        error.IsVisible = false;
+        try
+        {
+            await action(request.Token);
+        }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or InvalidOperationException)
         {
-            if (!closed && loading == request) ShowReadFailure(failure.Message);
+            if (!closed && loading == request)
+                ShowReadFailure(failure.Message);
         }
         finally
         {
             if (loading == request)
             {
-                loading = null; IsLoading = false; indexingStructured = false;
-                if (!closed) { UpdateControls(); UpdateReadingPosition(); }
+                loading = null;
+                IsLoading = false;
+                indexingStructured = false;
+                if (!closed)
+                {
+                    UpdateControls();
+                    UpdateReadingPosition();
+                }
             }
         }
     }
@@ -49,7 +67,8 @@ public abstract partial class FileReaderControl
     {
         ShowError(message);
         information.Text = "Could not load this view. Choose another mode or file.";
-        if (slice != null) return;
+        if (slice != null)
+            return;
         readingStatus.Text = IsEmbedded ? "Could not load file" : $"Could not load file · {ReaderKeys.PreviousFileKey.Gesture} / {ReaderKeys.NextFileKey.Gesture} changes file";
         Progress.Text = "—";
     }
@@ -57,9 +76,11 @@ public abstract partial class FileReaderControl
     private protected async Task LoadFileAsync(CancellationToken token)
     {
         BeginFileLoad();
-        if (!IsEmbedded) FocusReader();
+        if (!IsEmbedded)
+            FocusReader();
         await ReadFileAsync(token);
-        if (!IsEmbedded || IsKeyboardFocusWithin) FocusReader();
+        if (!IsEmbedded || IsKeyboardFocusWithin)
+            FocusReader();
         await RefreshGitAsync(wantDiff: document?.OpenInDiff == true, reloadText: false, token);
     }
 
@@ -67,7 +88,8 @@ public abstract partial class FileReaderControl
     {
         ResetFile();
         information.Text = "Loading…";
-        readingStatus.Text = "Loading…"; Progress.Text = "…";
+        readingStatus.Text = "Loading…";
+        Progress.Text = "…";
     }
 
     private protected async Task ReadFileAsync(CancellationToken token)
@@ -77,8 +99,10 @@ public abstract partial class FileReaderControl
         var encoding = await Task.Run(() => ViewerText.Detect(page.Bytes), token);
         token.ThrowIfCancellationRequested();
         IsArchiveReport = files.IsArchiveReport(path);
-        if (IsArchiveReport) UpdateDocumentTitle();
-        slice = page; detected = encoding;
+        if (IsArchiveReport)
+            UpdateDocumentTitle();
+        slice = page;
+        detected = encoding;
         var rasterImage = ViewerText.IsImage(page.Bytes);
         SetImageAvailability(path, page.Length, rasterImage);
         var imageReady = CanUseImage && await PrepareImageAsync(token);
@@ -97,11 +121,17 @@ public abstract partial class FileReaderControl
         structuredReader.Reset();
         ClearSearch(focus: false);
         ResetGitView();
-        slice = null; TextContent.Text = "";
+        slice = null;
+        TextContent.Text = "";
         ReleaseImage();
-        TextContent.SetSyntax(null); syntaxLanguage = null;
-        FirstVisibleByte = 0; VisibleEnd = 0;
-        imageUnavailable = null; imageCandidate = false; binaryFile = false; jsonCandidate = false;
+        TextContent.SetSyntax(null);
+        syntaxLanguage = null;
+        FirstVisibleByte = 0;
+        VisibleEnd = 0;
+        imageUnavailable = null;
+        imageCandidate = false;
+        binaryFile = false;
+        jsonCandidate = false;
         IsArchiveReport = false;
         Mode = FileViewMode.Text;
         selectedEncoding = EncodingChoice.All[0];
@@ -112,12 +142,14 @@ public abstract partial class FileReaderControl
     private protected void ReleaseImage()
     {
         image.Source = null;
-        decodedImage?.Bitmap.Dispose(); decodedImage = null;
+        decodedImage?.Bitmap.Dispose();
+        decodedImage = null;
     }
 
     private protected Task NavigateAsync(int delta)
     {
-        if (index + delta < 0 || index + delta >= paths.Length) return Task.CompletedTask;
+        if (index + delta < 0 || index + delta >= paths.Length)
+            return Task.CompletedTask;
         index += delta;
         return OpenAsync();
     }
@@ -131,17 +163,20 @@ public abstract partial class FileReaderControl
     private protected async Task ChangeModeAsync(FileViewMode mode, CancellationToken token)
     {
         PauseFollowing();
-        if (IsArchiveReport && mode != FileViewMode.Text) return;
+        if (IsArchiveReport && mode != FileViewMode.Text)
+            return;
         if (mode == FileViewMode.Structured)
         {
-            if (structuredReader.IsActive) return;
+            if (structuredReader.IsActive)
+                return;
             ClearSearch(focus: false);
             CaptureByteCursor(out var caret, out var start, out var end);
             await EnterStructuredAsync(caret, start, end, token);
             FocusReader();
             return;
         }
-        if (mode == FileViewMode.Image && (!CanUseImage || !await PrepareImageAsync(token))) return;
+        if (mode == FileViewMode.Image && (!CanUseImage || !await PrepareImageAsync(token)))
+            return;
         if (structuredReader.IsActive)
         {
             CaptureByteCursor(out var caret, out var start, out var end);
@@ -152,35 +187,49 @@ public abstract partial class FileReaderControl
         }
         ClearSearch();
         var anchor = FirstVisibleByte;
-        if (diff != null) await ReloadTextAsync(anchor, token);
+        if (diff != null)
+            await ReloadTextAsync(anchor, token);
         Mode = mode;
         automaticMode = false;
-        if (slice == null) slice = await files.ReadAsync(CurrentPath, 0, token);
+        if (slice == null)
+            slice = await files.ReadAsync(CurrentPath, 0, token);
         await RenderPageAsync(token);
         FocusReader();
     }
 
     private protected async Task LoadPageAsync(long offset, CancellationToken token)
     {
-        if (structuredReader.IsActive) { structuredReader.Seek(offset); return; }
-        if (Mode == FileViewMode.Image) return;
+        if (structuredReader.IsActive)
+        {
+            structuredReader.Seek(offset);
+            return;
+        }
+        if (Mode == FileViewMode.Image)
+            return;
         var page = await files.ReadAsync(CurrentPath, Math.Max(0, offset), token);
-        token.ThrowIfCancellationRequested(); slice = page;
+        token.ThrowIfCancellationRequested();
+        slice = page;
         await RenderPageAsync(token);
     }
 
     private protected async Task RenderPageAsync(CancellationToken token)
     {
-        if (slice == null) return;
+        if (slice == null)
+            return;
         UpdateControls();
-        if (Mode == FileViewMode.Image) { await RenderImageAsync(token); return; }
+        if (Mode == FileViewMode.Image)
+        {
+            await RenderImageAsync(token);
+            return;
+        }
         var page = slice;
         var mode = Mode;
         var choice = selectedEncoding;
         var encoding = choice is { CodePage: > 0 } ? ViewerText.GetEncoding(choice.CodePage) : detected.Encoding;
         var text = await Task.Run(() => mode == FileViewMode.Text ? ViewerText.Decode(page, encoding) : ViewerText.FormatBytes(page, mode == FileViewMode.Hex), token);
         token.ThrowIfCancellationRequested();
-        TextContent.Text = text; TextContent.CaretIndex = 0;
+        TextContent.Text = text;
+        TextContent.CaretIndex = 0;
         await HighlightPageAsync(token);
         token.ThrowIfCancellationRequested();
         var format = mode == FileViewMode.Text ? (choice is { CodePage: > 0 } ? choice.Label + " (manual)" : detected.Description) : mode + " · Byte offsets in hex";
@@ -191,8 +240,10 @@ public abstract partial class FileReaderControl
 
     private protected async Task RenderImageAsync(CancellationToken token)
     {
-        if (decodedImage == null && !await PrepareImageAsync(token)) return;
-        if (decodedImage == null) return;
+        if (decodedImage == null && !await PrepareImageAsync(token))
+            return;
+        if (decodedImage == null)
+            return;
         image.Source = decodedImage.Bitmap;
         information.Text = $"{FileLength:N0} bytes · {decodedImage.Description}";
         VisibleEnd = FileLength;
@@ -211,18 +262,26 @@ public abstract partial class FileReaderControl
 
     private protected async Task<bool> PrepareImageAsync(CancellationToken token)
     {
-        if (decodedImage != null) return true;
+        if (decodedImage != null)
+            return true;
         try
         {
             var path = CurrentPath;
             var bytes = await files.ReadImageAsync(path, token);
             var decoded = await Task.Run(() => ViewerImage.Decode(path, bytes), token);
-            if (token.IsCancellationRequested) { decoded.Bitmap.Dispose(); token.ThrowIfCancellationRequested(); }
+            if (token.IsCancellationRequested)
+            {
+                decoded.Bitmap.Dispose();
+                token.ThrowIfCancellationRequested();
+            }
             decodedImage = decoded;
             return true;
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException or InvalidOperationException)
-        { imageUnavailable = failure.Message; return false; }
+        {
+            imageUnavailable = failure.Message;
+            return false;
+        }
     }
 
     private static string PageDescription(FileSlice page) => page.Length <= FileSlice.PageSize ? "Whole file"

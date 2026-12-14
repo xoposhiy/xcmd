@@ -15,7 +15,8 @@ internal static partial class CodexCommandResult
         if (envelope.ValueKind == JsonValueKind.Object)
         {
             var status = envelope.Field("metadata").Field("exit_code");
-            if (status.ValueKind != JsonValueKind.Number) status = envelope.Field("exit_code");
+            if (status.ValueKind != JsonValueKind.Number)
+                status = envelope.Field("exit_code");
             return (envelope.Str("output"), status.ValueKind == JsonValueKind.Number && status.TryGetInt32(out var code) ? code : null);
         }
         var header = Header().Match(text);

@@ -49,20 +49,28 @@ internal sealed class KeyboardHelpPane : Border
         }.WithFeedbackId("KeyboardHelp.title"));
         var dismiss = new Button { Content = "Close (Esc)" }.WithFeedbackId("KeyboardHelp.close");
         dismiss.Click += (_, _) => Close();
-        Grid.SetColumn(dismiss, 1); header.Children.Add(dismiss);
+        Grid.SetColumn(dismiss, 1);
+        header.Children.Add(dismiss);
         layout.Children.Add(header);
         AutomationProperties.SetName(search, "Search keyboard shortcuts");
-        Grid.SetRow(search, 1); layout.Children.Add(search);
+        Grid.SetRow(search, 1);
+        layout.Children.Add(search);
         scroll.Content = rows;
-        Grid.SetRow(scroll, 2); layout.Children.Add(scroll);
-        Grid.SetRow(empty, 2); layout.Children.Add(empty);
+        Grid.SetRow(scroll, 2);
+        layout.Children.Add(scroll);
+        Grid.SetRow(empty, 2);
+        layout.Children.Add(empty);
         Child = layout;
         search.TextChanged += (_, _) => FilterEntries();
     }
 
     internal void Toggle(CommandLineView commandLine, Control quickView, Action stopSearch)
     {
-        if (IsVisible) { Close(); return; }
+        if (IsVisible)
+        {
+            Close();
+            return;
+        }
         stopSearch();
         commandLine.Completions.Close();
         previousFocus = TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() as Control;
@@ -81,12 +89,18 @@ internal sealed class KeyboardHelpPane : Border
     private string CurrentTopic(CommandLineView commandLine, Control quickView)
     {
         var panel = panels.Active;
-        if (quickView.IsKeyboardFocusWithin) return ShortcutCategory.Reader;
-        if (commandLine.HasKeyboardFocus) return ShortcutCategory.Command;
-        if (panel.ShowsAgentSkills) return ShortcutCategory.Skills;
-        if (panel.ShowsAgentSessions) return ShortcutCategory.Sessions;
-        if (panel.HasHistory) return ShortcutCategory.Git;
-        if (panel.IsSearchResults) return ShortcutCategory.Search;
+        if (quickView.IsKeyboardFocusWithin)
+            return ShortcutCategory.Reader;
+        if (commandLine.HasKeyboardFocus)
+            return ShortcutCategory.Command;
+        if (panel.ShowsAgentSkills)
+            return ShortcutCategory.Skills;
+        if (panel.ShowsAgentSessions)
+            return ShortcutCategory.Sessions;
+        if (panel.HasHistory)
+            return ShortcutCategory.Git;
+        if (panel.IsSearchResults)
+            return ShortcutCategory.Search;
         return ArchivePath.IsEntry(panel.Session.DirectoryPath) ? ShortcutCategory.Archives : ShortcutCategory.Files;
     }
 
@@ -108,30 +122,39 @@ internal sealed class KeyboardHelpPane : Border
 
     internal bool RouteKey(KeyEventArgs e, Action switchPanel)
     {
-        if (IsVisible && Dismiss.Matches(e)) Close();
-        else if (IsKeyboardFocusWithin && PanelShortcuts.SwitchKey.Matches(e)) switchPanel();
+        if (IsVisible && Dismiss.Matches(e))
+            Close();
+        else if (IsKeyboardFocusWithin && PanelShortcuts.SwitchKey.Matches(e))
+            switchPanel();
         else if (IsKeyboardFocusWithin)
         {
             e.Handled = Page(e);
             return true;
         }
-        else return false;
+        else
+            return false;
         e.Handled = true;
         return true;
     }
 
     private bool Page(KeyEventArgs e)
     {
-        if (e.KeyModifiers != KeyModifiers.None || e.Key is not (Key.PageUp or Key.PageDown)) return false;
-        if (e.Key == Key.PageUp) scroll.PageUp(); else scroll.PageDown();
+        if (e.KeyModifiers != KeyModifiers.None || e.Key is not (Key.PageUp or Key.PageDown))
+            return false;
+        if (e.Key == Key.PageUp)
+            scroll.PageUp();
+        else
+            scroll.PageDown();
         return true;
     }
 
     private void FilterEntries()
     {
-        if (sections == null) return;
+        if (sections == null)
+            return;
         var words = KeyboardHelpSection.SearchWords(search.Text ?? "");
-        foreach (var section in sections) section.Filter(words);
+        foreach (var section in sections)
+            section.Filter(words);
         empty.IsVisible = sections.All(section => !section.IsVisible);
         scroll.ScrollToHome();
     }

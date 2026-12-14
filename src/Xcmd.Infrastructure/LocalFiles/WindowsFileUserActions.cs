@@ -15,9 +15,12 @@ public sealed class WindowsFileUserActions : IFileUserActions
         {
             using var process = Process.GetProcessById(user.ProcessId);
             var window = await ApplicationWindowAsync(process).ConfigureAwait(false);
-            if (identity.HasExited) throw new IOException("This process has already exited.");
-            if (IsIconic(window)) ShowWindowAsync(window, 9);
-            if (!SetForegroundWindow(window)) throw new IOException("Windows could not bring this application's window to the foreground.");
+            if (identity.HasExited)
+                throw new IOException("This process has already exited.");
+            if (IsIconic(window))
+                ShowWindowAsync(window, 9);
+            if (!SetForegroundWindow(window))
+                throw new IOException("Windows could not bring this application's window to the foreground.");
         }
         catch (ArgumentException error) { throw new IOException("This process has already exited.", error); }
     });
@@ -25,7 +28,8 @@ public sealed class WindowsFileUserActions : IFileUserActions
     public Task EndProcessAsync(FileUser user, CancellationToken cancellationToken = default) => Task.Run(() =>
     {
         cancellationToken.ThrowIfCancellationRequested();
-        if (user.ProcessId == Environment.ProcessId) throw new IOException("Xcmd cannot end its own process here.");
+        if (user.ProcessId == Environment.ProcessId)
+            throw new IOException("Xcmd cannot end its own process here.");
         using var process = FileUserProcess.Open(user, allowEnd: true);
         cancellationToken.ThrowIfCancellationRequested();
         process?.End();
@@ -34,7 +38,8 @@ public sealed class WindowsFileUserActions : IFileUserActions
     public async Task WaitForExitAsync(FileUser user, CancellationToken cancellationToken)
     {
         using var process = FileUserProcess.Open(user);
-        if (process != null) await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
+        if (process != null)
+            await process.WaitForExitAsync(cancellationToken).ConfigureAwait(false);
         cancellationToken.ThrowIfCancellationRequested();
     }
 
@@ -48,11 +53,13 @@ public sealed class WindowsFileUserActions : IFileUserActions
             {
                 window = (nint)console.Handle;
                 GetWindowThreadProcessId(window, out var host);
-                if (!process.HasExited && host == console.ProcessId) return window;
+                if (!process.HasExited && host == console.ProcessId)
+                    return window;
             }
         }
         GetWindowThreadProcessId(window, out var owner);
-        if (window == 0 || owner != process.Id) throw new IOException("This process has no application window.");
+        if (window == 0 || owner != process.Id)
+            throw new IOException("This process has no application window.");
         return window;
     }
 

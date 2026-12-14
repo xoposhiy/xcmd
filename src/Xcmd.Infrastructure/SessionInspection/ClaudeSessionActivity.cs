@@ -12,17 +12,20 @@ internal sealed class ClaudeSessionActivity
 
     internal async Task RefreshAsync(CancellationToken token)
     {
-        if (DateTimeOffset.UtcNow < nextRead) return;
+        if (DateTimeOffset.UtcNow < nextRead)
+            return;
         var text = await StatusCommand.ReadAsync("claude.exe", ["agents", "--json", "--all"], TimeSpan.FromSeconds(4), token).ConfigureAwait(false);
         states.Clear();
         nextRead = DateTimeOffset.UtcNow.AddSeconds(30);
-        if (text == null) return;
+        if (text == null)
+            return;
         try
         {
             using var json = JsonDocument.Parse(text);
             foreach (var row in json.RootElement.EnumerateArray())
             {
-                if (!row.TryGetProperty("sessionId", out var id) || id.ValueKind != JsonValueKind.String || !id.TryGetGuid(out var key)) continue;
+                if (!row.TryGetProperty("sessionId", out var id) || id.ValueKind != JsonValueKind.String || !id.TryGetGuid(out var key))
+                    continue;
                 states[key] = Parse(row);
             }
         }

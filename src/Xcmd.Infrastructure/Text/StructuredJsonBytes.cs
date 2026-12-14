@@ -27,7 +27,10 @@ public sealed class StructuredJsonBytes
         Length = offsets[^1] + encoding.GetByteCount(source.AsSpan(start));
     }
 
-    public long Length { get; }
+    public long Length
+    {
+        get;
+    }
 
     public long At(int character)
     {
@@ -40,15 +43,18 @@ public sealed class StructuredJsonBytes
     public int CharacterAt(long offset)
     {
         var block = Array.BinarySearch(offsets, offset);
-        if (block >= 0) return CharacterBoundary(block * Block);
+        if (block >= 0)
+            return CharacterBoundary(block * Block);
         block = Math.Max(0, ~block - 1);
         var low = CharacterBoundary(block * Block);
         var high = block + 1 < offsets.Length ? CharacterBoundary((block + 1) * Block) : source.Length;
         while (low < high)
         {
             var middle = low + (high - low + 1) / 2;
-            if (At(middle) <= offset) low = middle;
-            else high = middle - 1;
+            if (At(middle) <= offset)
+                low = middle;
+            else
+                high = middle - 1;
         }
         return CharacterBoundary(low);
     }

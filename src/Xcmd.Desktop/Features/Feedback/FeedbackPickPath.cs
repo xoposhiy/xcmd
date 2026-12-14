@@ -28,8 +28,10 @@ internal sealed class FeedbackPickPath(Window window, Control root, Canvas overl
     public Control? At(Point point, int direction = 0)
     {
         var target = HitTest(point);
-        if (leaf != target) selected = leaf = target;
-        if (target == null || direction == 0 && selected == leaf) return target;
+        if (leaf != target)
+            selected = leaf = target;
+        if (target == null || direction == 0 && selected == leaf)
+            return target;
         var path = Controls(target).ToArray();
         var index = Math.Max(0, Array.IndexOf(path, selected));
         return selected = path[Math.Clamp(index + direction, 0, path.Length - 1)];

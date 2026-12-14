@@ -28,7 +28,8 @@ internal sealed class ViewerGitStatusLabel : TextBlock
         AutomationProperties.SetAutomationId(this, "viewer.git-status");
         Tapped += (_, e) =>
         {
-            if (!canToggle) return;
+            if (!canToggle)
+                return;
             ToggleRequested?.Invoke();
             e.Handled = true;
         };

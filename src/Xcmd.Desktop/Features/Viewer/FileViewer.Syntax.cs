@@ -18,7 +18,8 @@ public sealed partial class FileViewer
     {
         AddSyntaxChoice("auto", "Automatic");
         AddSyntaxChoice("plain", "Plain text");
-        foreach (var language in SyntaxHighlighter.Languages) AddSyntaxChoice(language.Id, language.Name);
+        foreach (var language in SyntaxHighlighter.Languages)
+            AddSyntaxChoice(language.Id, language.Name);
         return new MenuItem { Header = "Syntax language", ItemsSource = syntaxItems.Values }.WithFeedbackId("FileViewerWindow.Syntax.languages");
     }
 
@@ -30,7 +31,8 @@ public sealed partial class FileViewer
             Run(async token => { await HighlightPageAsync(token); UpdateReadingPosition(); });
             TextContent.Focus();
         });
-        item.ToggleType = MenuItemToggleType.Radio; item.GroupName = "syntax";
+        item.ToggleType = MenuItemToggleType.Radio;
+        item.GroupName = "syntax";
         syntaxItems.Add(id, item);
     }
 
@@ -71,11 +73,17 @@ public sealed partial class FileViewer
             return;
         }
         TextContent.SetSyntax(null);
-        if (Mode != FileViewMode.Text || slice == null || IsArchiveReport) return;
+        if (Mode != FileViewMode.Text || slice == null || IsArchiveReport)
+            return;
         SyntaxDocument syntax;
-        try { syntax = await highlighter.ReadAsync(files, CurrentPath, slice, CurrentEncoding(), syntaxLanguage, token); }
+        try
+        {
+            syntax = await highlighter.ReadAsync(files, CurrentPath, slice, CurrentEncoding(), syntaxLanguage, token);
+        }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
-        { syntax = new(TextContent.Text ?? "", null, [], "Plain text: syntax context could not be read"); }
+        {
+            syntax = new(TextContent.Text ?? "", null, [], "Plain text: syntax context could not be read");
+        }
         token.ThrowIfCancellationRequested();
         TextContent.SetSyntax(syntax);
     }
@@ -84,11 +92,13 @@ public sealed partial class FileViewer
 
     private void ReportSyntaxProblem(ReaderSelection? selection)
     {
-        if (feedback.IsActive || Mode != FileViewMode.Text || slice == null || IsArchiveReport || diff != null) return;
+        if (feedback.IsActive || Mode != FileViewMode.Text || slice == null || IsArchiveReport || diff != null)
+            return;
         var (start, end) = ReportSelection(selection);
         var text = TextContent.Text ?? "";
         var sampleLength = Math.Min(end - start, 4096);
-        if (sampleLength > 0 && start + sampleLength < end && char.IsHighSurrogate(text[start + sampleLength - 1])) sampleLength--;
+        if (sampleLength > 0 && start + sampleLength < end && char.IsHighSurrogate(text[start + sampleLength - 1]))
+            sampleLength--;
         var sample = text.Substring(start, sampleLength);
         var details = (sample.Length == 0 ? "No code selected. Select code before reporting to include a sample." : "Selected code" + (end - start > sample.Length ? " (first 4,096 characters)" : "") + ":\n" + sample) +
             $"\n\nSyntax highlighting\nFile: {Path.GetFileName(CurrentPath)}\nLanguage: {TextContent.Syntax?.Language?.Name ?? "Plain text"} ({syntaxLanguage ?? "automatic"})\n" +
@@ -96,12 +106,15 @@ public sealed partial class FileViewer
             $"Page byte offset: {ByteOffset}\nSelection: characters {start}–{end}; file byte offset {ByteAtCharacter(start)}\nStatus: {SyntaxStatus}";
         menuSelection = null;
         var caret = TextContent.CaretIndex;
-        if (TopLevel.GetTopLevel(this) is not Window window) return;
+        if (TopLevel.GetTopLevel(this) is not Window window)
+            return;
         var comment = feedback.Report(window, TextContent, details, () =>
         {
-            if (IsEffectivelyVisible) ShowFeedbackSaved();
+            if (IsEffectivelyVisible)
+                ShowFeedbackSaved();
         });
-        if (comment != null) comment.Closed += (_, _) => RestoreReaderSelection(ThemeId, text, caret, start, end);
+        if (comment != null)
+            comment.Closed += (_, _) => RestoreReaderSelection(ThemeId, text, caret, start, end);
     }
 
     private (int Start, int End) ReportSelection(ReaderSelection? selection)

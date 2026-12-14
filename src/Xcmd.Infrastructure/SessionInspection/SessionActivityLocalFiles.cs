@@ -16,7 +16,8 @@ public static class SessionActivityLocalFiles
                 path = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), path[2..]);
             if (!Path.IsPathFullyQualified(path))
             {
-                if (Path.IsPathRooted(path) || !Path.IsPathFullyQualified(session.ProjectDirectory)) return null;
+                if (Path.IsPathRooted(path) || !Path.IsPathFullyQualified(session.ProjectDirectory))
+                    return null;
                 path = Path.GetFullPath(path, session.ProjectDirectory);
             }
             return File.Exists(path) ? Path.GetFullPath(path) : null;
@@ -27,10 +28,12 @@ public static class SessionActivityLocalFiles
     public static async Task<IReadOnlySet<string>> ReadIgnoredAsync(AgentSession session, SessionActivityReport report, CancellationToken token)
     {
         var directory = session.ProjectDirectory;
-        if (!Path.IsPathFullyQualified(directory) || !Directory.Exists(directory)) return Empty();
+        if (!Path.IsPathFullyQualified(directory) || !Directory.Exists(directory))
+            return Empty();
         var files = SessionActivityFiles.For(report.Trace, report.Responses).Where(file => !file.External)
             .Select(file => file.Path).ToArray();
-        if (files.Length == 0) return Empty();
+        if (files.Length == 0)
+            return Empty();
         try
         {
             var paths = files.Select(file => Path.GetFullPath(file, directory)).ToArray();

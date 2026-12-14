@@ -48,7 +48,8 @@ public sealed class PanelClipboardController
 
     internal void Copy(FileEntry[] entries, bool cut)
     {
-        if (entries.Length == 0) return;
+        if (entries.Length == 0)
+            return;
         ui.Execute(() => RunAsync(async () =>
         {
             if (entries.Any(entry => GitPath.IsEntry(entry.FullPath)))
@@ -64,8 +65,13 @@ public sealed class PanelClipboardController
 
     internal void CopyPath(FileRow? row)
     {
-        if (row == null) return;
-        if (GitPath.IsEntry(row.Entry.FullPath)) { ui.SetError("Copying paths from Git history is not available. F3 views the selected file."); return; }
+        if (row == null)
+            return;
+        if (GitPath.IsEntry(row.Entry.FullPath))
+        {
+            ui.SetError("Copying paths from Git history is not available. F3 views the selected file.");
+            return;
+        }
         var path = ArchivePath.Display(row.Entry.FullPath);
         ui.Execute(() => RunAsync(async () =>
         {
@@ -79,13 +85,29 @@ public sealed class PanelClipboardController
     internal void Paste(PanelView panel)
     {
         var destination = panel.Session.DirectoryPath;
-        if (panel.IsSearchResults) { ui.SetError("Open a destination folder first (Escape leaves search results)."); return; }
-        if (ArchivePath.IsEntry(destination)) { ui.SetError(ArchivePath.ReadOnlyMessage(destination, "Archives are read-only. Choose a regular destination folder.")); return; }
+        if (panel.IsSearchResults)
+        {
+            ui.SetError("Open a destination folder first (Escape leaves search results).");
+            return;
+        }
+        if (ArchivePath.IsEntry(destination))
+        {
+            ui.SetError(ArchivePath.ReadOnlyMessage(destination, "Archives are read-only. Choose a regular destination folder."));
+            return;
+        }
         ui.Execute(() => RunAsync(async () =>
         {
             var files = await ReadAsync();
-            if (files == null) { ui.SetError("There are no files on the clipboard."); return; }
-            if (files.Cut && moves.Count > 0) { ui.SetError("The clipboard move is already in progress."); return; }
+            if (files == null)
+            {
+                ui.SetError("There are no files on the clipboard.");
+                return;
+            }
+            if (files.Cut && moves.Count > 0)
+            {
+                ui.SetError("The clipboard move is already in progress.");
+                return;
+            }
             var sources = new List<FileEntry>();
             foreach (var path in files.Paths)
                 sources.Add(await store.InspectAsync(path, CancellationToken.None) ?? throw new IOException("The clipboard item is no longer available: " + path));
@@ -95,28 +117,38 @@ public sealed class PanelClipboardController
                 var job = operations.Enqueue(request);
                 if (files.Cut)
                 {
-                    if (job.IsFinished) await CompleteMoveAsync(files);
-                    else moves.Add(job.Id, files);
+                    if (job.IsFinished)
+                        await CompleteMoveAsync(files);
+                    else
+                        moves.Add(job.Id, files);
                 }
             }
-            if (requests.Count == 0) ui.SetStatus("The items are already in this folder.");
+            if (requests.Count == 0)
+                ui.SetStatus("The items are already in this folder.");
         }));
     }
 
     private async Task RunAsync(Func<Task> action)
     {
-        if (busy) return;
+        if (busy)
+            return;
         busy = true;
-        try { await action(); }
+        try
+        {
+            await action();
+        }
         catch (Exception error) when (error is COMException or InvalidOperationException or NotSupportedException)
-        { ui.SetError("Clipboard: " + error.Message); }
+        {
+            ui.SetError("Clipboard: " + error.Message);
+        }
         finally { busy = false; }
     }
 
     private async Task<ClipboardFiles?> ReadAsync()
     {
         using var data = await Clipboard.TryGetDataAsync();
-        if (data == null) return null;
+        if (data == null)
+            return null;
         var items = await data.TryGetFilesAsync();
         var paths = items?.Select(item => item.TryGetLocalPath() ?? throw new IOException("Only local clipboard files are supported."))
             .Distinct(StringComparer.OrdinalIgnoreCase).ToArray() ?? [];
@@ -146,32 +178,44 @@ public sealed class PanelClipboardController
 
     private async Task RefreshAsync()
     {
-        if (checking || busy || closed) return;
+        if (checking || busy || closed)
+            return;
         checking = true;
-        try { SetCutFiles(await ReadAsync()); }
+        try
+        {
+            SetCutFiles(await ReadAsync());
+        }
         catch (Exception error) when (error is IOException or COMException or InvalidOperationException or NotSupportedException)
-        { ui.Trace("Clipboard refresh: " + error.Message); }
+        {
+            ui.Trace("Clipboard refresh: " + error.Message);
+        }
         finally { checking = false; }
     }
 
     private async void OnActivated(object? sender, EventArgs e) => await RefreshAsync();
     private async void OnFinished(FileOperationJob job)
     {
-        if (!moves.Remove(job.Id, out var files)) return;
+        if (!moves.Remove(job.Id, out var files))
+            return;
         completingMoves++;
-        try { await CompleteMoveAsync(files); }
+        try
+        {
+            await CompleteMoveAsync(files);
+        }
         finally { completingMoves--; }
     }
     private async void OnTick(object? sender, EventArgs e)
     {
-        if (hasCutFiles) await RefreshAsync();
+        if (hasCutFiles)
+            await RefreshAsync();
     }
 
     private void SetCutFiles(ClipboardFiles? files)
     {
         hasCutFiles = files?.Cut == true;
         var paths = hasCutFiles ? files!.Paths : [];
-        foreach (var panel in panels) panel.SetCutPaths(paths);
+        foreach (var panel in panels)
+            panel.SetCutPaths(paths);
     }
 
     private async Task CompleteMoveAsync(ClipboardFiles files)
@@ -180,15 +224,21 @@ public sealed class PanelClipboardController
         {
             var remaining = new List<string>();
             foreach (var path in files.Paths)
-                if (await store.InspectAsync(path, CancellationToken.None) != null) remaining.Add(path);
+                if (await store.InspectAsync(path, CancellationToken.None) != null)
+                    remaining.Add(path);
             var current = await ReadAsync();
-            if (current?.Cut != true || !current.Paths.SequenceEqual(files.Paths, StringComparer.OrdinalIgnoreCase)) return;
-            if (remaining.Count == 0) await Clipboard.ClearAsync();
-            else if (remaining.Count != files.Paths.Length) await WriteAsync(new(remaining.ToArray(), true));
+            if (current?.Cut != true || !current.Paths.SequenceEqual(files.Paths, StringComparer.OrdinalIgnoreCase))
+                return;
+            if (remaining.Count == 0)
+                await Clipboard.ClearAsync();
+            else if (remaining.Count != files.Paths.Length)
+                await WriteAsync(new(remaining.ToArray(), true));
             SetCutFiles(remaining.Count == 0 ? null : new(remaining.ToArray(), true));
         }
         catch (Exception error) when (error is IOException or COMException or InvalidOperationException or NotSupportedException)
-        { ui.SetError("Files were processed, but the clipboard could not be updated: " + error.Message); }
+        {
+            ui.SetError("Files were processed, but the clipboard could not be updated: " + error.Message);
+        }
     }
 
     private sealed record ClipboardFiles(string[] Paths, bool Cut);

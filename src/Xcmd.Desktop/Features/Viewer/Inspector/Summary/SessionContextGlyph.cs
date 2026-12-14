@@ -60,7 +60,8 @@ internal sealed class SessionContextGlyph : Control
         context.FillRectangle(Write, new Rect(center + BarGap, top, write, BarHeight));
         context.DrawLine(Axis, new Point(center, 0), new Point(center, Height));
         var radius = Math.Max(minimumCircleRadius, Math.Sqrt(Area(tokens.Other) / Math.PI));
-        if (radius > 0) context.DrawEllipse(Other, null, new Point(center, CenterY), radius, radius);
+        if (radius > 0)
+            context.DrawEllipse(Other, null, new Point(center, CenterY), radius, radius);
     }
 
     private double Area(decimal amount) => (double)amount * scale;

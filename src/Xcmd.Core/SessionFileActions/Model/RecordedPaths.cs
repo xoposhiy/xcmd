@@ -6,7 +6,10 @@ namespace Xcmd.Core.SessionFileActions.Model;
 // Turns paths that a session recorded into absolute paths. Windows paths compare without case.
 public sealed class RecordedPaths
 {
-    public string Root { get; }
+    public string Root
+    {
+        get;
+    }
     private readonly string? home;
     private readonly bool windows;
     public StringComparer Comparer => windows ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
@@ -18,12 +21,16 @@ public sealed class RecordedPaths
         windows = IsWindows(decodedRoot);
         comparison = windows ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         Root = Normalize(decodedRoot);
-        if (home != null && IsAbsolute(Decode(home))) this.home = Normalize(Decode(home));
+        if (home != null && IsAbsolute(Decode(home)))
+            this.home = Normalize(Decode(home));
         WorkingDirectory = Resolve(root, "") ?? "";
     }
 
     // The root as an absolute path, or an empty string when the root is not absolute.
-    internal string WorkingDirectory { get; }
+    internal string WorkingDirectory
+    {
+        get;
+    }
 
     private static bool Drive(string path) => path.Length >= 3 && char.IsAsciiLetter(path[0]) && path[1..3] == ":/";
 
@@ -34,10 +41,13 @@ public sealed class RecordedPaths
             && uri.IsFile && uri.Query.Length == 0 && uri.Fragment.Length == 0)
         {
             path = Uri.UnescapeDataString(uri.AbsolutePath);
-            if (uri.Host.Length > 0) path = "//" + uri.Host + "/" + path.TrimStart('/');
-            else if (path.StartsWith('/') && Drive(path[1..])) path = path[1..];
+            if (uri.Host.Length > 0)
+                path = "//" + uri.Host + "/" + path.TrimStart('/');
+            else if (path.StartsWith('/') && Drive(path[1..]))
+                path = path[1..];
         }
-        if (path.StartsWith("//?/UNC/", StringComparison.OrdinalIgnoreCase)) return "//" + path[8..];
+        if (path.StartsWith("//?/UNC/", StringComparison.OrdinalIgnoreCase))
+            return "//" + path[8..];
         return path.StartsWith("//?/") && Drive(path[4..]) ? path[4..] : path;
     }
 
@@ -45,9 +55,18 @@ public sealed class RecordedPaths
     {
         var prefix = "";
         var protectedParts = 0;
-        if (Drive(path)) { prefix = path[..3]; path = path[3..]; }
-        else if (path.StartsWith("//")) { prefix = "//"; protectedParts = 2; }
-        else if (path.StartsWith('/')) prefix = "/";
+        if (Drive(path))
+        {
+            prefix = path[..3];
+            path = path[3..];
+        }
+        else if (path.StartsWith("//"))
+        {
+            prefix = "//";
+            protectedParts = 2;
+        }
+        else if (path.StartsWith('/'))
+            prefix = "/";
         else if (path.StartsWith("~/") || Regex.IsMatch(path, @"^%\w+%/"))
         {
             var end = path.IndexOf('/') + 1;
@@ -57,10 +76,14 @@ public sealed class RecordedPaths
         var parts = new List<string>();
         foreach (var part in path.Split('/', StringSplitOptions.RemoveEmptyEntries))
         {
-            if (part == ".") continue;
-            if (part != "..") parts.Add(part);
-            else if (parts.Count > protectedParts && parts[^1] != "..") parts.RemoveAt(parts.Count - 1);
-            else if (prefix == "") parts.Add(part);
+            if (part == ".")
+                continue;
+            if (part != "..")
+                parts.Add(part);
+            else if (parts.Count > protectedParts && parts[^1] != "..")
+                parts.RemoveAt(parts.Count - 1);
+            else if (prefix == "")
+                parts.Add(part);
         }
         var result = prefix + string.Join('/', parts);
         return result.Length == 0 ? "." : result;
@@ -71,7 +94,8 @@ public sealed class RecordedPaths
     internal static bool LooksLikeFile(string path)
     {
         if (path.Length == 0 || path.StartsWith('-') || path.StartsWith('$') || path.Contains("://") || path.Contains("...") ||
-            path.IndexOfAny(['<', '>', '{', '}', '|', '=', '*', '?', '\r', '\n', '\t']) >= 0) return false;
+            path.IndexOfAny(['<', '>', '{', '}', '|', '=', '*', '?', '\r', '\n', '\t']) >= 0)
+            return false;
         return Regex.IsMatch(path.Replace('\\', '/').Split('/')[^1], @"^(?:\.[\w-]+|[^/\s][^/]*\.[a-z][\w-]{0,15}|makefile|dockerfile|license|readme)$", RegexOptions.IgnoreCase);
     }
 
@@ -84,12 +108,16 @@ public sealed class RecordedPaths
     {
         var path = Decode(value);
         path = ExpandHome(path);
-        if (windows) path = Regex.Replace(path, @"^/(?:cygdrive/|mnt/)?([a-zA-Z])/", "$1:/");
-        if (InvalidFileName(path) || IsSwitchOrComment(path)) return null;
-        if (path == "~" || path.StartsWith("~/") || Regex.IsMatch(path, @"^%\w+%(?:/|$)")) return null;
+        if (windows)
+            path = Regex.Replace(path, @"^/(?:cygdrive/|mnt/)?([a-zA-Z])/", "$1:/");
+        if (InvalidFileName(path) || IsSwitchOrComment(path))
+            return null;
+        if (path == "~" || path.StartsWith("~/") || Regex.IsMatch(path, @"^%\w+%(?:/|$)"))
+            return null;
         if (!IsAbsolute(path))
         {
-            if (!IsAbsolute(directory)) return null;
+            if (!IsAbsolute(directory))
+                return null;
             path = directory.TrimEnd('/') + "/" + path;
         }
         return Normalize(path);
@@ -102,9 +130,12 @@ public sealed class RecordedPaths
 
     private string ExpandHome(string path)
     {
-        if (windows && path.StartsWith("%USERPROFILE%/", StringComparison.OrdinalIgnoreCase)) path = "~" + path[13..];
-        if (path == "~") return home ?? "~";
-        if (path.StartsWith("~/") && home != null) path = home + path[1..];
+        if (windows && path.StartsWith("%USERPROFILE%/", StringComparison.OrdinalIgnoreCase))
+            path = "~" + path[13..];
+        if (path == "~")
+            return home ?? "~";
+        if (path.StartsWith("~/") && home != null)
+            path = home + path[1..];
         return path;
     }
 
@@ -118,7 +149,8 @@ public sealed class RecordedPaths
     public string? MakeRelativeToRoot(string value, string directory)
     {
         var path = Resolve(value, directory);
-        if (path == null) return null;
+        if (path == null)
+            return null;
         var prefix = Root.TrimEnd('/') + "/";
         return path.StartsWith(prefix, comparison) ? path[prefix.Length..] : path;
     }

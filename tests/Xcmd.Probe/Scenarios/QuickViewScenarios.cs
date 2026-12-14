@@ -12,7 +12,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class QuickViewScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("quick-view-follows-cursor-and-restores-panel", "Preview follows the keyboard and restores the opposite panel", async c =>
         {

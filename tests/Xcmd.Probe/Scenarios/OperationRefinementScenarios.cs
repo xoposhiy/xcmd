@@ -13,7 +13,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class OperationRefinementScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("operations-review-shortcuts-and-action-verbs", "UC04; UC05; Concise action prompts", async c =>
         {

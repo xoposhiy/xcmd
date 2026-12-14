@@ -8,7 +8,8 @@ public sealed record Scenario(string Id, string Requirement, Func<string, Task<D
         check();
         return Task.FromResult(new Dictionary<string, object>());
     })
-    { }
+    {
+    }
 
     public Scenario(string id, string requirement, Func<ProbeContext, Task> run) : this(id, requirement, async folder =>
     {
@@ -27,5 +28,6 @@ public sealed record Scenario(string Id, string Requirement, Func<string, Task<D
             throw;
         }
     })
-    { }
+    {
+    }
 }

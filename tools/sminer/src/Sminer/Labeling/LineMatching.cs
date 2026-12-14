@@ -80,7 +80,8 @@ public sealed class FileLines
         lines = [.. LineMatching.SplitLines(content).Select(LineMatching.Normalize).Where(LineMatching.IsEvidence)];
         for (var position = 0; position < lines.Length; position++)
         {
-            if (!positions.TryGetValue(lines[position], out var list)) positions[lines[position]] = list = [];
+            if (!positions.TryGetValue(lines[position], out var list))
+                positions[lines[position]] = list = [];
             list.Add(position);
         }
     }
@@ -122,7 +123,8 @@ public static class LineMatching
                 pendingSpace = builder.Length > 0;
                 continue;
             }
-            if (pendingSpace) builder.Append(' ');
+            if (pendingSpace)
+                builder.Append(' ');
             pendingSpace = false;
             builder.Append(ch);
         }
@@ -139,7 +141,8 @@ public static class LineMatching
     public static IReadOnlyList<LineBlock> Blocks(FileLines file, CallLines text)
     {
         var blocks = new List<LineBlock>();
-        if (!file.SharesAnyLine(text)) return blocks;
+        if (!file.SharesAnyLine(text))
+            return blocks;
 
         // Run lengths by file position, for the runs that end at the previous text line.
         var previous = new Dictionary<int, int>();

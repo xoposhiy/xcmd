@@ -6,7 +6,10 @@ namespace UiChecks.Tests;
 internal sealed class CompilerFixture : IDisposable
 {
     private readonly string root = FindRoot();
-    public string Folder { get; }
+    public string Folder
+    {
+        get;
+    }
     private bool passed;
 
     public CompilerFixture()
@@ -23,7 +26,8 @@ internal sealed class CompilerFixture : IDisposable
         await File.WriteAllTextAsync(project, "<Project Sdk=\"Microsoft.NET.Sdk\" />");
         File.Copy(Path.Combine(root, "src", "Xcmd.Core", "packages.lock.json"), Path.Combine(Folder, "packages.lock.json"));
         var restore = await Run("restore", project, "--configfile", Path.Combine(root, "NuGet.Config"), "--locked-mode", "--disable-parallel");
-        if (restore.ExitCode != 0) throw new InvalidOperationException(restore.Output);
+        if (restore.ExitCode != 0)
+            throw new InvalidOperationException(restore.Output);
     }
 
     public Task Write(string name, string source) => File.WriteAllTextAsync(Path.Combine(Folder, name + ".cs"), source);
@@ -35,7 +39,8 @@ internal sealed class CompilerFixture : IDisposable
 
     public void Dispose()
     {
-        if (passed) Directory.Delete(Folder, recursive: true);
+        if (passed)
+            Directory.Delete(Folder, recursive: true);
     }
 
     private async Task<(int ExitCode, string Output)> Run(params string[] arguments)
@@ -48,12 +53,16 @@ internal sealed class CompilerFixture : IDisposable
             UseShellExecute = false,
             CreateNoWindow = true
         };
-        foreach (var argument in arguments) start.ArgumentList.Add(argument);
+        foreach (var argument in arguments)
+            start.ArgumentList.Add(argument);
         using var process = Process.Start(start) ?? throw new IOException("The analyzer fixture could not start dotnet.");
         var stdout = process.StandardOutput.ReadToEndAsync();
         var stderr = process.StandardError.ReadToEndAsync();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(60));
-        try { await process.WaitForExitAsync(timeout.Token); }
+        try
+        {
+            await process.WaitForExitAsync(timeout.Token);
+        }
         catch (OperationCanceledException) { process.Kill(entireProcessTree: true); throw; }
         return (process.ExitCode, await stdout + await stderr);
     }
@@ -62,7 +71,8 @@ internal sealed class CompilerFixture : IDisposable
     {
         for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder is not null; folder = folder.Parent)
         {
-            if (File.Exists(Path.Combine(folder.FullName, "Xcmd.slnx"))) return folder.FullName;
+            if (File.Exists(Path.Combine(folder.FullName, "Xcmd.slnx")))
+                return folder.FullName;
         }
         throw new DirectoryNotFoundException("Could not find Xcmd.slnx above the test output.");
     }

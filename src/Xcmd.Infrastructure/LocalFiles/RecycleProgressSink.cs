@@ -27,20 +27,39 @@ public interface IRecycleProgressSink
 [ComVisible(true), ClassInterface(ClassInterfaceType.None)]
 public sealed class RecycleProgressSink(CancellationToken cancellationToken) : IRecycleProgressSink
 {
-    public bool RefusedPermanentDeletion { get; private set; }
-    public int Result { get; private set; }
-    public bool Recycled { get; private set; }
+    public bool RefusedPermanentDeletion
+    {
+        get; private set;
+    }
+    public int Result
+    {
+        get; private set;
+    }
+    public bool Recycled
+    {
+        get; private set;
+    }
     public int StartOperations() => 0;
-    public int FinishOperations(int result) { if (result < 0) Result = result; return 0; }
+    public int FinishOperations(int result)
+    {
+        if (result < 0)
+            Result = result;
+        return 0;
+    }
     public int PreDeleteItem(uint flags, nint item)
     {
-        if (cancellationToken.IsCancellationRequested) return unchecked((int)0x800704C7);
+        if (cancellationToken.IsCancellationRequested)
+            return unchecked((int)0x800704C7);
         // The shell removes this flag when an item would be deleted permanently.
         RefusedPermanentDeletion |= (flags & 0x80) == 0;
         return RefusedPermanentDeletion ? unchecked((int)0x80004005) : 0;
     }
     public int PostDeleteItem(uint flags, nint item, int result, nint created)
-    { Result = result; Recycled = result >= 0 && created != 0; return 0; }
+    {
+        Result = result;
+        Recycled = result >= 0 && created != 0;
+        return 0;
+    }
     public int PreRenameItem(uint flags, nint item, string name) => 0;
     public int PostRenameItem(uint flags, nint item, string name, int result, nint created) => 0;
     public int PreMoveItem(uint flags, nint item, nint destination, string name) => 0;

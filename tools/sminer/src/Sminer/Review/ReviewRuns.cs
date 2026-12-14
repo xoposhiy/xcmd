@@ -37,11 +37,14 @@ internal sealed class ReviewRuns(string root, string dataset, string? prediction
     {
         lock (gate)
         {
-            if (!reload && current != null && id == current.Run.Id) return current;
+            if (!reload && current != null && id == current.Run.Id)
+                return current;
             var runs = List();
             var run = id == null ? Default(runs) : runs.FirstOrDefault(run => run.Id == id);
-            if (run == null) return null;
-            if (!reload && current?.Run.Id == run.Id) return current;
+            if (run == null)
+                return null;
+            if (!reload && current?.Run.Id == run.Id)
+                return current;
             var next = new ReviewData(run);
             next.Load();
             return current = next;
@@ -56,10 +59,12 @@ internal sealed class ReviewRuns(string root, string dataset, string? prediction
         var file = Path.GetFullPath(Path.Combine(directory, ReviewRun.PredictionsName));
         var summaryFile = Path.Combine(directory, ReviewRun.SummaryName);
         var id = Path.GetFileName(directory);
-        if (id == StandaloneId || !File.Exists(file) || !File.Exists(summaryFile)) return null;
+        if (id == StandaloneId || !File.Exists(file) || !File.Exists(summaryFile))
+            return null;
         try
         {
-            if (JsonNode.Parse(File.ReadAllText(summaryFile)) is not JsonObject summary || summary["overall"] is not JsonObject) return null;
+            if (JsonNode.Parse(File.ReadAllText(summaryFile)) is not JsonObject summary || summary["overall"] is not JsonObject)
+                return null;
             var started = DateTimeOffset.TryParse(JsonStrings.Value(summary["startedUtc"]), CultureInfo.InvariantCulture,
                 DateTimeStyles.AssumeUniversal, out var time) ? time : File.GetLastWriteTimeUtc(summaryFile);
             var dataset = JsonStrings.Value(summary["dataset"]) ?? datasetPath;

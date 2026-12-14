@@ -26,7 +26,10 @@ internal static class ActivityFileEvidence
                 {
                     RecognizedAction = file.Action
                 }).ToArray();
-                calls[index] = call with { Files = files };
+                calls[index] = call with
+                {
+                    Files = files
+                };
             }
         }
     }

@@ -14,7 +14,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class SearchFeedbackScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("search-feedback-resize-whole-name-and-skipped-table", "UC23; resizable saved columns, whole-name matching, compact skipped paths and simple status", async c =>
         {

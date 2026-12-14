@@ -12,7 +12,8 @@ internal static class ShellFileActions
 {
     public static List<RecognizedFile> Recognize(ToolCall call, RecordedPaths paths)
     {
-        if (call.Input is not ShellInput input) return [];
+        if (call.Input is not ShellInput input)
+            return [];
         var commands = ShellSyntax.Parse(input.Command, paths.WorkingDirectory, paths);
         var result = new ShellResult(call.Result, commands);
         var files = RecognizeCommands(input, commands, result, paths);

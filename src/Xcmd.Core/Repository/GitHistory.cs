@@ -39,7 +39,8 @@ public static class GitHistoryRules
     public static string StatusFor(string path, bool directory, IReadOnlyList<GitCommitChange> changes)
     {
         var change = changes.FirstOrDefault(change => change.Path.Equals(path, StringComparison.Ordinal));
-        if (change != null) return change.Description;
+        if (change != null)
+            return change.Description;
         return directory && changes.Any(change => change.Path.StartsWith(path + "/", StringComparison.Ordinal)) ? "Changed" : "";
     }
 

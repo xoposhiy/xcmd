@@ -24,10 +24,22 @@ internal sealed class PanelFileTable
     private readonly Dictionary<SortField, Button> headers = [];
     private bool headersConfigured;
 
-    public PanelTable Table { get; }
-    public FilePanelColumns Columns { get; }
-    public GitLogPresentation LogPresentation { get; }
-    public PanelSelection Selection { get; }
+    public PanelTable Table
+    {
+        get;
+    }
+    public FilePanelColumns Columns
+    {
+        get;
+    }
+    public GitLogPresentation LogPresentation
+    {
+        get;
+    }
+    public PanelSelection Selection
+    {
+        get;
+    }
     public List<FileRow> Rows => panelRows.Items;
     public Vector ScrollOffset => Scroll?.Offset ?? default;
 
@@ -125,8 +137,10 @@ internal sealed class PanelFileTable
         Selection.RestoreRefreshCursor(current?.Name, index, selected.Length > 0);
         SetScroll(offset);
         Table.UpdateLayout();
-        if (focused) Selection.FocusCurrent(scrollIntoView: false);
-        if (Scroll is { } restored) restored.Offset = offset;
+        if (focused)
+            Selection.FocusCurrent(scrollIntoView: false);
+        if (Scroll is { } restored)
+            restored.Offset = offset;
         NotifyStateChanged();
     }
 
@@ -135,14 +149,20 @@ internal sealed class PanelFileTable
     public void SetScroll(Vector offset)
     {
         Table.UpdateLayout();
-        if (Scroll is { } scroll) scroll.Offset = offset;
+        if (Scroll is { } scroll)
+            scroll.Offset = offset;
     }
 
     public void UpdateSort(SortOrder order)
     {
         foreach (var (field, button) in headers)
         {
-            var title = field switch { SortField.Extension => "Type", SortField.Modified => "Modified", _ => field.ToString() };
+            var title = field switch
+            {
+                SortField.Extension => "Type",
+                SortField.Modified => "Modified",
+                _ => field.ToString()
+            };
             button.Content = PanelTable.SortCaption(title, order.Field == field, order.Descending);
         }
     }
@@ -158,18 +178,22 @@ internal sealed class PanelFileTable
 
     private void ConfigureHeaders()
     {
-        foreach (var viewer in Table.GetVisualDescendants().OfType<ScrollViewer>()) viewer.AllowAutoHide = false;
-        foreach (var presenter in Table.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.ScrollContentPresenter>()) presenter.ClipToBounds = true;
+        foreach (var viewer in Table.GetVisualDescendants().OfType<ScrollViewer>())
+            viewer.AllowAutoHide = false;
+        foreach (var presenter in Table.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.ScrollContentPresenter>())
+            presenter.ClipToBounds = true;
         Columns.ClipHeaders();
         var headers = Table.GetVisualDescendants().OfType<TableViewColumnHeader>().ToArray();
-        if (headers.Length < Table.Columns.Count(column => column.IsVisible)) return;
+        if (headers.Length < Table.Columns.Count(column => column.IsVisible))
+            return;
         headersConfigured = true;
         foreach (var header in headers)
         {
             header.HorizontalContentAlignment = HorizontalAlignment.Stretch;
             header.VerticalContentAlignment = VerticalAlignment.Stretch;
             header.VerticalAlignment = VerticalAlignment.Stretch;
-            header.Padding = new Thickness(0); header.MinHeight = UiPalette.RowHeight;
+            header.Padding = new Thickness(0);
+            header.MinHeight = UiPalette.RowHeight;
         }
     }
 
@@ -184,9 +208,12 @@ internal sealed class PanelFileTable
         var column = new TableViewColumn { Header = button, Width = width, MinWidth = name ? FilePanelColumns.NameMinimumWidth : 45 };
         if (name)
             column.CellTemplate = new FuncDataTemplate<FileRow>((row, _) => row == null ? new Border().WithFeedbackId("PanelView.empty") : FileNameCell.Create(row, icons));
-        else column.CellTemplate = new FuncDataTemplate<FileRow>((row, _) => MakeValueCell(row, field));
-        if (field == SortField.Size) column.HorizontalContentAlignment = HorizontalAlignment.Right;
-        if (field == SortField.Extension) column.HorizontalContentAlignment = HorizontalAlignment.Center;
+        else
+            column.CellTemplate = new FuncDataTemplate<FileRow>((row, _) => MakeValueCell(row, field));
+        if (field == SortField.Size)
+            column.HorizontalContentAlignment = HorizontalAlignment.Right;
+        if (field == SortField.Extension)
+            column.HorizontalContentAlignment = HorizontalAlignment.Center;
         return column;
     }
 
@@ -201,7 +228,10 @@ internal sealed class PanelFileTable
             TextTrimming = TextTrimming.CharacterEllipsis
         }.WithFeedbackId("PanelView.text");
         if (field == SortField.Size)
-        { text.Bind(TextBlock.TextProperty, new Binding(nameof(FileRow.DisplaySize))); text.Bind(ToolTip.TipProperty, new Binding(nameof(FileRow.SizeDescription))); }
+        {
+            text.Bind(TextBlock.TextProperty, new Binding(nameof(FileRow.DisplaySize)));
+            text.Bind(ToolTip.TipProperty, new Binding(nameof(FileRow.SizeDescription)));
+        }
         if (field == SortField.Extension)
         {
             text.Bind(TextBlock.TextProperty, new Binding(nameof(FileRow.Kind)));

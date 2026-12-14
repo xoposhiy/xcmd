@@ -23,11 +23,13 @@ internal static class Program
     {
         if (args is ["issues", ..])
         {
-            if (!PointTakenAdapter.Installed) return IssueCli.Run(args[1..], Console.Out, Console.Error);
+            if (!PointTakenAdapter.Installed)
+                return IssueCli.Run(args[1..], Console.Out, Console.Error);
             Console.Error.WriteLine("Use point-taken in the project checkout.");
             return 1;
         }
-        if (args is ["--console-window", var processId, var report]) return ConsoleWindowLookup.RunHelper(processId, report);
+        if (args is ["--console-window", var processId, var report])
+            return ConsoleWindowLookup.RunHelper(processId, report);
         TaskbarIdentity.ConfigureProcess();
         return BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
     }
@@ -37,7 +39,10 @@ internal static class Program
 public sealed class App : Application, IWorkflowStatusProvider
 {
     public WorkflowStatusCache WorkflowStatuses { get; init; } = new(GitHubWorkflows.ReadAsync, TimeProvider.System);
-    public Func<CommanderWindow, LaunchSettings, WorkspaceLifecycle>? LifecycleFactory { get; init; }
+    public Func<CommanderWindow, LaunchSettings, WorkspaceLifecycle>? LifecycleFactory
+    {
+        get; init;
+    }
     public Action<CommanderWindow> WindowPresenter { get; init; } = window => window.Show();
     public Task StartupTask { get; private set; } = Task.CompletedTask;
     public override void Initialize()
@@ -73,12 +78,14 @@ public sealed class App : Application, IWorkflowStatusProvider
             await lifecycle.InitializeAsync(settings.Directories, requireSavedSession: handoff != null, handoffPath: handoff);
             TaskbarIdentity.Configure(window, window.Trace.Add);
             await RestartProcess.WaitForPreviousAsync(settings);
-            if (settings.WaitForProcess == null) window.ShowActivated = true;
+            if (settings.WaitForProcess == null)
+                window.ShowActivated = true;
             desktop.MainWindow = window;
             desktop.ShutdownMode = ShutdownMode.OnMainWindowClose;
             WindowPresenter(window);
             window.RestoreView();
-            if (handoff != null) lifecycle.CompleteRestart(handoff);
+            if (handoff != null)
+                lifecycle.CompleteRestart(handoff);
         }
         catch (Exception error)
         {

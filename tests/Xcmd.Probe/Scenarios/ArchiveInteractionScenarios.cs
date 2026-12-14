@@ -12,7 +12,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class ArchiveInteractionScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("archive-other-panel-both-directions", "UC21; Ctrl+Left/Right opens archive contents in the other panel and preserves source focus", async c =>
         {

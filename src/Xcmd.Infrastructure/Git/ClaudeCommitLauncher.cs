@@ -35,7 +35,8 @@ public sealed class ClaudeCommitLauncher(string? executable = null)
                 RedirectStandardOutput = true,
                 RedirectStandardError = true
             };
-            start.ArgumentList.Add("rev-parse"); start.ArgumentList.Add("--show-toplevel");
+            start.ArgumentList.Add("rev-parse");
+            start.ArgumentList.Add("--show-toplevel");
             foreach (var key in start.Environment.Keys.Where(key => key.StartsWith("GIT_", StringComparison.Ordinal)).ToArray())
                 start.Environment.Remove(key);
             start.Environment["GIT_TERMINAL_PROMPT"] = "0";
@@ -63,6 +64,8 @@ public sealed class ClaudeCommitLauncher(string? executable = null)
         }
         catch (Win32Exception error) { throw new IOException("Git could not start: " + error.Message, error); }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
-        { throw new IOException("Git repository lookup timed out. Try Commit again."); }
+        {
+            throw new IOException("Git repository lookup timed out. Try Commit again.");
+        }
     }
 }

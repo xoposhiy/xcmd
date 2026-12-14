@@ -19,7 +19,8 @@ public static class GitRevision
             var baseline = Directory.CreateDirectory(Path.Combine(directory.FullName, "source")).FullName;
             TarFile.ExtractToDirectory(archive, baseline, overwriteFiles: false);
             var (projects, _) = Repository.SelectProjects(baseline, scope);
-            if (projects.Length > 0) await Restore(root, baseline, directory.FullName, projects);
+            if (projects.Length > 0)
+                await Restore(root, baseline, directory.FullName, projects);
             return await measure(baseline);
         }
         finally
@@ -58,7 +59,8 @@ public static class GitRevision
             RedirectStandardOutput = true,
             RedirectStandardError = true
         };
-        foreach (var argument in arguments) start.ArgumentList.Add(argument);
+        foreach (var argument in arguments)
+            start.ArgumentList.Add(argument);
         using var process = Process.Start(start) ?? throw new IOException($"Could not start {command}.");
         var stdout = process.StandardOutput.ReadToEndAsync();
         var stderr = process.StandardError.ReadToEndAsync();

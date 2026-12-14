@@ -12,12 +12,14 @@ public static class WorkspaceLoader
         bool includeClusterEvidence = false)
     {
         var errors = configuration.Validate();
-        if (errors.Count != 0) return new Report([], 0, [], errors);
+        if (errors.Count != 0)
+            return new Report([], 0, [], errors);
 
         var (projects, selectionProblems) = Repository.SelectProjects(root, configuration.Code);
         var scope = projects.Where(project => project.Measure).Select(project => project.Path.Split('/')[0])
             .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
-        if (projects.Length == 0 || !baseline && selectionProblems.Length > 0) return new Report(scope, 0, [], selectionProblems);
+        if (projects.Length == 0 || !baseline && selectionProblems.Length > 0)
+            return new Report(scope, 0, [], selectionProblems);
         using var workspace = MSBuildWorkspace.Create(new Dictionary<string, string>
         {
             ["Configuration"] = "Release",
@@ -49,10 +51,12 @@ public static class WorkspaceLoader
         }));
         foreach (var (selection, project, compilation) in loaded)
         {
-            if (selection.Measure) measured.Add(compilation.AssemblyName!);
+            if (selection.Measure)
+                measured.Add(compilation.AssemblyName!);
             foreach (var assembly in compilation.SourceModule.ReferencedAssemblySymbols)
             {
-                if (assemblies.Add(assembly.Identity)) Visit(assembly.GlobalNamespace, known);
+                if (assemblies.Add(assembly.Identity))
+                    Visit(assembly.GlobalNamespace, known);
             }
 
             var analysis = new SourceAnalysis(compilation);
@@ -103,7 +107,9 @@ public static class WorkspaceLoader
 
     private static void Visit(INamespaceSymbol space, HashSet<string> namespaces)
     {
-        if (!space.IsGlobalNamespace) namespaces.Add(space.ToDisplayString());
-        foreach (var child in space.GetNamespaceMembers()) Visit(child, namespaces);
+        if (!space.IsGlobalNamespace)
+            namespaces.Add(space.ToDisplayString());
+        foreach (var child in space.GetNamespaceMembers())
+            Visit(child, namespaces);
     }
 }

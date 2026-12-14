@@ -47,7 +47,8 @@ public sealed class SourceAnalysis(Compilation compilation)
             .OfType<BaseNamespaceDeclarationSyntax>().ToArray();
         var first = namespaces.FirstOrDefault();
         var names = Enumerable.Repeat(first is null ? Global : FullName(first), text.Lines.Count).ToArray();
-        foreach (var node in namespaces) Assign(node.Span, FullName(node));
+        foreach (var node in namespaces)
+            Assign(node.Span, FullName(node));
         foreach (var member in ((CompilationUnitSyntax)root).Members.Where(member => member is not BaseNamespaceDeclarationSyntax))
             Assign(member.Span, Global);
 
@@ -100,7 +101,8 @@ public sealed class SourceAnalysis(Compilation compilation)
         foreach (var node in root.DescendantNodes())
         {
             var body = Body(node);
-            if (body is null) continue;
+            if (body is null)
+                continue;
             var method = node is AnonymousFunctionExpressionSyntax
                 ? null : semantic.GetDeclaredSymbol(node) as IMethodSymbol;
             var owner = node.Ancestors().FirstOrDefault(ids.ContainsKey);

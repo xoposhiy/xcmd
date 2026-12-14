@@ -61,16 +61,20 @@ internal sealed partial class StructuredJsonReader
         textContent.AddHandler(Avalonia.Input.InputElement.PointerPressedEvent, ClickStructuredFold, RoutingStrategies.Tunnel);
         textContent.PropertyChanged += (_, change) =>
         {
-            if (!IsActive || placingStructured) return;
+            if (!IsActive || placingStructured)
+                return;
             if (change.Property != TextBox.CaretIndexProperty && change.Property != TextBox.SelectionStartProperty &&
-                change.Property != TextBox.SelectionEndProperty) return;
+                change.Property != TextBox.SelectionEndProperty)
+                return;
             CancelStructuredCommand();
-            if (structuredCuePending) return;
+            if (structuredCuePending)
+                return;
             structuredCuePending = true;
             Dispatcher.UIThread.Post(() =>
             {
                 structuredCuePending = false;
-                if (!IsActive) return;
+                if (!IsActive)
+                    return;
                 CaptureStructuredCursor();
                 UpdateStructuredCue();
             }, DispatcherPriority.Input);
@@ -97,7 +101,10 @@ internal sealed partial class StructuredJsonReader
     public async Task OpenAsync(string path, Encoding encoding, long caret, long start, long end, CancellationToken token)
     {
         StructuredJsonSource source;
-        try { source = await Task.Run(() => StructuredJsonSource.ReadAsync(files, path, encoding, token), token); }
+        try
+        {
+            source = await Task.Run(() => StructuredJsonSource.ReadAsync(files, path, encoding, token), token);
+        }
         catch (Exception failure) when (failure is FormatException or ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
         {
             token.ThrowIfCancellationRequested();
@@ -146,7 +153,8 @@ internal sealed partial class StructuredJsonReader
 
     private void UpdateStructuredCue()
     {
-        if (structured is not { } source || structuredPage is not { } page) return;
+        if (structured is not { } source || structuredPage is not { } page)
+            return;
         var id = structuredCursor.Element;
         var element = source.Tree[id];
         var siblings = element.Parent < 0 ? "Root" :
@@ -166,9 +174,11 @@ internal sealed partial class StructuredJsonReader
     private static string DescribePeerGroups(StructuredJsonTree tree, int id)
     {
         var navigation = tree.PeerGroup(id, includeObjectRecords: true);
-        if (navigation == null) return "Group commands unavailable";
+        if (navigation == null)
+            return "Group commands unavailable";
         var path = tree.Path(id, navigation.Item);
-        if (tree[navigation.Container].Kind == JsonElementKind.Array) return $"Group: {path}";
+        if (tree[navigation.Container].Kind == JsonElementKind.Array)
+            return $"Group: {path}";
         var layout = tree.PeerGroup(id);
         var description = $"Navigation group: {path}";
         return layout == null ? description : $"{description} · Layout group: {tree.Path(id, layout.Item)}";

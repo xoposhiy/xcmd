@@ -83,22 +83,26 @@ internal sealed class SessionActivityWindow : Window
         Closed += (_, _) => { lifetime.Cancel(); lifetime.Dispose(); icons.Dispose(); };
         AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (e.Key != Key.F5 || e.KeyModifiers != KeyModifiers.None || feedback.IsPickingIn(this)) return;
+            if (e.Key != Key.F5 || e.KeyModifiers != KeyModifiers.None || feedback.IsPickingIn(this))
+                return;
             e.Handled = true;
             _ = LoadAsync();
         }, RoutingStrategies.Tunnel);
         AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (e.Key != Key.Escape || feedback.IsPickingIn(this)) return;
+            if (e.Key != Key.Escape || feedback.IsPickingIn(this))
+                return;
             e.Handled = true;
-            if (body.Content is not SessionActivityPage page || !page.ClearSelection()) Close();
+            if (body.Content is not SessionActivityPage page || !page.ClearSelection())
+                Close();
         }, RoutingStrategies.Bubble);
     }
 
     internal void SetFileTypes(FileTypes types)
     {
         fileTypes = types;
-        if (body.Content is SessionActivityPage page) page.SetFileTypes(types);
+        if (body.Content is SessionActivityPage page)
+            page.SetFileTypes(types);
     }
 
     internal InspectorHandoff Capture()
@@ -127,39 +131,51 @@ internal sealed class SessionActivityWindow : Window
         if (saved != null)
         {
             WindowStartupLocation = WindowStartupLocation.Manual;
-            placement.Restore(saved.Window with { Active = false });
+            placement.Restore(saved.Window with
+            {
+                Active = false
+            });
             ShowActivated = false;
         }
-        else WindowState = WindowState.Maximized;
+        else
+            WindowState = WindowState.Maximized;
         Show();
     }
 
     private async Task LoadAsync()
     {
-        if (!refresh.IsEnabled) return;
+        if (!refresh.IsEnabled)
+            return;
         var token = lifetime.Token;
         refresh.IsEnabled = false;
-        if (body.Content is not SessionActivityPage) SetStatus("Reading session…");
+        if (body.Content is not SessionActivityPage)
+            SetStatus("Reading session…");
         try
         {
             var report = await source.ReadActivityAsync(session, token);
-            if (token.IsCancellationRequested) return;
+            if (token.IsCancellationRequested)
+                return;
             var prior = body.Content as SessionActivityPage;
-            if (prior != null) restored = Capture();
+            if (prior != null)
+                restored = Capture();
             var page = new SessionActivityPage(session, report, ShowCall, useFile, restored, fileTypes, icons)
                 .WithFeedbackId("SessionActivity.overview");
-            if (prior != null) page.DetailTab = prior.DetailTab;
+            if (prior != null)
+                page.DetailTab = prior.DetailTab;
             body.Content = page;
-            if (IsActive) page.FocusTimeline();
+            if (IsActive)
+                page.FocusTimeline();
             var ignored = await Task.Run(() => SessionActivityLocalFiles.ReadIgnoredAsync(session, report, token), token);
-            if (!token.IsCancellationRequested) page.SetIgnoredFiles(ignored);
+            if (!token.IsCancellationRequested)
+                page.SetIgnoredFiles(ignored);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
         {
             if (!token.IsCancellationRequested)
             {
-                if (body.Content is SessionActivityPage) restored = Capture();
+                if (body.Content is SessionActivityPage)
+                    restored = Capture();
                 SetStatus("Cannot read this session", error.Message);
             }
         }
@@ -188,7 +204,8 @@ internal sealed class SessionActivityWindow : Window
         var dialog = new ToolCallDialog(call, usage, details).WithFeedbackId("SessionActivity.toolCallDialog");
         dialog.AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (e.Key != Key.Escape || feedback.IsPickingIn(dialog)) return;
+            if (e.Key != Key.Escape || feedback.IsPickingIn(dialog))
+                return;
             e.Handled = true;
             dialog.Close();
         }, RoutingStrategies.Bubble);

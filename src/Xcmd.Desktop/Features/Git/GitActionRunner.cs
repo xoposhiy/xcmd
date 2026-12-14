@@ -5,11 +5,16 @@ namespace Xcmd.Desktop.Features.Git;
 internal sealed class GitActionRunner(UiActions actions, Func<bool> hasError, CancellationToken lifetime)
 {
     private CancellationTokenSource? current;
-    public bool IsOpeningViewer { get; private set; }
+    public bool IsOpeningViewer
+    {
+        get; private set;
+    }
     public bool Cancel()
     {
-        if (current == null) return false;
-        current.Cancel(); return true;
+        if (current == null)
+            return false;
+        current.Cancel();
+        return true;
     }
 
     public void Start(string message, Func<CancellationToken, Task> action, bool opensViewer = false) => actions.Execute(() => RunAsync(message, action, opensViewer));
@@ -22,13 +27,26 @@ internal sealed class GitActionRunner(UiActions actions, Func<bool> hasError, Ca
         IsOpeningViewer = opensViewer;
         actions.SetStatus(message + " · Esc cancels");
         var completed = false;
-        try { await action(request.Token); request.Token.ThrowIfCancellationRequested(); completed = true; }
+        try
+        {
+            await action(request.Token);
+            request.Token.ThrowIfCancellationRequested();
+            completed = true;
+        }
         catch (OperationCanceledException) when (request.IsCancellationRequested)
-        { if (current == request && !lifetime.IsCancellationRequested) actions.SetStatus("Git operation canceled."); }
+        {
+            if (current == request && !lifetime.IsCancellationRequested)
+                actions.SetStatus("Git operation canceled.");
+        }
         finally
         {
             if (current == request)
-            { current = null; IsOpeningViewer = false; if (completed && !hasError()) actions.SetStatus("Ready"); }
+            {
+                current = null;
+                IsOpeningViewer = false;
+                if (completed && !hasError())
+                    actions.SetStatus("Ready");
+            }
         }
     }
 }

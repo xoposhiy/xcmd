@@ -8,7 +8,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class SessionInspectorScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("session-inspector-codex", "Archived child calls and nested commands count once", async c =>
         {

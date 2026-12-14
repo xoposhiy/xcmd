@@ -14,7 +14,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class DirectorySizeScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("selection-size-readable-units", "UC20; readable selected-file totals and exact byte tooltip", async c =>
         {

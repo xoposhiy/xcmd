@@ -31,14 +31,16 @@ public sealed class ViewerFiles : IViewerFiles
         stream.Position = offset;
         var bytes = new byte[(int)Math.Min(FileSlice.PageSize + 4, length - offset)];
         var count = await stream.ReadAtLeastAsync(bytes, bytes.Length, throwOnEndOfStream: false, cancellationToken);
-        if (count != bytes.Length) Array.Resize(ref bytes, count);
+        if (count != bytes.Length)
+            Array.Resize(ref bytes, count);
         return new(offset, length, bytes);
     }
 
     public async Task<byte[]> ReadImageAsync(string path, CancellationToken cancellationToken)
     {
         await using var stream = Open(path);
-        if (stream.Length > MaximumImageBytes) throw new IOException("Image preview is limited to 32 MiB. Use Open externally for this image.");
+        if (stream.Length > MaximumImageBytes)
+            throw new IOException("Image preview is limited to 32 MiB. Use Open externally for this image.");
         var bytes = new byte[(int)stream.Length];
         await stream.ReadExactlyAsync(bytes, cancellationToken);
         return bytes;

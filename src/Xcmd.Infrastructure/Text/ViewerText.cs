@@ -19,7 +19,8 @@ public static class ViewerText
         var encoding = detected?.Encoding ?? Encoding.UTF8;
         if (encoding.CodePage is not (1200 or 1201 or 12000 or 12001) && IsUtf8(bytes))
             return new(Encoding.UTF8, "UTF-8 (auto, validated)");
-        if (encoding.CodePage == 20127) encoding = Encoding.UTF8;
+        if (encoding.CodePage == 20127)
+            encoding = Encoding.UTF8;
         var description = detected == null ? "UTF-8 (fallback; choose encoding if needed)"
             : $"{encoding.WebName.ToUpperInvariant()} (auto, {detected.Confidence:P0})";
         return new(encoding, description);
@@ -30,8 +31,10 @@ public static class ViewerText
         while (!bytes.IsEmpty)
         {
             var status = Rune.DecodeFromUtf8(bytes, out _, out var consumed);
-            if (status == OperationStatus.InvalidData) return false;
-            if (status == OperationStatus.NeedMoreData) return true;
+            if (status == OperationStatus.InvalidData)
+                return false;
+            if (status == OperationStatus.NeedMoreData)
+                return true;
             bytes = bytes[consumed..];
         }
         return true;
@@ -43,8 +46,10 @@ public static class ViewerText
     {
         var start = 0;
         if (slice.Offset > 0 && encoding.CodePage == 65001)
-            while (start < slice.Count && (slice.Bytes[start] & 0xc0) == 0x80) start++;
-        if (slice.Offset > 0 && encoding.CodePage is 1200 or 1201 && slice.Count >= 2 && char.IsLowSurrogate(ReadChar(slice.Bytes, 0, encoding.CodePage))) start = 2;
+            while (start < slice.Count && (slice.Bytes[start] & 0xc0) == 0x80)
+                start++;
+        if (slice.Offset > 0 && encoding.CodePage is 1200 or 1201 && slice.Count >= 2 && char.IsLowSurrogate(ReadChar(slice.Bytes, 0, encoding.CodePage)))
+            start = 2;
         var raw = encoding.GetString(slice.Bytes, start, slice.Bytes.Length - start);
         var bom = slice.Offset == 0 && raw.StartsWith('\uFEFF') ? 1 : 0;
         return Math.Min(slice.Length, slice.Offset + start + encoding.GetByteCount(raw.AsSpan(0, Math.Clamp(character + bom, 0, raw.Length))));
@@ -64,16 +69,22 @@ public static class ViewerText
         var bytes = slice.Bytes;
         if (encoding.CodePage == 65001)
         {
-            if (slice.Offset > 0) while (start < end && (bytes[start] & 0xc0) == 0x80) start++;
-            while (end < bytes.Length && (bytes[end] & 0xc0) == 0x80) end++;
+            if (slice.Offset > 0)
+                while (start < end && (bytes[start] & 0xc0) == 0x80)
+                    start++;
+            while (end < bytes.Length && (bytes[end] & 0xc0) == 0x80)
+                end++;
         }
         else if (encoding.CodePage is 1200 or 1201)
         {
-            if (slice.Offset > 0 && end >= 2 && char.IsLowSurrogate(ReadChar(bytes, 0, encoding.CodePage))) start = 2;
-            if (end >= 2 && end + 2 <= bytes.Length && char.IsHighSurrogate(ReadChar(bytes, end - 2, encoding.CodePage))) end += 2;
+            if (slice.Offset > 0 && end >= 2 && char.IsLowSurrogate(ReadChar(bytes, 0, encoding.CodePage)))
+                start = 2;
+            if (end >= 2 && end + 2 <= bytes.Length && char.IsHighSurrogate(ReadChar(bytes, end - 2, encoding.CodePage)))
+                end += 2;
         }
         var text = encoding.GetString(bytes, start, end - start);
-        if (slice.Offset == 0 && text.StartsWith('\uFEFF')) text = text[1..];
+        if (slice.Offset == 0 && text.StartsWith('\uFEFF'))
+            text = text[1..];
         return string.Concat(text.Select(c => char.IsControl(c) && c is not '\r' and not '\n' and not '\t' ? '·' : c));
     }
 
@@ -90,7 +101,8 @@ public static class ViewerText
             var count = Math.Min(width, slice.Count - offset);
             if (hex)
             {
-                for (var i = 0; i < width; i++) result.Append(i < count ? slice.Bytes[offset + i].ToString("X2") : "  ").Append(i == 7 ? "  " : " ");
+                for (var i = 0; i < width; i++)
+                    result.Append(i < count ? slice.Bytes[offset + i].ToString("X2") : "  ").Append(i == 7 ? "  " : " ");
                 result.Append(" │ ");
             }
             for (var i = 0; i < count; i++)
@@ -112,10 +124,13 @@ public static class ViewerText
     public static bool IsStructuredJsonCandidate(string path, FileSlice firstPage, Encoding encoding)
     {
         var extension = Path.GetExtension(path);
-        if (IsUnsupportedJsonExtension(extension)) return false;
-        if (extension.Equals(".json", StringComparison.OrdinalIgnoreCase) || extension.Equals(".jsonc", StringComparison.OrdinalIgnoreCase)) return true;
+        if (IsUnsupportedJsonExtension(extension))
+            return false;
+        if (extension.Equals(".json", StringComparison.OrdinalIgnoreCase) || extension.Equals(".jsonc", StringComparison.OrdinalIgnoreCase))
+            return true;
         var prefix = encoding.GetString(firstPage.Bytes);
-        if (prefix.StartsWith('\uFEFF')) prefix = prefix[1..];
+        if (prefix.StartsWith('\uFEFF'))
+            prefix = prefix[1..];
         return new StructuredJsonLexer(prefix, comments: true, CancellationToken.None).CanStartDocument(firstPage.HasNext);
     }
 

@@ -18,7 +18,8 @@ internal static class CodexFileActions
     public static List<RecognizedFile> RecognizeChanges(ToolCall call, RecordedPaths paths)
     {
         var files = new List<RecognizedFile>();
-        if (call.Input is not FileChangesInput changes) return files;
+        if (call.Input is not FileChangesInput changes)
+            return files;
         var result = call.Result;
         var confirmedChanges = result?.ConfirmedChanges ?? [];
         foreach (var change in changes.Changes.Concat(confirmedChanges).Distinct())
@@ -37,7 +38,8 @@ internal static class CodexFileActions
 
         void Record(string? path, FileAction? action)
         {
-            if (paths.ToRecognizedFile(path, action) is { } file) files.Add(file);
+            if (paths.ToRecognizedFile(path, action) is { } file)
+                files.Add(file);
         }
     }
 }

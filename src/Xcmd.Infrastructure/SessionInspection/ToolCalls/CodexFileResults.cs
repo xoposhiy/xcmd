@@ -19,7 +19,8 @@ internal sealed class CodexFileResults
     internal void Record(string tool, string input, string output, int line)
     {
         var name = tool.Split('.')[^1];
-        if (name is not ("exec_command" or "shell_command" or "write_stdin" or "apply_patch")) return;
+        if (name is not ("exec_command" or "shell_command" or "write_stdin" or "apply_patch"))
+            return;
         var (result, process) = Parse(output);
         if (name == "apply_patch")
         {
@@ -39,12 +40,14 @@ internal sealed class CodexFileResults
                     Status = result.Status ?? old.Status,
                     Truncated = old.Truncated || result.Truncated
                 };
-                if (result.Status != ToolStatus.Running && result.Status.HasValue) processes.Remove(id);
+                if (result.Status != ToolStatus.Running && result.Status.HasValue)
+                    processes.Remove(id);
             }
             return;
         }
         results[line] = result;
-        if (process.Length > 0 && result.Status == ToolStatus.Running) processes[process] = line;
+        if (process.Length > 0 && result.Status == ToolStatus.Running)
+            processes[process] = line;
     }
 
     private static (ToolResult Result, string Process) Parse(string text)
@@ -64,7 +67,8 @@ internal sealed class CodexFileResults
     private static string ProcessId(JsonElement args)
     {
         var id = args.Field("session_id");
-        if (id.ValueKind == JsonValueKind.Undefined) id = args.Field("metadata").Field("session_id");
+        if (id.ValueKind == JsonValueKind.Undefined)
+            id = args.Field("metadata").Field("session_id");
         return id.ValueKind is JsonValueKind.Number or JsonValueKind.String ? id.ToString() : "";
     }
 }

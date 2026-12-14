@@ -8,12 +8,27 @@ namespace Xcmd.Desktop.Features.Panels.Table;
 public sealed record GitRowStatus(GitChange Staged, GitChange Unstaged)
 {
     public static readonly GitRowStatus Empty = new(GitChange.None, GitChange.None);
-    public GitStatus? Repository { get; init; }
-    public bool IsCommitSnapshot { get; init; }
-    public bool Ignored { get; init; }
-    public bool TrackedIgnored { get; init; }
+    public GitStatus? Repository
+    {
+        get; init;
+    }
+    public bool IsCommitSnapshot
+    {
+        get; init;
+    }
+    public bool Ignored
+    {
+        get; init;
+    }
+    public bool TrackedIgnored
+    {
+        get; init;
+    }
     public static GitRowStatus FromEntry(GitEntryStatus status, bool commit) =>
-        new(Change(status.Staged), Change(status.Working)) { IsCommitSnapshot = commit };
+        new(Change(status.Staged), Change(status.Working))
+        {
+            IsCommitSnapshot = commit
+        };
 
     private static GitChange Change(char code) => code switch
     {
@@ -40,12 +55,18 @@ public sealed record GitRowStatus(GitChange Staged, GitChange Unstaged)
 
     private static string Glyph(GitChange value, bool staged)
     {
-        if (value == GitChange.None) return "";
-        if (Mixed(value)) return "●";
-        if (value.HasFlag(GitChange.Untracked)) return "?";
-        if (value.HasFlag(GitChange.Deleted)) return "−";
-        if (value.HasFlag(GitChange.Added)) return "+";
-        if (value.HasFlag(GitChange.Renamed) || value.HasFlag(GitChange.Copied)) return "→";
+        if (value == GitChange.None)
+            return "";
+        if (Mixed(value))
+            return "●";
+        if (value.HasFlag(GitChange.Untracked))
+            return "?";
+        if (value.HasFlag(GitChange.Deleted))
+            return "−";
+        if (value.HasFlag(GitChange.Added))
+            return "+";
+        if (value.HasFlag(GitChange.Renamed) || value.HasFlag(GitChange.Copied))
+            return "→";
         return staged ? "✓" : "●";
     }
 

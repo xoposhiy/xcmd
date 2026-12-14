@@ -42,14 +42,16 @@ public static class StartupProcessHost
             {
                 Mark("showRequestedMs");
                 var readyToShowTimestamp = Stopwatch.GetTimestamp();
-                if (!native) window.Show();
+                if (!native)
+                    window.Show();
                 Dispatcher.UIThread.Post(async () =>
                 {
                     var desktop = (IClassicDesktopStyleApplicationLifetime)Application.Current!.ApplicationLifetime!;
                     try
                     {
                         long? frameReadyTimestamp = null;
-                        if (native && window.IsVisible) throw new InvalidOperationException("The native startup probe must keep its window hidden.");
+                        if (native && window.IsVisible)
+                            throw new InvalidOperationException("The native startup probe must keep its window hidden.");
                         if (!native)
                         {
                             var handle = window.TryGetPlatformHandle();
@@ -60,7 +62,16 @@ public static class StartupProcessHost
                             frameReadyTimestamp = Stopwatch.GetTimestamp();
                             frame.Save(args[0] + ".png", PngBitmapEncoderOptions.Default);
                         }
-                        var report = new { native, consoleAttached, visibleApplicationWindows = 0, readyToShowTimestamp, frameReadyTimestamp, phases, state = window.CaptureWorkspace() };
+                        var report = new
+                        {
+                            native,
+                            consoleAttached,
+                            visibleApplicationWindows = 0,
+                            readyToShowTimestamp,
+                            frameReadyTimestamp,
+                            phases,
+                            state = window.CaptureWorkspace()
+                        };
                         await File.WriteAllTextAsync(args[0] + ".tmp", JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
                         File.Move(args[0] + ".tmp", args[0]);
                         if (args.Contains("--wait-for-exit-signal"))
@@ -77,8 +88,10 @@ public static class StartupProcessHost
                 });
             }
         });
-        if (native) builder.UseDesktopPlatform();
-        else builder.UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
+        if (native)
+            builder.UseDesktopPlatform();
+        else
+            builder.UseSkia().UseHeadless(new AvaloniaHeadlessPlatformOptions { UseHeadlessDrawing = false });
         builder.AfterSetup(_ => Mark("platformReadyMs"));
         return builder.StartWithClassicDesktopLifetime(["--session", args[1]]);
     }

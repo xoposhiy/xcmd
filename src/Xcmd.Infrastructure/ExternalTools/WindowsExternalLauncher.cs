@@ -11,9 +11,14 @@ public sealed class WindowsExternalLauncher(bool showWindows = true, Func<IReadO
 
     public Task LaunchAsync(ExternalLaunch request) => Task.Run(() =>
     {
-        try { environment.Run(() => Launch(request)); }
+        try
+        {
+            environment.Run(() => Launch(request));
+        }
         catch (Exception error) when (error is Win32Exception or System.Security.SecurityException)
-        { throw new IOException(LaunchError(request.Target, error), error); }
+        {
+            throw new IOException(LaunchError(request.Target, error), error);
+        }
     });
 
     private static string LaunchError(string target, Exception error)
@@ -33,8 +38,10 @@ public sealed class WindowsExternalLauncher(bool showWindows = true, Func<IReadO
 
     private void Launch(ExternalLaunch request)
     {
-        if (!Directory.Exists(request.WorkingDirectory)) throw new DirectoryNotFoundException("The working directory is unavailable.");
-        if (request.Kind == ExternalLaunchKind.File && !File.Exists(request.Target)) throw new FileNotFoundException("The file no longer exists.", request.Target);
+        if (!Directory.Exists(request.WorkingDirectory))
+            throw new DirectoryNotFoundException("The working directory is unavailable.");
+        if (request.Kind == ExternalLaunchKind.File && !File.Exists(request.Target))
+            throw new FileNotFoundException("The file no longer exists.", request.Target);
         var target = request.Kind == ExternalLaunchKind.Command ? Environment.ExpandEnvironmentVariables(request.Target) : request.Target;
         var start = new ProcessStartInfo(target)
         {

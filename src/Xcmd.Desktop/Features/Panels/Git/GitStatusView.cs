@@ -37,7 +37,10 @@ public sealed class GitStatusView : Border
     private string actionDirectory = "";
     private string? actionRoot;
     private readonly PathIcon arrow = new PathIcon() { Data = Geometry.Parse("M 0,0 L 8,0 L 4,4 Z"), Width = 8, Height = 4, VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center, Margin = new Thickness(4, 0, 0, 0), Foreground = UiPalette.Secondary, IsVisible = false }.WithFeedbackId("GitStatusView.arrow");
-    public Button ActionsButton { get; } = new Button()
+    public Button ActionsButton
+    {
+        get;
+    } = new Button()
     {
         Height = 24,
         MinHeight = 0,
@@ -70,7 +73,10 @@ public sealed class GitStatusView : Border
     public event Action? StatusChanged;
     public Task PendingWork { get; private set; } = Task.CompletedTask;
     public Task DirectoryReady { get; private set; } = Task.CompletedTask;
-    public GitStatus? Status { get; private set; }
+    public GitStatus? Status
+    {
+        get; private set;
+    }
     public GitStatus[] ChildRepositories { get; private set; } = [];
     public string Summary => branch.Text + statusText;
 
@@ -92,10 +98,19 @@ public sealed class GitStatusView : Border
         };
         ToolTip.SetTip(remote, "Repository has a remote");
         AutomationProperties.SetName(remote, "Repository has a remote");
-        Height = 24; MaxWidth = 300; ClipToBounds = true; VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center; IsVisible = false;
+        Height = 24;
+        MaxWidth = 300;
+        ClipToBounds = true;
+        VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
+        IsVisible = false;
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*,Auto"), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center }.WithFeedbackId("GitStatusView.grid");
-        grid.Children.Add(remote); Grid.SetColumn(branch, 1); grid.Children.Add(branch); Grid.SetColumn(state, 2); grid.Children.Add(state);
-        Grid.SetColumn(arrow, 3); grid.Children.Add(arrow);
+        grid.Children.Add(remote);
+        Grid.SetColumn(branch, 1);
+        grid.Children.Add(branch);
+        Grid.SetColumn(state, 2);
+        grid.Children.Add(state);
+        Grid.SetColumn(arrow, 3);
+        grid.Children.Add(arrow);
         ActionsButton.Content = grid;
         var indicators = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left }.WithFeedbackId("GitStatusView.indicators");
         indicators.Children.Add(ActionsButton);
@@ -109,14 +124,16 @@ public sealed class GitStatusView : Border
         ToolTip.SetTip(CommitCommand, "Open Claude Code to commit all changes in this repository.");
         var recent = Enumerable.Range(0, GitBranches.RecentBranchLimit).Select(_ => GitBranchMenu.Create(name =>
         {
-            if (actionRoot != null && Status?.Root == actionRoot) SwitchBranchRequested?.Invoke(actionRoot, name);
+            if (actionRoot != null && Status?.Root == actionRoot)
+                SwitchBranchRequested?.Invoke(actionRoot, name);
         })).ToArray();
         var separator = new Separator().WithFeedbackId("GitStatusView.branchSeparator");
         Control[] menuItems = [LogCommand, CommitCommand, push, pull, pullRebase, pullMerge, separator, .. recent, branches];
         Actions.ItemsSource = menuItems;
         branches.Click += (_, _) =>
         {
-            if (actionRoot != null && Status?.Root == actionRoot) BranchesRequested?.Invoke(actionRoot);
+            if (actionRoot != null && Status?.Root == actionRoot)
+                BranchesRequested?.Invoke(actionRoot);
         };
         BindRemoteCommands();
         LogCommand.Click += (_, _) => LogRequested?.Invoke();
@@ -143,7 +160,8 @@ public sealed class GitStatusView : Border
         })
             item.Click += (_, _) =>
             {
-                if (actionRoot != null && item.IsVisible && item.IsEnabled) RemoteCommandRequested?.Invoke(actionRoot, command);
+                if (actionRoot != null && item.IsVisible && item.IsEnabled)
+                    RemoteCommandRequested?.Invoke(actionRoot, command);
             };
         ToolTip.SetTip(push, "Send local commits using the repository's Git push settings.");
         ToolTip.SetTip(pull, "Fetch from the upstream branch and advance the local branch if possible.");
@@ -163,7 +181,8 @@ public sealed class GitStatusView : Border
 
     public void SetDirectory(string value)
     {
-        if (directory == value) return;
+        if (directory == value)
+            return;
         Actions.Close();
         directory = value;
         request?.Cancel();
@@ -178,12 +197,14 @@ public sealed class GitStatusView : Border
 
     public void Refresh()
     {
-        if (PendingWork.IsCompleted) StartRead();
+        if (PendingWork.IsCompleted)
+            StartRead();
     }
 
     private void StartRead(bool prepareDirectory = false)
     {
-        if (directory.Length == 0 || ArchivePath.IsEntry(directory)) return;
+        if (directory.Length == 0 || ArchivePath.IsEntry(directory))
+            return;
         request = new CancellationTokenSource();
         DirectoryReady = prepareDirectory ? PrepareDirectoryAsync(directory, request) : Task.CompletedTask;
         PendingWork = UpdateAsync(directory, request, DirectoryReady);
@@ -201,7 +222,8 @@ public sealed class GitStatusView : Border
             }
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or OperationCanceledException) { }
-        if (!owner.IsCancellationRequested && directory == path) Apply(cached);
+        if (!owner.IsCancellationRequested && directory == path)
+            Apply(cached);
     }
 
     private async Task UpdateAsync(string path, CancellationTokenSource owner, Task prepared)
@@ -209,23 +231,30 @@ public sealed class GitStatusView : Border
         try
         {
             await prepared;
-            if (owner.IsCancellationRequested || directory != path) return;
+            if (owner.IsCancellationRequested || directory != path)
+                return;
             var result = await reader.ReadAsync(path, owner.Token);
-            if (owner.IsCancellationRequested || directory != path) return;
+            if (owner.IsCancellationRequested || directory != path)
+                return;
             if (result == null && Status?.Root is { } root)
                 snapshots.RemoveAll(status => string.Equals(status.Root, root, StringComparison.OrdinalIgnoreCase));
             Apply(result, ChildRepositories);
             var children = await reader.ReadChildRepositoriesAsync(path, owner.Token);
-            if (!owner.IsCancellationRequested && directory == path) Apply(result, children);
+            if (!owner.IsCancellationRequested && directory == path)
+                Apply(result, children);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or OperationCanceledException)
-        { if (!owner.IsCancellationRequested && directory == path) Apply(null); }
+        {
+            if (!owner.IsCancellationRequested && directory == path)
+                Apply(null);
+        }
         finally { owner.Dispose(); if (request == owner) request = null; }
     }
 
     private void Apply(GitStatus? value, GitStatus[]? children = null)
     {
-        foreach (var child in children ?? []) Remember(child);
+        foreach (var child in children ?? [])
+            Remember(child);
         Remember(value);
         Status = value;
         ChildRepositories = children ?? [];
@@ -238,11 +267,16 @@ public sealed class GitStatusView : Border
         ActionsButton.Cursor = value == null ? null : new Cursor(StandardCursorType.Hand);
         arrow.IsVisible = value != null;
         remote.IsVisible = value?.HasRemote == true;
-        state.Inlines!.Clear(); statusText = "";
+        state.Inlines!.Clear();
+        statusText = "";
         if (value == null)
         {
-            Actions.Close(); branch.Text = ""; ToolTip.SetTip(ActionsButton, null);
-            AutomationProperties.SetName(this, ""); AutomationProperties.SetName(ActionsButton, ""); return;
+            Actions.Close();
+            branch.Text = "";
+            ToolTip.SetTip(ActionsButton, null);
+            AutomationProperties.SetName(this, "");
+            AutomationProperties.SetName(ActionsButton, "");
+            return;
         }
         branch.Text = value.Branch;
         var clean = value.Staged + value.Changed + value.Untracked + value.Deleted + value.Conflicts == 0;
@@ -256,10 +290,12 @@ public sealed class GitStatusView : Border
 
     private void Remember(GitStatus? value)
     {
-        if (value?.Root == null) return;
+        if (value?.Root == null)
+            return;
         snapshots.RemoveAll(status => string.Equals(status.Root, value.Root, StringComparison.OrdinalIgnoreCase));
         snapshots.Insert(0, value);
-        if (snapshots.Count > 8) snapshots.RemoveAt(snapshots.Count - 1);
+        if (snapshots.Count > 8)
+            snapshots.RemoveAt(snapshots.Count - 1);
     }
 
     private void AddCounts(GitStatus value)
@@ -270,7 +306,8 @@ public sealed class GitStatusView : Border
             (value.Staged, "+", UiPalette.Success), (value.Changed, "~", UiPalette.Mark),
             (value.Untracked, "?", UiPalette.Success), (value.Ahead, "↑", UiPalette.Secondary), (value.Behind, "↓", UiPalette.Secondary)
         })
-            if (count > 0) AddStatus(symbol + count, brush);
+            if (count > 0)
+                AddStatus(symbol + count, brush);
     }
 
     private void AddStatus(string text, IBrush foreground)

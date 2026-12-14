@@ -43,8 +43,12 @@ public static class OperationInputProbe
         var menu = context.Window.GetVisualDescendants().OfType<Menu>().Single();
         var view = (MenuItem)menu.Items[3]!;
         var point = view.TranslatePoint(new Point(view.Bounds.Width / 2, view.Bounds.Height / 2), context.Window)!.Value;
-        context.Input.MovePointer(point); context.Input.PressPointer(point, MouseButton.Left); context.Input.ReleasePointer(point, MouseButton.Left);
-        context.PressKey(Key.Down); context.PressKey(Key.End); context.PressKey(Key.Enter);
+        context.Input.MovePointer(point);
+        context.Input.PressPointer(point, MouseButton.Left);
+        context.Input.ReleasePointer(point, MouseButton.Left);
+        context.PressKey(Key.Down);
+        context.PressKey(Key.End);
+        context.PressKey(Key.Enter);
         await DrainRenderingAsync(context);
     }
 }

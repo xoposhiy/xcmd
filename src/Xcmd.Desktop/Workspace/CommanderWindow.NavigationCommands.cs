@@ -38,7 +38,11 @@ public sealed partial class CommanderWindow
             commands.Help.Add(new(ShortcutCategory.Git, locateKeys, "Locate the entry on disk in the other panel"));
             commands.Help.Add(new(ShortcutCategory.Sessions, locateKeys, "Open the session’s project in the other panel"));
             commands.Help.Add(new(ShortcutCategory.Skills, locateKeys, "Locate the skill’s instructions in the other panel"));
-            commands.Help.Add(WindowShortcuts.NameSearchHelp with { Topic = ShortcutCategory.Skills, Description = "Find a skill by name. Use ↑ or ↓ to visit other matches" });
+            commands.Help.Add(WindowShortcuts.NameSearchHelp with
+            {
+                Topic = ShortcutCategory.Skills,
+                Description = "Find a skill by name. Use ↑ or ↓ to visit other matches"
+            });
             commands.Help.Add(new(ShortcutCategory.Skills, PanelShortcuts.FindKey.Keys, "Open or close live filters in the other panel"));
             commands.Help.Add(new(ShortcutCategory.Skills, PanelShortcuts.ViewKey.Keys + " / " + PanelShortcuts.OpenKey.Keys, "Read the skill’s instructions"));
             commands.Help.Add(new(ShortcutCategory.Skills, PanelShortcuts.RefreshKey.Keys, "Find installed skills again"));

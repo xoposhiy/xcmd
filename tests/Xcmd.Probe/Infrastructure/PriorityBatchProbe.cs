@@ -13,8 +13,10 @@ public static class PriorityBatchProbe
         var watch = Stopwatch.StartNew();
         while (!condition())
         {
-            if (watch.Elapsed > TimeSpan.FromSeconds(5)) throw new TimeoutException("The requested feature state was not reached.");
-            await Task.Delay(25); await context.SettleAsync();
+            if (watch.Elapsed > TimeSpan.FromSeconds(5))
+                throw new TimeoutException("The requested feature state was not reached.");
+            await Task.Delay(25);
+            await context.SettleAsync();
         }
     }
 

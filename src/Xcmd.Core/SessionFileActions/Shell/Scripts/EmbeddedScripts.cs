@@ -21,8 +21,10 @@ internal static class EmbeddedScripts
                 scripts[saved] = body;
                 continue;
             }
-            if (RecognizeScript(operation, result, paths, files, scripts)) continue;
-            if (!KeepsSavedScripts(commands, operation)) scripts.Clear();
+            if (RecognizeScript(operation, result, paths, files, scripts))
+                continue;
+            if (!KeepsSavedScripts(commands, operation))
+                scripts.Clear();
         }
         return files;
     }
@@ -32,20 +34,24 @@ internal static class EmbeddedScripts
     private static bool RecognizeScript(ShellCommand c, ShellResult result, RecordedPaths paths, List<RecognizedFile> files,
         Dictionary<string, string>? scripts = null)
     {
-        if (c.Is("node")) Add(RecognizeJavaScript(c, result, paths));
-        if (!c.Is("python", "python3", "py")) return false;
+        if (c.Is("node"))
+            Add(RecognizeJavaScript(c, result, paths));
+        if (!c.Is("python", "python3", "py"))
+            return false;
         var argv = c.Args.SkipWhile(arg => arg is "-u" or "-B" or "-I" or "--").ToArray();
         var source = c.Body ?? c.FindOptionValue("-c");
         if (source == null && scripts != null && argv.Length > 0 && paths.Resolve(argv[0], c.Directory) is { } script)
             source = scripts.GetValueOrDefault(script);
-        if (source == null) return false;
+        if (source == null)
+            return false;
         Add(PythonFileActions.Recognize(source, argv, c, result, paths));
         return true;
 
         void Add(List<RecognizedFile> found)
         {
             files.AddRange(found);
-            foreach (var file in found) scripts?.Remove(file.Path);
+            foreach (var file in found)
+                scripts?.Remove(file.Path);
         }
     }
 
@@ -60,7 +66,8 @@ internal static class EmbeddedScripts
         foreach (Match m in Regex.Matches(js, """\b(readFileSync|writeFileSync|appendFileSync|require|saveAs)\(\s*['"]([^$'"]+)['"]"""))
         {
             var path = m.Groups[2].Value;
-            if (!RecordedPaths.LooksLikeFile(path)) continue;
+            if (!RecordedPaths.LooksLikeFile(path))
+                continue;
             var file = paths.ToRecognizedFile(path, m.Groups[1].Value switch
             {
                 "writeFileSync" or "saveAs" => result.ClassifyWrite(FileAction.WriteFull),
@@ -68,7 +75,8 @@ internal static class EmbeddedScripts
                 "readFileSync" when js.Contains("console.log") => result.ClassifyRead(c, path, wholeFile: true),
                 _ => null
             }, c.Directory);
-            if (file != null) files.Add(file);
+            if (file != null)
+                files.Add(file);
         }
         return files;
     }
@@ -79,17 +87,21 @@ internal static class EmbeddedScripts
         var files = new List<RecognizedFile>();
         foreach (var iteration in ShellLoops.Iterations(input.Command, result.Output))
         {
-            if (iteration.OutputPath.Length > 0) Record(iteration.OutputPath, result.ClassifyWrite(FileAction.WriteFull));
-            if (iteration.Read && !result.DiagnosticOnly) Record(iteration.OutputPath,
+            if (iteration.OutputPath.Length > 0)
+                Record(iteration.OutputPath, result.ClassifyWrite(FileAction.WriteFull));
+            if (iteration.Read && !result.DiagnosticOnly)
+                Record(iteration.OutputPath,
                 result.Complete ? FileAction.ReadFull : FileAction.ReadPart);
             var args = iteration.Invocation;
-            if (args.Length >= 2) RecognizeScript(new(args[0], args[1..], paths.WorkingDirectory, null, ""), result, paths, files);
+            if (args.Length >= 2)
+                RecognizeScript(new(args[0], args[1..], paths.WorkingDirectory, null, ""), result, paths, files);
         }
         return files;
 
         void Record(string path, FileAction? action)
         {
-            if (paths.ToRecognizedFile(path, action) is { } file) files.Add(file);
+            if (paths.ToRecognizedFile(path, action) is { } file)
+                files.Add(file);
         }
     }
 }

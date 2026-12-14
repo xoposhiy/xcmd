@@ -1,9 +1,9 @@
 # @implements package-inputs, quality-checks, headless-verification
-$formattedSolutions = @('Xcmd.slnx', 'tools/architecture-radar/ArchitectureRadar.slnx')
+$formattedSolutions = @('Xcmd.slnx', 'tools/architecture-radar/ArchitectureRadar.slnx', 'tools/sminer/Sminer.slnx')
 
 function Restore-XcmdSources {
     $config = Join-Path $projectRoot 'NuGet.Config'
-    foreach ($solution in ($formattedSolutions + 'tools/sminer/Sminer.slnx')) {
+    foreach ($solution in $formattedSolutions) {
         dotnet restore $solution --configfile $config --locked-mode -p:Configuration=Release -v quiet
         if ($LASTEXITCODE -ne 0) { throw "Locked restore failed for $solution." }
     }

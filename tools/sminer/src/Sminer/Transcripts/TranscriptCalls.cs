@@ -24,11 +24,16 @@ public static class TranscriptCalls
         var call = new Collector();
         foreach (var line in lines)
         {
-            if (!line.Contains(callId, StringComparison.Ordinal)) continue;
+            if (!line.Contains(callId, StringComparison.Ordinal))
+                continue;
             JsonNode? record;
-            try { record = JsonNode.Parse(line); }
+            try
+            {
+                record = JsonNode.Parse(line);
+            }
             catch (JsonException) { continue; }
-            if (record is JsonObject recordObject) Visit(recordObject, callId, call);
+            if (record is JsonObject recordObject)
+                Visit(recordObject, callId, call);
         }
         var imagePath = call.ImageReturned && !call.ClaudeResultFailed ? call.RequestedImagePath : null;
         return call.HasResult ? new CallText(call.Input.ToString(), call.Output.ToString(), imagePath) : null;
@@ -72,10 +77,12 @@ public static class TranscriptCalls
 
     private static string? ResolvePath(string? path, string? cwd)
     {
-        if (string.IsNullOrWhiteSpace(path)) return null;
+        if (string.IsNullOrWhiteSpace(path))
+            return null;
         try
         {
-            if (Path.IsPathFullyQualified(path)) return Path.GetFullPath(path);
+            if (Path.IsPathFullyQualified(path))
+                return Path.GetFullPath(path);
             if (cwd != null && !Path.IsPathRooted(path) && Path.IsPathFullyQualified(cwd))
                 return Path.GetFullPath(path, cwd);
         }
@@ -113,9 +120,21 @@ public static class TranscriptCalls
     {
         public StringBuilder Input { get; } = new();
         public StringBuilder Output { get; } = new();
-        public bool HasResult { get; set; }
-        public string? RequestedImagePath { get; set; }
-        public bool ImageReturned { get; set; }
-        public bool ClaudeResultFailed { get; set; }
+        public bool HasResult
+        {
+            get; set;
+        }
+        public string? RequestedImagePath
+        {
+            get; set;
+        }
+        public bool ImageReturned
+        {
+            get; set;
+        }
+        public bool ClaudeResultFailed
+        {
+            get; set;
+        }
     }
 }

@@ -14,7 +14,10 @@ public sealed class CommandLineView : Border
     private readonly TextBlock directory = new TextBlock() { MaxWidth = 510, TextTrimming = TextTrimming.LeadingCharacterEllipsis, VerticalAlignment = VerticalAlignment.Center }.WithFeedbackId("CommandLineView.directory");
     private readonly CommandHistory history = new();
     private bool browsing;
-    public TextBox Editor { get; } = new TextBox()
+    public TextBox Editor
+    {
+        get;
+    } = new TextBox()
     {
         Name = "CommandLine",
         Text = "",
@@ -26,7 +29,10 @@ public sealed class CommandLineView : Border
     }.WithFeedbackId("CommandLineView.Editor");
     public bool HasKeyboardFocus => Editor.IsKeyboardFocusWithin;
     internal bool HasFocusedDraft => HasKeyboardFocus && !string.IsNullOrWhiteSpace(Editor.Text);
-    public CommandCompletionPopup Completions { get; }
+    public CommandCompletionPopup Completions
+    {
+        get;
+    }
     private string currentDirectory = "";
     public Task CompleteAsync() => Completions.OpenAsync(currentDirectory);
     public event Action? Focused;
@@ -40,7 +46,9 @@ public sealed class CommandLineView : Border
         AutomationProperties.SetAutomationId(directory, "command-line.directory");
         var layout = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") }.WithFeedbackId("CommandLineView.layout");
         directory.Margin = new Thickness(0, 0, 8, 0);
-        layout.Children.Add(directory); Grid.SetColumn(Editor, 1); layout.Children.Add(Editor);
+        layout.Children.Add(directory);
+        Grid.SetColumn(Editor, 1);
+        layout.Children.Add(Editor);
         layout.Children.Add(Completions.Popup);
         Child = layout;
         ToolTip.SetTip(Editor, CommandLineController.EditorHelp);
@@ -53,13 +61,19 @@ public sealed class CommandLineView : Border
     {
         currentDirectory = path;
         var display = PathText.Display(path);
-        directory.Text = display + ">"; ToolTip.SetTip(directory, display);
+        directory.Text = display + ">";
+        ToolTip.SetTip(directory, display);
     }
     public void FocusCommand() => Editor.Focus();
-    public void Clear() { Editor.Clear(); history.Reset(); }
+    public void Clear()
+    {
+        Editor.Clear();
+        history.Reset();
+    }
     public async Task CopyAllAsync()
     {
-        if (string.IsNullOrEmpty(Editor.Text)) return;
+        if (string.IsNullOrEmpty(Editor.Text))
+            return;
         var clipboard = TopLevel.GetTopLevel(Editor)?.Clipboard ?? throw new IOException("The clipboard is unavailable.");
         await clipboard.SetTextAsync(Editor.Text);
     }
@@ -67,7 +81,11 @@ public sealed class CommandLineView : Border
     public void BrowseHistory(bool older)
     {
         browsing = true;
-        try { Editor.Text = history.Browse(Editor.Text ?? "", older); Editor.CaretIndex = Editor.Text.Length; }
+        try
+        {
+            Editor.Text = history.Browse(Editor.Text ?? "", older);
+            Editor.CaretIndex = Editor.Text.Length;
+        }
         finally { browsing = false; }
         FocusCommand();
     }
@@ -90,7 +108,8 @@ public sealed class CommandLineView : Border
         Editor.CaretIndex, Editor.SelectionStart, Editor.SelectionEnd);
     public void Restore(CommandLineState? state)
     {
-        Editor.Text = state?.Draft ?? ""; history.Restore(state?.History ?? []);
+        Editor.Text = state?.Draft ?? "";
+        history.Restore(state?.History ?? []);
         RestoreSelection(state);
     }
     public void RestoreSelection(CommandLineState? state)

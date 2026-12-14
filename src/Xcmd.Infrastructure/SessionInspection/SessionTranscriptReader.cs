@@ -26,8 +26,10 @@ public sealed class SessionTranscriptReader(string codexHome, string claudeHome)
     private TraceRecords ReadRecords(AgentSession session, CancellationToken token)
     {
         var trace = new TraceRecords(session.ProjectDirectory);
-        if (session.Agent == SessionAgent.ClaudeCode) ReadClaude(session, trace, token);
-        else ReadCodex(session, trace, token);
+        if (session.Agent == SessionAgent.ClaudeCode)
+            ReadClaude(session, trace, token);
+        else
+            ReadCodex(session, trace, token);
         return trace;
     }
 
@@ -43,13 +45,16 @@ public sealed class SessionTranscriptReader(string codexHome, string claudeHome)
             var path = (next.Id == session.Id ? ExistingTranscript(session.TranscriptPath) : null) ?? FindCodex(next.Id, token);
             if (path == null)
             {
-                if (next.Id == session.Id) throw Missing();
+                if (next.Id == session.Id)
+                    throw Missing();
                 trace.MissingAgents++;
                 continue;
             }
             var parser = new CodexTraceReader(trace, next.Name, next.Id, next.Id == session.Id ? session.Directory : "", trace.ForAgent(next.Name, next.Id.ToString("D")));
-            if (next.Id == session.Id) ReadLines(path, trace, parser.Record, token);
-            else ReadRelated(trace, () => ReadLines(path, trace, parser.Record, token));
+            if (next.Id == session.Id)
+                ReadLines(path, trace, parser.Record, token);
+            else
+                ReadRelated(trace, () => ReadLines(path, trace, parser.Record, token));
             parser.Finish();
             foreach (var child in trace.Children.Where(child => seen.Add(child.Key)))
                 queue.Enqueue((child.Key, names.Add(child.Value) ? child.Value : child.Value + " · " + child.Key.ToString("N")[^8..]));
@@ -61,13 +66,15 @@ public sealed class SessionTranscriptReader(string codexHome, string claudeHome)
         foreach (var folder in new[] { "sessions", "archived_sessions" })
         {
             var root = Path.Combine(codexHome, folder);
-            if (!Directory.Exists(root)) continue;
+            if (!Directory.Exists(root))
+                continue;
             foreach (var dir in Directories(root))
             {
                 token.ThrowIfCancellationRequested();
                 var file = Directory.EnumerateFiles(dir, "*" + id.ToString("D") + ".jsonl*")
                     .FirstOrDefault(f => f.EndsWith(".jsonl", StringComparison.OrdinalIgnoreCase) || f.EndsWith(".jsonl.zst", StringComparison.OrdinalIgnoreCase));
-                if (file != null) return file;
+                if (file != null)
+                    return file;
             }
         }
         return null;
@@ -90,7 +97,8 @@ public sealed class SessionTranscriptReader(string codexHome, string claudeHome)
         var path = ExistingTranscript(session.TranscriptPath);
         if (path == null && Directory.Exists(root))
             path = Directory.EnumerateDirectories(root).Select(dir => Path.Combine(dir, session.Id.ToString("D") + ".jsonl")).FirstOrDefault(File.Exists);
-        if (path == null) throw Missing();
+        if (path == null)
+            throw Missing();
         Parse(path, SessionTrace.MainAgent);
         var children = Path.Combine(Path.GetDirectoryName(path)!, session.Id.ToString("D"), "subagents");
         if (Directory.Exists(children))
@@ -103,7 +111,8 @@ public sealed class SessionTranscriptReader(string codexHome, string claudeHome)
                 if (File.Exists(meta))
                 {
                     var details = TraceJson.Object(File.ReadAllText(meta));
-                    if (details.Str("agentType") is { Length: > 0 } type) label = type + " · " + id;
+                    if (details.Str("agentType") is { Length: > 0 } type)
+                        label = type + " · " + id;
                     if (details.Field("isFork").ValueKind == JsonValueKind.True && details.Str("toolUseId") is { Length: > 0 } call)
                     {
                         forkCall = call;
@@ -125,7 +134,10 @@ public sealed class SessionTranscriptReader(string codexHome, string claudeHome)
 
     private static void ReadRelated(TraceRecords trace, Action read)
     {
-        try { read(); }
+        try
+        {
+            read();
+        }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { trace.MissingAgents++; }
     }
 
@@ -139,7 +151,8 @@ public sealed class SessionTranscriptReader(string codexHome, string claudeHome)
         {
             number++;
             token.ThrowIfCancellationRequested();
-            if (string.IsNullOrWhiteSpace(line)) continue;
+            if (string.IsNullOrWhiteSpace(line))
+                continue;
             try
             {
                 using var json = JsonDocument.Parse(line);

@@ -22,19 +22,22 @@ internal sealed class WindowsLaunchEnvironment(Func<IReadOnlyDictionary<string, 
             var saved = managedNames.ToDictionary(name => name, Environment.GetEnvironmentVariable, StringComparer.OrdinalIgnoreCase);
             try
             {
-                foreach (var name in managedNames) Environment.SetEnvironmentVariable(name, fresh.GetValueOrDefault(name));
+                foreach (var name in managedNames)
+                    Environment.SetEnvironmentVariable(name, fresh.GetValueOrDefault(name));
                 launch();
             }
             finally
             {
-                foreach (var (name, value) in saved) Environment.SetEnvironmentVariable(name, value);
+                foreach (var (name, value) in saved)
+                    Environment.SetEnvironmentVariable(name, value);
             }
         }
     }
 
     private static Dictionary<string, string> ReadCurrent()
     {
-        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Windows Shell launch requires Windows.");
+        if (!OperatingSystem.IsWindows())
+            throw new PlatformNotSupportedException("Windows Shell launch requires Windows.");
         using var identity = WindowsIdentity.GetCurrent(TokenAccessLevels.Query | TokenAccessLevels.Duplicate);
         if (!CreateEnvironmentBlock(out var block, identity.Token, false))
             throw new Win32Exception(Marshal.GetLastWin32Error(), "Windows could not read the current user and system environment.");
@@ -44,7 +47,8 @@ internal sealed class WindowsLaunchEnvironment(Func<IReadOnlyDictionary<string, 
             for (var cursor = block; Marshal.PtrToStringUni(cursor) is { Length: > 0 } entry; cursor += (entry.Length + 1) * sizeof(char))
             {
                 var separator = entry.IndexOf('=');
-                if (separator > 0) values[entry[..separator]] = entry[(separator + 1)..];
+                if (separator > 0)
+                    values[entry[..separator]] = entry[(separator + 1)..];
             }
             return values;
         }

@@ -22,7 +22,8 @@ public sealed class ViewerGitDiff
     public async Task<ViewerGitFile> StatusAsync(string path, CancellationToken token)
     {
         var root = await repositories.FindRootAsync(Path.GetDirectoryName(path)!, token).ConfigureAwait(false);
-        if (root == null) return new(ViewerGitStatus.OutsideRepository);
+        if (root == null)
+            return new(ViewerGitStatus.OutsideRepository);
 
         var relative = Path.GetRelativePath(root, path).Replace('\\', '/');
         var output = await GitHistoryProcess.TextAsync(root,
@@ -55,7 +56,8 @@ public sealed class ViewerGitDiff
         var output = await GitHistoryProcess.TextAsync(root, ["diff", "--cached", "--name-status", "-z", "-M", "--diff-filter=R", "--"], token).ConfigureAwait(false);
         var fields = output.Split('\0');
         for (var index = 0; index + 2 < fields.Length; index += 3)
-            if (StringComparer.Ordinal.Equals(fields[index + 2], relative)) return fields[index + 1];
+            if (StringComparer.Ordinal.Equals(fields[index + 2], relative))
+                return fields[index + 1];
         return null;
     }
 
@@ -104,7 +106,8 @@ public sealed class ViewerGitDiff
 
     private static async Task<byte[]> ReadHeadAsync(ViewerGitFile file, CancellationToken token)
     {
-        if (file.Head.Length == 0) return [];
+        if (file.Head.Length == 0)
+            return [];
         var tree = await GitHistoryProcess.TextAsync(file.Root,
             ["ls-tree", "-z", file.Head, "--", ":(literal)" + (file.PreviousPath ?? file.Path)], token).ConfigureAwait(false);
         var fields = tree.Split([' ', '\t'], 4);
@@ -131,7 +134,8 @@ public sealed class ViewerGitDiff
     {
         await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete,
             FileSlice.PageSize, FileOptions.Asynchronous | FileOptions.SequentialScan);
-        if (stream.Length > Array.MaxLength) throw new IOException("This file is too large to compare.");
+        if (stream.Length > Array.MaxLength)
+            throw new IOException("This file is too large to compare.");
         var bytes = new byte[(int)stream.Length];
         await stream.ReadExactlyAsync(bytes, token).ConfigureAwait(false);
         return bytes;
@@ -140,7 +144,8 @@ public sealed class ViewerGitDiff
     private static async Task<(ViewerDiffRange[] Staged, ViewerDiffRange[] Unstaged)> CompareTextAsync(
         string head, string index, string working, CancellationToken token)
     {
-        if (head == index && index == working) return ([], []);
+        if (head == index && index == working)
+            return ([], []);
         using var snapshots = new DiffSnapshots();
         await snapshots.WriteAsync(head, index, working, token).ConfigureAwait(false);
         var staged = head == index ? Task.FromResult<ViewerDiffRange[]>([]) : snapshots.CompareAsync("head", "index", token);
@@ -181,8 +186,13 @@ public sealed class ViewerGitDiff
         public override bool CanSeek => false;
         public override bool CanWrite => true;
         public override long Length => throw new NotSupportedException();
-        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
-        public override void Flush() { }
+        public override long Position
+        {
+            get => throw new NotSupportedException(); set => throw new NotSupportedException();
+        }
+        public override void Flush()
+        {
+        }
         public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
         public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
         public override void SetLength(long value) => throw new NotSupportedException();
@@ -201,19 +211,23 @@ public sealed class ViewerGitDiff
             {
                 if (value == '\n')
                 {
-                    if (header.Length > 0) ReadHeader();
+                    if (header.Length > 0)
+                        ReadHeader();
                     header.Clear();
                     atStart = true;
                 }
-                else if ((atStart && value == '@') || (header.Length > 0 && header.Length < 120)) header.Append((char)value);
-                if (value != '\n') atStart = false;
+                else if ((atStart && value == '@') || (header.Length > 0 && header.Length < 120))
+                    header.Append((char)value);
+                if (value != '\n')
+                    atStart = false;
             }
         }
 
         private void ReadHeader()
         {
             var fields = header.ToString().Split(' ', 5);
-            if (fields.Length < 4 || fields[0] != "@@" || fields[3] != "@@") return;
+            if (fields.Length < 4 || fields[0] != "@@" || fields[3] != "@@")
+                return;
             var (before, oldCount) = ParseRange(fields[1]);
             var (after, newCount) = ParseRange(fields[2]);
             Ranges.Add(new(before, oldCount, after, newCount));

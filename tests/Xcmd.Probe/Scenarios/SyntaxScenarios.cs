@@ -12,7 +12,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class SyntaxScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("syntax-language-grammars", "UC09; real bundled grammars for known file types and embedded code", async c =>
         {

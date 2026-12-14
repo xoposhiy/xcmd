@@ -32,21 +32,25 @@ public sealed class ConsoleLockFixture : IAsyncDisposable
 
     private void StartConsole(string directory)
     {
-        if (!CreatePipe(out var inputRead, out var inputWrite, 0, 0)) throw new Win32Exception();
+        if (!CreatePipe(out var inputRead, out var inputWrite, 0, 0))
+            throw new Win32Exception();
         input = inputWrite;
         using var consoleInput = inputRead;
-        if (!CreatePipe(out var outputRead, out var outputWrite, 0, 0)) throw new Win32Exception();
+        if (!CreatePipe(out var outputRead, out var outputWrite, 0, 0))
+            throw new Win32Exception();
         using var consoleOutput = outputWrite;
         output = new FileStream(outputRead, FileAccess.Read);
         drain = Task.Run(async () => { try { await output.CopyToAsync(Stream.Null); } catch (IOException) { } });
         Marshal.ThrowExceptionForHR(CreatePseudoConsole(new Coord { X = 80, Y = 25 }, consoleInput, consoleOutput, 0, out console));
 
-        if (!CreatePipe(out var shellRead, out var shellWrite, 0, 0)) throw new Win32Exception();
+        if (!CreatePipe(out var shellRead, out var shellWrite, 0, 0))
+            throw new Win32Exception();
         shellInput = shellWrite;
         using var standardInput = shellRead;
         const uint inheritHandle = 1;
         if (!SetHandleInformation(standardInput, inheritHandle, inheritHandle) ||
-            !SetHandleInformation(consoleOutput, inheritHandle, inheritHandle)) throw new Win32Exception();
+            !SetHandleInformation(consoleOutput, inheritHandle, inheritHandle))
+            throw new Win32Exception();
         StartShell(directory, standardInput.DangerousGetHandle(), consoleOutput.DangerousGetHandle());
     }
 
@@ -63,7 +67,8 @@ public sealed class ConsoleLockFixture : IAsyncDisposable
         try
         {
             handles = Marshal.AllocHGlobal(2 * IntPtr.Size);
-            if (!InitializeProcThreadAttributeList(attributes, 2, 0, ref size)) throw new Win32Exception();
+            if (!InitializeProcThreadAttributeList(attributes, 2, 0, ref size))
+                throw new Win32Exception();
             try
             {
                 Marshal.WriteIntPtr(handles, standardInput);
@@ -90,7 +95,10 @@ public sealed class ConsoleLockFixture : IAsyncDisposable
                 var command = new StringBuilder("cmd.exe /d /q /k cmd.exe /d /q /k echo ready ^> " + ReadyFile);
                 if (!CreateProcess(cmd, command, 0, 0, true, extendedStartupInfoPresent, 0, directory, ref startup, out var created))
                     throw new Win32Exception();
-                try { process = Process.GetProcessById(created.ProcessId); }
+                try
+                {
+                    process = Process.GetProcessById(created.ProcessId);
+                }
                 finally { CloseHandle(created.Thread); CloseHandle(created.Process); }
             }
             finally { DeleteProcThreadAttributeList(attributes); }
@@ -107,32 +115,49 @@ public sealed class ConsoleLockFixture : IAsyncDisposable
     private void CloseConsole()
     {
         var handle = Interlocked.Exchange(ref console, 0);
-        if (handle != 0) ClosePseudoConsole(handle);
+        if (handle != 0)
+            ClosePseudoConsole(handle);
     }
 
     public async ValueTask DisposeAsync()
     {
         if (process != null)
         {
-            if (!process.HasExited) process.Kill(entireProcessTree: true);
-            await process.WaitForExitAsync(); process.Dispose(); process = null;
+            if (!process.HasExited)
+                process.Kill(entireProcessTree: true);
+            await process.WaitForExitAsync();
+            process.Dispose();
+            process = null;
         }
         shellInput?.Dispose();
         CloseConsole();
         input?.Dispose();
-        if (drain != null) await drain.WaitAsync(TimeSpan.FromSeconds(3));
+        if (drain != null)
+            await drain.WaitAsync(TimeSpan.FromSeconds(3));
         output?.Dispose();
     }
 
-    [StructLayout(LayoutKind.Sequential)] private struct Coord { public short X, Y; }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Coord
+    {
+        public short X, Y;
+    }
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
     private struct Startup
     {
         public int Size; public nint Reserved, Desktop, Title; public uint X, Y, XSize, YSize, XCount, YCount, Fill, Flags;
         public short Show, ReservedSize; public nint Reserved2, Input, Output, Error;
     }
-    [StructLayout(LayoutKind.Sequential)] private struct StartupEx { public Startup Info; public nint Attributes; }
-    [StructLayout(LayoutKind.Sequential)] private struct ProcessInfo { public nint Process, Thread; public int ProcessId, ThreadId; }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct StartupEx
+    {
+        public Startup Info; public nint Attributes;
+    }
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ProcessInfo
+    {
+        public nint Process, Thread; public int ProcessId, ThreadId;
+    }
     [DllImport("kernel32.dll", SetLastError = true)][return: MarshalAs(UnmanagedType.Bool)] private static extern bool CreatePipe(out SafeFileHandle read, out SafeFileHandle write, nint security, uint size);
     [DllImport("kernel32.dll")] private static extern int CreatePseudoConsole(Coord size, SafeFileHandle input, SafeFileHandle output, uint flags, out nint console);
     [DllImport("kernel32.dll")] private static extern void ClosePseudoConsole(nint console);

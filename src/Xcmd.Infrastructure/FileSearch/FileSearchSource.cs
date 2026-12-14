@@ -44,7 +44,11 @@ public sealed class FileSearchSource(string root, string? cacheRoot = null) : IF
         (Dictionary<string, string> ignored, HashSet<string> tracked) classification;
         try
         {
-            if (!scopeInitialized) { explicitIgnoredRoot = await git.IsIgnoredRootAsync(root, token).ConfigureAwait(false); scopeInitialized = true; }
+            if (!scopeInitialized)
+            {
+                explicitIgnoredRoot = await git.IsIgnoredRootAsync(root, token).ConfigureAwait(false);
+                scopeInitialized = true;
+            }
             classification = await git.ClassifyAsync(path, entries.Select(entry => entry.FullPath).ToArray(), token).ConfigureAwait(false);
         }
         catch (IOException error)

@@ -35,8 +35,10 @@ internal sealed partial class StructuredJsonReader
 
     public bool HandleKey(KeyEventArgs e)
     {
-        if (!IsActive || !textContent.IsKeyboardFocusWithin || textContent.ContextMenu?.IsOpen == true) return false;
-        if (Keys.Route(this, e)) return true;
+        if (!IsActive || !textContent.IsKeyboardFocusWithin || textContent.ContextMenu?.IsOpen == true)
+            return false;
+        if (Keys.Route(this, e))
+            return true;
         if (e.KeyModifiers is KeyModifiers.None or KeyModifiers.Shift && e.Key is Key.Up or Key.Down or Key.Left or Key.Right)
             ContinueStructuredCaret(e.Key);
         return false;
@@ -44,7 +46,8 @@ internal sealed partial class StructuredJsonReader
 
     private void MoveStructuredElement(Key key)
     {
-        if (structured is not { } source) return;
+        if (structured is not { } source)
+            return;
         var cursor = CaptureStructuredCursor();
         var tree = source.Tree;
         var current = tree[cursor.Element];
@@ -56,7 +59,8 @@ internal sealed partial class StructuredJsonReader
             Key.Right when current.CanFold => current.Children[0],
             _ => cursor.Element
         };
-        if (target == cursor.Element) return;
+        if (target == cursor.Element)
+            return;
         CancelStructuredCommand();
         structuredFolds = structuredFolds.Reveal(tree, target);
         MoveStructuredCaret(target, cursor.Caret);
@@ -70,22 +74,29 @@ internal sealed partial class StructuredJsonReader
 
     private void ToggleStructured(int id)
     {
-        if (structured is not { } source || !source.Tree[id].CanFold) return;
+        if (structured is not { } source || !source.Tree[id].CanFold)
+            return;
         CancelStructuredCommand();
         structuredNotice = null;
         var cursor = CaptureStructuredCursor();
         var position = cursor.Element == id ? cursor.Caret : source.Tree[id].Start;
         structuredFolds = structuredFolds.Set(id, !structuredFolds.IsExpanded(id));
-        var next = cursor.Start == cursor.End ? StructuredCursor.At(position, id) : cursor with { Element = id, Caret = position };
+        var next = cursor.Start == cursor.End ? StructuredCursor.At(position, id) : cursor with
+        {
+            Element = id,
+            Caret = position
+        };
         PlaceStructured(next, position, StructuredScreenY(position));
     }
 
     private void ClickStructuredFold(object? sender, PointerPressedEventArgs e)
     {
         if (structuredPage is not { } page || presenter == null || inputBlocked() ||
-            e.KeyModifiers != KeyModifiers.None || !e.GetCurrentPoint(textContent).Properties.IsLeftButtonPressed) return;
+            e.KeyModifiers != KeyModifiers.None || !e.GetCurrentPoint(textContent).Properties.IsLeftButtonPressed)
+            return;
         var hit = presenter.TextLayout.HitTestPoint(e.GetPosition(presenter));
-        if (page.FoldAt(hit.TextPosition) is not { } id) return;
+        if (page.FoldAt(hit.TextPosition) is not { } id)
+            return;
         textContent.Focus();
         ToggleStructured(id);
         e.Handled = true;
@@ -105,18 +116,21 @@ internal sealed partial class StructuredJsonReader
     private async void EnqueuePeerCommand(PeerCommand command)
     {
         peerCommands.Enqueue(command);
-        if (processingPeers) return;
+        if (processingPeers)
+            return;
         processingPeers = true;
         try
         {
-            while (peerCommands.TryDequeue(out var next)) await RunPeerCommandAsync(next);
+            while (peerCommands.TryDequeue(out var next))
+                await RunPeerCommandAsync(next);
         }
         finally { processingPeers = false; }
     }
 
     private async Task RunPeerCommandAsync(PeerCommand command)
     {
-        if (structured is not { } source) return;
+        if (structured is not { } source)
+            return;
         using var request = new CancellationTokenSource();
         structuredCommand = request;
         var folds = structuredFolds;
@@ -126,7 +140,8 @@ internal sealed partial class StructuredJsonReader
         try
         {
             var result = await Task.Run(() => command.Run(folds, source.Tree, id, request.Token), request.Token);
-            if (request.IsCancellationRequested || structured != source) return;
+            if (request.IsCancellationRequested || structured != source)
+                return;
             structuredNotice = DescribePeerResult(result, id, command.Move);
             ApplyStructuredPeerResult(result, id, command.Move);
         }
@@ -136,21 +151,32 @@ internal sealed partial class StructuredJsonReader
 
     private string? DescribePeerResult(JsonPeerResult result, int id, bool move)
     {
-        if (!result.Available) return move ? "No peer group for this element" : "No peer layout for this element";
-        if (result.Skipped > 0) return $"Skipped {result.Skipped:N0} {(result.Skipped == 1 ? "peer" : "peers")}";
-        if (move) return result.Element == id ? "No further matching record" : null;
+        if (!result.Available)
+            return move ? "No peer group for this element" : "No peer layout for this element";
+        if (result.Skipped > 0)
+            return $"Skipped {result.Skipped:N0} {(result.Skipped == 1 ? "peer" : "peers")}";
+        if (move)
+            return result.Element == id ? "No further matching record" : null;
         return result.Folds == structuredFolds ? null : "Peer layout updated";
     }
 
     private void ApplyStructuredPeerResult(JsonPeerResult result, int id, bool move)
     {
         var cursor = CaptureStructuredCursor();
-        if (move && cursor.Element != id) { structuredNotice = null; UpdateStructuredCue(); return; }
+        if (move && cursor.Element != id)
+        {
+            structuredNotice = null;
+            UpdateStructuredCue();
+            return;
+        }
         var changed = result.Folds != structuredFolds;
         structuredFolds = result.Folds;
-        if (move && result.Element != id) MoveStructuredCaret(result.Element, cursor.Caret);
-        else if (changed) PlaceStructured(cursor, cursor.Caret, StructuredScreenY(cursor.Caret));
-        else UpdateStructuredCue();
+        if (move && result.Element != id)
+            MoveStructuredCaret(result.Element, cursor.Caret);
+        else if (changed)
+            PlaceStructured(cursor, cursor.Caret, StructuredScreenY(cursor.Caret));
+        else
+            UpdateStructuredCue();
     }
 
     private void CancelStructuredCommand()
@@ -162,17 +188,30 @@ internal sealed partial class StructuredJsonReader
 
     public void SelectAll()
     {
-        if (structured is not { } source) { textContent.SelectAll(); return; }
+        if (structured is not { } source)
+        {
+            textContent.SelectAll();
+            return;
+        }
         var cursor = CaptureStructuredCursor();
-        SetStructuredCursor(cursor with { Start = 0, End = source.Text.Length });
+        SetStructuredCursor(cursor with
+        {
+            Start = 0,
+            End = source.Text.Length
+        });
         UpdateStructuredCue();
     }
 
     public void Copy()
     {
-        if (structured is not { } source) { textContent.Copy(); return; }
+        if (structured is not { } source)
+        {
+            textContent.Copy();
+            return;
+        }
         var cursor = CaptureStructuredCursor();
-        if (cursor.Start == cursor.End || TopLevel.GetTopLevel(textContent)?.Clipboard is not { } clipboard) return;
+        if (cursor.Start == cursor.End || TopLevel.GetTopLevel(textContent)?.Clipboard is not { } clipboard)
+            return;
         var start = Math.Min(cursor.Start, cursor.End);
         var end = Math.Max(cursor.Start, cursor.End);
         runExternal(() => clipboard.SetTextAsync(source.Text[start..end]));

@@ -41,14 +41,22 @@ public static class RelabelCommand
                 var outcome = Relabel(record, store, transcripts);
                 switch (outcome)
                 {
-                    case Outcome.Relabeled: relabeled++; changed = true; break;
-                    case Outcome.Kept: kept++; break;
-                    case Outcome.NoTranscript: missing++; break;
+                    case Outcome.Relabeled:
+                        relabeled++;
+                        changed = true;
+                        break;
+                    case Outcome.Kept:
+                        kept++;
+                        break;
+                    case Outcome.NoTranscript:
+                        missing++;
+                        break;
                 }
                 Count(record["labels"], after);
                 lines.Add(outcome == Outcome.Relabeled ? record.ToJsonString(DatasetStore.Json) : line);
             }
-            if (!changed) continue;
+            if (!changed)
+                continue;
             var temporary = file + ".tmp";
             File.WriteAllLines(temporary, lines);
             File.Move(temporary, file, overwrite: true);
@@ -60,11 +68,15 @@ public static class RelabelCommand
         return 0;
     }
 
-    private enum Outcome { Relabeled, Kept, NoTranscript }
+    private enum Outcome
+    {
+        Relabeled, Kept, NoTranscript
+    }
 
     private static Outcome Relabel(JsonObject record, DatasetStore store, Dictionary<string, string[]> transcripts)
     {
-        if (record["candidates"] is not JsonArray savedCandidates) return Outcome.Kept;
+        if (record["candidates"] is not JsonArray savedCandidates)
+            return Outcome.Kept;
 
         var transcript = Path.Combine(store.Root, JsonStrings.Value(record["transcript"]) ?? "");
         if (!transcripts.TryGetValue(transcript, out var transcriptLines))

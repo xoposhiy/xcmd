@@ -33,16 +33,24 @@ internal sealed class ShellOutput(RecordedPaths paths, List<ShellCommand> comman
     {
         foreach (var command in commands.Where(c => c.Is("git")))
             files.AddRange(gitFiles.RecognizeShowArguments(command, result));
-        if (output.Length == 0) return files;
+        if (output.Length == 0)
+            return files;
         var (git, searches, lists, fileList, statusCommand) = FindSourceCommands(commands);
-        if (fileList?.Is("git") == true) { fileList = gitFiles.WithListingDirectory(fileList); }
+        if (fileList?.Is("git") == true)
+        {
+            fileList = gitFiles.WithListingDirectory(fileList);
+        }
         var gitCwd = git == null ? paths.WorkingDirectory : gitFiles.WorkingDirectory(git);
         var directoryListing = new DirectoryListing(paths, lists, fileList, gitCwd);
         var effects = new ShellEffectMessages(paths, commands, output);
         var lines = output.Replace("\r", "").Split('\n');
         foreach (var line in VisibleLines(lines))
         {
-            if (line.Trim().Length == 0) { directoryListing.EndBlock(); continue; }
+            if (line.Trim().Length == 0)
+            {
+                directoryListing.EndBlock();
+                continue;
+            }
             // The first recognizer that knows the kind of line owns the line.
             if (TryRecognizeSearchLine(line, searches, out var found) ||
                 git != null && gitFiles.TryRecognizeLine(line, git, statusCommand, out found) ||
@@ -78,8 +86,17 @@ internal sealed class ShellOutput(RecordedPaths paths, List<ShellCommand> comman
         {
             var line = Ansi.Replace(raw, "").TrimEnd();
             var name = line.Trim();
-            if (name is "[...]" or "...") { gap = true; continue; }
-            if (gap) { gap = false; if (!Regex.IsMatch(line, @"^(?:[ MADRCU?!]{2} |\s+\S|diff --|warning:|[A-Za-z]:[\\/])")) continue; }
+            if (name is "[...]" or "...")
+            {
+                gap = true;
+                continue;
+            }
+            if (gap)
+            {
+                gap = false;
+                if (!Regex.IsMatch(line, @"^(?:[ MADRCU?!]{2} |\s+\S|diff --|warning:|[A-Za-z]:[\\/])"))
+                    continue;
+            }
             yield return line;
         }
     }
@@ -88,17 +105,20 @@ internal sealed class ShellOutput(RecordedPaths paths, List<ShellCommand> comman
     private bool TryRecognizeSearchLine(string line, ShellCommand[] searches, out List<RecognizedFile> found)
     {
         found = [];
-        if (searches.Length == 0 || SearchMatchLine.Find(line) is not { } match) return false;
+        if (searches.Length == 0 || SearchMatchLine.Find(line) is not { } match)
+            return false;
         var path = match.Path.Trim();
         var printed = WithoutDotPrefix(path);
         // Another command printed the line when no search has the path among its operands or the pattern does not match the text,
         // for example the report line `ERROR Namespace Xcmd.Core: 3017 lines`.
         var sources = searches.Where(search => MatchingOperandLength(search, printed) >= 0 && CanPrintText(search, match, line)).ToArray();
-        if (sources.Length == 0) return false;
+        if (sources.Length == 0)
+            return false;
         var source = sources.Select(search => search.Directory).Distinct().Count() == 1
             ? sources[0]
             : sources.MaxBy(search => MatchingOperandLength(search, printed))!;
-        if (paths.ToRecognizedFile(path, FileAction.ReadPart, source.Directory) is { } file) found.Add(file);
+        if (paths.ToRecognizedFile(path, FileAction.ReadPart, source.Directory) is { } file)
+            found.Add(file);
         return true;
     }
 
@@ -107,11 +127,13 @@ internal sealed class ShellOutput(RecordedPaths paths, List<ShellCommand> comman
     private static int MatchingOperandLength(ShellCommand search, string printed)
     {
         // Select-String prints paths relative to the current folder, whatever form its operands have.
-        if (search.Is("select-string", "sls")) return 0;
+        if (search.Is("select-string", "sls"))
+            return 0;
         var patternIsOperand = search.FindOptionValue("-e", "--regexp", "-Pattern") == null;
         var operands = CommandArguments.PositionalValues(search).Skip(patternIsOperand ? 1 : 0).Select(WithoutDotPrefix).ToArray();
         // A search without path operands searches its working directory or its input.
-        if (operands.Length == 0 || operands.Any(IsPattern)) return 0;
+        if (operands.Length == 0 || operands.Any(IsPattern))
+            return 0;
         return operands.Where(operand => operand.Length == 0 || printed.Equals(operand, StringComparison.OrdinalIgnoreCase) ||
                 printed.StartsWith(operand + "/", StringComparison.OrdinalIgnoreCase))
             .Select(operand => operand.Length).DefaultIfEmpty(-1).Max();
@@ -156,16 +178,23 @@ internal sealed class ShellOutput(RecordedPaths paths, List<ShellCommand> comman
         {
             var m = pattern.Match(line);
             var value = m.Groups.Cast<Group>().Skip(1).FirstOrDefault(group => group.Success)?.Value.Trim();
-            if (value == null || !RecordedPaths.LooksLikeFile(value)) continue;
+            if (value == null || !RecordedPaths.LooksLikeFile(value))
+                continue;
             found = Mention(value, commands.LastOrDefault()?.Directory);
             return true;
         }
 
         if (commands.Any(c => c.Is("wc")) && Regex.Match(line, @"^\s*\d+\s+([^\s]+)$") is { Success: true } wc && RecordedPaths.LooksLikeFile(wc.Groups[1].Value))
-        { found = Mention(wc.Groups[1].Value, commands.First(c => c.Is("wc")).Directory); return true; }
+        {
+            found = Mention(wc.Groups[1].Value, commands.First(c => c.Is("wc")).Directory);
+            return true;
+        }
         if (commands.Any(c => c.Is("get-command")) && Regex.Match(line, @"^\s*(\S+)\s+((?:[A-Za-z]:[/\\]|/).+)$") is { Success: true } executable &&
             string.Equals(executable.Groups[2].Value.Replace('\\', '/').Split('/')[^1], executable.Groups[1].Value, StringComparison.OrdinalIgnoreCase))
-        { found = Mention(executable.Groups[2].Value, null); return true; }
+        {
+            found = Mention(executable.Groups[2].Value, null);
+            return true;
+        }
         return false;
     }
 }

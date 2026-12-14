@@ -25,20 +25,24 @@ public sealed partial class PanelView
 
     internal void SelectNameMatch(string name)
     {
-        if (ShowsAgentSkills) skills!.Select(skills.Rows.First(skill => skill.Name == name));
-        else SelectRow(SearchableFiles.First(row => row.Name == name));
+        if (ShowsAgentSkills)
+            skills!.Select(skills.Rows.First(skill => skill.Name == name));
+        else
+            SelectRow(SearchableFiles.First(row => row.Name == name));
     }
 
     internal bool MoveNameMatch(NameJump search, bool down)
     {
         if (ShowsAgentSkills)
         {
-            if (search.Move(skills!.Selected, down, skills.Rows, skill => skill.Name) is not { } skill) return false;
+            if (search.Move(skills!.Selected, down, skills.Rows, skill => skill.Name) is not { } skill)
+                return false;
             skills.Select(skill);
         }
         else
         {
-            if (search.Move(Current, down, SearchableFiles, row => row.Name) is not { } row) return false;
+            if (search.Move(Current, down, SearchableFiles, row => row.Name) is not { } row)
+                return false;
             SelectRow(row);
         }
         return true;

@@ -20,11 +20,14 @@ internal sealed class PanelShellInput
     {
         table.AddHandler(InputElement.PointerPressedEvent, (_, e) =>
         {
-            if (!e.GetCurrentPoint(table).Properties.IsRightButtonPressed) return;
+            if (!e.GetCurrentPoint(table).Properties.IsRightButtonPressed)
+                return;
             pressedRow = null;
-            if (isEditing() || e.Source is not Control control) return;
+            if (isEditing() || e.Source is not Control control)
+                return;
             var row = control.GetSelfAndVisualAncestors().OfType<TableViewRow>().FirstOrDefault()?.DataContext as FileRow;
-            if (row == null) return;
+            if (row == null)
+                return;
             activate();
             selection.FocusPointerRow(row);
             pressedRow = row;
@@ -32,10 +35,12 @@ internal sealed class PanelShellInput
         }, RoutingStrategies.Tunnel);
         table.AddHandler(InputElement.PointerReleasedEvent, (_, e) =>
         {
-            if (e.InitialPressMouseButton != MouseButton.Right || pressedRow is not { } row) return;
+            if (e.InitialPressMouseButton != MouseButton.Right || pressedRow is not { } row)
+                return;
             pressedRow = null;
             e.Handled = true;
-            if (e.Source is not Control control || control.GetSelfAndVisualAncestors().OfType<TableViewRow>().FirstOrDefault()?.DataContext != row) return;
+            if (e.Source is not Control control || control.GetSelfAndVisualAncestors().OfType<TableViewRow>().FirstOrDefault()?.DataContext != row)
+                return;
             MenuRequested?.Invoke(row, table.PointToScreen(e.GetPosition(table)), e.KeyModifiers.HasFlag(KeyModifiers.Shift));
         }, RoutingStrategies.Tunnel);
     }

@@ -40,9 +40,21 @@ public sealed partial class GitHistoryController
 
     internal IFileSystem Wrap(IFileSystem fileSystem) => files = new GitFileSystem(fileSystem, reader);
 
-    public void RegisterMenuItem(MenuItem item, bool historyAllowed, bool sessionsAllowed = false) { menuItems.Add((item, historyAllowed, sessionsAllowed)); UpdateCommands(); }
-    public void MarkSort(MenuItem item) { sortItems.Add(item); UpdateCommands(); }
-    public void RequireGitView(MenuItem item, string kind, string hint) { commitViewItems[item] = (kind, hint); UpdateCommands(); }
+    public void RegisterMenuItem(MenuItem item, bool historyAllowed, bool sessionsAllowed = false)
+    {
+        menuItems.Add((item, historyAllowed, sessionsAllowed));
+        UpdateCommands();
+    }
+    public void MarkSort(MenuItem item)
+    {
+        sortItems.Add(item);
+        UpdateCommands();
+    }
+    public void RequireGitView(MenuItem item, string kind, string hint)
+    {
+        commitViewItems[item] = (kind, hint);
+        UpdateCommands();
+    }
 
     public void UpdateCommands()
     {
@@ -51,9 +63,12 @@ public sealed partial class GitHistoryController
         foreach (var (item, allowed, sessionsAllowed) in menuItems)
         {
             var enabled = !panel.HasHistory || allowed;
-            if (sortItems.Contains(item) && kind == "log") enabled = false;
-            if (commitViewItems.TryGetValue(item, out var view)) enabled = kind == view.Kind;
-            if (panel.ShowsSpecialSource) enabled = sessionsAllowed;
+            if (sortItems.Contains(item) && kind == "log")
+                enabled = false;
+            if (commitViewItems.TryGetValue(item, out var view))
+                enabled = kind == view.Kind;
+            if (panel.ShowsSpecialSource)
+                enabled = sessionsAllowed;
             item.IsEnabled = enabled;
             ToolTip.SetTip(item, enabled ? null : panel.ShowsSpecialSource ? "Choose a file panel to use this command." : sortItems.Contains(item) ? "Git history is ordered newest first. File sorting is unchanged."
                 : view.Hint ?? "Unavailable in Git history. Choose a regular folder.");
@@ -63,18 +78,32 @@ public sealed partial class GitHistoryController
     public void Open(bool selectedItem)
     {
         var source = activePanel();
-        if (source.HasHistory) { ui.SetError("Close this log before opening another history."); return; }
+        if (source.HasHistory)
+        {
+            ui.SetError("Close this log before opening another history.");
+            return;
+        }
         var path = selectedItem && source.Current is { Entry.IsParent: false } row ? row.Entry.FullPath : source.Session.DirectoryPath;
-        if (ArchivePath.IsEntry(path)) { ui.SetError("Git history is available for repository files and folders."); return; }
+        if (ArchivePath.IsEntry(path))
+        {
+            ui.SetError("Git history is available for repository files and folders.");
+            return;
+        }
         var destination = oppositePanel();
         actions.Start("Opening Git log", async token =>
         {
             var log = await files.OpenLogAsync(path, token);
             token.ThrowIfCancellationRequested();
-            if (!await destination.OpenHistoryAsync(log, token)) { if (!token.IsCancellationRequested) ui.SetError(destination.Session.Error); return; }
+            if (!await destination.OpenHistoryAsync(log, token))
+            {
+                if (!token.IsCancellationRequested)
+                    ui.SetError(destination.Session.Error);
+                return;
+            }
             token.ThrowIfCancellationRequested();
             destination.LeaveSpecialSource();
-            activate(destination); destination.FocusCurrent();
+            activate(destination);
+            destination.FocusCurrent();
         });
     }
 
@@ -86,9 +115,11 @@ public sealed partial class GitHistoryController
 
     internal bool TryLocateWorkingEntry(PanelView source, PanelView destination)
     {
-        if (source.Current is not { Entry: { IsParent: false } entry } || !GitPath.IsEntry(entry.FullPath)) return false;
+        if (source.Current is not { Entry: { IsParent: false } entry } || !GitPath.IsEntry(entry.FullPath))
+            return false;
         var location = GitPath.Parse(entry.FullPath);
-        if (location.RelativePath.Length == 0) return false;
+        if (location.RelativePath.Length == 0)
+            return false;
         ui.Execute(() => LocateWorkingEntryAsync(destination, location, entry.IsDirectory));
         return true;
     }
@@ -119,7 +150,11 @@ public sealed partial class GitHistoryController
 
     private async Task NavigateAsync(PanelView panel, FileEntry entry, CancellationToken token)
     {
-        if (entry.IsParent) { await panel.BackHistoryAsync(token); return; }
+        if (entry.IsParent)
+        {
+            await panel.BackHistoryAsync(token);
+            return;
+        }
         var location = GitPath.Parse(entry.FullPath);
         if (location.Kind == "more")
         {
@@ -131,16 +166,27 @@ public sealed partial class GitHistoryController
             var opened = location.Kind == "commit"
                 ? await panel.OpenHistoryAsync(entry.FullPath, token)
                 : await panel.LoadAsync(entry.FullPath, selectName: "..", cancellationToken: token);
-            if (!opened && !token.IsCancellationRequested) ui.SetError(panel.Session.Error);
+            if (!opened && !token.IsCancellationRequested)
+                ui.SetError(panel.Session.Error);
         }
-        else { await ViewAsync(panel, panel.Session.DirectoryPath, entry, token); return; }
-        if (!token.IsCancellationRequested) panel.FocusCurrent();
+        else
+        {
+            await ViewAsync(panel, panel.Session.DirectoryPath, entry, token);
+            return;
+        }
+        if (!token.IsCancellationRequested)
+            panel.FocusCurrent();
     }
 
     public void ShowChanges()
     {
-        var panel = activePanel(); var path = panel.Session.DirectoryPath;
-        if (!GitPath.HasRevision(path)) { ui.SetError("Open a commit snapshot first."); return; }
+        var panel = activePanel();
+        var path = panel.Session.DirectoryPath;
+        if (!GitPath.HasRevision(path))
+        {
+            ui.SetError("Open a commit snapshot first.");
+            return;
+        }
         actions.Start("Opening changed files", token => OpenChangesAsync(panel, path, token));
     }
 
@@ -161,8 +207,10 @@ public sealed partial class GitHistoryController
 
     private async Task OpenFolderAsync(PanelView panel, string target, CancellationToken token)
     {
-        if (!await panel.LoadAsync(target, selectName: "..", cancellationToken: token)) ui.SetError(panel.Session.Error);
-        if (!token.IsCancellationRequested) panel.FocusCurrent();
+        if (!await panel.LoadAsync(target, selectName: "..", cancellationToken: token))
+            ui.SetError(panel.Session.Error);
+        if (!token.IsCancellationRequested)
+            panel.FocusCurrent();
     }
 
     public bool CancelPending(KeyEventArgs e) => e.Key == Key.Escape && e.KeyModifiers == KeyModifiers.None && actions.Cancel();

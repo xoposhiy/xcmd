@@ -11,7 +11,8 @@ public static class ShortcutProbe
 {
     public static void Create(string path, string target, string workingDirectory)
     {
-        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("The shortcut fixture requires Windows.");
+        if (!OperatingSystem.IsWindows())
+            throw new PlatformNotSupportedException("The shortcut fixture requires Windows.");
         var link = CreateLink();
         try
         {
@@ -24,7 +25,8 @@ public static class ShortcutProbe
 
     public static ShortcutDetails Read(string path)
     {
-        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("The shortcut fixture requires Windows.");
+        if (!OperatingSystem.IsWindows())
+            throw new PlatformNotSupportedException("The shortcut fixture requires Windows.");
         var link = CreateLink();
         try
         {
@@ -44,7 +46,8 @@ public static class ShortcutProbe
 
     private static IShellLinkW CreateLink()
     {
-        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("The shortcut fixture requires Windows.");
+        if (!OperatingSystem.IsWindows())
+            throw new PlatformNotSupportedException("The shortcut fixture requires Windows.");
         return (IShellLinkW)Activator.CreateInstance(Type.GetTypeFromCLSID(new("00021401-0000-0000-C000-000000000046"))!)!;
     }
 

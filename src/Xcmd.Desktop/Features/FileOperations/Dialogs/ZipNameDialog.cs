@@ -16,8 +16,12 @@ public sealed class ZipNameDialog : Window
 
     public ZipNameDialog(string directory, int count, string name, Feedback.FeedbackController feedback)
     {
-        Title = "Create ZIP"; Width = 520; MinWidth = 440; SizeToContent = SizeToContent.Height;
-        CanResize = false; WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        Title = "Create ZIP";
+        Width = 520;
+        MinWidth = 440;
+        SizeToContent = SizeToContent.Height;
+        CanResize = false;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
         Editor.Text = name;
         AutomationProperties.SetAutomationId(Editor, "zip.name");
         var destination = new TextBlock { Text = directory, TextTrimming = TextTrimming.LeadingCharacterEllipsis }.WithFeedbackId("ZipNameDialog.destination");
@@ -39,10 +43,23 @@ public sealed class ZipNameDialog : Window
         Opened += (_, _) => { Editor.Focus(); Editor.SelectionStart = 0; Editor.SelectionEnd = name.Length - 4; };
         AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (feedback.IsPickingIn(this) || feedback.ActiveComment != null) return;
-            if (OperationShortcuts.Cancel.Matches(e)) { Close(); e.Handled = true; }
-            else if (OperationShortcuts.Zip.Matches(e)) { Submitted?.Invoke(Editor.Text ?? ""); e.Handled = true; }
-            else if (e.Key == Key.Enter && Editor.IsKeyboardFocusWithin) { Submitted?.Invoke(Editor.Text ?? ""); e.Handled = true; }
+            if (feedback.IsPickingIn(this) || feedback.ActiveComment != null)
+                return;
+            if (OperationShortcuts.Cancel.Matches(e))
+            {
+                Close();
+                e.Handled = true;
+            }
+            else if (OperationShortcuts.Zip.Matches(e))
+            {
+                Submitted?.Invoke(Editor.Text ?? "");
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Enter && Editor.IsKeyboardFocusWithin)
+            {
+                Submitted?.Invoke(Editor.Text ?? "");
+                e.Handled = true;
+            }
         }, RoutingStrategies.Tunnel);
     }
 }

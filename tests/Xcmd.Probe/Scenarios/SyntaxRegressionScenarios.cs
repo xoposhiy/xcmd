@@ -15,7 +15,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class SyntaxRegressionScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("syntax-page-pointer-drag", "Drag across a highlighted source page", async c =>
         {

@@ -7,6 +7,11 @@ can catch violations before delivering a change.
 
 ### Implementation decisions
 
+- Use the same C# whitespace rules in the editor, local checks and CI. Expand
+  single-line blocks and put separate statements on separate lines. Check all
+  three solutions, including the repository tools.
+  Codex session ID `01a273bb-6f11-7311-bd31-0bf1a1356666`.
+
 - Keep Core, Infrastructure and Desktop as the three production projects. Clarify their
   responsibilities and simplify complex areas within those boundaries instead of
   migrating to a fourth Application project.

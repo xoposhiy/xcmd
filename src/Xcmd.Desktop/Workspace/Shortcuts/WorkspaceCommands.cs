@@ -4,8 +4,14 @@ using Avalonia.Input;
 
 namespace Xcmd.Desktop.Workspace.Shortcuts;
 
-internal enum HistoryKey { Allow, ReadOnly, Copy, Sort }
-internal enum KeyScope { Panel, PanelWithModifiers, Help, PanelSwitch, Source, Favorites, History, Find, Directory, QuickView, QuickViewFocus, Git, CommandFocus, Feedback }
+internal enum HistoryKey
+{
+    Allow, ReadOnly, Copy, Sort
+}
+internal enum KeyScope
+{
+    Panel, PanelWithModifiers, Help, PanelSwitch, Source, Favorites, History, Find, Directory, QuickView, QuickViewFocus, Git, CommandFocus, Feedback
+}
 internal sealed record MenuPlace(string Group, int Order, string Title, bool History = false, bool Sessions = false,
     HistoryKey KeyPolicy = HistoryKey.Allow, Action<MenuItem>? Configure = null);
 
@@ -25,7 +31,10 @@ internal sealed class WorkspaceCommands
     }
 
     public void MenuOnly(MenuPlace menu, Action execute, Action<MenuItem>? configure = null) =>
-        commands.Add(new(null, execute, menu with { Configure = configure }, default, false, null));
+        commands.Add(new(null, execute, menu with
+        {
+            Configure = configure
+        }, default, false, null));
 
     public IEnumerable<Command> Menu(string group) => commands.Where(c => c.Menu?.Group == group).OrderBy(c => c.Menu!.Order);
 
@@ -36,8 +45,10 @@ internal sealed class WorkspaceCommands
     {
         foreach (var command in commands)
         {
-            if (command.Scope != scope || command.Shortcut?.Matches(e, scope == KeyScope.PanelWithModifiers) != true || command.When?.Invoke() == false) continue;
-            if (!command.Once || begin(e.Key)) command.Execute();
+            if (command.Scope != scope || command.Shortcut?.Matches(e, scope == KeyScope.PanelWithModifiers) != true || command.When?.Invoke() == false)
+                continue;
+            if (!command.Once || begin(e.Key))
+                command.Execute();
             return true;
         }
         return false;

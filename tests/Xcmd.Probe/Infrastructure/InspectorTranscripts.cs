@@ -24,10 +24,22 @@ internal sealed partial class InspectorTranscripts
     internal void Codex()
     {
         var child = Guid.Parse("33333333-1111-4111-8111-333333333333");
-        Event(0, "turn_context", new { model = "codex-fixture" });
+        Event(0, "turn_context", new
+        {
+            model = "codex-fixture"
+        });
         User(0, "Trace the refresh handler");
-        Event(1, "event_msg", new { type = "user_message", message = "Trace the refresh handler" });
-        Item(2, 3, new { type = "AgentMessage", phase = "commentary", content = new[] { new { text = "Locate the refresh handler" } } });
+        Event(1, "event_msg", new
+        {
+            type = "user_message",
+            message = "Trace the refresh handler"
+        });
+        Item(2, 3, new
+        {
+            type = "AgentMessage",
+            phase = "commentary",
+            content = new[] { new { text = "Locate the refresh handler" } }
+        });
         Command(12, 48, "Get-Content src/PanelView.cs");
         Command(63, 118, "rg selection src");
         Event(120, "response_item", new
@@ -35,22 +47,57 @@ internal sealed partial class InspectorTranscripts
             type = "function_call",
             name = "spawn_agent",
             call_id = "agent",
-            arguments = JsonSerializer.Serialize(new { task_name = "Test runner" })
+            arguments = JsonSerializer.Serialize(new
+            {
+                task_name = "Test runner"
+            })
         });
-        Event(122, "response_item", new { type = "function_call_output", call_id = "agent", output = JsonSerializer.Serialize(new { agent_id = child }) });
+        Event(122, "response_item", new
+        {
+            type = "function_call_output",
+            call_id = "agent",
+            output = JsonSerializer.Serialize(new
+            {
+                agent_id = child
+            })
+        });
         User(140, "Restore selection by path");
-        Item(141, 143, new { type = "AgentMessage", phase = "commentary", content = new[] { new { text = "Restore the selected row" } } });
+        Item(141, 143, new
+        {
+            type = "AgentMessage",
+            phase = "commentary",
+            content = new[] { new { text = "Restore the selected row" } }
+        });
         Command(145, 201, "Get-Content src/PanelSelection.cs");
         Patch(218, 302, "src/PanelSelection.cs");
         User(330, "Verify and document");
-        Item(330, 331, new { type = "AgentMessage", phase = "commentary", content = new[] { new { text = "Run the panel scenarios" } } });
-        Event(332, "response_item", new { type = "custom_tool_call", name = "exec", call_id = "wrapper", input = "run tests" });
+        Item(330, 331, new
+        {
+            type = "AgentMessage",
+            phase = "commentary",
+            content = new[] { new { text = "Run the panel scenarios" } }
+        });
+        Event(332, "response_item", new
+        {
+            type = "custom_tool_call",
+            name = "exec",
+            call_id = "wrapper",
+            input = "run tests"
+        });
         Command(333, 400, "dotnet test");
-        Event(401, "response_item", new { type = "custom_tool_call_output", call_id = "wrapper", output = "done" });
+        Event(401, "response_item", new
+        {
+            type = "custom_tool_call_output",
+            call_id = "wrapper",
+            output = "done"
+        });
         Patch(420, 473, "docs/selection.md");
         Command(490, 515, "git diff");
         Save(Path.Combine(root, "sessions", "2026", "11", "20", "rollout-" + Session.Id + ".jsonl"));
-        Event(149, "session_meta", new { cwd = Session.Directory });
+        Event(149, "session_meta", new
+        {
+            cwd = Session.Directory
+        });
         Command(150, 220, "Get-Content tests/PanelRefresh.cs");
         Command(255, 377, "dotnet test --filter PanelRefresh");
         Save(Path.Combine(root, "archived_sessions", "rollout-" + child + ".jsonl"));
@@ -67,17 +114,51 @@ internal sealed partial class InspectorTranscripts
         }
         void Read(string id, int start, int end, int first, int count)
         {
-            Record(start, new { type = "assistant", message = new { model = "claude-fixture", content = new[] { new { type = "tool_use", id, name = "Read", input = new { file_path = "src/Panel.cs" } } } } });
+            Record(start, new
+            {
+                type = "assistant",
+                message = new
+                {
+                    model = "claude-fixture",
+                    content = new[] { new { type = "tool_use", id, name = "Read", input = new { file_path = "src/Panel.cs" } } }
+                }
+            });
             Record(end, new
             {
                 type = "user",
-                message = new { content = new[] { new { type = "tool_result", tool_use_id = id, content = "lines" } } },
-                toolUseResult = new { file = new { startLine = first, numLines = count, totalLines = 120 } }
+                message = new
+                {
+                    content = new[] { new { type = "tool_result", tool_use_id = id, content = "lines" } }
+                },
+                toolUseResult = new
+                {
+                    file = new
+                    {
+                        startLine = first,
+                        numLines = count,
+                        totalLines = 120
+                    }
+                }
             });
         }
-        Record(0, new { type = "user", message = new { content = "Inspect the selected file" } });
-        Read("one", 1, 9, 5, 6); Read("two", 12, 21, 9, 7);
-        Record(25, new { type = "assistant", message = new { content = new[] { new { type = "tool_use", id = "three", name = "Read", input = new { file_path = "unfinished" } } } } });
+        Record(0, new
+        {
+            type = "user",
+            message = new
+            {
+                content = "Inspect the selected file"
+            }
+        });
+        Read("one", 1, 9, 5, 6);
+        Read("two", 12, 21, 9, 7);
+        Record(25, new
+        {
+            type = "assistant",
+            message = new
+            {
+                content = new[] { new { type = "tool_use", id = "three", name = "Read", input = new { file_path = "unfinished" } } }
+            }
+        });
         lines.Add("{");
         var path = Path.Combine(root, "projects", "sample", session.Id + ".jsonl");
         Save(path);
@@ -113,7 +194,12 @@ internal sealed partial class InspectorTranscripts
         item
     });
     private void Event(int seconds, string type, object payload) =>
-        lines.Add(JsonSerializer.Serialize(new { timestamp = Epoch.AddSeconds(seconds).ToString("O"), type, payload }));
+        lines.Add(JsonSerializer.Serialize(new
+        {
+            timestamp = Epoch.AddSeconds(seconds).ToString("O"),
+            type,
+            payload
+        }));
     private void Save(string path)
     {
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);

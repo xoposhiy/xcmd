@@ -12,7 +12,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class AppearanceScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("appearance-main-title-and-footer", "UC20; shared title bar and compact footer feedback controls", async c =>
         {

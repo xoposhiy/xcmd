@@ -25,7 +25,10 @@ internal sealed class GitCommitMessageView : Border
         Margin = new Thickness(8, 6, 8, 0),
         TextTrimming = TextTrimming.CharacterEllipsis
     }.WithFeedbackId("PanelView.commitMessageTitle");
-    public TextBox Editor { get; } = new TextBox
+    public TextBox Editor
+    {
+        get;
+    } = new TextBox
     {
         IsReadOnly = true,
         AcceptsReturn = true,
@@ -42,18 +45,25 @@ internal sealed class GitCommitMessageView : Border
     private GridLength preferredHeight = new(0.35, GridUnitType.Star);
     private GridSplitter divider = null!;
     private RowDefinition listRow = null!;
-    public bool IsLoading { get; private set; }
+    public bool IsLoading
+    {
+        get; private set;
+    }
 
     public GitCommitMessageView(string id, Action activated)
     {
         var body = new Grid { RowDefinitions = new RowDefinitions("Auto,*") }.WithFeedbackId("PanelView.commitMessageBody");
         body.Children.Add(title);
-        Grid.SetRow(Editor, 1); body.Children.Add(Editor);
+        Grid.SetRow(Editor, 1);
+        body.Children.Add(Editor);
         ScrollViewer.SetVerticalScrollBarVisibility(Editor, ScrollBarVisibility.Auto);
         ScrollViewer.SetHorizontalScrollBarVisibility(Editor, ScrollBarVisibility.Disabled);
         AutomationProperties.SetAutomationId(Editor, id + ".git.commit-message");
         AutomationProperties.SetName(Editor, "Full commit message");
-        Child = body; BorderThickness = new Thickness(0, 1, 0, 0); BorderBrush = UiPalette.Divider; IsVisible = false;
+        Child = body;
+        BorderThickness = new Thickness(0, 1, 0, 0);
+        BorderBrush = UiPalette.Divider;
+        IsVisible = false;
         Editor.GotFocus += (_, _) => activated();
         DetachedFromVisualTree += (_, _) => request?.Cancel();
     }
@@ -62,7 +72,8 @@ internal sealed class GitCommitMessageView : Border
     {
         content.RowDefinitions[2] = row;
         listRow = content.RowDefinitions[1];
-        Grid.SetRow(this, 2); content.Children.Add(this);
+        Grid.SetRow(this, 2);
+        content.Children.Add(this);
         divider = new GridSplitter
         {
             Name = "GitMessageDivider",
@@ -77,7 +88,8 @@ internal sealed class GitCommitMessageView : Border
         }.WithFeedbackId("GitCommitMessageView.divider");
         ToolTip.SetTip(divider, "Drag to resize the commit message.");
         divider.DragCompleted += (_, _) => preferredHeight = row.Height;
-        Grid.SetRow(divider, 2); content.Children.Add(divider);
+        Grid.SetRow(divider, 2);
+        content.Children.Add(divider);
     }
 
     public void Update(PanelSession session, FileEntry? entry)
@@ -87,7 +99,8 @@ internal sealed class GitCommitMessageView : Border
         var visible = snapshot || directory?.Kind == "log";
         UpdateVisibility(visible);
         var path = MessagePath(session.DirectoryPath, directory, entry, snapshot, visible);
-        if (messagePath == path) return;
+        if (messagePath == path)
+            return;
         messagePath = path;
         request?.Cancel();
         title.Text = "Commit message";
@@ -106,7 +119,8 @@ internal sealed class GitCommitMessageView : Border
                 : "Press Enter to load more commits.";
             return;
         }
-        if (session.FileSystem is not GitFileSystem files) return;
+        if (session.FileSystem is not GitFileSystem files)
+            return;
         var commit = files.Commit(path);
         title.Text = commit.ShortId + " · " + commit.Author + " · " + commit.Date.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
         ToolTip.SetTip(title, title.Text);
@@ -117,7 +131,8 @@ internal sealed class GitCommitMessageView : Border
 
     private void UpdateVisibility(bool visible)
     {
-        if (IsVisible == visible) return;
+        if (IsVisible == visible)
+            return;
         IsVisible = visible;
         divider.IsVisible = visible;
         row.Height = visible ? preferredHeight : new GridLength(0);
@@ -127,8 +142,10 @@ internal sealed class GitCommitMessageView : Border
 
     private static string? MessagePath(string path, GitLocation? directory, FileEntry? entry, bool snapshot, bool visible)
     {
-        if (snapshot) return GitPath.Commit(directory!.Repository, directory.Context, directory.Revision);
-        if (!visible) return null;
+        if (snapshot)
+            return GitPath.Commit(directory!.Repository, directory.Context, directory.Revision);
+        if (!visible)
+            return null;
         return entry?.IsParent == true ? path : entry?.FullPath;
     }
 
@@ -145,26 +162,38 @@ internal sealed class GitCommitMessageView : Border
         try
         {
             var message = await files.CommitMessageAsync(path, next.Token);
-            if (next.IsCancellationRequested || messagePath != path) return;
-            Editor.Text = message; Editor.CaretIndex = 0;
-            Editor.SelectionStart = 0; Editor.SelectionEnd = 0;
+            if (next.IsCancellationRequested || messagePath != path)
+                return;
+            Editor.Text = message;
+            Editor.CaretIndex = 0;
+            Editor.SelectionStart = 0;
+            Editor.SelectionEnd = 0;
         }
         catch (OperationCanceledException) when (next.IsCancellationRequested) { }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
         {
             if (!next.IsCancellationRequested && messagePath == path)
-            { Editor.Text = error.Message; Editor.Foreground = UiPalette.Error; }
+            {
+                Editor.Text = error.Message;
+                Editor.Foreground = UiPalette.Error;
+            }
         }
         finally
         {
-            if (request == next) { request = null; IsLoading = false; }
+            if (request == next)
+            {
+                request = null;
+                IsLoading = false;
+            }
             next.Dispose();
         }
     }
 
     public void HandleKey(KeyEventArgs e, Action focusList)
     {
-        if (e.Key != Key.Escape || e.KeyModifiers != KeyModifiers.None) return;
-        focusList(); e.Handled = true;
+        if (e.Key != Key.Escape || e.KeyModifiers != KeyModifiers.None)
+            return;
+        focusList();
+        e.Handled = true;
     }
 }

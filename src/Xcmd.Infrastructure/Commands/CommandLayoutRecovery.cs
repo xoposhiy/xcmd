@@ -10,12 +10,20 @@ public static class CommandLayoutRecovery
     public static async Task<ExternalLaunch> LaunchAsync(ExternalLaunch request, Func<ExternalLaunch, Task> launch,
         Func<IReadOnlyDictionary<string, string>>? readEnvironment = null)
     {
-        try { await launch(request); return request; }
+        try
+        {
+            await launch(request);
+            return request;
+        }
         catch (IOException error) when (request.Kind == ExternalLaunchKind.Command && IsMissing(error))
         {
             var candidates = await Task.Run(() => FindCandidates(request, readEnvironment)).ConfigureAwait(true);
-            if (candidates.Length != 1) throw;
-            var corrected = request with { Target = candidates[0] };
+            if (candidates.Length != 1)
+                throw;
+            var corrected = request with
+            {
+                Target = candidates[0]
+            };
             await launch(corrected);
             return corrected;
         }
@@ -37,13 +45,15 @@ public static class CommandLayoutRecovery
             .Concat((Environment.GetEnvironmentVariable("PATH") ?? "").Split(Path.PathSeparator)).Distinct(StringComparer.OrdinalIgnoreCase);
         foreach (var folder in folders)
         {
-            if (string.IsNullOrWhiteSpace(folder)) continue;
+            if (string.IsNullOrWhiteSpace(folder))
+                continue;
             foreach (var extension in extensions)
             {
                 try
                 {
                     var path = Path.GetFullPath(Path.Combine(folder.Trim('"'), name + extension));
-                    if (new[] { ".exe", ".com", ".cmd", ".bat" }.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase) && File.Exists(path)) return true;
+                    if (new[] { ".exe", ".com", ".cmd", ".bat" }.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase) && File.Exists(path))
+                        return true;
                 }
                 catch (Exception error) when (error is ArgumentException or NotSupportedException or PathTooLongException) { }
             }

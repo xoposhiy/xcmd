@@ -14,8 +14,11 @@ public sealed class NameDialog : Window
     public event Action<string>? Submitted;
     public NameDialog(Feedback.FeedbackController? feedback = null, bool file = false)
     {
-        Title = file ? "New file" : "New folder"; Width = 440; SizeToContent = SizeToContent.Height;
-        CanResize = false; WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        Title = file ? "New file" : "New folder";
+        Width = 440;
+        SizeToContent = SizeToContent.Height;
+        CanResize = false;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
         AutomationProperties.SetAutomationId(Editor, file ? "new-file.name" : "new-folder.name");
         Editor.PlaceholderText = file ? "File name" : "Folder name";
         var create = new Button { Content = file ? "Create and edit" : "Create", Name = file ? "CreateFile" : "CreateFolder", IsDefault = true, HorizontalAlignment = HorizontalAlignment.Right }.WithFeedbackId("CommanderWindow.create");
@@ -31,9 +34,18 @@ public sealed class NameDialog : Window
         }.WithFeedbackId("CommanderWindow.content.5");
         AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (feedback?.IsPickingIn(this) == true) return;
-            if (e.Key == Key.Escape) { Close(); e.Handled = true; }
-            else if (e.Key == Key.Enter && Editor.IsKeyboardFocusWithin) { Submitted?.Invoke(Editor.Text ?? ""); e.Handled = true; }
+            if (feedback?.IsPickingIn(this) == true)
+                return;
+            if (e.Key == Key.Escape)
+            {
+                Close();
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Enter && Editor.IsKeyboardFocusWithin)
+            {
+                Submitted?.Invoke(Editor.Text ?? "");
+                e.Handled = true;
+            }
         }, RoutingStrategies.Tunnel);
     }
 }

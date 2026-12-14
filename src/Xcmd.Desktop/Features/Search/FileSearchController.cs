@@ -13,7 +13,10 @@ public sealed class FileSearchController
     private readonly Action<string> trace;
     private readonly string? cacheRoot;
     private FileSearchState state = new();
-    public FileSearchWindow? Window { get; private set; }
+    public FileSearchWindow? Window
+    {
+        get; private set;
+    }
     public bool IsOpen => Window != null;
     internal event Action? OpenRequested;
 
@@ -33,8 +36,11 @@ public sealed class FileSearchController
     {
         if (Window is { } existing)
         {
-            if (existing.WindowState == Avalonia.Controls.WindowState.Minimized) existing.WindowState = Avalonia.Controls.WindowState.Normal;
-            existing.Activate(); existing.FocusQuery(); return;
+            if (existing.WindowState == Avalonia.Controls.WindowState.Minimized)
+                existing.WindowState = Avalonia.Controls.WindowState.Normal;
+            existing.Activate();
+            existing.FocusQuery();
+            return;
         }
         OpenRequested?.Invoke();
     }

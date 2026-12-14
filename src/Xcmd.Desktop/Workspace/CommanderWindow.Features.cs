@@ -11,7 +11,8 @@ public sealed partial class CommanderWindow
 {
     private void ShowFileSearch()
     {
-        if (HasOpenDialog) return;
+        if (HasOpenDialog)
+            return;
         var panel = ActivePanel;
         FileSearch.Show(panel.Session.DirectoryPath, dialog =>
         {
@@ -27,8 +28,10 @@ public sealed partial class CommanderWindow
             {
                 var entry = result.Entry;
                 var directory = entry.IsDirectory ? entry.FullPath : ArchivePath.Parent(entry.FullPath)!;
-                if (await panel.LoadAsync(directory, selectName: entry.IsDirectory ? null : entry.Name)) ReturnToPanel();
-                else SetError(panel.Session.Error);
+                if (await panel.LoadAsync(directory, selectName: entry.IsDirectory ? null : entry.Name))
+                    ReturnToPanel();
+                else
+                    SetError(panel.Session.Error);
             });
             dialog.ViewRequested += viewing.ViewSearchResults;
             dialog.PanelRequested += (root, results, selected) =>
@@ -39,15 +42,19 @@ public sealed partial class CommanderWindow
         }, () =>
         {
             RecordActivity();
-            if (IsActive) panel.FocusCurrent();
+            if (IsActive)
+                panel.FocusCurrent();
         });
     }
 
     internal void ViewCurrent()
     {
-        if (ActivePanel.ShowsAgentSessions) panelSources.Inspect(ActivePanel);
-        else if (ActivePanel.ShowsAgentSkills) ViewSkill(ActivePanel);
-        else if (ActivePanel.HasHistory) GitHistory.ViewCurrent();
+        if (ActivePanel.ShowsAgentSessions)
+            panelSources.Inspect(ActivePanel);
+        else if (ActivePanel.ShowsAgentSkills)
+            ViewSkill(ActivePanel);
+        else if (ActivePanel.HasHistory)
+            GitHistory.ViewCurrent();
         else if (!HasOpenDialog)
         {
             RememberFileDirectory();
@@ -57,9 +64,12 @@ public sealed partial class CommanderWindow
 
     private void ViewSkill(PanelView panel)
     {
-        if (HasOpenDialog) return;
-        if (panel.SelectedSkillPath is { } path) ViewLocalFile(path);
-        else SetError("Select a skill to view.");
+        if (HasOpenDialog)
+            return;
+        if (panel.SelectedSkillPath is { } path)
+            ViewLocalFile(path);
+        else
+            SetError("Select a skill to view.");
     }
 
     internal void ViewLocalFile(string path) => viewing.ViewFile(path);
@@ -67,7 +77,8 @@ public sealed partial class CommanderWindow
     private void ToggleQuickView()
     {
         keyboardHelp.HideHelp();
-        if (!viewing.IsQuickViewOpen) RememberFileDirectory();
+        if (!viewing.IsQuickViewOpen)
+            RememberFileDirectory();
         viewing.ToggleQuickView(ActivePanel, OppositePanel);
     }
 
@@ -79,7 +90,8 @@ public sealed partial class CommanderWindow
 
     private void RememberFileDirectory()
     {
-        if (ActivePanel.Current is { Entry.IsDirectory: false }) RememberDirectory(ActivePanel);
+        if (ActivePanel.Current is { Entry.IsDirectory: false })
+            RememberDirectory(ActivePanel);
     }
     private Task CompareCurrentFilesAsync() => viewing.CompareCurrentFilesAsync(Left.Current?.Entry, Right.Current?.Entry);
 
@@ -100,14 +112,16 @@ public sealed partial class CommanderWindow
     private void RestoreFeedbackFocus(Control? previousFocus)
     {
         if (previousFocus != null && (previousFocus == CommandLine.Editor || panelSources.IsFilterControl(previousFocus) ||
-            previousFocus.FindAncestorOfType<FileViewer>(includeSelf: true) != null) && previousFocus.Focus()) return;
+            previousFocus.FindAncestorOfType<FileViewer>(includeSelf: true) != null) && previousFocus.Focus())
+            return;
         ActivePanel.FocusCurrent();
     }
 
     private void OnViewerClosed()
     {
         RecordActivity();
-        if (IsActive) ActivePanel.FocusCurrent();
+        if (IsActive)
+            ActivePanel.FocusCurrent();
     }
 
     private void RestoreFocusAfterGitAction()

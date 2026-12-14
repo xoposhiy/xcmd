@@ -9,7 +9,10 @@ internal sealed record PanelReturnPoint(PanelState State, double Width);
 
 internal sealed class PanelReturnLocations
 {
-    private enum View { History, Search }
+    private enum View
+    {
+        History, Search
+    }
     private (View View, PanelReturnPoint Point)? current;
 
     public PanelReturnPoint? History => For(View.History);
@@ -19,14 +22,17 @@ internal sealed class PanelReturnLocations
 
     public void ApplyDirectory(string path, PanelReturnPoint? historyReturn)
     {
-        if (GitPath.IsEntry(path) && (historyReturn ?? History) is { } point) current = (View.History, point);
-        else Clear();
+        if (GitPath.IsEntry(path) && (historyReturn ?? History) is { } point)
+            current = (View.History, point);
+        else
+            Clear();
     }
     public void SaveSearch(PanelReturnPoint point) => current = (View.Search, point);
 
     public void ClearHistory()
     {
-        if (History != null) Clear();
+        if (History != null)
+            Clear();
     }
 
     public void Clear() => current = null;

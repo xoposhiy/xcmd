@@ -29,10 +29,14 @@ public sealed partial class CommanderWindow
 
         private bool HandleHistoryPanelKey(KeyEventArgs e)
         {
-            if (!window.ActivePanel.HasHistory) return false;
-            if (PanelShortcuts.EscapeKey.Matches(e)) window.Execute(window.ActivePanel.ExitHistoryAsync);
-            else if (PanelShortcuts.ViewKey.Matches(e)) window.GitHistory.ViewCurrent();
-            else return ReportHistoryPolicy(commands.HistoryPolicy(e));
+            if (!window.ActivePanel.HasHistory)
+                return false;
+            if (PanelShortcuts.EscapeKey.Matches(e))
+                window.Execute(window.ActivePanel.ExitHistoryAsync);
+            else if (PanelShortcuts.ViewKey.Matches(e))
+                window.GitHistory.ViewCurrent();
+            else
+                return ReportHistoryPolicy(commands.HistoryPolicy(e));
             return true;
         }
 

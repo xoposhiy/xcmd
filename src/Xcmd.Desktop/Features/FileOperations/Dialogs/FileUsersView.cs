@@ -46,15 +46,21 @@ public sealed class FileUsersView : StackPanel
         try
         {
             await Task.WhenAll(users.Select(WaitAsync));
-            if (!lifetime.IsCancellationRequested) AllExited?.Invoke();
+            if (!lifetime.IsCancellationRequested)
+                AllExited?.Invoke();
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException)
-        { SetError("Automatic retry is unavailable. " + error.Message + " Use Retry after releasing the file."); }
+        {
+            SetError("Automatic retry is unavailable. " + error.Message + " Use Retry after releasing the file.");
+        }
 
         async Task WaitAsync(FileUser user)
         {
-            try { await Actions.WaitForExitAsync(user, monitoring.Token); }
+            try
+            {
+                await Actions.WaitForExitAsync(user, monitoring.Token);
+            }
             catch { monitoring.Cancel(); throw; }
         }
     }
@@ -72,8 +78,10 @@ public sealed class FileUsersView : StackPanel
             link.Click += async (_, _) => await RunAsync(() => Actions.ShowWindowAsync(user));
             application = link;
         }
-        else application = new TextBlock { Text = name, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center }.WithFeedbackId("FileUsersView.application");
-        if (user.WindowKey == null) ToolTip.SetTip(application, name);
+        else
+            application = new TextBlock { Text = name, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center }.WithFeedbackId("FileUsersView.application");
+        if (user.WindowKey == null)
+            ToolTip.SetTip(application, name);
         var end = new Button
         {
             Name = "FileUserEnd",
@@ -84,12 +92,14 @@ public sealed class FileUsersView : StackPanel
         ToolTip.SetTip(end, "Forcibly end only the listed processes, then retry automatically. Unsaved changes can be lost.");
         end.Click += async (_, _) => await RunAsync(async () =>
         {
-            foreach (var process in group) await Actions.EndProcessAsync(process, lifetime.Token);
+            foreach (var process in group)
+                await Actions.EndProcessAsync(process, lifetime.Token);
         });
         actions.Add(end);
         var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") }.WithFeedbackId("FileUsersView.row");
         Grid.SetColumn(end, 1);
-        row.Children.Add(application); row.Children.Add(end);
+        row.Children.Add(application);
+        row.Children.Add(end);
         var processes = new TextBlock
         {
             Name = "FileUserProcesses",
@@ -99,7 +109,8 @@ public sealed class FileUsersView : StackPanel
         }.WithFeedbackId("FileUsersView.processes");
         ToolTip.SetTip(processes, processes.Text);
         var result = new StackPanel { Spacing = 0 }.WithFeedbackId("FileUsersView.group");
-        result.Children.Add(row); result.Children.Add(processes);
+        result.Children.Add(row);
+        result.Children.Add(processes);
         return result;
     }
 
@@ -120,22 +131,34 @@ public sealed class FileUsersView : StackPanel
         return button;
     }
 
-    private void SetError(string message) { status.Text = message; status.IsVisible = true; }
+    private void SetError(string message)
+    {
+        status.Text = message;
+        status.IsVisible = true;
+    }
 
     private async Task RunAsync(Func<Task> action)
     {
-        if (busy || lifetime.IsCancellationRequested) return;
+        if (busy || lifetime.IsCancellationRequested)
+            return;
         busy = true;
         status.IsVisible = false;
-        foreach (var control in actions) control.IsEnabled = false;
-        try { await action(); }
+        foreach (var control in actions)
+            control.IsEnabled = false;
+        try
+        {
+            await action();
+        }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.ComponentModel.Win32Exception or InvalidOperationException)
-        { SetError(error.Message); }
+        {
+            SetError(error.Message);
+        }
         finally
         {
             busy = false;
-            foreach (var control in actions) control.IsEnabled = true;
+            foreach (var control in actions)
+                control.IsEnabled = true;
         }
     }
 }

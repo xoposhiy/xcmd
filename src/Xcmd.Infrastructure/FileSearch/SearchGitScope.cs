@@ -13,7 +13,8 @@ internal sealed class SearchGitScope
     public async Task<bool> IsIgnoredRootAsync(string path, CancellationToken token)
     {
         var root = FindRoot(path);
-        if (root == null || root.Equals(path, StringComparison.OrdinalIgnoreCase)) return false;
+        if (root == null || root.Equals(path, StringComparison.OrdinalIgnoreCase))
+            return false;
         try
         {
             var ignored = await RunAsync(root, ["check-ignore", "--no-index", "--stdin", "-z"], path + '\0', token).ConfigureAwait(false);
@@ -24,7 +25,8 @@ internal sealed class SearchGitScope
 
     internal async Task<HashSet<string>> IgnoredPathsAsync(string root, string[] paths, CancellationToken token)
     {
-        if (paths.Length == 0 || !IsWorkTreeRoot(root)) return new(StringComparer.OrdinalIgnoreCase);
+        if (paths.Length == 0 || !IsWorkTreeRoot(root))
+            return new(StringComparer.OrdinalIgnoreCase);
         var ignored = await RunAsync(root, ["check-ignore", "--no-index", "--stdin", "-z"],
             string.Join('\0', paths) + '\0', token).ConfigureAwait(false);
         return ignored.Split('\0', StringSplitOptions.RemoveEmptyEntries).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -33,7 +35,8 @@ internal sealed class SearchGitScope
     public async Task<(Dictionary<string, string> Ignored, HashSet<string> Tracked)> ClassifyAsync(string directory, string[] paths, CancellationToken token)
     {
         var root = FindRoot(directory);
-        if (root == null) return (new(StringComparer.OrdinalIgnoreCase), new(StringComparer.OrdinalIgnoreCase));
+        if (root == null)
+            return (new(StringComparer.OrdinalIgnoreCase), new(StringComparer.OrdinalIgnoreCase));
         try
         {
             if (!tracked.TryGetValue(root, out var known))
@@ -45,7 +48,10 @@ internal sealed class SearchGitScope
                     var path = Path.GetFullPath(name, root);
                     known.Add(path);
                     while (Path.GetDirectoryName(path) is { } parent && parent.Length >= root.Length)
-                    { known.Add(parent); path = parent; }
+                    {
+                        known.Add(parent);
+                        path = parent;
+                    }
                 }
                 tracked[root] = known;
             }
@@ -53,7 +59,8 @@ internal sealed class SearchGitScope
             var fields = ignored.Split('\0');
             var rules = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             for (var offset = 0; offset + 3 < fields.Length; offset += 4)
-                if (!fields[offset + 2].StartsWith('!')) rules[fields[offset + 3]] = Path.GetFullPath(fields[offset], root) + ":" + fields[offset + 1] + " · " + fields[offset + 2];
+                if (!fields[offset + 2].StartsWith('!'))
+                    rules[fields[offset + 3]] = Path.GetFullPath(fields[offset], root) + ":" + fields[offset + 1] + " · " + fields[offset + 2];
             return (rules, known);
         }
         catch (Win32Exception error) { throw new IOException("Git ignore rules could not be read. Install Git or search ignored files too. " + error.Message, error); }
@@ -61,7 +68,8 @@ internal sealed class SearchGitScope
 
     private string? FindRoot(string directory)
     {
-        if (roots.TryGetValue(directory, out var cached)) return cached;
+        if (roots.TryGetValue(directory, out var cached))
+            return cached;
         var root = IsWorkTreeRoot(directory) ? directory
             : Path.GetDirectoryName(directory) is { } parent ? FindRoot(parent) : null;
         roots[directory] = root;
@@ -90,7 +98,8 @@ internal sealed class SearchGitScope
         };
         start.Environment["GIT_OPTIONAL_LOCKS"] = "0";
         start.Environment["GIT_TERMINAL_PROMPT"] = "0";
-        foreach (var argument in arguments) start.ArgumentList.Add(argument);
+        foreach (var argument in arguments)
+            start.ArgumentList.Add(argument);
         using var process = Process.Start(start) ?? throw new IOException("Git could not be started.");
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(TimeSpan.FromSeconds(10));
@@ -99,12 +108,14 @@ internal sealed class SearchGitScope
         var errors = process.StandardError.ReadToEndAsync(deadline.Token);
         try
         {
-            if (input != null) await process.StandardInput.WriteAsync(input.AsMemory(), deadline.Token).ConfigureAwait(false);
+            if (input != null)
+                await process.StandardInput.WriteAsync(input.AsMemory(), deadline.Token).ConfigureAwait(false);
             process.StandardInput.Close();
             await process.WaitForExitAsync(deadline.Token).ConfigureAwait(false);
             var result = await output.ConfigureAwait(false);
             var error = await errors.ConfigureAwait(false);
-            if (process.ExitCode > 1) throw new IOException("Git ignore rules could not be read: " + error.Trim());
+            if (process.ExitCode > 1)
+                throw new IOException("Git ignore rules could not be read: " + error.Trim());
             return result;
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested) { throw new IOException("Reading Git ignore rules timed out."); }

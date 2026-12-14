@@ -38,20 +38,35 @@ public sealed partial class PanelView : Border
     private bool panelActive;
     public bool ShowsAgentSessions => sessions?.IsVisible == true;
     public bool ShowsSpecialSource => ShowsAgentSessions || ShowsAgentSkills;
-    internal SessionAgent? AgentFilter { get; private set; }
+    internal SessionAgent? AgentFilter
+    {
+        get; private set;
+    }
     internal Control SourceMenuAnchor => ShowsAgentSkills ? skills!.Heading : ShowsAgentSessions ? sessions!.Heading : header.Border;
     internal AgentSession? SelectedSession => sessions?.Table.SelectedItem as AgentSession;
 
-    public PanelSession Session { get; }
+    public PanelSession Session
+    {
+        get;
+    }
     public string DisplayPath => PanelLocationHeader.DisplayPath(Session);
     public TableView Table => fileTable.Table;
     public List<FileRow> Rows => fileTable.Rows;
     public FileRow? EditingRow => rename.EditingRow;
     public bool IsCommitting => rename.IsCommitting;
     public FileRow? Current => ShowsSpecialSource ? null : Selection.Current;
-    public string Id { get; }
-    public FileIconCache Icons { get; }
-    public GitStatusView Git { get; }
+    public string Id
+    {
+        get;
+    }
+    public FileIconCache Icons
+    {
+        get;
+    }
+    public GitStatusView Git
+    {
+        get;
+    }
     public static string HomeDirectory => UserDirectories.Home;
 
     public event Action<PanelView>? Activated;
@@ -151,9 +166,17 @@ public sealed partial class PanelView : Border
 
     private object? ReadFeedbackContext()
     {
-        if (ShowsAgentSkills) return new { panelMode = "agentSkills" };
+        if (ShowsAgentSkills)
+            return new
+            {
+                panelMode = "agentSkills"
+            };
         return !ShowsSpecialSource && HasHistory
-            ? new { panelMode = "git", gitView = GitPath.Parse(Session.DirectoryPath).Kind }
+            ? new
+            {
+                panelMode = "git",
+                gitView = GitPath.Parse(Session.DirectoryPath).Kind
+            }
             : null;
     }
 
@@ -178,7 +201,8 @@ public sealed partial class PanelView : Border
         loader.ShowRows(selected, selectName);
         header.ShowDirectory(Session);
         fileTable.SetAccessibleName("Files in " + Session.DirectoryPath);
-        if (!previousPath.Equals(Session.DirectoryPath, StringComparison.OrdinalIgnoreCase)) LocationVisited?.Invoke(previousPath, Session.DirectoryPath);
+        if (!previousPath.Equals(Session.DirectoryPath, StringComparison.OrdinalIgnoreCase))
+            LocationVisited?.Invoke(previousPath, Session.DirectoryPath);
         UpdateSummary();
     }
 
@@ -199,8 +223,10 @@ public sealed partial class PanelView : Border
         var selected = SelectedNames();
         var current = Current?.Name;
         Session.SortBy(field);
-        if (IsSearchResults) search.ShowRows(selected, current);
-        else loader.ShowRows(selected, current);
+        if (IsSearchResults)
+            search.ShowRows(selected, current);
+        else
+            loader.ShowRows(selected, current);
         fileTable.UpdateSort(Session.SortOrder);
     }
 
@@ -209,8 +235,10 @@ public sealed partial class PanelView : Border
     public string[] SelectedNames() => Selection.SelectedNames();
     public void FocusCurrent(bool scrollIntoView = true)
     {
-        if (SpecialTable is { } table) table.FocusRow(table.SelectedIndex, scrollIntoView);
-        else Selection.FocusCurrent(scrollIntoView);
+        if (SpecialTable is { } table)
+            table.FocusRow(table.SelectedIndex, scrollIntoView);
+        else
+            Selection.FocusCurrent(scrollIntoView);
     }
 
     internal Task ShowAgentSessionsAsync(IAgentSessions source, SessionAgent? filter)
@@ -263,7 +291,8 @@ public sealed partial class PanelView : Border
     internal bool TryRevealFile(string path)
     {
         var file = Rows.Find(row => !row.Entry.IsDirectory && row.Entry.FullPath.Equals(path, StringComparison.OrdinalIgnoreCase));
-        if (file == null) return false;
+        if (file == null)
+            return false;
         Selection.ApplyRows([], file.Name);
         UpdateSummary();
         Table.ScrollIntoView(file);
@@ -281,8 +310,10 @@ public sealed partial class PanelView : Border
     private async Task ApplyRenameAsync(FileEntry entry, string name)
     {
         search.Rename(entry, name);
-        if (IsSearchResults) await search.RefreshAsync(() => true);
-        else await LoadAsync(Session.DirectoryPath, selectName: name);
+        if (IsSearchResults)
+            await search.RefreshAsync(() => true);
+        else
+            await LoadAsync(Session.DirectoryPath, selectName: name);
     }
 
     internal void CancelShellPress() => shellInput.CancelPress();
@@ -307,7 +338,8 @@ public sealed partial class PanelView : Border
         Selection.SetActive(active);
         sessions?.Table.Classes.Set("active-panel", active);
         skills?.Table.Classes.Set("active-panel", active);
-        if (ShowsAgentSessions) sessions!.SetRefreshFocus(active, windowReturned);
+        if (ShowsAgentSessions)
+            sessions!.SetRefreshFocus(active, windowReturned);
         BorderBrush = active ? UiPalette.Focus : Brushes.Transparent;
     }
 
@@ -316,13 +348,16 @@ public sealed partial class PanelView : Border
     internal FileTypes FileTypes => panelRows.FileTypes;
     public void ShowNameMatches(NameJump? search)
     {
-        if (search == null || ShowsAgentSkills) skills?.ShowNameMatches(search);
-        if (search == null || !ShowsAgentSkills) panelRows.ShowNameMatches(search);
+        if (search == null || ShowsAgentSkills)
+            skills?.ShowNameMatches(search);
+        if (search == null || !ShowsAgentSkills)
+            panelRows.ShowNameMatches(search);
     }
 
     public void SetDirectorySize(DirectoryMeasurement measurement)
     {
-        if (panelRows.SetMeasurement(measurement)) UpdateSummary();
+        if (panelRows.SetMeasurement(measurement))
+            UpdateSummary();
     }
 
     private void ApplyGitStatus() => fileTable.Columns.ShowGit(gitRows.Update(Rows, Git, Session.DirectoryPath, IsSearchResults));
@@ -332,6 +367,7 @@ public sealed partial class PanelView : Border
         var previous = Selection.UpdateHighlights();
         footer.Update(Session, Rows, Selection.MarkedRows, IsSearchResults);
         commitMessage.Update(Session, Current?.Entry);
-        if (Selection.CurrentEntryChanged(previous)) CurrentEntryChanged?.Invoke();
+        if (Selection.CurrentEntryChanged(previous))
+            CurrentEntryChanged?.Invoke();
     }
 }

@@ -11,10 +11,13 @@ internal static class ReleaseFiles
     public static async Task<VerifiedRelease?> FindLatestAsync(string root, string executableName, string? afterId = null)
     {
         var marker = Path.Combine(root, "latest.txt");
-        if (!File.Exists(marker)) return null;
+        if (!File.Exists(marker))
+            return null;
         var id = (await ReadTextAsync(marker)).Trim();
-        if (!Regex.IsMatch(id, @"^\d{8}-\d{6}-\d{3}-[a-f0-9]{8}$")) return null;
-        if (afterId != null && StringComparer.Ordinal.Compare(id, afterId) <= 0) return null;
+        if (!Regex.IsMatch(id, @"^\d{8}-\d{6}-\d{3}-[a-f0-9]{8}$"))
+            return null;
+        if (afterId != null && StringComparer.Ordinal.Compare(id, afterId) <= 0)
+            return null;
         return await ReadVerifiedAsync(root, id, executableName);
     }
 
@@ -24,10 +27,12 @@ internal static class ReleaseFiles
         var executable = Path.Combine(directory, executableName);
         var manifestPath = Path.Combine(directory, "release.json");
         var verificationPath = Path.Combine(directory, "verification.json");
-        if (!File.Exists(executable) || !File.Exists(manifestPath) || !File.Exists(verificationPath)) return null;
+        if (!File.Exists(executable) || !File.Exists(manifestPath) || !File.Exists(verificationPath))
+            return null;
         using var manifest = JsonDocument.Parse(await ReadTextAsync(manifestPath));
         using var verification = JsonDocument.Parse(await ReadTextAsync(verificationPath));
-        if (!IsCompatible(manifest.RootElement, id) || !IsVerified(verification.RootElement)) return null;
+        if (!IsCompatible(manifest.RootElement, id) || !IsVerified(verification.RootElement))
+            return null;
         return new(id, executable);
     }
 

@@ -18,20 +18,23 @@ internal static class ShellLoops
     {
         var shell = Quoted.Replace(ShellSyntax.RemoveHereDocuments(command), m => new string(' ', m.Length));
         var loop = For.Match(shell);
-        if (!loop.Success || Conditional.IsMatch(shell)) yield break;
+        if (!loop.Success || Conditional.IsMatch(shell))
+            yield break;
         var variable = loop.Groups[1].Value;
         var token = new Regex(@"\$\{" + variable + @"\}|\$" + variable + @"\b");
         var tail = Cat.Match(shell[(loop.Index + loop.Length)..]);
         var read = tail.Success && ShellSyntax.HasOutput(output) && !output.StartsWith("cat:");
         var pattern = "^" + Regex.Escape(tail.Groups[1].Value).Replace(@"\*", ".*").Replace(@"\?", ".") + "$";
         var words = loop.Groups[2].Value.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        if (words.Length > MaxIterations) yield break;
+        if (words.Length > MaxIterations)
+            yield break;
         foreach (var word in words)
         {
             var template = loop.Groups[4].Value;
             var path = token.Replace(template, _ => word);
             var invocation = token.Replace(loop.Groups[3].Value, _ => word).Split(' ', StringSplitOptions.RemoveEmptyEntries);
-            if (path == template || path.Contains('$')) path = "";
+            if (path == template || path.Contains('$'))
+                path = "";
             yield return new(path, invocation, read && Regex.IsMatch(path, pattern));
         }
     }

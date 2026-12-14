@@ -7,9 +7,12 @@ public sealed record FileSearchQuery(string Root, string Name, string Text, bool
 {
     public void Validate()
     {
-        if (Name.Length == 0 && Text.Length == 0) throw new ArgumentException("Enter a file name or text to find.");
-        if (Name.Length > 1024 || Text.Length > 1024) throw new ArgumentException("Search fields are limited to 1024 characters.");
-        if (Regex && Text.Length > 0) _ = CreateTextRegex();
+        if (Name.Length == 0 && Text.Length == 0)
+            throw new ArgumentException("Enter a file name or text to find.");
+        if (Name.Length > 1024 || Text.Length > 1024)
+            throw new ArgumentException("Search fields are limited to 1024 characters.");
+        if (Regex && Text.Length > 0)
+            _ = CreateTextRegex();
     }
 
     public Regex CreateTextRegex() => new(Text, RegexOptions.CultureInvariant | (MatchCase ? RegexOptions.None : RegexOptions.IgnoreCase), TimeSpan.FromMilliseconds(100));
@@ -50,10 +53,14 @@ public static class FileSearchScope
     public static bool IsDeferred(SearchCandidate candidate) => DeferredReason(candidate) != null;
     public static string? DeferredReason(SearchCandidate candidate)
     {
-        if (candidate.Tracked) return null;
-        if (candidate.Ignored) return "Git ignored";
-        if (candidate.Entry.Name == ".git") return "Version-control data";
-        if (!candidate.Entry.IsDirectory) return null;
+        if (candidate.Tracked)
+            return null;
+        if (candidate.Ignored)
+            return "Git ignored";
+        if (candidate.Entry.Name == ".git")
+            return "Version-control data";
+        if (!candidate.Entry.IsDirectory)
+            return null;
         return candidate.Entry.Name.ToLowerInvariant() switch
         {
             "node_modules" => "Dependencies: node_modules",

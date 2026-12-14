@@ -35,7 +35,8 @@ internal sealed class GitPanelRows
         if (GitPath.IsEntry(directory))
         {
             var commit = GitPath.HasRevision(directory);
-            foreach (var row in rows) row.SetGitStatus(row.Entry.GitStatus is { } status
+            foreach (var row in rows)
+                row.SetGitStatus(row.Entry.GitStatus is { } status
                 ? GitRowStatus.FromEntry(status, commit) : GitRowStatus.Empty);
             return true;
         }
@@ -90,7 +91,9 @@ internal sealed class GitPanelRows
         var working = new TextBlock { FontFamily = new FontFamily("Consolas"), FontWeight = FontWeight.SemiBold, HorizontalAlignment = HorizontalAlignment.Center }.WithFeedbackId("PanelView.gitWorking");
         working.Bind(TextBlock.TextProperty, new Binding("Git.WorkingGlyph"));
         working.Bind(TextBlock.ForegroundProperty, new Binding("Git.WorkingBrush"));
-        cell.Children.Add(staged); Grid.SetColumn(working, 1); cell.Children.Add(working);
+        cell.Children.Add(staged);
+        Grid.SetColumn(working, 1);
+        cell.Children.Add(working);
         return cell;
     }
 }

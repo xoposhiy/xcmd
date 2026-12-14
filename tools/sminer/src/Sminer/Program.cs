@@ -36,7 +36,8 @@ return command switch
 string FindProjectDirectory()
 {
     for (var directory = new DirectoryInfo(AppContext.BaseDirectory); directory != null; directory = directory.Parent)
-        if (File.Exists(Path.Combine(directory.FullName, "Sminer.slnx"))) return directory.FullName;
+        if (File.Exists(Path.Combine(directory.FullName, "Sminer.slnx")))
+            return directory.FullName;
     return Directory.GetCurrentDirectory();
 }
 

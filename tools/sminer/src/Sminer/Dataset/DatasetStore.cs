@@ -32,12 +32,15 @@ public sealed class DatasetStore(string root, AgentHomes homes)
     public Dictionary<Agent, (int Calls, int Files)> CountCalls()
     {
         var counts = Enum.GetValues<Agent>().ToDictionary(agent => agent, _ => (Calls: 0, Files: 0));
-        if (!Directory.Exists(CallsDirectory)) return counts;
+        if (!Directory.Exists(CallsDirectory))
+            return counts;
         foreach (var file in Directory.EnumerateFiles(CallsDirectory, "*.jsonl"))
             foreach (var line in File.ReadLines(file))
             {
-                if (line.Length == 0 || JsonNode.Parse(line) is not JsonObject call) continue;
-                if (!Enum.TryParse<Agent>(call["agent"]?.GetValue<string>(), out var agent)) continue;
+                if (line.Length == 0 || JsonNode.Parse(line) is not JsonObject call)
+                    continue;
+                if (!Enum.TryParse<Agent>(call["agent"]?.GetValue<string>(), out var agent))
+                    continue;
                 var files = (call["labels"] as JsonArray ?? [])
                     .Select(label => label?["path"]?.GetValue<string>())
                     .OfType<string>()
@@ -71,7 +74,8 @@ public sealed class DatasetStore(string root, AgentHomes homes)
 
     public string? LoadSnapshot(string hash)
     {
-        if (hash.Length != 64 || !hash.All(char.IsAsciiHexDigitLower)) return null;
+        if (hash.Length != 64 || !hash.All(char.IsAsciiHexDigitLower))
+            return null;
         var file = SnapshotFile(hash);
         return File.Exists(file) ? File.ReadAllText(file, Encoding.UTF8) : null;
     }
@@ -102,7 +106,8 @@ public sealed class DatasetStore(string root, AgentHomes homes)
     public void MarkSessionFiles(Agent agent, IEnumerable<string> sourceFiles)
     {
         lock (gate)
-            foreach (var file in sourceFiles) dirty.Add($"{agent}|{file}");
+            foreach (var file in sourceFiles)
+                dirty.Add($"{agent}|{file}");
     }
 
     /// <summary>Copies the marked session files that changed since the last copy.</summary>
@@ -122,22 +127,26 @@ public sealed class DatasetStore(string root, AgentHomes homes)
             try
             {
                 var info = new FileInfo(source);
-                if (!info.Exists) continue;
+                if (!info.Exists)
+                    continue;
                 var state = (info.Length, info.LastWriteTimeUtc);
                 lock (gate)
-                    if (copied.TryGetValue(source, out var last) && last == state) continue;
+                    if (copied.TryGetValue(source, out var last) && last == state)
+                        continue;
 
                 var target = Path.Combine(Root, CopyPath(agent, source));
                 Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                 using (var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
                 using (var output = new FileStream(target, FileMode.Create, FileAccess.Write))
                     input.CopyTo(output);
-                lock (gate) copied[source] = state;
+                lock (gate)
+                    copied[source] = state;
             }
             catch (IOException exception)
             {
                 Log($"copy failed {source}: {exception.Message}");
-                lock (gate) dirty.Add(entry);
+                lock (gate)
+                    dirty.Add(entry);
             }
         }
     }

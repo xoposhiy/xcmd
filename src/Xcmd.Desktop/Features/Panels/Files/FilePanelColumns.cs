@@ -61,7 +61,8 @@ internal sealed class FilePanelColumns
 
     public void FitNameAfterResize(double previousWidth)
     {
-        if (previousWidth > 0 && previousWidth != table.Bounds.Width) AdaptColumns(fitName: true);
+        if (previousWidth > 0 && previousWidth != table.Bounds.Width)
+            AdaptColumns(fitName: true);
     }
 
     public void ClipHeaders()
@@ -72,7 +73,8 @@ internal sealed class FilePanelColumns
 
     public void Reset()
     {
-        if (logPresentation.ResetWidths()) return;
+        if (logPresentation.ResetWidths())
+            return;
         useDefaultColumns = true;
         SetColumnWidth(SizeIndex, 112);
         SetColumnWidth(GitIndex, 56);
@@ -89,14 +91,17 @@ internal sealed class FilePanelColumns
     {
         Reset();
         if (saved.Length == 0 || saved is
-            [{ Star: true }, { Width: 88, Star: false }, { Width: 128, Star: false }, { Width: 56, Star: false }, { Star: true }]) return;
+            [{ Star: true }, { Width: 88, Star: false }, { Width: 128, Star: false }, { Width: 56, Star: false }, { Star: true }])
+            return;
 
         ColumnState[] columns = saved.Length == 4 ? [saved[0], saved[1], saved[2], new(56, false), saved[3]] : saved;
         useDefaultColumns = false;
         for (var i = 0; i < Math.Min(table.Columns.Count, columns.Length); i++)
-            if (!columns[i].Star) SetColumnWidth(i, columns[i].Width);
+            if (!columns[i].Star)
+                SetColumnWidth(i, columns[i].Width);
         UpdateVisibility();
-        if (columns[0].Star) FitNameColumn();
+        if (columns[0].Star)
+            FitNameColumn();
     }
 
     private void OnColumnChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
@@ -107,7 +112,8 @@ internal sealed class FilePanelColumns
 
     private void QueueLayout()
     {
-        if (columnAdaptationPending) return;
+        if (columnAdaptationPending)
+            return;
         columnAdaptationPending = true;
         Dispatcher.UIThread.Post(() =>
         {
@@ -118,12 +124,17 @@ internal sealed class FilePanelColumns
 
     private void AdaptColumns(bool fitName = false)
     {
-        if (logPresentation.IsLog) { logPresentation.Adapt(); return; }
+        if (logPresentation.IsLog)
+        {
+            logPresentation.Adapt();
+            return;
+        }
         var width = table.Bounds.Width;
         var resized = lastFilePanelWidth > 0 && width != lastFilePanelWidth;
         lastFilePanelWidth = width;
         UpdateVisibility();
-        if (fitName || resized || useDefaultColumns) FitNameColumn();
+        if (fitName || resized || useDefaultColumns)
+            FitNameColumn();
     }
 
     private void UpdateVisibility()
@@ -133,7 +144,8 @@ internal sealed class FilePanelColumns
         {
             var column = table.Columns[index];
             var available = index != GitIndex || showGitColumn;
-            if (available) requiredWidth += column.Width.Value;
+            if (available)
+                requiredWidth += column.Width.Value;
             column.IsVisible = available && requiredWidth <= AvailableWidth;
         }
     }
@@ -149,7 +161,8 @@ internal sealed class FilePanelColumns
 
     private void UpdateDefaultTypeWidth()
     {
-        if (!useDefaultColumns || logPresentation.IsLog) return;
+        if (!useDefaultColumns || logPresentation.IsLog)
+            return;
         const double maxWidth = 144;
         var width = 88d;
         var typeface = new Typeface(table.FontFamily);
@@ -157,7 +170,8 @@ internal sealed class FilePanelColumns
         {
             var text = new FormattedText(kind, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, typeface, UiPalette.BodySize, UiPalette.Text);
             width = Math.Max(width, Math.Ceiling(text.Width) + 16);
-            if (width >= maxWidth) break;
+            if (width >= maxWidth)
+                break;
         }
         SetColumnWidth(TypeIndex, Math.Min(width, maxWidth));
     }

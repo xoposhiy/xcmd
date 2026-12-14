@@ -187,6 +187,13 @@
   ],
   "exceptions": [
     {
+      "module": "src/Xcmd.Desktop/Workspace/CommanderWindow.DirectorySizes.cs + src/Xcmd.Desktop/Workspace/CommanderWindow.FileCommands.cs + src/Xcmd.Desktop/Workspace/CommanderWindow.GitCommands.cs + src/Xcmd.Desktop/Workspace/CommanderWindow.Keyboard.cs + src/Xcmd.Desktop/Workspace/CommanderWindow.Menu.cs + src/Xcmd.Desktop/Workspace/CommanderWindow.NavigationCommands.cs + src/Xcmd.Desktop/Workspace/CommanderWindow.cs",
+      "kind": "file",
+      "metric": "fileClusterSloc",
+      "allowed": 1177,
+      "reason": "Expanding single-line C# blocks brings this existing cluster above the line limit."
+    },
+    {
       "module": "Xcmd.Desktop.Workspace",
       "kind": "namespace",
       "metric": "sloc",

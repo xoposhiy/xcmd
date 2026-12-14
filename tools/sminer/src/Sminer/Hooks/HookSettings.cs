@@ -4,7 +4,10 @@ using System.Text.Json.Nodes;
 
 namespace Sminer.Hooks;
 
-public enum Agent { Claude, Codex }
+public enum Agent
+{
+    Claude, Codex
+}
 
 /// <summary>
 /// Adds and removes the collector hooks in the agent hook settings. Claude Code
@@ -41,7 +44,8 @@ public static class HookSettings
             var groups = hooks[name] as JsonArray ?? new JsonArray();
             hooks[name] = groups;
             var group = new JsonObject();
-            if (agent == Agent.Claude) group["matcher"] = "*";
+            if (agent == Agent.Claude)
+                group["matcher"] = "*";
             group["hooks"] = new JsonArray(new JsonObject
             {
                 ["type"] = "command",
@@ -54,20 +58,26 @@ public static class HookSettings
 
     public static void Uninstall(JsonObject settings, string command)
     {
-        if (settings["hooks"] is not JsonObject hooks) return;
+        if (settings["hooks"] is not JsonObject hooks)
+            return;
         foreach (var name in Events)
         {
-            if (hooks[name] is not JsonArray groups) continue;
+            if (hooks[name] is not JsonArray groups)
+                continue;
             foreach (var group in groups.OfType<JsonObject>().ToList())
             {
-                if (group["hooks"] is not JsonArray handlers) continue;
+                if (group["hooks"] is not JsonArray handlers)
+                    continue;
                 foreach (var handler in handlers.OfType<JsonObject>().Where(h => IsOwn(h, command)).ToList())
                     handlers.Remove(handler);
-                if (handlers.Count == 0) groups.Remove(group);
+                if (handlers.Count == 0)
+                    groups.Remove(group);
             }
-            if (groups.Count == 0) hooks.Remove(name);
+            if (groups.Count == 0)
+                hooks.Remove(name);
         }
-        if (hooks.Count == 0) settings.Remove("hooks");
+        if (hooks.Count == 0)
+            settings.Remove("hooks");
     }
 
     private static bool IsOwn(JsonObject handler, string command) =>
@@ -107,10 +117,12 @@ public sealed class HookSettingsFiles(string home, string executable)
 
         change(settings);
         var updated = settings.ToJsonString(Indented);
-        if (updated == original) return;
+        if (updated == original)
+            return;
 
         var backup = path + ".sminer-backup";
-        if (exists && !File.Exists(backup)) File.Copy(path, backup);
+        if (exists && !File.Exists(backup))
+            File.Copy(path, backup);
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, updated + Environment.NewLine);
     }

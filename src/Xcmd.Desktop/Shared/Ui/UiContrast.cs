@@ -7,7 +7,8 @@ internal static class UiContrast
 {
     public static double Ratio(Color first, Color second)
     {
-        var a = Luminance(first); var b = Luminance(second);
+        var a = Luminance(first);
+        var b = Luminance(second);
         return (Math.Max(a, b) + 0.05) / (Math.Min(a, b) + 0.05);
     }
 

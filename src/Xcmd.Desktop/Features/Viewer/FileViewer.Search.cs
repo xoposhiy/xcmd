@@ -13,14 +13,17 @@ public sealed partial class FileViewer
 
     public async Task SearchFromResultsAsync(string text, int? codePage)
     {
-        if (closed || slice == null || text.Length == 0) return;
+        if (closed || slice == null || text.Length == 0)
+            return;
         if (codePage is > 0)
         {
             selectedEncoding = EncodingChoice.All.FirstOrDefault(choice => choice.CodePage == codePage)
                 ?? new EncodingChoice("Search encoding", codePage.Value);
             await RunAsync(token => ChangeModeAsync(FileViewMode.Text, token));
         }
-        updating = true; Search.Text = text; updating = false;
+        updating = true;
+        Search.Text = text;
+        updating = false;
         RememberSearch(text);
         searchPanel.IsVisible = true;
         await SearchAsync(0);
@@ -36,15 +39,24 @@ public sealed partial class FileViewer
     {
         private static bool HandleSearchStart(FileViewer reader, KeyEventArgs e)
         {
-            if (e.Key is Key.LeftAlt or Key.RightAlt) { reader.altSearchArmed = true; return true; }
+            if (e.Key is Key.LeftAlt or Key.RightAlt)
+            {
+                reader.altSearchArmed = true;
+                return true;
+            }
             reader.suppressSearchText = false;
-            if ((!reader.altSearchArmed && !e.KeyModifiers.HasFlag(KeyModifiers.Alt)) || e.KeyModifiers.HasFlag(KeyModifiers.Control) || reader.Mode == FileViewMode.Image || reader.slice == null) return false;
+            if ((!reader.altSearchArmed && !e.KeyModifiers.HasFlag(KeyModifiers.Alt)) || e.KeyModifiers.HasFlag(KeyModifiers.Control) || reader.Mode == FileViewMode.Image || reader.slice == null)
+                return false;
             var stroke = KeyboardLayouts.FromPhysicalSymbol(e.PhysicalKey.ToQwertyKeySymbol(false), e.KeyModifiers.HasFlag(KeyModifiers.Shift));
             var text = !string.IsNullOrEmpty(e.KeySymbol) ? e.KeySymbol : stroke?.Fallback ?? e.Key.ToString().ToLowerInvariant();
-            if (text.Length != 1 || !char.IsLetter(text[0])) return false;
-            if (!reader.IsSearchVisible) reader.FocusSearch();
-            reader.Search.Focus(); reader.Search.SelectedText = text;
-            reader.altSearchText = text; reader.suppressSearchText = true;
+            if (text.Length != 1 || !char.IsLetter(text[0]))
+                return false;
+            if (!reader.IsSearchVisible)
+                reader.FocusSearch();
+            reader.Search.Focus();
+            reader.Search.SelectedText = text;
+            reader.altSearchText = text;
+            reader.suppressSearchText = true;
             return true;
         }
 
@@ -62,7 +74,8 @@ public sealed partial class FileViewer
 
     private void FindMatch(int direction)
     {
-        if (string.IsNullOrEmpty(Search.Text)) FocusSearch();
+        if (string.IsNullOrEmpty(Search.Text))
+            FocusSearch();
         RunExternal(() => SearchAsync(direction));
     }
 
@@ -71,7 +84,8 @@ public sealed partial class FileViewer
         PauseFollowing();
         match = null;
         diffMatchPosition = null;
-        if (updating) return;
+        if (updating)
+            return;
         if (string.IsNullOrEmpty(Search.Text))
         {
             searching?.Cancel();
@@ -84,55 +98,92 @@ public sealed partial class FileViewer
     }
 
     private void RememberSearch(string text)
-    { if (text.Length > 0) { RememberedSearch = text; SearchTextChanged?.Invoke(text); } }
+    {
+        if (text.Length > 0)
+        {
+            RememberedSearch = text;
+            SearchTextChanged?.Invoke(text);
+        }
+    }
 
     private protected override void ClearSearch(bool focus = true)
     {
-        altSearchArmed = false; suppressSearchText = false;
-        searching?.Cancel(); match = null; diffMatchPosition = null;
+        altSearchArmed = false;
+        suppressSearchText = false;
+        searching?.Cancel();
+        match = null;
+        diffMatchPosition = null;
         structuredReader.ClearSearch();
-        updating = true; Search.Text = ""; updating = false;
-        searchStatus.Text = ""; searchPanel.IsVisible = false;
-        if (focus) FocusReader();
+        updating = true;
+        Search.Text = "";
+        updating = false;
+        searchStatus.Text = "";
+        searchPanel.IsVisible = false;
+        if (focus)
+            FocusReader();
     }
 
     private void FocusSearch()
     {
-        if (Mode == FileViewMode.Image || slice == null) return;
+        if (Mode == FileViewMode.Image || slice == null)
+            return;
         if (string.IsNullOrEmpty(Search.Text) && RememberedSearch.Length > 0)
-        { updating = true; Search.Text = RememberedSearch; updating = false; }
+        {
+            updating = true;
+            Search.Text = RememberedSearch;
+            updating = false;
+        }
         searchPanel.IsVisible = true;
-        Search.Focus(); Search.SelectAll();
+        Search.Focus();
+        Search.SelectAll();
     }
 
     private void OnSearchText(object? sender, TextInputEventArgs e)
     {
-        if (feedback.IsActive || Commands.IsOpen || string.IsNullOrEmpty(e.Text)) return;
+        if (feedback.IsActive || Commands.IsOpen || string.IsNullOrEmpty(e.Text))
+            return;
         if (suppressSearchText && string.Equals(e.Text, altSearchText, StringComparison.Ordinal))
-        { suppressSearchText = false; e.Handled = true; return; }
-        if (!Search.IsKeyboardFocusWithin) e.Handled = true;
+        {
+            suppressSearchText = false;
+            e.Handled = true;
+            return;
+        }
+        if (!Search.IsKeyboardFocusWithin)
+            e.Handled = true;
     }
 
     private async Task SearchAsync(int direction)
     {
-        if (Mode == FileViewMode.Image || slice == null) return;
-        if (string.IsNullOrEmpty(Search.Text)) { FocusSearch(); return; }
-        if (diff != null) { SearchDiff(direction, Search.Text); return; }
+        if (Mode == FileViewMode.Image || slice == null)
+            return;
+        if (string.IsNullOrEmpty(Search.Text))
+        {
+            FocusSearch();
+            return;
+        }
+        if (diff != null)
+        {
+            SearchDiff(direction, Search.Text);
+            return;
+        }
         await SearchReaderAsync(direction);
     }
 
     private async Task SearchReaderAsync(int direction)
     {
-        searching?.Cancel(); loading?.Cancel();
+        searching?.Cancel();
+        loading?.Cancel();
         using var request = new CancellationTokenSource();
-        searching = request; IsSearching = true;
+        searching = request;
+        IsSearching = true;
         searchStatus.Text = "Searching…";
         var searchStructured = structuredReader.IsActive;
         var codePage = SearchCodePage();
         var start = SearchStart(direction);
         try
         {
-            if (direction == 0) await Task.Delay(100, request.Token);
+            if (direction == 0)
+                await Task.Delay(100, request.Token);
             if (searchStructured)
                 await structuredReader.FindAsync(Search.Text!, direction, request.Token);
             else
@@ -140,20 +191,26 @@ public sealed partial class FileViewer
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-        { if (!closed && searching == request) searchStatus.Text = "Search failed: " + failure.Message; }
+        {
+            if (!closed && searching == request)
+                searchStatus.Text = "Search failed: " + failure.Message;
+        }
         finally { if (searching == request) { searching = null; IsSearching = false; } }
     }
 
     private int SearchCodePage()
     {
-        if (Mode != FileViewMode.Text) return 28591;
+        if (Mode != FileViewMode.Text)
+            return 28591;
         return selectedEncoding is { CodePage: > 0 } choice ? choice.CodePage : detected.Encoding.CodePage;
     }
 
     private long SearchStart(int direction)
     {
-        if (direction == 0) return 0;
-        if (match == null) return ByteOffset;
+        if (direction == 0)
+            return 0;
+        if (match == null)
+            return ByteOffset;
         return direction < 0 ? match.Offset : match.Offset + match.Length;
     }
 
@@ -162,10 +219,15 @@ public sealed partial class FileViewer
         var found = await files.FindAsync(query, token);
         token.ThrowIfCancellationRequested();
         match = found;
-        if (found == null) { searchStatus.Text = "No matches in this file"; return; }
+        if (found == null)
+        {
+            searchStatus.Text = "No matches in this file";
+            return;
+        }
 
         var offset = found.Offset / FileSlice.PageSize * FileSlice.PageSize;
-        if (found.Offset + found.Length > offset + FileSlice.PageSize) offset = found.Offset;
+        if (found.Offset + found.Length > offset + FileSlice.PageSize)
+            offset = found.Offset;
         await LoadPageAsync(offset, token);
         token.ThrowIfCancellationRequested();
         SelectMatch(found);
@@ -174,13 +236,15 @@ public sealed partial class FileViewer
 
     private void SelectMatch(FileTextMatch found)
     {
-        if (slice == null) return;
+        if (slice == null)
+            return;
         var start = (int)(found.Offset - slice.Offset);
         var (position, length) = Mode == FileViewMode.Text
             ? TextSelection(slice, start, found)
             : ByteSelection(slice.Offset, start, found.Length);
         TextContent.CaretIndex = position + length;
-        TextContent.SelectionStart = position; TextContent.SelectionEnd = position + length;
+        TextContent.SelectionStart = position;
+        TextContent.SelectionEnd = position + length;
         TextContent.UpdateLayout();
         UpdateReadingPosition();
     }
@@ -201,7 +265,8 @@ public sealed partial class FileViewer
         var line = (TextContent.Text ?? "").IndexOf(label + "  ", StringComparison.Ordinal);
         var column = start % width;
         var firstByte = line + label.Length + 2;
-        if (!hex) return (firstByte + column, Math.Min(length, width - column));
+        if (!hex)
+            return (firstByte + column, Math.Min(length, width - column));
         return (firstByte + column * 3 + (column >= 8 ? 1 : 0), 2);
     }
 }

@@ -34,7 +34,8 @@ internal sealed class SkillSourceTree
 
     internal void Clear()
     {
-        foreach (var branch in branches) branch.SetGroup(false);
+        foreach (var branch in branches)
+            branch.SetGroup(false);
     }
 
     private static void ToggleFocusedSource(object? sender, KeyEventArgs e)
@@ -53,7 +54,10 @@ internal sealed class SkillSourceTree
         private readonly CheckBox group;
         private readonly (string Agent, CheckBox Check)[] children;
         private bool entireGroup;
-        internal TreeViewItem Item { get; }
+        internal TreeViewItem Item
+        {
+            get;
+        }
         internal event Action? Changed;
         internal IEnumerable<SkillSourceChoice> Selection => entireGroup ? [new(kind)]
             : children.Where(child => child.Check.IsChecked == true).Select(child => new SkillSourceChoice(kind, child.Agent));
@@ -84,7 +88,8 @@ internal sealed class SkillSourceTree
         internal void SetGroup(bool selected)
         {
             entireGroup = selected;
-            foreach (var child in children) child.Check.IsChecked = selected;
+            foreach (var child in children)
+                child.Check.IsChecked = selected;
             UpdateGroup();
         }
 

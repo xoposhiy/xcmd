@@ -11,7 +11,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class GitUsabilityFixScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("git-usability-return-and-viewer", "Cross-panel Git entry restores its original folder; historical viewers retain origin and enforce read-only actions", async c =>
         {

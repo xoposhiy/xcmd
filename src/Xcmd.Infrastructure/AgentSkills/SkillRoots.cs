@@ -45,7 +45,8 @@ internal sealed class SkillRoots(string home, string? codexHome, string? claudeH
             foreach (var plugin in scan.Directories(marketplace))
             {
                 var version = scan.Directories(plugin).OrderByDescending(path => Path.GetFileName(path)!, Comparer<string>.Create(PanelRules.NaturalCompare)).FirstOrDefault();
-                if (version != null) yield return version;
+                if (version != null)
+                    yield return version;
             }
         }
     }
@@ -53,7 +54,8 @@ internal sealed class SkillRoots(string home, string? codexHome, string? claudeH
     private (string Path, string Name)[] ClaudePlugins(SkillScan scan)
     {
         var manifest = Path.Combine(claude, "plugins", "installed_plugins.json");
-        if (!File.Exists(manifest)) return [];
+        if (!File.Exists(manifest))
+            return [];
         return scan.Read(() =>
         {
             using var document = JsonDocument.Parse(File.ReadAllText(manifest));

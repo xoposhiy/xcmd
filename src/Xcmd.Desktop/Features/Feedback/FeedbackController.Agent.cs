@@ -7,7 +7,10 @@ namespace Xcmd.Desktop.Features.Feedback;
 
 public sealed partial class FeedbackController
 {
-    public FeedbackAgent Agent { get; private set; }
+    public FeedbackAgent Agent
+    {
+        get; private set;
+    }
     internal event Func<Task>? AgentChanged;
 
     internal void RestoreAgent(FeedbackAgent agent) => Agent = Enum.IsDefined(agent) ? agent : FeedbackAgent.Codex;
@@ -33,7 +36,8 @@ public sealed partial class FeedbackController
                 {
                     Agent = selected;
                     button.Content = "Run " + FeedbackAgentLauncher.Name(Agent);
-                    if (AgentChanged != null) await AgentChanged();
+                    if (AgentChanged != null)
+                        await AgentChanged();
                 }
                 var store = Store ?? throw new IOException("The issue store has not been configured.");
                 await actions.LaunchExternal(FeedbackAgentLauncher.Prepare(selected, store));

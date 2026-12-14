@@ -1,7 +1,10 @@
 // @implements collect-file-action-dataset
 namespace Sminer.Labeling;
 
-public enum FileAction { ReadFull, ReadPart, WriteFull, WritePart }
+public enum FileAction
+{
+    ReadFull, ReadPart, WriteFull, WritePart
+}
 
 public static class FileActionNames
 {

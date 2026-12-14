@@ -14,7 +14,8 @@ internal sealed class PanelHistoryNavigation(PanelSession session, PanelContentL
     public async Task<bool> OpenAsync(string location, CancellationToken cancellationToken)
     {
         var historyReturn = returnLocations.History ?? state.CaptureReturnPoint();
-        if (!await loader.LoadAsync(location, cancellationToken: cancellationToken, historyReturn: historyReturn)) return false;
+        if (!await loader.LoadAsync(location, cancellationToken: cancellationToken, historyReturn: historyReturn))
+            return false;
         if (session.RememberedCursor == null && table.Rows.FirstOrDefault(row => !row.Entry.IsParent) is { } first)
             table.Selection.SelectRow(first);
         return true;
@@ -24,7 +25,8 @@ internal sealed class PanelHistoryNavigation(PanelSession session, PanelContentL
     {
         if (returnLocations.History is not { } saved)
         {
-            if (IsOpen && !await loader.LoadAccessibleAsync(GitPath.Parse(session.DirectoryPath).Repository)) return;
+            if (IsOpen && !await loader.LoadAccessibleAsync(GitPath.Parse(session.DirectoryPath).Repository))
+                return;
             table.Selection.FocusCurrent();
             return;
         }
@@ -40,8 +42,10 @@ internal sealed class PanelHistoryNavigation(PanelSession session, PanelContentL
             return;
         }
         var child = session.DirectoryPath;
-        if (!await loader.LoadAsync(GitPath.Parent(child), cancellationToken: cancellationToken)) return;
-        if (table.Rows.FirstOrDefault(row => row.Entry.FullPath == child) is { } exited) table.Selection.SelectRow(exited);
+        if (!await loader.LoadAsync(GitPath.Parent(child), cancellationToken: cancellationToken))
+            return;
+        if (table.Rows.FirstOrDefault(row => row.Entry.FullPath == child) is { } exited)
+            table.Selection.SelectRow(exited);
         table.Selection.FocusCurrent();
     }
 }

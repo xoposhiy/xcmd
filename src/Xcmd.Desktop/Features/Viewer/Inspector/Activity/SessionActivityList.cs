@@ -83,7 +83,8 @@ internal sealed class SessionActivityList : UserControl
         AutomationProperties.SetName(agents, "Agent");
         agents.SelectionChanged += (_, _) =>
         {
-            if (agents.SelectedItem is not TabStripItem { Content: string name }) return;
+            if (agents.SelectedItem is not TabStripItem { Content: string name })
+                return;
             Agent = name;
             Refresh([]);
         };
@@ -123,7 +124,8 @@ internal sealed class SessionActivityList : UserControl
 
     internal bool ClearSelection()
     {
-        if (rows.SelectedIndex < 0) return false;
+        if (rows.SelectedIndex < 0)
+            return false;
         rows.SelectedItems!.Clear();
         rows.Focus();
         return true;
@@ -139,10 +141,13 @@ internal sealed class SessionActivityList : UserControl
         rows.ItemsSource = visible;
         rows.IsVisible = visible.Length > 0;
         empty.IsVisible = visible.Length == 0;
-        foreach (var item in visible.Where(item => keys.Contains(item.Row.Key))) rows.SelectedItems!.Add(item);
-        if (anchor != null && visible.FirstOrDefault(line => line.Row.Key == anchor) is { } anchored) rows.ScrollIntoView(anchored);
+        foreach (var item in visible.Where(item => keys.Contains(item.Row.Key)))
+            rows.SelectedItems!.Add(item);
+        if (anchor != null && visible.FirstOrDefault(line => line.Row.Key == anchor) is { } anchored)
+            rows.ScrollIntoView(anchored);
         updating = false;
-        if (notify) SelectionChanged();
+        if (notify)
+            SelectionChanged();
     }
 
     private void SelectionChanged()
@@ -155,7 +160,8 @@ internal sealed class SessionActivityList : UserControl
     {
         var selected = Selection;
         foreach (var item in rows.GetVisualDescendants().OfType<ListBoxItem>())
-            if (item.Content is Line line) MarkScope(item, line, selected);
+            if (item.Content is Line line)
+                MarkScope(item, line, selected);
     }
 
     private void MarkScope(ListBoxItem item, Line line, IReadOnlyList<SessionActivityRow> selection)
@@ -177,7 +183,8 @@ internal sealed class SessionActivityList : UserControl
     {
         if (e.Pointer.Type != PointerType.Mouse || e.KeyModifiers != KeyModifiers.None ||
             !e.GetCurrentPoint(rows).Properties.IsLeftButtonPressed || e.Source is not Visual source ||
-            source.FindAncestorOfType<Button>(includeSelf: true) != null) return;
+            source.FindAncestorOfType<Button>(includeSelf: true) != null)
+            return;
         dragAnchor = RowIndex(source);
         dragOrigin = e.GetPosition(rows);
     }
@@ -187,12 +194,16 @@ internal sealed class SessionActivityList : UserControl
 
     private void MoveDrag(object? sender, PointerEventArgs e)
     {
-        if (dragAnchor < 0 || !e.GetCurrentPoint(rows).Properties.IsLeftButtonPressed) return;
+        if (dragAnchor < 0 || !e.GetCurrentPoint(rows).Properties.IsLeftButtonPressed)
+            return;
         var point = e.GetPosition(rows);
-        if (dragEnd < 0 && Math.Abs(point.Y - dragOrigin.Y) < 4) return;
+        if (dragEnd < 0 && Math.Abs(point.Y - dragOrigin.Y) < 4)
+            return;
         var end = RowIndex(rows.InputHitTest(point) as Visual);
-        if (end < 0 || end == dragEnd) return;
-        if (dragEnd < 0) e.Pointer.Capture(rows);
+        if (end < 0 || end == dragEnd)
+            return;
+        if (dragEnd < 0)
+            e.Pointer.Capture(rows);
         dragEnd = end;
         var first = Math.Min(dragAnchor, end);
         var last = Math.Max(dragAnchor, end);
@@ -200,7 +211,8 @@ internal sealed class SessionActivityList : UserControl
         rows.Selection.Clear();
         rows.Selection.Select(dragAnchor);
         for (var index = first; index <= last; index++)
-            if (rows.Items[index] is Line { Row.Waiting: null }) rows.Selection.Select(index);
+            if (rows.Items[index] is Line { Row.Waiting: null })
+                rows.Selection.Select(index);
         updating = false;
         SelectionChanged();
         e.Handled = true;
@@ -210,7 +222,8 @@ internal sealed class SessionActivityList : UserControl
     {
         var dragging = dragEnd >= 0;
         ResetDrag();
-        if (!dragging) return;
+        if (!dragging)
+            return;
         e.Pointer.Capture(null);
         e.Handled = true;
     }
@@ -219,13 +232,15 @@ internal sealed class SessionActivityList : UserControl
     {
         var wasPressed = dragAnchor >= 0;
         dragAnchor = dragEnd = -1;
-        if (wasPressed) UpdateRowStyles();
+        if (wasPressed)
+            UpdateRowStyles();
     }
 
     private static bool InScope(Line line, IReadOnlyList<SessionActivityRow> selection)
     {
         for (Line? ancestor = line; ancestor != null; ancestor = ancestor.Parent)
-            if (selection.Any(row => row.Key == ancestor.Row.Key)) return true;
+            if (selection.Any(row => row.Key == ancestor.Row.Key))
+                return true;
         return false;
     }
 
@@ -234,16 +249,19 @@ internal sealed class SessionActivityList : UserControl
         var line = new Line(row, parent, expanded.Contains(row.Key));
         yield return line;
         if (line.Expanded)
-            foreach (var child in row.Children.SelectMany(child => Visible(child, line))) yield return child;
+            foreach (var child in row.Children.SelectMany(child => Visible(child, line)))
+                yield return child;
     }
 
     private HashSet<string> RestoreKeys(string[]? keys)
     {
         var set = keys?.ToHashSet() ?? [];
-        if (keys == null || Agent != SessionTrace.MainAgent) return set;
+        if (keys == null || Agent != SessionTrace.MainAgent)
+            return set;
         var index = 0;
         foreach (var row in report.Timeline.Where(row => row.Message?.IsUser == true))
-            if (set.Contains($"turn/{++index}")) set.Add(row.Key);
+            if (set.Contains($"turn/{++index}"))
+                set.Add(row.Key);
         return set;
     }
 
@@ -252,8 +270,13 @@ internal sealed class SessionActivityList : UserControl
         var found = false;
         foreach (var row in group)
         {
-            if (ExpandToSelection(row.Children, keys)) { expanded.Add(row.Key); found = true; }
-            if (keys.Contains(row.Key)) found = true;
+            if (ExpandToSelection(row.Children, keys))
+            {
+                expanded.Add(row.Key);
+                found = true;
+            }
+            if (keys.Contains(row.Key))
+                found = true;
         }
         return found;
     }
@@ -380,7 +403,10 @@ internal sealed class SessionActivityList : UserControl
             return new(chart, 0, unmeasuredReply);
         }
 
-        var context = metrics.ContextByAction with { Other = metrics.ContextByAction.Other + metrics.StartupContextTokens };
+        var context = metrics.ContextByAction with
+        {
+            Other = metrics.ContextByAction.Other + metrics.StartupContextTokens
+        };
         return new(context, row.Responses.Sum(entry => entry.Calls.Count(call => call.Failed)), unmeasuredReply);
     }
 
@@ -395,7 +421,8 @@ internal sealed class SessionActivityList : UserControl
     {
         var keys = Selection.Select(row => row.Key).ToHashSet();
         keys.Add(line.Row.Key);
-        if (!expanded.Add(line.Row.Key)) expanded.Remove(line.Row.Key);
+        if (!expanded.Add(line.Row.Key))
+            expanded.Remove(line.Row.Key);
         Refresh(keys, anchor: line.Row.Key);
         rows.Focus();
     }

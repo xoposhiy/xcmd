@@ -10,7 +10,10 @@ internal sealed class Shortcut
     private readonly KeyGesture[] gestures;
     private readonly PhysicalKey physical;
     public KeyGesture Gesture => gestures[0];
-    public string Keys { get; }
+    public string Keys
+    {
+        get;
+    }
 
     private readonly string[] symbols;
 
@@ -18,12 +21,13 @@ internal sealed class Shortcut
     {
         gestures = keys.Split(" / ").Select(KeyGesture.Parse).ToArray();
         this.symbols = symbols;
-        if (matchPhysical) physical = Gesture.Key switch
-        {
-            Key.OemTilde => PhysicalKey.Backquote,
-            Key.OemBackslash => PhysicalKey.Backslash,
-            _ => Enum.Parse<PhysicalKey>(Gesture.Key.ToString())
-        };
+        if (matchPhysical)
+            physical = Gesture.Key switch
+            {
+                Key.OemTilde => PhysicalKey.Backquote,
+                Key.OemBackslash => PhysicalKey.Backslash,
+                _ => Enum.Parse<PhysicalKey>(Gesture.Key.ToString())
+            };
         var layoutKeys = symbols.Where(symbol => symbol.Length == 1 && char.IsLower(symbol[0]))
             .Select(symbol => Display(Gesture, symbol));
         Keys = string.Join(" / ", gestures.Select(gesture => Display(gesture)).Concat(layoutKeys));
@@ -35,9 +39,12 @@ internal sealed class Shortcut
         foreach (var gesture in gestures)
         {
             var modifiers = allowExtraModifiers ? e.KeyModifiers & gesture.KeyModifiers : e.KeyModifiers;
-            if (gesture.KeyModifiers != modifiers) continue;
-            if (gesture.Key == e.Key) return true;
-            if (gesture.Key == Gesture.Key && (IsKey(e) || Array.IndexOf(symbols, e.KeySymbol) >= 0)) return true;
+            if (gesture.KeyModifiers != modifiers)
+                continue;
+            if (gesture.Key == e.Key)
+                return true;
+            if (gesture.Key == Gesture.Key && (IsKey(e) || Array.IndexOf(symbols, e.KeySymbol) >= 0))
+                return true;
         }
         return false;
     }
@@ -105,7 +112,8 @@ internal sealed class ShortcutActions<T>(string topic) : ShortcutGroup(topic)
     {
         foreach (var binding in bindings)
         {
-            if (!binding.Key.Matches(e) || binding.When?.Invoke(owner) == false) continue;
+            if (!binding.Key.Matches(e) || binding.When?.Invoke(owner) == false)
+                continue;
             binding.Run(owner);
             return true;
         }

@@ -63,7 +63,8 @@ internal sealed class SessionActivityHeader : UserControl
 
         var identity = InspectorStyle.Stack("SessionActivity.identity", 6);
         var agent = AgentSession.AgentName(session.Agent);
-        if (report.Trace.Model is { } model) agent += " · " + model;
+        if (report.Trace.Model is { } model)
+            agent += " · " + model;
         var agentLine = InspectorStyle.Text("SessionActivity.agentName", agent, 21, strong: true);
         ToolTip.SetTip(agentLine, agent);
         identity.Children.Add(agentLine);
@@ -124,7 +125,8 @@ internal sealed class SessionActivityHeader : UserControl
 
     internal void Compact(bool compact)
     {
-        if (this.compact == compact) return;
+        if (this.compact == compact)
+            return;
         this.compact = compact;
         selectedContext.FontSize = totals.FontSize = compact ? 21 : 26;
         body.RowSpacing = compact ? 8 : 12;
@@ -147,12 +149,15 @@ internal sealed class SessionActivityHeader : UserControl
         AutomationProperties.SetName(apiCost, cost);
         ToolTip.SetTip(apiCost, cost + "\nSum of recorded API calls at the model's rates, including cached input and model output.");
         costSelection.IsVisible = selected != null;
-        if (selected != null) SetSelectedValue(selectedCost, "Selected API cost", CostAmount(selected));
+        if (selected != null)
+            SetSelectedValue(selectedCost, "Selected API cost", CostAmount(selected));
         duration.Text = "Elapsed " + InspectorStyle.Duration(report.Trace.End - report.Trace.Start);
         timeSelection.IsVisible = active.HasValue;
-        if (active is { } time) SetSelectedValue(selectedTime, "Selected time", InspectorStyle.Duration(time));
+        if (active is { } time)
+            SetSelectedValue(selectedTime, "Selected time", InspectorStyle.Duration(time));
         contextSelection.IsVisible = selected != null;
-        if (selected != null) SetSelectedValue(selectedContext, "Selected context", ContextAmount(selected));
+        if (selected != null)
+            SetSelectedValue(selectedContext, "Selected context", ContextAmount(selected));
         split.Children.Clear();
         var actions = all.ContextByAction;
         var picked = selected?.ContextByAction;
@@ -196,14 +201,16 @@ internal sealed class SessionActivityHeader : UserControl
 
     private static string? ContextAmount(decimal amount, bool complete)
     {
-        if (!complete && amount == 0) return null;
+        if (!complete && amount == 0)
+            return null;
         var prefix = complete ? "" : "≥";
         return prefix + CompactNumber(amount);
     }
 
     private static string? CostAmount(SessionActivityMetrics metrics)
     {
-        if (metrics.MissingCosts > 0 && metrics.ApiCost == 0) return null;
+        if (metrics.MissingCosts > 0 && metrics.ApiCost == 0)
+            return null;
         var prefix = metrics.MissingCosts > 0 ? "≥" : "";
         return prefix + "$" + FormatMetric(RoundMetric(metrics.ApiCost));
     }
@@ -221,7 +228,8 @@ internal sealed class SessionActivityHeader : UserControl
             unit++;
         }
         var rounded = RoundMetric(amount);
-        if (rounded == 1_000m && unit < NumberUnits.Length - 1) return "1" + NumberUnits[unit + 1];
+        if (rounded == 1_000m && unit < NumberUnits.Length - 1)
+            return "1" + NumberUnits[unit + 1];
         return FormatMetric(rounded) + NumberUnits[unit];
     }
 
@@ -291,7 +299,8 @@ internal sealed class SessionActivityHeader : UserControl
     private static void ShowReferences(StackPanel panel, IReadOnlyList<SessionActivityReference> items, HashSet<SessionResponseActivity> selected)
     {
         panel.Children.Clear();
-        if (items.Count == 0) panel.Children.Add(InspectorStyle.Text("SessionActivity.noReferences", "—", 16, UiPalette.Secondary));
+        if (items.Count == 0)
+            panel.Children.Add(InspectorStyle.Text("SessionActivity.noReferences", "—", 16, UiPalette.Secondary));
         foreach (var item in items)
         {
             var refs = item.Responses.Select(entry => entry.Number).Distinct().ToArray();
@@ -299,7 +308,8 @@ internal sealed class SessionActivityHeader : UserControl
             var text = InspectorStyle.Text("SessionActivity.reference",
                 item.Name + " (" + string.Join(", ", refs.Take(3)) + (refs.Length > 3 ? ", …)" : ")"),
                 16, highlighted ? InspectorStyle.Accent : UiPalette.Text);
-            if (highlighted) text.Background = InspectorStyle.AccentSurface;
+            if (highlighted)
+                text.Background = InspectorStyle.AccentSurface;
             ToolTip.SetTip(text, item.Name + " · " + string.Join(", ", refs));
             panel.Children.Add(text);
         }

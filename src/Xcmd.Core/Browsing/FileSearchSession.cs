@@ -20,17 +20,37 @@ public sealed class FileSearchSession(FileSearchQuery query, IFileSearchSource s
     public IReadOnlyList<DeferredSearchLocation> DeferredLocations => deferred.Select(candidate =>
         new DeferredSearchLocation(candidate.Entry.FullPath, candidate.Entry.IsDirectory, FileSearchScope.DeferredReason(candidate) ?? "Deferred", candidate.IgnoredBy)).ToArray();
     public IReadOnlyList<SearchFailure> Failures => failures.Concat(source.Failures).ToArray();
-    public bool Stopped { get; private set; }
-    public bool Limited { get; private set; }
+    public bool Stopped
+    {
+        get; private set;
+    }
+    public bool Limited
+    {
+        get; private set;
+    }
     public bool IsRunning => Volatile.Read(ref running) != 0;
 
     public async Task RunAsync(bool includeDeferred, CancellationToken token)
     {
-        if (Interlocked.Exchange(ref running, 1) != 0) throw new InvalidOperationException("This search is already running.");
-        var small = Channel.CreateUnbounded<FileEntry>(new() { SingleWriter = false });
-        var large = Channel.CreateUnbounded<FileEntry>(new() { SingleWriter = false });
-        var archiveText = Channel.CreateUnbounded<FileEntry>(new() { SingleWriter = false });
-        var archives = Channel.CreateUnbounded<string>(new() { SingleReader = true, SingleWriter = true });
+        if (Interlocked.Exchange(ref running, 1) != 0)
+            throw new InvalidOperationException("This search is already running.");
+        var small = Channel.CreateUnbounded<FileEntry>(new()
+        {
+            SingleWriter = false
+        });
+        var large = Channel.CreateUnbounded<FileEntry>(new()
+        {
+            SingleWriter = false
+        });
+        var archiveText = Channel.CreateUnbounded<FileEntry>(new()
+        {
+            SingleWriter = false
+        });
+        var archives = Channel.CreateUnbounded<string>(new()
+        {
+            SingleReader = true,
+            SingleWriter = true
+        });
         try
         {
             query.Validate();
@@ -38,24 +58,41 @@ public sealed class FileSearchSession(FileSearchQuery query, IFileSearchSource s
             var files = new List<SearchCandidate>();
             if (!started)
             {
-                if (query.RootIsFile) { files.Add(await source.ReadFileAsync(query.Root, token).ConfigureAwait(false)); Interlocked.Increment(ref visited); }
-                else roots.Enqueue(query.Root);
+                if (query.RootIsFile)
+                {
+                    files.Add(await source.ReadFileAsync(query.Root, token).ConfigureAwait(false));
+                    Interlocked.Increment(ref visited);
+                }
+                else
+                    roots.Enqueue(query.Root);
                 started = true;
             }
             if (includeDeferred)
                 while (deferred.TryDequeue(out var candidate))
-                { if (candidate.Entry.IsDirectory) { EmitName(candidate.Entry); roots.Enqueue(candidate.Entry.FullPath); } else files.Add(candidate); }
+                {
+                    if (candidate.Entry.IsDirectory)
+                    {
+                        EmitName(candidate.Entry);
+                        roots.Enqueue(candidate.Entry.FullPath);
+                    }
+                    else
+                        files.Add(candidate);
+                }
             var workers = new[] { ConsumeAsync(small.Reader, token), ConsumeAsync(small.Reader, token), ConsumeAsync(large.Reader, token), ConsumeAsync(archiveText.Reader, token) };
             var archiveWorker = ReadArchivesAsync(archives.Reader, archiveText.Writer, includeDeferred, token);
             try
             {
-                foreach (var candidate in files) Schedule(candidate, small.Writer, large.Writer, archives.Writer);
+                foreach (var candidate in files)
+                    Schedule(candidate, small.Writer, large.Writer, archives.Writer);
                 await TraverseAsync(roots, small.Writer, large.Writer, archives.Writer, includeDeferred, token).ConfigureAwait(false);
             }
             finally
             {
                 archives.Writer.TryComplete();
-                try { await archiveWorker.ConfigureAwait(false); }
+                try
+                {
+                    await archiveWorker.ConfigureAwait(false);
+                }
                 finally { small.Writer.TryComplete(); large.Writer.TryComplete(); archiveText.Writer.TryComplete(); await Task.WhenAll(workers).ConfigureAwait(false); }
             }
         }
@@ -75,12 +112,29 @@ public sealed class FileSearchSession(FileSearchQuery query, IFileSearchSource s
                 foreach (var candidate in entries.OrderBy(item => item.Entry.IsDirectory).ThenBy(item => item.Entry.Size))
                 {
                     token.ThrowIfCancellationRequested();
-                    if (Interlocked.Increment(ref visited) > 200_000) { Limited = true; break; }
-                    if (!includeDeferred && FileSearchScope.IsDeferred(candidate)) { deferred.Enqueue(candidate); continue; }
+                    if (Interlocked.Increment(ref visited) > 200_000)
+                    {
+                        Limited = true;
+                        break;
+                    }
+                    if (!includeDeferred && FileSearchScope.IsDeferred(candidate))
+                    {
+                        deferred.Enqueue(candidate);
+                        continue;
+                    }
                     var entry = candidate.Entry;
-                    if (entry.IsLink) { Fail(entry.FullPath, "Links are not followed.", "Link", entry.IsDirectory); continue; }
-                    if (entry.IsDirectory) { EmitName(entry); directories.Enqueue(entry.FullPath); }
-                    else Schedule(candidate, small, large, archives);
+                    if (entry.IsLink)
+                    {
+                        Fail(entry.FullPath, "Links are not followed.", "Link", entry.IsDirectory);
+                        continue;
+                    }
+                    if (entry.IsDirectory)
+                    {
+                        EmitName(entry);
+                        directories.Enqueue(entry.FullPath);
+                    }
+                    else
+                        Schedule(candidate, small, large, archives);
                 }
             }
             catch (Exception error) when (IsSearchError(error)) { Fail(directory, error.Message, FailureReason(directory, error), true); }
@@ -93,8 +147,10 @@ public sealed class FileSearchSession(FileSearchQuery query, IFileSearchSource s
         EmitName(entry);
         if (ArchivePath.OpensOnEnter(entry.FullPath))
         {
-            if (archives != null) archives.TryWrite(ArchivePath.Root(entry.FullPath));
-            else Fail(entry.FullPath, "Nested archive contents are not searched.", "Archive");
+            if (archives != null)
+                archives.TryWrite(ArchivePath.Root(entry.FullPath));
+            else
+                Fail(entry.FullPath, "Nested archive contents are not searched.", "Archive");
         }
         else if (query.Text.Length > 0 && names.Matches(entry, Relative(entry.FullPath)))
             (entry.Size <= 1024 * 1024 ? small : large).TryWrite(entry);
@@ -111,25 +167,35 @@ public sealed class FileSearchSession(FileSearchQuery query, IFileSearchSource s
     {
         await foreach (var entry in entries.ReadAllAsync(token).ConfigureAwait(false))
         {
-            if (Limited) continue;
+            if (Limited)
+                continue;
             try
             {
                 var match = await source.FindTextAsync(entry.FullPath, query, token).ConfigureAwait(false);
-                if (match != null) Emit(entry, match);
+                if (match != null)
+                    Emit(entry, match);
             }
             catch (Exception error) when (IsSearchError(error)) { Fail(entry.FullPath, error.Message, FailureReason(entry.FullPath, error)); }
         }
     }
 
     private void EmitName(FileEntry entry)
-    { if (query.Text.Length == 0 && names.Matches(entry, Relative(entry.FullPath))) Emit(entry, null); }
+    {
+        if (query.Text.Length == 0 && names.Matches(entry, Relative(entry.FullPath)))
+            Emit(entry, null);
+    }
 
     private void Emit(FileEntry entry, SearchTextMatch? match)
     {
         lock (emitted)
         {
-            if (resultCount >= 20_000) { Limited = true; return; }
-            if (!emitted.Add(entry.FullPath)) return;
+            if (resultCount >= 20_000)
+            {
+                Limited = true;
+                return;
+            }
+            if (!emitted.Add(entry.FullPath))
+                return;
             Interlocked.Increment(ref resultCount);
             found(new(entry, Relative(entry.FullPath), match));
         }

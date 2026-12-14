@@ -1,13 +1,19 @@
 // @implements agent-session-file-spending, agent-session-orientation
 namespace Xcmd.Core.Sessions;
 
-public enum SessionFileKind { Source, Tests, Docs, Other }
+public enum SessionFileKind
+{
+    Source, Tests, Docs, Other
+}
 
 public sealed record SessionActivityFile(string Path, SessionFileKind Kind, int Reads, int Writes,
     string ToolBatchNumber, int ActivityOrder)
 {
     public bool WasRead => Reads > 0;
-    public SessionContextByAction Context { get; init; }
+    public SessionContextByAction Context
+    {
+        get; init;
+    }
 
     public bool External => Path.StartsWith('/') || Path.StartsWith("~/", StringComparison.Ordinal) ||
         Path.StartsWith('%') || (Path.Length > 2 && Path[1] == ':');
@@ -64,11 +70,14 @@ public static class SessionActivityFiles
         Dictionary<string, decimal> Shares(IEnumerable<TraceFile> events, string action, decimal total)
         {
             var shares = new Dictionary<string, decimal>();
-            if (total == 0) return shares;
+            if (total == 0)
+                return shares;
             var paths = events.Where(file => file.Action == action).Select(file => trace.FileKey(file.Path)).Distinct().ToArray();
-            if (paths.Length == 0) return shares;
+            if (paths.Length == 0)
+                return shares;
             var share = total / paths.Length;
-            for (var index = 0; index < paths.Length - 1; index++) shares.Add(paths[index], share);
+            for (var index = 0; index < paths.Length - 1; index++)
+                shares.Add(paths[index], share);
             shares.Add(paths[^1], total - share * (paths.Length - 1));
             return shares;
         }
@@ -81,7 +90,8 @@ public static class SessionActivityFiles
         var dot = leaf.LastIndexOf('.');
         var extension = dot >= 0 ? leaf[(dot + 1)..] : "";
         if (extension.ToLowerInvariant() is "md" or "mdx" or "rst" or "adoc" ||
-            parts.Any(value => value.Equals("docs", StringComparison.OrdinalIgnoreCase))) return SessionFileKind.Docs;
+            parts.Any(value => value.Equals("docs", StringComparison.OrdinalIgnoreCase)))
+            return SessionFileKind.Docs;
         if (parts.Any(value => value.ToLowerInvariant() is "tests" or "test" or "__tests__" or "spec" ||
             value.EndsWith(".Tests", StringComparison.OrdinalIgnoreCase)) ||
             leaf.Contains(".test.", StringComparison.OrdinalIgnoreCase) || leaf.Contains(".spec.", StringComparison.OrdinalIgnoreCase))

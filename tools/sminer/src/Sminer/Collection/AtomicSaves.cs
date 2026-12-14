@@ -23,12 +23,15 @@ public static class AtomicSaves
             .Select(access => Path.GetDirectoryName(access.Key))
             .OfType<string>()
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        if (directories.Count == 0) return;
+        if (directories.Count == 0)
+            return;
 
         foreach (var path in mentions)
         {
-            if (accesses.GetValueOrDefault(path).HasFlag(AccessKind.Write)) continue;
-            if (Path.GetDirectoryName(path) is not { } directory || !directories.Contains(directory)) continue;
+            if (accesses.GetValueOrDefault(path).HasFlag(AccessKind.Write))
+                continue;
+            if (Path.GetDirectoryName(path) is not { } directory || !directories.Contains(directory))
+                continue;
             try
             {
                 if (File.GetLastWriteTime(path) >= started)

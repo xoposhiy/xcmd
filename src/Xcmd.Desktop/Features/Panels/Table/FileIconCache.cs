@@ -17,7 +17,10 @@ public sealed class FileIconCache(Visual owner) : IDisposable
     private readonly List<WriteableBitmap> loaded = [];
     private bool disposed;
     public Task Completion => Task.WhenAll(bindings.ToArray());
-    public string? Error { get; private set; }
+    public string? Error
+    {
+        get; private set;
+    }
     private double RenderScaling => TopLevel.GetTopLevel(owner)?.RenderScaling ?? 1;
 
     public void Bind(Image image, FileRow row) => Bind(image, row.Entry.FullPath, row.Entry.IsDirectory, useFileAttributes: false);
@@ -32,7 +35,11 @@ public sealed class FileIconCache(Visual owner) : IDisposable
         image.LayoutUpdated += (_, _) =>
         {
             var current = RenderScaling;
-            if (scale != current) { scale = current; TrackBinding(image, binding); }
+            if (scale != current)
+            {
+                scale = current;
+                TrackBinding(image, binding);
+            }
             SizeImage(image);
         };
         TrackBinding(image, binding);
@@ -45,11 +52,16 @@ public sealed class FileIconCache(Visual owner) : IDisposable
         _ = RemoveCompletedAsync(task);
     }
 
-    private async Task RemoveCompletedAsync(Task task) { await task; bindings.Remove(task); }
+    private async Task RemoveCompletedAsync(Task task)
+    {
+        await task;
+        bindings.Remove(task);
+    }
 
     private async Task BindAsync(Image image, (string Path, bool Directory, bool UseFileAttributes, object? Context) binding)
     {
-        if (disposed || !OperatingSystem.IsWindows()) return;
+        if (disposed || !OperatingSystem.IsWindows())
+            return;
         var (path, directory, useFileAttributes, dataContext) = binding;
         var extension = Path.GetExtension(path);
         var minimumSize = (int)Math.Ceiling(16 * RenderScaling);
@@ -59,13 +71,21 @@ public sealed class FileIconCache(Visual owner) : IDisposable
         if (!icons.TryGetValue(key, out var task))
         {
             // Keep path-specific shell icons bounded, but never leave later rows blank.
-            if (icons.Count >= 512) task = DefaultAsync(directory, minimumSize);
-            else { task = LoadAsync(path, directory, minimumSize, useFileAttributes); icons[key] = task; }
+            if (icons.Count >= 512)
+                task = DefaultAsync(directory, minimumSize);
+            else
+            {
+                task = LoadAsync(path, directory, minimumSize, useFileAttributes);
+                icons[key] = task;
+            }
         }
         var bitmap = await task;
         bitmap ??= await DefaultAsync(directory, minimumSize);
         if (!disposed && bitmap != null && image.DataContext == dataContext && minimumSize == (int)Math.Ceiling(16 * RenderScaling))
-        { image.Source = bitmap; SizeImage(image); }
+        {
+            image.Source = bitmap;
+            SizeImage(image);
+        }
     }
 
     private static void SizeImage(Image image)
@@ -90,10 +110,12 @@ public sealed class FileIconCache(Visual owner) : IDisposable
         try
         {
             var pixels = await Task.Run(() => SystemIcons.Read(path, directory, minimumSize, useFileAttributes));
-            if (disposed) return null;
+            if (disposed)
+                return null;
             var bitmap = new WriteableBitmap(new PixelSize(pixels.Size, pixels.Size), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
             using var buffer = bitmap.Lock();
-            for (var row = 0; row < pixels.Size; row++) Marshal.Copy(pixels.Bytes, row * pixels.Size * 4, buffer.Address + row * buffer.RowBytes, pixels.Size * 4);
+            for (var row = 0; row < pixels.Size; row++)
+                Marshal.Copy(pixels.Bytes, row * pixels.Size * 4, buffer.Address + row * buffer.RowBytes, pixels.Size * 4);
             loaded.Add(bitmap);
             return bitmap;
         }
@@ -103,8 +125,10 @@ public sealed class FileIconCache(Visual owner) : IDisposable
     public void Dispose()
     {
         disposed = true;
-        foreach (var bitmap in loaded) bitmap.Dispose();
+        foreach (var bitmap in loaded)
+            bitmap.Dispose();
         loaded.Clear();
-        icons.Clear(); defaults.Clear();
+        icons.Clear();
+        defaults.Clear();
     }
 }

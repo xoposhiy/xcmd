@@ -14,7 +14,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class StructuredJsonScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("viewer-structured-source-position", "Entry is explicit, keeps the source selection, and preserves file navigation", async c =>
         {

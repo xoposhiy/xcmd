@@ -51,9 +51,15 @@ internal static class Program
         {
             var baseline = await GitRevision.Read(root, revision, configuration.Code,
                 path => WorkspaceLoader.Measure(path, configuration, baseline: true));
-            if (baseline.Categories.Count == 0) throw new InvalidDataException(string.Join(Environment.NewLine, baseline.Problems));
+            if (baseline.Categories.Count == 0)
+                throw new InvalidDataException(string.Join(Environment.NewLine, baseline.Problems));
             var changes = Comparison.HotSpots(baseline, report);
-            Print(options, new { baseline = revision, changes, current = report },
+            Print(options, new
+            {
+                baseline = revision,
+                changes,
+                current = report
+            },
                 () => TextReport.WriteComparison(report, revision, changes, options.TextOutput));
         }
         else
@@ -66,7 +72,11 @@ internal static class Program
     private static int Calibrate(Report report, Options options)
     {
         var distributions = Calibration.Distributions(report).ToArray();
-        Print(options, new { distributions, report.Problems }, () =>
+        Print(options, new
+        {
+            distributions,
+            report.Problems
+        }, () =>
         {
             foreach (var item in distributions)
                 options.TextOutput.WriteLine($"{item.Metric}/{item.Kind.ToString().ToLowerInvariant()}: n={item.Count}, median={item.Median}, " +
@@ -82,9 +92,15 @@ internal static class Program
         var categories = report.Categories.Select(category => new Category(category.Metric, category.Readings.Where(Matches).ToArray()))
             .Where(category => category.Readings.Count > 0).ToArray();
 
-        Print(options, new { module, categories, report.Problems }, () =>
+        Print(options, new
         {
-            if (categories.Length == 0) options.TextOutput.WriteLine($"No module matches '{module}'.");
+            module,
+            categories,
+            report.Problems
+        }, () =>
+        {
+            if (categories.Length == 0)
+                options.TextOutput.WriteLine($"No module matches '{module}'.");
             foreach (var category in categories)
             {
                 options.TextOutput.WriteLine(category.Metric.Name);
@@ -114,8 +130,10 @@ internal static class Program
 
     private static void Print<T>(Options options, T value, Action writeText)
     {
-        if (options.Json) Console.WriteLine(JsonSerializer.Serialize(value, Repository.Json));
-        if (!options.Json || options.Text) writeText();
+        if (options.Json)
+            Console.WriteLine(JsonSerializer.Serialize(value, Repository.Json));
+        if (!options.Json || options.Text)
+            writeText();
     }
 }
 
@@ -140,7 +158,8 @@ internal sealed record Options(string Command, string? Module, bool Verbose, boo
                     command = args[index];
                     if (command == "explain")
                     {
-                        if (index + 1 == args.Length || args[index + 1].StartsWith("--", StringComparison.Ordinal)) return null;
+                        if (index + 1 == args.Length || args[index + 1].StartsWith("--", StringComparison.Ordinal))
+                            return null;
                         module = args[++index];
                     }
                     break;
@@ -161,8 +180,10 @@ internal sealed record Options(string Command, string? Module, bool Verbose, boo
                     return null;
             }
         }
-        if (baseline is not null && command is "explain" or "calibrate") return null;
-        if (text && !json) return null;
+        if (baseline is not null && command is "explain" or "calibrate")
+            return null;
+        if (text && !json)
+            return null;
         return new Options(command, module, verbose, json, text, baseline);
     }
 }

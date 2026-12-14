@@ -23,10 +23,13 @@ public sealed class GitHistoryDocuments : IDisposable
     public async Task<string> WorkingFileAsync(string root, string path, CancellationToken token)
     {
         var file = Path.Combine(root, path);
-        if (Directory.Exists(file)) throw new IOException("Submodule contents belong to a separate repository.");
-        if (File.Exists(file)) return file;
+        if (Directory.Exists(file))
+            throw new IOException("Submodule contents belong to a separate repository.");
+        if (File.Exists(file))
+            return file;
         var scope = await reader.ResolveAsync(file, token).ConfigureAwait(false);
-        if (scope.Revision.Length == 0) throw new IOException("This file has no working or committed version to view.");
+        if (scope.Revision.Length == 0)
+            throw new IOException("This file has no working or committed version to view.");
         return await FileAsync(root, scope.Revision, path, token).ConfigureAwait(false);
     }
 
@@ -101,7 +104,11 @@ public sealed class GitHistoryDocuments : IDisposable
 
     public void Dispose()
     {
-        try { if (Directory.Exists(cache)) Directory.Delete(cache, recursive: true); }
+        try
+        {
+            if (Directory.Exists(cache))
+                Directory.Delete(cache, recursive: true);
+        }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
     }
 }

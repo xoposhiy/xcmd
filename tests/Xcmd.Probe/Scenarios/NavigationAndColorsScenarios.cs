@@ -18,7 +18,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class NavigationAndColorsScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("navigation-shared-window-and-shortcuts", "UC15; UC16; combined navigation", async c =>
         {

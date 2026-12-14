@@ -24,7 +24,10 @@ public sealed class PointTakenAdapter : IDisposable
     private readonly Func<string> build;
     private readonly Action<string> trace;
     private uint tracker;
-    public Task Completion { get; }
+    public Task Completion
+    {
+        get;
+    }
 
     public PointTakenAdapter(Func<PointTakenPick, Task<ChannelReader<object?>?>> begin,
         Func<long, int, int, bool, Task<PointTakenTarget[]>> preview, Func<Task> finish, Func<string> build, Action<string> trace)
@@ -44,7 +47,8 @@ public sealed class PointTakenAdapter : IDisposable
     public static string Shortcut()
     {
         var file = ConfigFile;
-        if (!File.Exists(file)) return "Ctrl+F12";
+        if (!File.Exists(file))
+            return "Ctrl+F12";
         using var config = JsonDocument.Parse(File.ReadAllText(file));
         return config.RootElement.TryGetProperty("shortcut", out var value) ? value.GetString() ?? "Ctrl+F12" : "Ctrl+F12";
     }
@@ -56,12 +60,16 @@ public sealed class PointTakenAdapter : IDisposable
             PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly, TokenImpersonationLevel.Identification);
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(2));
         await pipe.ConnectAsync(800, timeout.Token);
-        await Send(pipe, new { hwnd }, timeout.Token);
+        await Send(pipe, new
+        {
+            hwnd
+        }, timeout.Token);
     }
 
     public void AllowTrackerFocus()
     {
-        if (tracker != 0) AllowSetForegroundWindow(tracker);
+        if (tracker != 0)
+            AllowSetForegroundWindow(tracker);
     }
     private async Task ListenAsync(bool previewOnly)
     {
@@ -73,13 +81,16 @@ public sealed class PointTakenAdapter : IDisposable
                 using var pipe = new NamedPipeServerStream(name + Environment.ProcessId, PipeDirection.InOut, 1,
                     PipeTransmissionMode.Byte, PipeOptions.CurrentUserOnly | PipeOptions.Asynchronous);
                 await pipe.WaitForConnectionAsync(lifetime.Token);
-                if (previewOnly) await PreviewAsync(pipe);
-                else await ServeAsync(pipe);
+                if (previewOnly)
+                    await PreviewAsync(pipe);
+                else
+                    await ServeAsync(pipe);
             }
             catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { return; }
             catch (Exception error)
             {
-                if (lifetime.IsCancellationRequested) return;
+                if (lifetime.IsCancellationRequested)
+                    return;
                 trace(error.Message);
                 await Task.Delay(150);
             }
@@ -91,7 +102,8 @@ public sealed class PointTakenAdapter : IDisposable
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         timeout.CancelAfter(TimeSpan.FromSeconds(1));
         var (request, session) = await ReadFirstMessage(pipe, "PreviewTarget", timeout.Token);
-        if (request.GetProperty("version").GetInt32() != 1) return;
+        if (request.GetProperty("version").GetInt32() != 1)
+            return;
         var point = request.GetProperty("screenPoint");
         var includeAncestors = Flag(request, "includeAncestors");
         var targets = await preview(request.GetProperty("hwnd").GetInt64(), point.GetProperty("x").GetInt32(), point.GetProperty("y").GetInt32(), includeAncestors);
@@ -111,20 +123,40 @@ public sealed class PointTakenAdapter : IDisposable
         using var handshake = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         handshake.CancelAfter(TimeSpan.FromSeconds(3));
         var (hello, session) = await ReadFirstMessage(pipe, "Hello", handshake.Token);
-        if (hello.GetProperty("version").GetInt32() != 1) throw new InvalidDataException("Unsupported Point Taken version.");
+        if (hello.GetProperty("version").GetInt32() != 1)
+            throw new InvalidDataException("Unsupported Point Taken version.");
         var repeat = Flag(hello, "repeatTargets");
-        await Send(pipe, new { type = "HelloAck", sessionId = session, version = 1, appId = "xcmd", projectId = "xcmd", build = build(), repeatTargets = repeat, pickAtPoint = true, pickAncestorAtPoint = true, useAtPoint = true, useRightButtonAtPoint = true }, handshake.Token);
+        await Send(pipe, new
+        {
+            type = "HelloAck",
+            sessionId = session,
+            version = 1,
+            appId = "xcmd",
+            projectId = "xcmd",
+            build = build(),
+            repeatTargets = repeat,
+            pickAtPoint = true,
+            pickAncestorAtPoint = true,
+            useAtPoint = true,
+            useRightButtonAtPoint = true
+        }, handshake.Token);
         var request = await Read(pipe, handshake.Token);
         Expect(request, "BeginPick", session);
-        if (!GetNamedPipeClientProcessId(pipe.SafePipeHandle, out tracker)) throw new IOException("Could not identify Point Taken.");
+        if (!GetNamedPipeClientProcessId(pipe.SafePipeHandle, out tracker))
+            throw new IOException("Could not identify Point Taken.");
         try
         {
             (int X, int Y)? point = request.TryGetProperty("screenPoint", out var p)
                 ? (p.GetProperty("x").GetInt32(), p.GetProperty("y").GetInt32()) : null;
             var selection = await begin(new(request.GetProperty("hwnd").GetInt64(), repeat, point,
                 Flag(request, "useControl"), Flag(request, "rightButton"), request.TryGetProperty("ancestorSourceId", out var ancestor) ? ancestor.GetString() : null));
-            if (selection == null) throw new InvalidOperationException("The selected Xcmd window is no longer active.");
-            await Send(pipe, new { type = "Ready", sessionId = session }, handshake.Token);
+            if (selection == null)
+                throw new InvalidOperationException("The selected Xcmd window is no longer active.");
+            await Send(pipe, new
+            {
+                type = "Ready",
+                sessionId = session
+            }, handshake.Token);
             using var watch = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
             var disconnected = Read(pipe, watch.Token);
             try
@@ -133,17 +165,28 @@ public sealed class PointTakenAdapter : IDisposable
                 do
                 {
                     var next = selection.ReadAsync(watch.Token).AsTask();
-                    if (await Task.WhenAny(next, disconnected) == disconnected) break;
+                    if (await Task.WhenAny(next, disconnected) == disconnected)
+                        break;
                     var snapshot = await next;
                     if (snapshot == null)
                     {
-                        await Send(pipe, new { type = "PickEnded", sessionId = session }, lifetime.Token);
-                        if (!hasTarget) return;
+                        await Send(pipe, new
+                        {
+                            type = "PickEnded",
+                            sessionId = session
+                        }, lifetime.Token);
+                        if (!hasTarget)
+                            return;
                     }
                     else
                     {
                         hasTarget = true;
-                        await Send(pipe, new { type = "TargetSelected", sessionId = session, snapshot }, lifetime.Token);
+                        await Send(pipe, new
+                        {
+                            type = "TargetSelected",
+                            sessionId = session,
+                            snapshot
+                        }, lifetime.Token);
                     }
                 }
                 while (repeat);
@@ -152,7 +195,10 @@ public sealed class PointTakenAdapter : IDisposable
             finally
             {
                 await watch.CancelAsync();
-                try { await disconnected; }
+                try
+                {
+                    await disconnected;
+                }
                 catch (Exception e) when (e is IOException or OperationCanceledException) { }
             }
         }
@@ -177,7 +223,8 @@ public sealed class PointTakenAdapter : IDisposable
         var header = new byte[4];
         await pipe.ReadExactlyAsync(header, token);
         var size = BinaryPrimitives.ReadInt32LittleEndian(header);
-        if (size is <= 0 or > 262144) throw new InvalidDataException("Invalid Point Taken message size.");
+        if (size is <= 0 or > 262144)
+            throw new InvalidDataException("Invalid Point Taken message size.");
         var bytes = new byte[size];
         await pipe.ReadExactlyAsync(bytes, token);
         return JsonSerializer.Deserialize<JsonElement>(bytes);
@@ -185,7 +232,8 @@ public sealed class PointTakenAdapter : IDisposable
     private static async Task Send(Stream pipe, object message, CancellationToken token)
     {
         var bytes = JsonSerializer.SerializeToUtf8Bytes(message, WireJson);
-        if (bytes.Length > 262144) throw new InvalidDataException("The target snapshot is too large.");
+        if (bytes.Length > 262144)
+            throw new InvalidDataException("The target snapshot is too large.");
         await pipe.WriteAsync(BitConverter.GetBytes(bytes.Length), token);
         await pipe.WriteAsync(bytes, token);
     }

@@ -10,7 +10,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class ZipPackingScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("zip-menu-marked-files", "UC22; the native menu exposes Add to ZIP and packs the marked group through the real queue", async c =>
         {

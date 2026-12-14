@@ -14,8 +14,10 @@ public sealed class DirectoryHistory
     {
         visited.Clear();
         driveDirectories.Clear();
-        foreach (var path in savedDriveDirectories ?? []) RememberDrive(path);
-        foreach (var path in previous.Reverse()) Visit(path);
+        foreach (var path in savedDriveDirectories ?? [])
+            RememberDrive(path);
+        foreach (var path in previous.Reverse())
+            Visit(path);
         Visit(current);
     }
 

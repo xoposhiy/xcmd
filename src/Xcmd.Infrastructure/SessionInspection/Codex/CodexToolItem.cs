@@ -15,7 +15,8 @@ internal static class CodexToolItem
     {
         var type = item.Str("type");
         var name = type;
-        if (name is "" or "Reasoning" or "AgentMessage" or "UserMessage" or "SubAgentActivity" or "ContextCompaction") return null;
+        if (name is "" or "Reasoning" or "AgentMessage" or "UserMessage" or "SubAgentActivity" or "ContextCompaction")
+            return null;
         cwd = RecordedToolCall.Directory(item, cwd);
         var input = "";
         var command = "";

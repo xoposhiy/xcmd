@@ -56,14 +56,18 @@ internal sealed class SessionActivityPage : UserControl
 
     internal string Agent => timeline.Agent;
     internal string[] SelectionKeys => timeline.Selection.Select(row => row.Key).ToArray();
-    internal int DetailTab { get => details.SelectedTab; set => details.SelectedTab = value; }
+    internal int DetailTab
+    {
+        get => details.SelectedTab; set => details.SelectedTab = value;
+    }
     internal void FocusTimeline() => timeline.FocusRows();
     internal bool ClearSelection() => timeline.ClearSelection();
     internal void SetIgnoredFiles(IReadOnlySet<string> paths) => details.SetIgnoredFiles(paths);
 
     private void ArrangePanes(bool compact)
     {
-        if (narrow == compact) return;
+        if (narrow == compact)
+            return;
         narrow = compact;
         panes.ColumnDefinitions = new ColumnDefinitions(compact ? "*" : "*,1.08*");
         panes.RowDefinitions = new RowDefinitions(compact ? "1.1*,*" : "*");

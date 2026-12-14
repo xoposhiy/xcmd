@@ -43,18 +43,22 @@ internal sealed class PanelContentLoader(PanelSession session, PanelFileTable ta
         {
             historyReturn ??= GitPath.IsEntry(directory) && !GitPath.IsEntry(session.DirectoryPath) ? captureReturnPoint() : null;
             PrepareDirectoryLoad(preserveSelection);
-            if (request != revision) return false;
+            if (request != revision)
+                return false;
             var selected = preserveSelection ? table.Selection.SelectedNames() : [];
             var previousPath = session.DirectoryPath;
             if (!await session.LoadAsync(directory, cancellationToken, nearestExistingParent))
             {
-                if (request == revision) StateChanged?.Invoke();
+                if (request == revision)
+                    StateChanged?.Invoke();
                 return false;
             }
-            if (!CanPublish(request, cancellationToken)) return false;
+            if (!CanPublish(request, cancellationToken))
+                return false;
             git.SetDirectory(session.DirectoryPath);
             await git.DirectoryReady;
-            if (!CanPublish(request, cancellationToken)) return false;
+            if (!CanPublish(request, cancellationToken))
+                return false;
             selectName ??= preserveSelection ? table.Selection.Current?.Name : session.RememberedCursor;
             returnLocations.ApplyDirectory(session.DirectoryPath, historyReturn);
             DirectoryLoaded?.Invoke(previousPath, selected, selectName);
@@ -62,7 +66,8 @@ internal sealed class PanelContentLoader(PanelSession session, PanelFileTable ta
         }
         finally
         {
-            if (navigation == request) navigation = null;
+            if (navigation == request)
+                navigation = null;
         }
     }
 
@@ -70,8 +75,10 @@ internal sealed class PanelContentLoader(PanelSession session, PanelFileTable ta
     {
         LoadingRequested?.Invoke();
         rename.Cancel();
-        if (!preserveSelection) table.Selection.SetKeyboardMarks(false);
-        if (!isSearchOpen()) session.RememberCursor(table.Selection.Current?.Name);
+        if (!preserveSelection)
+            table.Selection.SetKeyboardMarks(false);
+        if (!isSearchOpen())
+            session.RememberCursor(table.Selection.Current?.Name);
     }
 
     public void ShowRows(string[] selected, string? current) =>
@@ -86,31 +93,39 @@ internal sealed class PanelContentLoader(PanelSession session, PanelFileTable ta
         while (true)
         {
             var request = revision + 1;
-            if (await LoadAsync(directory)) return true;
+            if (await LoadAsync(directory))
+                return true;
             var parent = ArchivePath.Parent(directory);
-            if (request != revision || parent == null || session.Error == null) return false;
+            if (request != revision || parent == null || session.Error == null)
+                return false;
             directory = parent;
         }
     }
 
     public async Task<bool> RefreshDirectoryAsync(Func<bool> canApply, Func<bool> canFocus)
     {
-        if (BeginRefresh() is not { } request) return false;
+        if (BeginRefresh() is not { } request)
+            return false;
         var directory = session.DirectoryPath;
         var hadFocus = table.Table.IsKeyboardFocusWithin;
         if (!await session.LoadAsync(directory))
             return await RecoverDirectoryAsync(request, directory, hadFocus, canApply, canFocus);
-        if (!CanRefresh(request) || !canApply() || rename.EditingRow != null || session.DirectoryPath != directory) return false;
-        if (table.Rows.Select(row => row.Entry).SequenceEqual(session.Entries)) StateChanged?.Invoke();
-        else table.RefreshRows(session, CreateRows(), showMeasurements: true);
+        if (!CanRefresh(request) || !canApply() || rename.EditingRow != null || session.DirectoryPath != directory)
+            return false;
+        if (table.Rows.Select(row => row.Entry).SequenceEqual(session.Entries))
+            StateChanged?.Invoke();
+        else
+            table.RefreshRows(session, CreateRows(), showMeasurements: true);
         return true;
     }
 
     private async Task<bool> RecoverDirectoryAsync(int request, string directory, bool hadFocus, Func<bool> canApply, Func<bool> canFocus)
     {
-        if (!CanRefresh(request) || session.Error == null || session.DirectoryPath != directory || !canApply()) return false;
+        if (!CanRefresh(request) || session.Error == null || session.DirectoryPath != directory || !canApply())
+            return false;
         var loaded = await LoadAccessibleAsync(directory);
-        if (loaded && hadFocus && canApply() && canFocus()) table.Selection.FocusCurrent();
+        if (loaded && hadFocus && canApply() && canFocus())
+            table.Selection.FocusCurrent();
         return loaded;
     }
 }

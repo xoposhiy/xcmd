@@ -11,7 +11,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class RuleScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("rules-parent-cursor-name", "UC15; Parent cursor names identify folders and nested archive sources", () =>
         {

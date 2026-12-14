@@ -55,13 +55,18 @@ internal sealed class CommandLineController(CommandLineView view, IArchiveConten
     private void Complete() => ui.Execute(view.CompleteAsync);
     private void ReturnToPanel() => focusActivePanel();
     private void Escape() => escapeEditor();
-    private void RunCommand() { if (holdEnter()) ui.Execute(RunAsync); }
+    private void RunCommand()
+    {
+        if (holdEnter())
+            ui.Execute(RunAsync);
+    }
 
     public bool HandleEditorKey(KeyEventArgs e) => view.Completions.HandleKey(e) || SharedKeys.Route(this, e) || EditorKeys.Route(this, e);
 
     public bool HandlePanelShortcut(KeyEventArgs e)
     {
-        if (!SharedKeys.Route(this, e) && !PanelKeys.Route(this, e)) return false;
+        if (!SharedKeys.Route(this, e) && !PanelKeys.Route(this, e))
+            return false;
         stopNameSearch();
         return true;
     }
@@ -69,7 +74,8 @@ internal sealed class CommandLineController(CommandLineView view, IArchiveConten
     private async Task RunAsync()
     {
         var original = view.Editor.Text;
-        if (running || string.IsNullOrWhiteSpace(original)) return;
+        if (running || string.IsNullOrWhiteSpace(original))
+            return;
         var text = original;
         var panel = activePanel();
         var directory = ArchivePath.WorkingDirectory(panel.Session.DirectoryPath);
@@ -94,7 +100,8 @@ internal sealed class CommandLineController(CommandLineView view, IArchiveConten
             if (view.Editor.Text == original)
             {
                 view.Clear();
-                if (view.HasKeyboardFocus && canReturnFocus(panel)) panel.FocusCurrent(scrollIntoView: false);
+                if (view.HasKeyboardFocus && canReturnFocus(panel))
+                    panel.FocusCurrent(scrollIntoView: false);
             }
             ui.SetError(null);
             ui.SetStatus(status);
@@ -115,17 +122,23 @@ internal sealed class CommandLineController(CommandLineView view, IArchiveConten
 
         var missing = Path.GetRelativePath(opened, requested);
         var status = $"Path not found: {missing}. Current directory: {panel.DisplayPath}";
-        if (opened.Equals(previous, StringComparison.OrdinalIgnoreCase)) throw new DirectoryNotFoundException(status);
+        if (opened.Equals(previous, StringComparison.OrdinalIgnoreCase))
+            throw new DirectoryNotFoundException(status);
         return status;
     }
 
     private void InsertCurrentArgument(bool fullPath)
     {
         var panel = activePanel();
-        if (panel.Current is not { } row) return;
+        if (panel.Current is not { } row)
+            return;
         if (ArchivePath.IsEntry(row.Entry.FullPath))
         {
-            if (row.Entry.IsDirectory) { ui.SetError("Extract this folder before opening it externally."); return; }
+            if (row.Entry.IsDirectory)
+            {
+                ui.SetError("Extract this folder before opening it externally.");
+                return;
+            }
             ui.Execute(async () => view.InsertArgument(await archiveContents.MaterializeAsync(row.Entry.FullPath, CancellationToken.None)));
             return;
         }

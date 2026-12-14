@@ -30,7 +30,8 @@ internal static class GitCommitController
             });
             panel.Git.RemoteCommandRequested += (root, command) => ui.Execute(async () =>
             {
-                if (remoteCommandRunning) return;
+                if (remoteCommandRunning)
+                    return;
                 remoteCommandRunning = true;
                 var operation = command == GitRemoteCommand.Push ? "Git push" : "Git pull";
                 ui.SetStatus(operation + " in progress…");
@@ -42,7 +43,8 @@ internal static class GitCommitController
                 finally
                 {
                     remoteCommandRunning = false;
-                    foreach (var item in panels) item.Git.Refresh();
+                    foreach (var item in panels)
+                        item.Git.Refresh();
                 }
             });
         }

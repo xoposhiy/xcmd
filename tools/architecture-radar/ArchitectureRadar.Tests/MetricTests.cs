@@ -155,7 +155,10 @@ public sealed class MetricTests
     public void ExceptionOnlyCoversAnExistingCriticalReadingWithinTheAllowance()
     {
         var model = Model(("A.cs", "namespace Example; class A {}", true));
-        var configuration = Policy() with { Exceptions = [new("Example", "sloc", 1, "Sample reason", ModuleKind.Namespace)] };
+        var configuration = Policy() with
+        {
+            Exceptions = [new("Example", "sloc", 1, "Sample reason", ModuleKind.Namespace)]
+        };
 
         var report = Measurement.Run(model, configuration, []);
         Assert.NotNull(Readings(report, Metrics.Sloc).Single(reading => reading.Module.Kind == ModuleKind.Namespace).Exception);

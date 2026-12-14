@@ -13,7 +13,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class ClipboardScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("clipboard-copy-files-and-folder-to-panel", "UC04; clipboard files paste into the displayed folder", async c =>
         {

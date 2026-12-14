@@ -19,7 +19,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class CommandLineScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("command-line-copy-selection-or-all", "UC02; command clipboard", async c =>
         {

@@ -11,7 +11,8 @@ public sealed class SessionStore(string path)
 
     public async Task<WorkspaceState?> ReadAsync()
     {
-        if (!File.Exists(Path)) return null;
+        if (!File.Exists(Path))
+            return null;
         await using var stream = File.OpenRead(Path);
         var state = await JsonSerializer.DeserializeAsync(stream, SessionJsonContext.Default.WorkspaceState)
             ?? throw new InvalidDataException("The saved session is empty.");

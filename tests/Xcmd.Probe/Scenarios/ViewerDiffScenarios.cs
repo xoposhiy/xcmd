@@ -13,7 +13,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class ViewerDiffScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("viewer-git-diff-inline-edits", "Similar replacement lines use a stronger background only for the changed text", async c =>
         {

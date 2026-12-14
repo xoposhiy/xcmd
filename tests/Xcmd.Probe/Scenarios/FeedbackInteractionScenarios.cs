@@ -19,7 +19,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class FeedbackInteractionScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("feedback-first-click-immediate", "Feedback opens on the first released click without waiting for double-click detection", async c =>
         {

@@ -13,7 +13,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class ViewerScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("viewer-text-search-edit-return", "UC08; UC10; F3 viewing and F4 editor handoff", async c =>
         {

@@ -11,7 +11,11 @@ public sealed partial class CommanderWindow
     private void OpenWithWindows()
     {
         var panel = ActivePanel;
-        if (panel.Current is not { Entry.IsDirectory: false } row) { SetError("Select a file to open with Windows."); return; }
+        if (panel.Current is not { Entry.IsDirectory: false } row)
+        {
+            SetError("Select a file to open with Windows.");
+            return;
+        }
         var directory = panel.Session.DirectoryPath;
         Execute(() => OpenFileExternallyAsync(row.Entry.FullPath, directory));
     }
@@ -19,7 +23,11 @@ public sealed partial class CommanderWindow
     private void RenameCurrent()
     {
         var path = ActivePanel.Current?.Entry.FullPath ?? ActivePanel.Session.DirectoryPath;
-        if (ArchivePath.IsEntry(path)) { SetError(ArchivePath.ReadOnlyMessage(path, "Archives are read-only. Entries cannot be renamed.")); return; }
+        if (ArchivePath.IsEntry(path))
+        {
+            SetError(ArchivePath.ReadOnlyMessage(path, "Archives are read-only. Entries cannot be renamed."));
+            return;
+        }
         ActivePanel.BeginRename();
     }
 

@@ -21,7 +21,8 @@ public static class SystemIcons
             icon = ShellIcon(shellName, directory, flags);
             if (NativeSize(icon) < minimumSize)
             {
-                DestroyIcon(icon); icon = 0;
+                DestroyIcon(icon);
+                icon = 0;
                 icon = ShellIcon(shellName, directory, flags & ~1u);
             }
             // Shell sizes are discrete (often 16 or 32). Render to the requested
@@ -44,14 +45,17 @@ public static class SystemIcons
 
     private static string ShellName(string path, bool directory, bool attributesOnly)
     {
-        if (!attributesOnly) return path;
-        if (directory) return "folder";
+        if (!attributesOnly)
+            return path;
+        if (directory)
+            return "folder";
         return Path.GetExtension(path) is { Length: > 0 } extension ? extension : "file";
     }
 
     private static int NativeSize(nint icon)
     {
-        if (!GetIconInfo(icon, out var info)) throw new Win32Exception(Marshal.GetLastWin32Error());
+        if (!GetIconInfo(icon, out var info))
+            throw new Win32Exception(Marshal.GetLastWin32Error());
         try
         {
             var bitmap = new NativeBitmap();
@@ -65,16 +69,24 @@ public static class SystemIcons
     private static SystemIconPixels Render(nint icon, int size)
     {
         var dc = CreateCompatibleDC(0);
-        if (dc == 0) throw new Win32Exception(Marshal.GetLastWin32Error());
+        if (dc == 0)
+            throw new Win32Exception(Marshal.GetLastWin32Error());
         var bitmapInfo = new BitmapInfo { HeaderSize = 40, Width = size, Height = -size, Planes = 1, Bits = 32 };
         var bitmap = CreateDIBSection(dc, ref bitmapInfo, 0, out var pixels, 0, 0);
-        if (bitmap == 0) { DeleteDC(dc); throw new Win32Exception(Marshal.GetLastWin32Error()); }
+        if (bitmap == 0)
+        {
+            DeleteDC(dc);
+            throw new Win32Exception(Marshal.GetLastWin32Error());
+        }
         var previous = SelectObject(dc, bitmap);
         try
         {
-            var bytes = new byte[size * size * 4]; Marshal.Copy(bytes, 0, pixels, bytes.Length);
-            if (!DrawIconEx(dc, 0, 0, icon, size, size, 0, 0, 3)) throw new Win32Exception(Marshal.GetLastWin32Error());
-            GdiFlush(); Marshal.Copy(pixels, bytes, 0, bytes.Length);
+            var bytes = new byte[size * size * 4];
+            Marshal.Copy(bytes, 0, pixels, bytes.Length);
+            if (!DrawIconEx(dc, 0, 0, icon, size, size, 0, 0, 3))
+                throw new Win32Exception(Marshal.GetLastWin32Error());
+            GdiFlush();
+            Marshal.Copy(pixels, bytes, 0, bytes.Length);
             return new(size, bytes);
         }
         finally { SelectObject(dc, previous); DeleteObject(bitmap); DeleteDC(dc); }
@@ -96,9 +108,15 @@ public static class SystemIcons
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct IconInfo { public int Icon; public uint X; public uint Y; public nint Mask; public nint Color; }
+    private struct IconInfo
+    {
+        public int Icon; public uint X; public uint Y; public nint Mask; public nint Color;
+    }
     [StructLayout(LayoutKind.Sequential)]
-    private struct NativeBitmap { public int Type; public int Width; public int Height; public int WidthBytes; public ushort Planes; public ushort Bits; public nint Data; }
+    private struct NativeBitmap
+    {
+        public int Type; public int Width; public int Height; public int WidthBytes; public ushort Planes; public ushort Bits; public nint Data;
+    }
 
     [DllImport("user32.dll", SetLastError = true)][return: MarshalAs(UnmanagedType.Bool)] private static extern bool GetIconInfo(nint icon, out IconInfo info);
     [DllImport("gdi32.dll", EntryPoint = "GetObjectW", SetLastError = true)] private static extern int GetObject(nint bitmap, int size, ref NativeBitmap info);

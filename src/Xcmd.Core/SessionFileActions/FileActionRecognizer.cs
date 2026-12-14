@@ -19,7 +19,8 @@ public static class FileActionRecognizer
 
     public static IReadOnlyList<RecognizedFile> Recognize(ToolCall call)
     {
-        if (CodexFileActions.IsPoll(call)) return [];
+        if (CodexFileActions.IsPoll(call))
+            return [];
         var paths = new RecordedPaths(call.WorkingDirectory ?? "", PathMentions.FindHomeDirectory(call));
         var files = Recognizers.SelectMany(recognize => recognize(call, paths)).ToList();
         files.AddRange(PathMentions.Recognize(call.Result?.Output, files, paths));
@@ -35,7 +36,8 @@ public static class FileActionRecognizer
         {
             var key = RecordedPaths.ComparisonKey(file.Path);
             spellings.TryAdd(key, file.Path);
-            if (file.Action.HasValue) withAction.Add(key);
+            if (file.Action.HasValue)
+                withAction.Add(key);
         }
         return files.Select(file => (File: file, Key: RecordedPaths.ComparisonKey(file.Path)))
             .Where(item => item.File.Action.HasValue || !withAction.Contains(item.Key))

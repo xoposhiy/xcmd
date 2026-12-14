@@ -59,13 +59,19 @@ public sealed partial class FileViewer
     private void UpdateEncodingItems()
     {
         var enabled = Mode == FileViewMode.Text && slice != null && !IsArchiveReport;
-        foreach (var pair in encodingItems) { pair.Value.IsChecked = pair.Key == selectedEncoding.CodePage; pair.Value.IsEnabled = enabled; }
+        foreach (var pair in encodingItems)
+        {
+            pair.Value.IsChecked = pair.Key == selectedEncoding.CodePage;
+            pair.Value.IsEnabled = enabled;
+        }
     }
 
     private void UpdateTextItems(bool text)
     {
-        foreach (var item in textCommands) item.IsEnabled = text && slice != null;
-        TextContent.IsVisible = text; image.IsVisible = !text;
+        foreach (var item in textCommands)
+            item.IsEnabled = text && slice != null;
+        TextContent.IsVisible = text;
+        image.IsVisible = !text;
         FileScroll.IsVisible = text;
         wrapItem.IsEnabled = Mode == FileViewMode.Text && slice != null;
         wrapItem.IsChecked = wrapLines;

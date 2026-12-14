@@ -14,7 +14,10 @@ namespace Xcmd.Desktop.Features.Panels.Sources;
 
 internal sealed partial class AgentSkillsView : Grid
 {
-    internal TextBlock Heading { get; } = new TextBlock
+    internal TextBlock Heading
+    {
+        get;
+    } = new TextBlock
     {
         Text = "Agentic Skills",
         Margin = UiPalette.CellPadding,
@@ -73,7 +76,8 @@ internal sealed partial class AgentSkillsView : Grid
         try
         {
             var result = await source.ReadAsync(request.Token);
-            if (request.IsCancellationRequested) return;
+            if (request.IsCancellationRequested)
+                return;
             catalog = result;
             PublishRows(Table.IsKeyboardFocusWithin);
             InventoryChanged?.Invoke();
@@ -96,7 +100,8 @@ internal sealed partial class AgentSkillsView : Grid
     internal void ShowNameMatches(NameJump? search)
     {
         nameSearch = search;
-        foreach (var cell in Table.GetVisualDescendants().OfType<FileNameText>()) UpdateNameMatch(cell);
+        foreach (var cell in Table.GetVisualDescendants().OfType<FileNameText>())
+            UpdateNameMatch(cell);
     }
 
     private TextBlock NameCell(AgentSkill skill)

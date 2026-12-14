@@ -20,7 +20,8 @@ public sealed class ViewerHandoffStore(string directory)
 
     public async Task<InspectorHandoff[]> ReadInspectorsAsync()
     {
-        if (!File.Exists(InspectorsPath)) return [];
+        if (!File.Exists(InspectorsPath))
+            return [];
         await using var stream = File.OpenRead(InspectorsPath);
         return await JsonSerializer.DeserializeAsync(stream, SessionJsonContext.Default.InspectorHandoffArray) ?? [];
     }
@@ -38,14 +39,25 @@ public sealed class ViewerHandoffStore(string directory)
         for (var index = 0; index < viewers.Length; index++)
         {
             var viewer = viewers[index];
-            if (viewer.Document is not { IsTemporary: true } document) continue;
+            if (viewer.Document is not { IsTemporary: true } document)
+                continue;
             Directory.CreateDirectory(DocumentsPath);
             var path = Path.Combine(DocumentsPath, index + Path.GetExtension(document.Path));
-            try { await CopyAsync(document.Path, path, token); }
+            try
+            {
+                await CopyAsync(document.Path, path, token);
+            }
             catch (Exception error) when (error is FileNotFoundException or DirectoryNotFoundException) { }
             var paths = (string[])viewer.Paths.Clone();
             paths[viewer.Index] = path;
-            viewers[index] = viewer with { Paths = paths, Document = document with { Path = path } };
+            viewers[index] = viewer with
+            {
+                Paths = paths,
+                Document = document with
+                {
+                    Path = path
+                }
+            };
         }
         await using var stream = File.Create(SnapshotPath);
         await JsonSerializer.SerializeAsync(stream, viewers, SessionJsonContext.Default.ViewerHandoffArray, token);
@@ -53,7 +65,8 @@ public sealed class ViewerHandoffStore(string directory)
 
     public async Task<ViewerHandoff[]> ReadAsync()
     {
-        if (!File.Exists(SnapshotPath)) return [];
+        if (!File.Exists(SnapshotPath))
+            return [];
         await using var stream = File.OpenRead(SnapshotPath);
         return await JsonSerializer.DeserializeAsync(stream, SessionJsonContext.Default.ViewerHandoffArray)
             ?? throw new InvalidDataException("The viewer handoff is empty.");
@@ -63,10 +76,12 @@ public sealed class ViewerHandoffStore(string directory)
     {
         try
         {
-            if (!Directory.Exists(directory)) return;
+            if (!Directory.Exists(directory))
+                return;
             if (Directory.Exists(DocumentsPath))
             {
-                foreach (var path in Directory.EnumerateFiles(DocumentsPath)) File.Delete(path);
+                foreach (var path in Directory.EnumerateFiles(DocumentsPath))
+                    File.Delete(path);
                 Directory.Delete(DocumentsPath);
             }
             File.Delete(SnapshotPath);

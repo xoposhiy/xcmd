@@ -9,12 +9,15 @@ public static class NativeProcesses
     public static void AddAll(ProcessTree tree)
     {
         var snapshot = CreateToolhelp32Snapshot(SnapProcess, 0);
-        if (snapshot == InvalidHandle) return;
+        if (snapshot == InvalidHandle)
+            return;
         try
         {
             var entry = new ProcessEntry { Size = (uint)Marshal.SizeOf<ProcessEntry>() };
-            if (!Process32First(snapshot, ref entry)) return;
-            do tree.Add((int)entry.ProcessId, (int)entry.ParentProcessId, entry.ExeFile);
+            if (!Process32First(snapshot, ref entry))
+                return;
+            do
+                tree.Add((int)entry.ProcessId, (int)entry.ParentProcessId, entry.ExeFile);
             while (Process32Next(snapshot, ref entry));
         }
         finally

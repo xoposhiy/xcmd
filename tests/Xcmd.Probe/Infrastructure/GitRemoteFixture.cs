@@ -50,7 +50,8 @@ internal sealed class GitRemoteFixture(ProbeContext context) : IDisposable
     public void Dispose()
     {
         GitFixture.AllowCleanup(context.LeftPath);
-        if (Directory.Exists(Path.Combine(Peer, ".git"))) GitFixture.AllowCleanup(Peer);
+        if (Directory.Exists(Path.Combine(Peer, ".git")))
+            GitFixture.AllowCleanup(Peer);
         foreach (var file in Directory.EnumerateFiles(Remote, "*", SearchOption.AllDirectories))
             File.SetAttributes(file, FileAttributes.Normal);
     }

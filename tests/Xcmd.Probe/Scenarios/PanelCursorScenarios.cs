@@ -12,7 +12,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class PanelCursorScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("cursor-navigation-preserves-marks", "UC20; All navigation keys keep marked files", async c =>
         {

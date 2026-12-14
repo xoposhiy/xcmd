@@ -11,12 +11,18 @@ public sealed class GitFileSystem(IFileSystem fileSystem, GitHistoryReader reade
     {
         public GitHistoryScope Scope { get; set; } = scope;
         public GitHistoryCommit[] Commits { get; set; } = [];
-        public bool HasMore { get; set; }
+        public bool HasMore
+        {
+            get; set;
+        }
         public ConcurrentDictionary<string, GitCommitChange[]> Changes { get; } = new(StringComparer.Ordinal);
         public ConcurrentDictionary<string, string> Messages { get; } = new(StringComparer.Ordinal);
         public ConcurrentDictionary<string, GitHistoryCommit> Catalog { get; } = new(StringComparer.Ordinal);
         public GitWorkingChange[] Working { get; set; } = [];
-        public DateTimeOffset RefreshedAt { get; set; }
+        public DateTimeOffset RefreshedAt
+        {
+            get; set;
+        }
     }
 
     private readonly ConcurrentDictionary<string, Context> contexts = new(StringComparer.Ordinal);
@@ -28,7 +34,8 @@ public sealed class GitFileSystem(IFileSystem fileSystem, GitHistoryReader reade
         token.ThrowIfCancellationRequested();
         var id = Guid.NewGuid().ToString("N");
         var context = new Context(scope) { Commits = commits, HasMore = commits.Length == GitHistoryReader.PageSize };
-        foreach (var commit in commits) context.Catalog[commit.Id] = commit;
+        foreach (var commit in commits)
+            context.Catalog[commit.Id] = commit;
         contexts[id] = context;
         return GitPath.Log(scope.Root, id);
     }
@@ -45,15 +52,18 @@ public sealed class GitFileSystem(IFileSystem fileSystem, GitHistoryReader reade
 
     public async Task<string> CommitMessageAsync(string path, CancellationToken token)
     {
-        var location = GitPath.Parse(path); var context = Get(path);
-        if (context.Messages.TryGetValue(location.Revision, out var message)) return message;
+        var location = GitPath.Parse(path);
+        var context = Get(path);
+        if (context.Messages.TryGetValue(location.Revision, out var message))
+            return message;
         message = await reader.MessageAsync(location.Repository, location.Revision, token).ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
         return context.Messages.GetOrAdd(location.Revision, message);
     }
     public string Display(string path)
     {
-        if (!GitPath.IsEntry(path)) return path;
+        if (!GitPath.IsEntry(path))
+            return path;
         var location = GitPath.Parse(path);
         return location.Revision.Length > 0 ? GitPath.Display(path) : Scope(path).Label + " · " + (location.Kind == "log" ? "Git log" : "Working tree");
     }
@@ -71,8 +81,10 @@ public sealed class GitFileSystem(IFileSystem fileSystem, GitHistoryReader reade
         var context = Get(path);
         var page = await reader.LogAsync(context.Scope, context.Commits.Length, token).ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
-        foreach (var commit in page) context.Catalog[commit.Id] = commit;
-        context.Commits = context.Commits.Concat(page).ToArray(); context.HasMore = page.Length == GitHistoryReader.PageSize;
+        foreach (var commit in page)
+            context.Catalog[commit.Id] = commit;
+        context.Commits = context.Commits.Concat(page).ToArray();
+        context.HasMore = page.Length == GitHistoryReader.PageSize;
     }
 
     public async Task<GitWorkingChange[]> WorkingChangesAsync(string path, CancellationToken token)
@@ -82,54 +94,73 @@ public sealed class GitFileSystem(IFileSystem fileSystem, GitHistoryReader reade
         var filtered = changes.Where(change => GitHistoryRules.InScope(scope.Path, change.Path, change.PreviousPath)).ToArray();
         token.ThrowIfCancellationRequested();
         var context = Get(path);
-        context.Working = filtered; context.RefreshedAt = DateTimeOffset.Now;
+        context.Working = filtered;
+        context.RefreshedAt = DateTimeOffset.Now;
         return filtered;
     }
 
     public async Task<GitCommitChange[]> ChangesAsync(string path, CancellationToken token)
     {
-        var location = GitPath.Parse(path); var context = Get(path);
-        if (context.Changes.TryGetValue(location.Revision, out var changes)) return changes;
+        var location = GitPath.Parse(path);
+        var context = Get(path);
+        if (context.Changes.TryGetValue(location.Revision, out var changes))
+            return changes;
         changes = await reader.ChangesAsync(location.Repository, location.Revision, token).ConfigureAwait(false);
         return context.Changes.GetOrAdd(location.Revision, changes);
     }
 
     public async Task<IReadOnlyList<FileEntry>> ReadDirectoryAsync(string path, CancellationToken cancellationToken)
     {
-        if (!GitPath.IsEntry(path)) return await fileSystem.ReadDirectoryAsync(path, cancellationToken).ConfigureAwait(false);
+        if (!GitPath.IsEntry(path))
+            return await fileSystem.ReadDirectoryAsync(path, cancellationToken).ConfigureAwait(false);
         var location = GitPath.Parse(path);
-        if (location.Kind == "log") return await LogEntriesAsync(path, cancellationToken).ConfigureAwait(false);
-        if (location.Kind == "working") return await WorkingEntriesAsync(path, cancellationToken).ConfigureAwait(false);
-        if (location.Kind is "commit" or "changes") return await ChangedEntriesAsync(path, cancellationToken).ConfigureAwait(false);
-        if (location.Kind != "tree") throw new IOException("This Git location cannot be opened as a folder.");
+        if (location.Kind == "log")
+            return await LogEntriesAsync(path, cancellationToken).ConfigureAwait(false);
+        if (location.Kind == "working")
+            return await WorkingEntriesAsync(path, cancellationToken).ConfigureAwait(false);
+        if (location.Kind is "commit" or "changes")
+            return await ChangedEntriesAsync(path, cancellationToken).ConfigureAwait(false);
+        if (location.Kind != "tree")
+            throw new IOException("This Git location cannot be opened as a folder.");
         var changes = await ChangesAsync(path, cancellationToken).ConfigureAwait(false);
         var tree = await reader.TreeAsync(location.Repository, location.Revision, location.RelativePath, cancellationToken).ConfigureAwait(false);
         return tree.Select(item => new FileEntry(GitPath.Tree(location.Repository, location.Context, location.Revision, item.Path),
             item.Name, item.IsDirectory, item.Size, DateTime.MinValue, IsLink: item.ObjectType == "commit")
-        { GitStatus = new(' ', CommitStatus(item.Path, item.IsDirectory, changes)) }).ToArray();
+        {
+            GitStatus = new(' ', CommitStatus(item.Path, item.IsDirectory, changes))
+        }).ToArray();
     }
 
     private async Task<FileEntry[]> LogEntriesAsync(string path, CancellationToken token)
     {
-        var context = Get(path); var location = GitPath.Parse(path);
+        var context = Get(path);
+        var location = GitPath.Parse(path);
         await RefreshHeadAsync(context, token).ConfigureAwait(false);
         var entries = context.Commits.Select(commit => new FileEntry(GitPath.Commit(location.Repository, location.Context, commit.Id),
             commit.ShortId + " " + commit.Subject, true, 0, commit.Date.UtcDateTime)).ToList();
         var working = await WorkingChangesAsync(path, token).ConfigureAwait(false);
-        if (working.Length > 0) entries.Insert(0, new(GitPath.Working(location.Repository, location.Context), "Working tree", true, 0, DateTime.MinValue)
-        { GitStatus = new(' ', 'M') });
-        if (context.HasMore) entries.Add(new(GitPath.More(location.Repository, location.Context), "Load more commits", true, 0, DateTime.MinValue));
+        if (working.Length > 0)
+            entries.Insert(0, new(GitPath.Working(location.Repository, location.Context), "Working tree", true, 0, DateTime.MinValue)
+            {
+                GitStatus = new(' ', 'M')
+            });
+        if (context.HasMore)
+            entries.Add(new(GitPath.More(location.Repository, location.Context), "Load more commits", true, 0, DateTime.MinValue));
         return entries.ToArray();
     }
 
     private async Task RefreshHeadAsync(Context context, CancellationToken token)
     {
         var scope = await reader.ResolveAsync(context.Scope.Label, token).ConfigureAwait(false);
-        if (scope.Revision == context.Scope.Revision) return;
+        if (scope.Revision == context.Scope.Revision)
+            return;
         var commits = await reader.LogAsync(scope, 0, token).ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
-        foreach (var commit in commits) context.Catalog[commit.Id] = commit;
-        context.Scope = scope; context.Commits = commits; context.HasMore = commits.Length == GitHistoryReader.PageSize;
+        foreach (var commit in commits)
+            context.Catalog[commit.Id] = commit;
+        context.Scope = scope;
+        context.Commits = commits;
+        context.HasMore = commits.Length == GitHistoryReader.PageSize;
     }
 
     private async Task<FileEntry[]> WorkingEntriesAsync(string path, CancellationToken token)
@@ -145,26 +176,36 @@ public sealed class GitFileSystem(IFileSystem fileSystem, GitHistoryReader reade
         return changes.Where(change => GitHistoryRules.InScope(location.RelativePath, change.Path, change.PreviousPath))
             .Select(change => new FileEntry(GitPath.ChangedFile(location.Repository, location.Context, location.Revision, change.Path),
                 change.Path, false, 0, DateTime.MinValue)
-            { GitStatus = new(' ', change.Status[0]) }).ToArray();
+            {
+                GitStatus = new(' ', change.Status[0])
+            }).ToArray();
     }
 
     private static FileEntry WorkingEntry(string path, GitWorkingChange change)
     {
-        long size = 0; var modified = DateTime.MinValue;
+        long size = 0;
+        var modified = DateTime.MinValue;
         try
         {
             var file = new FileInfo(Path.Combine(GitPath.Parse(path).Repository, change.Path));
-            if (file.Exists) { size = file.Length; modified = file.LastWriteTimeUtc; }
+            if (file.Exists)
+            {
+                size = file.Length;
+                modified = file.LastWriteTimeUtc;
+            }
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
         return new FileEntry(Path.Combine(path, change.Path.Replace('/', '\\')), change.Path, false, size, modified)
-        { GitStatus = new(StatusCode(change.StagedStatus), StatusCode(change.WorkingStatus)) };
+        {
+            GitStatus = new(StatusCode(change.StagedStatus), StatusCode(change.WorkingStatus))
+        };
     }
 
     private static char CommitStatus(string path, bool directory, GitCommitChange[] changes)
     {
         var change = changes.FirstOrDefault(change => change.Path.Equals(path, StringComparison.Ordinal));
-        if (change != null) return change.Status[0];
+        if (change != null)
+            return change.Status[0];
         return directory && changes.Any(change => GitHistoryRules.InScope(path, change.Path, change.PreviousPath)) ? 'M' : ' ';
     }
 
@@ -182,7 +223,13 @@ public sealed class GitFileSystem(IFileSystem fileSystem, GitHistoryReader reade
     };
 
     public Task RenameAsync(FileEntry entry, string newName)
-    { ArchivePath.RequireWritable(entry.FullPath); return fileSystem.RenameAsync(entry, newName); }
+    {
+        ArchivePath.RequireWritable(entry.FullPath);
+        return fileSystem.RenameAsync(entry, newName);
+    }
     public Task CreateDirectoryAsync(string parent, string name)
-    { ArchivePath.RequireWritable(parent); return fileSystem.CreateDirectoryAsync(parent, name); }
+    {
+        ArchivePath.RequireWritable(parent);
+        return fileSystem.CreateDirectoryAsync(parent, name);
+    }
 }

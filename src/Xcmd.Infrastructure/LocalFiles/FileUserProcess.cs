@@ -15,14 +15,17 @@ internal sealed class FileUserProcess(SafeProcessHandle handle) : IDisposable
         {
             var error = Marshal.GetLastWin32Error();
             handle.Dispose();
-            if (error == 87) return null;
+            if (error == 87)
+                return null;
             throw new IOException("Windows could not access this process. " + new Win32Exception(error).Message);
         }
         var process = new FileUserProcess(handle);
         try
         {
-            if (!GetProcessTimes(handle, out var created, out _, out _, out _)) throw Failure();
-            if (DateTime.FromFileTimeUtc(created) == user.StartedAtUtc && !process.HasExited) return process;
+            if (!GetProcessTimes(handle, out var created, out _, out _, out _))
+                throw Failure();
+            if (DateTime.FromFileTimeUtc(created) == user.StartedAtUtc && !process.HasExited)
+                return process;
             process.Dispose();
             return null;
         }
@@ -43,7 +46,10 @@ internal sealed class FileUserProcess(SafeProcessHandle handle) : IDisposable
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var registration = ThreadPool.RegisterWaitForSingleObject(signal, (_, _) => completion.TrySetResult(), null, Timeout.Infinite, executeOnlyOnce: true);
         using var cancelled = cancellationToken.Register(() => completion.TrySetCanceled(cancellationToken));
-        try { await completion.Task.ConfigureAwait(false); }
+        try
+        {
+            await completion.Task.ConfigureAwait(false);
+        }
         finally { registration.Unregister(null); }
     }
 
@@ -52,26 +58,31 @@ internal sealed class FileUserProcess(SafeProcessHandle handle) : IDisposable
         public ProcessSignal(SafeProcessHandle process)
         {
             // The wait owns a duplicate so cancellation cannot close a handle still used by its callback.
-            if (!DuplicateHandle(-1, process, -1, out var signal, 0, false, 2)) throw Failure();
+            if (!DuplicateHandle(-1, process, -1, out var signal, 0, false, 2))
+                throw Failure();
             SafeWaitHandle = signal;
         }
     }
 
     public void End()
     {
-        if (HasExited) return;
-        if (IsCritical()) throw new IOException("A critical Windows process cannot be ended here.");
+        if (HasExited)
+            return;
+        if (IsCritical())
+            throw new IOException("A critical Windows process cannot be ended here.");
         // The handle and creation time identify one process even if Windows reuses its PID.
         if (!TerminateProcess(handle, 1))
         {
             var error = Marshal.GetLastWin32Error();
-            if (!HasExited) throw new IOException("Windows could not end this process. " + new Win32Exception(error).Message);
+            if (!HasExited)
+                throw new IOException("Windows could not end this process. " + new Win32Exception(error).Message);
         }
     }
 
     private bool IsCritical()
     {
-        if (!IsProcessCritical(handle, out var critical)) throw Failure();
+        if (!IsProcessCritical(handle, out var critical))
+            throw Failure();
         return critical;
     }
 

@@ -13,14 +13,18 @@ public static class JsonStrings
         switch (node)
         {
             case JsonObject obj:
-                foreach (var (_, value) in obj) Append(value, target);
+                foreach (var (_, value) in obj)
+                    Append(value, target);
                 break;
             case JsonArray array:
-                foreach (var value in array) Append(value, target);
+                foreach (var value in array)
+                    Append(value, target);
                 break;
             case JsonValue value when value.TryGetValue(out string? text):
-                if (Embedded(text) is { } embedded) Append(embedded, target);
-                else target.Append(text).Append('\n');
+                if (Embedded(text) is { } embedded)
+                    Append(embedded, target);
+                else
+                    target.Append(text).Append('\n');
                 break;
         }
     }
@@ -28,7 +32,8 @@ public static class JsonStrings
     public static string Text(params JsonNode?[] nodes)
     {
         var builder = new StringBuilder();
-        foreach (var node in nodes) Append(node, builder);
+        foreach (var node in nodes)
+            Append(node, builder);
         return builder.ToString();
     }
 
@@ -38,8 +43,12 @@ public static class JsonStrings
     private static JsonNode? Embedded(string text)
     {
         var trimmed = text.AsSpan().TrimStart();
-        if (trimmed.Length < 2 || trimmed[0] is not ('{' or '[')) return null;
-        try { return JsonNode.Parse(text); }
+        if (trimmed.Length < 2 || trimmed[0] is not ('{' or '['))
+            return null;
+        try
+        {
+            return JsonNode.Parse(text);
+        }
         catch (JsonException) { return null; }
     }
 }

@@ -16,7 +16,8 @@ internal static class UiLayout
         var text = new TextBlock { Foreground = UiPalette.Error, TextWrapping = TextWrapping.Wrap, IsVisible = false }.WithFeedbackId("UiLayout.text");
         text.PropertyChanged += (_, change) =>
         {
-            if (change.Property == TextBlock.TextProperty) text.IsVisible = !string.IsNullOrEmpty(text.Text);
+            if (change.Property == TextBlock.TextProperty)
+                text.IsVisible = !string.IsNullOrEmpty(text.Text);
         };
         return text;
     }

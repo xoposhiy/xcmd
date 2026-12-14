@@ -14,11 +14,26 @@ public interface IGitStatusReader
 
 public sealed record GitStatus(string Branch, int Staged, int Changed, int Untracked, int Conflicts, int Ahead, int Behind)
 {
-    public int Deleted { get; init; }
-    public bool HasRemote { get; init; }
-    public WorkflowTarget? WorkflowTarget { get; init; }
-    public string? Upstream { get; init; }
-    public string? Root { get; init; }
+    public int Deleted
+    {
+        get; init;
+    }
+    public bool HasRemote
+    {
+        get; init;
+    }
+    public WorkflowTarget? WorkflowTarget
+    {
+        get; init;
+    }
+    public string? Upstream
+    {
+        get; init;
+    }
+    public string? Root
+    {
+        get; init;
+    }
     public GitBranchTip[] RecentBranches { get; init; } = [];
     public GitPathStatus[] Paths { get; init; } = [];
     public string[] IgnoredPaths { get; init; } = [];
@@ -40,7 +55,8 @@ public sealed class GitStatusReader : IGitStatusReader
                     .Where(path => Path.Exists(Path.Combine(path, ".git")));
                 await Parallel.ForEachAsync(children, new ParallelOptions { MaxDegreeOfParallelism = 4, CancellationToken = cancellationToken }, async (path, token) =>
                 {
-                    if (await ReadBackgroundAsync(path, token).ConfigureAwait(false) is { } status) repositories.Add(status);
+                    if (await ReadBackgroundAsync(path, token).ConfigureAwait(false) is { } status)
+                        repositories.Add(status);
                 }).ConfigureAwait(false);
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or OperationCanceledException) { }
@@ -57,9 +73,11 @@ public sealed class GitStatusReader : IGitStatusReader
         try
         {
             var root = WorkTreeRoot(directory, timeout.Token);
-            if (root == null) return null;
+            if (root == null)
+                return null;
             var output = await RunAsync(root, ["status", "--porcelain=v2", "--branch", "-z", "--untracked-files=normal", "--ignored=matching"], timeout.Token).ConfigureAwait(false);
-            if (output == null) return null;
+            if (output == null)
+                return null;
             var remotes = await RunAsync(root, ["remote", "-v"], timeout.Token).ConfigureAwait(false);
             var records = output.Split('\0');
             var status = Parse(records, out var detached);
@@ -79,7 +97,9 @@ public sealed class GitStatusReader : IGitStatusReader
             };
         }
         catch (Exception error) when (error is Win32Exception or IOException or InvalidOperationException or OperationCanceledException)
-        { return null; }
+        {
+            return null;
+        }
     }
 
     // A process's working directory cannot be deleted on Windows. Running Git in the work tree root
@@ -89,8 +109,10 @@ public sealed class GitStatusReader : IGitStatusReader
         for (var current = new DirectoryInfo(directory); current != null; current = current.Parent)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (current.Name.Equals(".git", StringComparison.OrdinalIgnoreCase)) return null;
-            if (Path.Exists(Path.Combine(current.FullName, ".git"))) return current.FullName;
+            if (current.Name.Equals(".git", StringComparison.OrdinalIgnoreCase))
+                return null;
+            if (Path.Exists(Path.Combine(current.FullName, ".git")))
+                return current.FullName;
         }
         return null;
     }
@@ -113,7 +135,8 @@ public sealed class GitStatusReader : IGitStatusReader
             start.Environment.Remove(key);
         start.Environment["GIT_TERMINAL_PROMPT"] = "0";
         using var process = Process.Start(start);
-        if (process == null) return null;
+        if (process == null)
+            return null;
         try
         {
             var output = process.StandardOutput.ReadToEndAsync(cancellationToken);
@@ -124,39 +147,60 @@ public sealed class GitStatusReader : IGitStatusReader
         }
         finally
         {
-            if (!process.HasExited) { process.Kill(entireProcessTree: true); await process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false); }
+            if (!process.HasExited)
+            {
+                process.Kill(entireProcessTree: true);
+                await process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
+            }
         }
     }
 
     private static GitStatus Parse(string[] records, out string? detached)
     {
-        var branch = ""; var oid = "";
+        var branch = "";
+        var oid = "";
         string? upstream = null;
         int staged = 0, changed = 0, untracked = 0, conflicts = 0, ahead = 0, behind = 0, deleted = 0;
         for (var i = 0; i < records.Length; i++)
         {
             var line = records[i];
-            if (line.StartsWith("# branch.head ", StringComparison.Ordinal)) branch = line[14..];
-            else if (line.StartsWith("# branch.oid ", StringComparison.Ordinal)) oid = line[13..];
-            else if (line.StartsWith("# branch.upstream ", StringComparison.Ordinal)) upstream = line[18..];
+            if (line.StartsWith("# branch.head ", StringComparison.Ordinal))
+                branch = line[14..];
+            else if (line.StartsWith("# branch.oid ", StringComparison.Ordinal))
+                oid = line[13..];
+            else if (line.StartsWith("# branch.upstream ", StringComparison.Ordinal))
+                upstream = line[18..];
             else if (line.StartsWith("# branch.ab ", StringComparison.Ordinal))
             {
                 var parts = line[12..].Split(' ');
-                if (parts.Length == 2) { int.TryParse(parts[0].TrimStart('+'), out ahead); int.TryParse(parts[1].TrimStart('-'), out behind); }
+                if (parts.Length == 2)
+                {
+                    int.TryParse(parts[0].TrimStart('+'), out ahead);
+                    int.TryParse(parts[1].TrimStart('-'), out behind);
+                }
             }
-            else if (line.StartsWith("? ", StringComparison.Ordinal)) untracked++;
-            else if (line.StartsWith("u ", StringComparison.Ordinal)) conflicts++;
+            else if (line.StartsWith("? ", StringComparison.Ordinal))
+                untracked++;
+            else if (line.StartsWith("u ", StringComparison.Ordinal))
+                conflicts++;
             else if (line.Length > 4 && (line[0] == '1' || line[0] == '2') && line[1] == ' ')
             {
                 var counts = ChangeCounts(line);
-                deleted += counts.Deleted; staged += counts.Staged; changed += counts.Changed;
-                if (line[0] == '2') i++; // Rename source is a separate NUL-delimited path.
+                deleted += counts.Deleted;
+                staged += counts.Staged;
+                changed += counts.Changed;
+                if (line[0] == '2')
+                    i++; // Rename source is a separate NUL-delimited path.
             }
         }
         detached = branch == "(detached)" ? oid : null;
-        if (detached != null) branch = "detached " + oid[..Math.Min(8, oid.Length)];
+        if (detached != null)
+            branch = "detached " + oid[..Math.Min(8, oid.Length)];
         return new(branch, staged, changed, untracked, conflicts, ahead, behind)
-        { Deleted = deleted, Upstream = upstream };
+        {
+            Deleted = deleted,
+            Upstream = upstream
+        };
     }
 
     private static (int Deleted, int Staged, int Changed) ChangeCounts(string line) =>

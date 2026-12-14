@@ -84,7 +84,8 @@ public sealed class FileAccessMonitor : IDisposable
     {
         var marker = Path.Combine(barrierDirectory, $"barrier-{Guid.NewGuid():N}");
         var arrived = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
-        lock (gate) barriers[marker] = arrived;
+        lock (gate)
+            barriers[marker] = arrived;
         try
         {
             await File.WriteAllTextAsync(marker, "");
@@ -99,18 +100,25 @@ public sealed class FileAccessMonitor : IDisposable
         }
         finally
         {
-            lock (gate) barriers.Remove(marker);
-            try { File.Delete(marker); } catch (IOException) { }
+            lock (gate)
+                barriers.Remove(marker);
+            try
+            {
+                File.Delete(marker);
+            }
+            catch (IOException) { }
         }
     }
 
     private void Report(int processId, string? fileName, AccessKind kind, DateTime time)
     {
-        if (string.IsNullOrEmpty(fileName)) return;
+        if (string.IsNullOrEmpty(fileName))
+            return;
         if (kind.HasFlag(AccessKind.Open) && fileName.StartsWith(barrierDirectory, StringComparison.OrdinalIgnoreCase))
         {
             lock (gate)
-                if (barriers.TryGetValue(fileName, out var arrived)) arrived.TrySetResult();
+                if (barriers.TryGetValue(fileName, out var arrived))
+                    arrived.TrySetResult();
             return;
         }
         FileAccessed?.Invoke(new FileAccessEvent(processId, fileName, kind, time));

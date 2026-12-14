@@ -17,7 +17,10 @@ namespace Xcmd.Probe.Scenarios;
 
 internal static class SessionActivityScenarios
 {
-    internal static IReadOnlyList<Scenario> All { get; } =
+    internal static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("session-activity-context-histories", "Count context once across compaction and forked agents", async c =>
         {

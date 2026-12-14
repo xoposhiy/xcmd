@@ -11,7 +11,8 @@ public static class TaskbarProbe
 {
     public static void CheckShortcut(LauncherFixture fixture, string? icon = null)
     {
-        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("The taskbar probe requires Windows.");
+        if (!OperatingSystem.IsWindows())
+            throw new PlatformNotSupportedException("The taskbar probe requires Windows.");
         var shortcut = ShortcutProbe.Read(fixture.Shortcut);
         dynamic explorer = Activator.CreateInstance(Type.GetTypeFromProgID("Shell.Application")!)!;
         dynamic folder = explorer.NameSpace(fixture.Root);
@@ -27,7 +28,8 @@ public static class TaskbarProbe
         }
         finally
         {
-            foreach (object instance in new object[] { item, folder, explorer }) Marshal.FinalReleaseComObject(instance);
+            foreach (object instance in new object[] { item, folder, explorer })
+                Marshal.FinalReleaseComObject(instance);
         }
     }
 
@@ -38,25 +40,46 @@ public static class TaskbarProbe
     public static void WriteSolidIcon(string path, byte red, byte green, byte blue)
     {
         using var writer = new BinaryWriter(File.Create(path));
-        writer.Write((ushort)0); writer.Write((ushort)1); writer.Write((ushort)1);
-        writer.Write((byte)16); writer.Write((byte)16); writer.Write((ushort)0);
-        writer.Write((ushort)1); writer.Write((ushort)32); writer.Write(1128); writer.Write(22);
-        writer.Write(40); writer.Write(16); writer.Write(32); writer.Write((ushort)1); writer.Write((ushort)32);
+        writer.Write((ushort)0);
+        writer.Write((ushort)1);
+        writer.Write((ushort)1);
+        writer.Write((byte)16);
+        writer.Write((byte)16);
+        writer.Write((ushort)0);
+        writer.Write((ushort)1);
+        writer.Write((ushort)32);
+        writer.Write(1128);
+        writer.Write(22);
+        writer.Write(40);
+        writer.Write(16);
+        writer.Write(32);
+        writer.Write((ushort)1);
+        writer.Write((ushort)32);
         writer.Write(new byte[24]);
-        for (var pixel = 0; pixel < 256; pixel++) { writer.Write(blue); writer.Write(green); writer.Write(red); writer.Write((byte)255); }
+        for (var pixel = 0; pixel < 256; pixel++)
+        {
+            writer.Write(blue);
+            writer.Write(green);
+            writer.Write(red);
+            writer.Write((byte)255);
+        }
         writer.Write(new byte[64]);
     }
 
     public static void CheckWindowIdentity(string launcher)
     {
         var window = CreateWindowExW(0, "STATIC", "Xcmd shell fixture", 0, 0, 0, 1, 1, 0, 0, 0, 0);
-        if (window == 0) throw new Win32Exception(Marshal.GetLastWin32Error());
+        if (window == 0)
+            throw new Win32Exception(Marshal.GetLastWin32Error());
         try
         {
             Check(!IsWindowVisible(window), "The native shell fixture stays invisible.");
             Equal<string?>(null, WindowsTaskbar.ConfigureProcess(), "Process identity setup succeeds");
             Marshal.ThrowExceptionForHR(GetCurrentProcessExplicitAppUserModelID(out var applicationId));
-            try { Equal("Xcmd.FileManager", Marshal.PtrToStringUni(applicationId), "The process has the shared taskbar identity"); }
+            try
+            {
+                Equal("Xcmd.FileManager", Marshal.PtrToStringUni(applicationId), "The process has the shared taskbar identity");
+            }
             finally { Marshal.FreeCoTaskMem(applicationId); }
             Equal<string?>(null, WindowsTaskbar.ConfigureWindow(window, launcher), "Window identity setup succeeds");
             Equal("Xcmd.FileManager", ReadProperty(window, 5), "The window shares the shortcut identity");
@@ -67,7 +90,8 @@ public static class TaskbarProbe
             Equal<string?>(null, WindowsTaskbar.ConfigureWindow(window, launcher, icon), "A released window accepts its own icon");
             Equal(icon + ",0", ReadProperty(window, 3), "Pinning a released window uses the released icon");
             Equal<string?>(null, WindowsTaskbar.ClearWindow(window), "Window identity cleanup succeeds");
-            foreach (var id in new uint[] { 2, 3, 4, 5 }) Equal<string?>(null, ReadProperty(window, id), "Window properties are cleared before destruction");
+            foreach (var id in new uint[] { 2, 3, 4, 5 })
+                Equal<string?>(null, ReadProperty(window, id), "Window properties are cleared before destruction");
             Check(WindowsTaskbar.ConfigureWindow(0, launcher) != null, "A shell setup failure returns diagnostics without aborting startup.");
             Check(WindowsTaskbar.ClearWindow(0) != null, "A shell cleanup failure cannot abort application close.");
         }
@@ -82,16 +106,25 @@ public static class TaskbarProbe
         try
         {
             Marshal.ThrowExceptionForHR(store.GetValue(in key, out var value));
-            try { return value.Type == 31 ? Marshal.PtrToStringUni(value.Text) : null; }
+            try
+            {
+                return value.Type == 31 ? Marshal.PtrToStringUni(value.Text) : null;
+            }
             finally { PropVariantClear(ref value); }
         }
         finally { if (OperatingSystem.IsWindows()) Marshal.FinalReleaseComObject(store); }
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct PropertyKey { public Guid Format; public uint Id; }
+    private struct PropertyKey
+    {
+        public Guid Format; public uint Id;
+    }
     [StructLayout(LayoutKind.Explicit, Size = 24)]
-    private struct PropertyVariant { [FieldOffset(0)] public ushort Type; [FieldOffset(8)] public nint Text; }
+    private struct PropertyVariant
+    {
+        [FieldOffset(0)] public ushort Type; [FieldOffset(8)] public nint Text;
+    }
     [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
     private interface IPropertyStore
     {

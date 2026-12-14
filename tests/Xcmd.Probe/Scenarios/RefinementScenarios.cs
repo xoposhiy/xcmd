@@ -21,7 +21,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class RefinementScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("refinement-readable-sort-headings", "UC13; centered and readable headings", async c =>
         {

@@ -20,7 +20,8 @@ internal sealed class AgentSkillsFixture(ProbeContext context)
         Directory.CreateDirectory(folder);
         var definition = Path.Combine(folder, "SKILL.md");
         File.WriteAllText(definition, $"---\nname: {name}\ndescription: Skill for the probe.\n---\n{instructions}\n");
-        if (resource != null) File.WriteAllText(Path.Combine(folder, "reference.txt"), resource);
+        if (resource != null)
+            File.WriteAllText(Path.Combine(folder, "reference.txt"), resource);
         return definition;
     }
 
@@ -36,7 +37,10 @@ internal sealed class AgentSkillsFixture(ProbeContext context)
             }
         };
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        File.WriteAllText(path, JsonSerializer.Serialize(new { plugins }));
+        File.WriteAllText(path, JsonSerializer.Serialize(new
+        {
+            plugins
+        }));
     }
 
     internal void RegisterJunieExtension()

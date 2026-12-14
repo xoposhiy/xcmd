@@ -1,11 +1,23 @@
 // @implements agent-session-file-actions
 namespace Xcmd.Core.SessionFileActions.Model;
 
-public enum FileAction { ReadFull, ReadPart, WriteFull, WritePart }
-public enum ToolStatus { Succeeded, Failed, Running }
+public enum FileAction
+{
+    ReadFull, ReadPart, WriteFull, WritePart
+}
+public enum ToolStatus
+{
+    Succeeded, Failed, Running
+}
 // Cmd is the Windows command interpreter cmd.exe.
-public enum ShellKind { Bash, PowerShell, Cmd }
-public enum FileChangeKind { Add, Update, Delete, Move }
+public enum ShellKind
+{
+    Bash, PowerShell, Cmd
+}
+public enum FileChangeKind
+{
+    Add, Update, Delete, Move
+}
 
 public sealed record RecognizedFile(string Path, FileAction? Action = null);
 public sealed record FileChange(string Path, FileChangeKind Kind, string? Destination = null);

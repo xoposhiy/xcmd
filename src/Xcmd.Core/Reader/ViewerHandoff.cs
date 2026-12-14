@@ -6,8 +6,14 @@ namespace Xcmd.Core.Reader;
 
 public sealed record InspectorHandoff(AgentSession Session, WindowPlacement Window)
 {
-    public string? ActivityAgent { get; init; }
-    public string[]? ActivityRows { get; init; }
+    public string? ActivityAgent
+    {
+        get; init;
+    }
+    public string[]? ActivityRows
+    {
+        get; init;
+    }
 }
 
 public sealed record ViewerHandoff(string[] Paths, int Index, string WorkingDirectory, ViewerDocument? Document,
@@ -16,5 +22,8 @@ public sealed record ViewerHandoff(string[] Paths, int Index, string WorkingDire
 public sealed record ViewerReadingState(FileViewMode? Mode, long FirstByte, double ScrollX, int CodePage,
     bool Wrap, bool Diff, bool Follow, bool InformationVisible)
 {
-    public int? DiffPosition { get; init; }
+    public int? DiffPosition
+    {
+        get; init;
+    }
 }

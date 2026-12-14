@@ -39,14 +39,16 @@ public sealed class GitHistoryReader
             directory = Path.GetDirectoryName(directory) ?? throw new IOException("The repository folder is unavailable.");
         var root = (await GitHistoryProcess.TextAsync(directory, ["rev-parse", "--show-toplevel"], token).ConfigureAwait(false)).TrimEnd('\r', '\n');
         var relative = Path.GetRelativePath(root, path).Replace('\\', '/');
-        if (relative == ".") relative = "";
+        if (relative == ".")
+            relative = "";
         var revision = (await GitHistoryProcess.TextAsync(root, ["rev-parse", "--verify", "--quiet", "--end-of-options", "HEAD"], token, allowExitOne: true).ConfigureAwait(false)).Trim();
         return new GitHistoryScope(root, relative, revision);
     }, token);
 
     public async Task<GitHistoryCommit[]> LogAsync(GitHistoryScope scope, int skip, CancellationToken token)
     {
-        if (scope.Revision.Length == 0) return [];
+        if (scope.Revision.Length == 0)
+            return [];
         var output = await GitHistoryProcess.TextAsync(scope.Root,
             ["log", "--format=%H%x00%aI%x00%an%x00%s%x00", "--max-count=" + PageSize, "--skip=" + skip,
                 scope.Revision, "--", ":(literal)" + (scope.Path.Length == 0 ? "." : scope.Path)], token).ConfigureAwait(false);
@@ -67,9 +69,12 @@ public sealed class GitHistoryReader
         var changes = new List<GitCommitChange>();
         for (var i = 0; i + 1 < fields.Length;)
         {
-            var status = fields[i++]; var path = fields[i++];
-            if (status[0] is 'R' or 'C' && i < fields.Length) changes.Add(new(fields[i++], status, path));
-            else changes.Add(new(path, status));
+            var status = fields[i++];
+            var path = fields[i++];
+            if (status[0] is 'R' or 'C' && i < fields.Length)
+                changes.Add(new(fields[i++], status, path));
+            else
+                changes.Add(new(path, status));
         }
         return changes.ToArray();
     }

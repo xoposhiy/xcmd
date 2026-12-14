@@ -10,7 +10,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class CommandScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("command-report-sharing-retry", "Test driver; readable launch reports", async c =>
         {

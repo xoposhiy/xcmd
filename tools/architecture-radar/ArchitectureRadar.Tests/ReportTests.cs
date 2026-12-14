@@ -11,7 +11,10 @@ public sealed class ReportTests
     public void TextReportLimitsRowsAndKeepsExceptionsVisible()
     {
         var readings = Enumerable.Range(1, 7).Select(value => Reading(value.ToString(), value, Level.Poor)).ToArray();
-        var exception = Reading("Large", 20, Level.Critical) with { Exception = new("Large", "sloc", 20, "Sample reason") };
+        var exception = Reading("Large", 20, Level.Critical) with
+        {
+            Exception = new("Large", "sloc", 20, "Sample reason")
+        };
         var report = new Report(["app"], 9,
             [new(Metrics.Sloc, [.. readings, exception]), new(Metrics.Rules, [Reading("Forbidden", 1, Level.Critical)]),
              new(Metrics.Parameters, [Reading("Small", 0, Level.Ok)])], []);
@@ -59,7 +62,13 @@ public sealed class ReportTests
     {
         var baseline = ReportWith(Reading("gone", 3, Level.Poor), Reading("same", 4, Level.Poor), Reading("raised", 5, Level.Poor));
         var moved = Reading("same", 4, Level.Poor);
-        var current = ReportWith(moved with { Module = moved.Module with { Location = new Location("same", 50) } },
+        var current = ReportWith(moved with
+        {
+            Module = moved.Module with
+            {
+                Location = new Location("same", 50)
+            }
+        },
             Reading("raised", 8, Level.Critical), Reading("new", 1, Level.Poor));
 
         Assert.Equal(new[] { "removed", "new", "changed" }, Comparison.HotSpots(baseline, current).Select(item => item.Kind));

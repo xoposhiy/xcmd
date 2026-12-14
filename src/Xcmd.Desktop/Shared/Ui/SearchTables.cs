@@ -40,7 +40,8 @@ internal static class SearchTables
 
     public static void Restore(TableView table, ColumnState[]? saved)
     {
-        if (saved == null || saved.Length != table.Columns.Count) return;
+        if (saved == null || saved.Length != table.Columns.Count)
+            return;
         for (var index = 0; index < saved.Length; index++)
             table.Columns[index].Width = new GridLength(saved[index].Width, saved[index].Star ? GridUnitType.Star : GridUnitType.Pixel);
     }

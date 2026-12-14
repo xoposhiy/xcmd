@@ -37,7 +37,8 @@ internal sealed class PanelFooter(TextBlock summary, GitLogPresentation logPrese
 
     private static string LocationPrefix(string path, bool searchResults)
     {
-        if (searchResults) return $"Search results · {PanelShortcuts.EscapeKey.Keys} returns · {PanelShortcuts.LocateLeft.Keys} / {PanelShortcuts.LocateRight.Keys} locates · ";
+        if (searchResults)
+            return $"Search results · {PanelShortcuts.EscapeKey.Keys} returns · {PanelShortcuts.LocateLeft.Keys} / {PanelShortcuts.LocateRight.Keys} locates · ";
         return ArchivePath.IsEntry(path) ? "Archive (read-only) · " : "";
     }
 }

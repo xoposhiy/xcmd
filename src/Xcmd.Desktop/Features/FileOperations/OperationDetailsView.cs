@@ -17,21 +17,26 @@ internal sealed class OperationDetailsView : Grid
     public OperationDetailsView()
     {
         RowDefinitions = new RowDefinitions("Auto,*");
-        RowSpacing = 4; Margin = new Thickness(8, 0, 0, 0);
+        RowSpacing = 4;
+        Margin = new Thickness(8, 0, 0, 0);
         UiLayout.Table(outcomes);
         AutomationProperties.SetAutomationId(outcomes, "file-operations.outcomes");
         outcomes.Columns.Add(SearchTables.Column<FileOutcome>("Result", new(100), 70, item => Cell(item?.Kind.ToString())));
         outcomes.Columns.Add(SearchTables.Column<FileOutcome>("Source", new(2, GridUnitType.Star), 90, item => Cell(item?.Source)));
         outcomes.Columns.Add(SearchTables.Column<FileOutcome>("Destination", new(2, GridUnitType.Star), 90, item => Cell(item?.Destination)));
         outcomes.Columns.Add(SearchTables.Column<FileOutcome>("Explanation", new(2, GridUnitType.Star), 90, item => Cell(item?.Message)));
-        Children.Add(summary); Grid.SetRow(outcomes, 1); Children.Add(outcomes);
+        Children.Add(summary);
+        Grid.SetRow(outcomes, 1);
+        Children.Add(outcomes);
     }
 
     public void Show(FileOperationJob? job)
     {
         summary.Text = job == null ? "" : $"{job.ProcessedFiles:N0}/{job.TotalFiles:N0} files · {job.CompletedFiles:N0} completed · {job.SkippedFiles:N0} skipped · {job.FailedEntries:N0} failed";
-        if (job == shown && job?.Outcomes.Count == outcomeCount) return;
-        shown = job; outcomeCount = job?.Outcomes.Count ?? -1;
+        if (job == shown && job?.Outcomes.Count == outcomeCount)
+            return;
+        shown = job;
+        outcomeCount = job?.Outcomes.Count ?? -1;
         outcomes.ItemsSource = job?.Outcomes.TakeLast(100).ToArray();
         ToolTip.SetTip(summary, job == null ? null : "Source: " + string.Join(", ", job.Request.Sources.Select(entry => entry.FullPath)) +
             "\nDestination: " + (job.Request.Destination ?? (job.Request.Kind == FileOperationKind.Recycle ? "Recycle Bin" : "Permanent deletion")));

@@ -17,9 +17,11 @@ internal static class ClaudeFileActions
     public static List<RecognizedFile> Recognize(ToolCall call, RecordedPaths paths)
     {
         var tool = call.ShortToolName;
-        if (call.Input is not NativeInput input || !Handles(tool)) return [];
+        if (call.Input is not NativeInput input || !Handles(tool))
+            return [];
         var result = call.Result;
-        if (tool is "glob" or "grep") return RecognizeSearch(input, result, paths);
+        if (tool is "glob" or "grep")
+            return RecognizeSearch(input, result, paths);
         var action = tool switch
         {
             "read" => NativeReadResult.Classify(input, result),
@@ -33,7 +35,8 @@ internal static class ClaudeFileActions
     private static List<RecognizedFile> RecognizeSearch(NativeInput input, ToolResult? result, RecordedPaths paths)
     {
         var files = new List<RecognizedFile>();
-        if (result?.Status == ToolStatus.Failed || result?.Output is not { } output) return files;
+        if (result?.Status == ToolStatus.Failed || result?.Output is not { } output)
+            return files;
         foreach (var raw in output.Split('\n'))
         {
             var line = raw.TrimEnd();
@@ -55,7 +58,8 @@ internal static class ClaudeFileActions
 
         void Record(string? path, FileAction? action)
         {
-            if (paths.ToRecognizedFile(path, action) is { } file) files.Add(file);
+            if (paths.ToRecognizedFile(path, action) is { } file)
+                files.Add(file);
         }
     }
 }

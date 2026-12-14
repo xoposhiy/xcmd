@@ -11,7 +11,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class SearchPanelScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("search-panel-command-working-directory", "UC31; commands use the directory shown in the prompt while results span folders", async c =>
         {

@@ -17,13 +17,17 @@ internal sealed class GitLogPresentation(TableView table)
     private sealed record ColumnState(object? Header, IDataTemplate? Template, GridLength Width, double MinWidth, double MaxWidth, HorizontalAlignment Alignment);
     private ColumnState[]? fileColumns;
     private GitFileSystem? files;
-    public bool IsLog { get; private set; }
+    public bool IsLog
+    {
+        get; private set;
+    }
 
     public void Update(PanelSession session)
     {
         files = session.FileSystem as GitFileSystem;
         var log = GitPath.IsLog(session.DirectoryPath);
-        if (log == IsLog) return;
+        if (log == IsLog)
+            return;
         IsLog = log;
         if (log)
         {
@@ -41,9 +45,13 @@ internal sealed class GitLogPresentation(TableView table)
             table.Columns[^1].CanUserResize = true;
             for (var index = 0; index < table.Columns.Count; index++)
             {
-                var column = table.Columns[index]; var saved = fileColumns[index];
-                column.Header = saved.Header; column.CellTemplate = saved.Template;
-                column.Width = saved.Width; column.MinWidth = saved.MinWidth; column.MaxWidth = saved.MaxWidth;
+                var column = table.Columns[index];
+                var saved = fileColumns[index];
+                column.Header = saved.Header;
+                column.CellTemplate = saved.Template;
+                column.Width = saved.Width;
+                column.MinWidth = saved.MinWidth;
+                column.MaxWidth = saved.MaxWidth;
                 column.HorizontalContentAlignment = saved.Alignment;
             }
         }
@@ -60,7 +68,8 @@ internal sealed class GitLogPresentation(TableView table)
             FontWeight = FontWeight.SemiBold,
             FontSize = UiPalette.BodySize
         }.WithFeedbackId("GitLogPresentation.header");
-        column.MinWidth = minimum; column.MaxWidth = double.PositiveInfinity;
+        column.MinWidth = minimum;
+        column.MaxWidth = double.PositiveInfinity;
         column.Width = width == 0 ? new GridLength(1, GridUnitType.Star) : new GridLength(width);
         column.HorizontalContentAlignment = HorizontalAlignment.Left;
         column.CellTemplate = new FuncDataTemplate<FileRow>((row, _) =>
@@ -71,7 +80,8 @@ internal sealed class GitLogPresentation(TableView table)
                 VerticalAlignment = VerticalAlignment.Center,
                 TextTrimming = TextTrimming.CharacterEllipsis
             }.WithFeedbackId("GitLogPresentation.cell");
-            if (index == 0) text.FontFamily = new FontFamily("Consolas");
+            if (index == 0)
+                text.FontFamily = new FontFamily("Consolas");
             var commitId = index == 0 && row is { Entry.IsParent: false } && GitPath.HasRevision(row.Entry.FullPath) ? files!.Commit(row.Entry.FullPath).Id : null;
             ToolTip.SetTip(text, commitId ?? text.Text);
             return text;
@@ -80,10 +90,13 @@ internal sealed class GitLogPresentation(TableView table)
 
     private string CellText(FileRow row, int index)
     {
-        if (row.Entry.IsParent) return index == 1 ? ".." : "";
-        if (!GitPath.IsEntry(row.Entry.FullPath)) return index == 1 ? row.Name : "";
+        if (row.Entry.IsParent)
+            return index == 1 ? ".." : "";
+        if (!GitPath.IsEntry(row.Entry.FullPath))
+            return index == 1 ? row.Name : "";
         var location = GitPath.Parse(row.Entry.FullPath);
-        if (location.Kind != "commit") return index == 1 ? row.Name : index == 2 && location.Kind == "working" ? "Uncommitted" : "";
+        if (location.Kind != "commit")
+            return index == 1 ? row.Name : index == 2 && location.Kind == "working" ? "Uncommitted" : "";
         var commit = files!.Commit(row.Entry.FullPath);
         return index switch
         {
@@ -96,7 +109,8 @@ internal sealed class GitLogPresentation(TableView table)
 
     public void Adapt()
     {
-        table.Columns[0].IsVisible = true; table.Columns[1].IsVisible = true;
+        table.Columns[0].IsVisible = true;
+        table.Columns[1].IsVisible = true;
         table.Columns[2].IsVisible = table.Bounds.Width >= 340;
         table.Columns[3].IsVisible = false;
         table.Columns[4].IsVisible = table.Bounds.Width >= 500;
@@ -104,7 +118,8 @@ internal sealed class GitLogPresentation(TableView table)
 
     public bool ResetWidths()
     {
-        if (!IsLog) return false;
+        if (!IsLog)
+            return false;
         table.Columns[0].Width = new GridLength(104);
         table.Columns[1].Width = new GridLength(1, GridUnitType.Star);
         table.Columns[2].Width = new GridLength(110);
@@ -122,7 +137,8 @@ internal sealed class GitLogPresentation(TableView table)
             var commits = rows.Count(row => !row.Entry.IsParent && GitPath.HasRevision(row.Entry.FullPath));
             return (commits == 0 ? files!.EmptyLogMessage(directory) : $"{commits:N0} commits loaded{selection} · newest first")!;
         }
-        if (location.Kind == "working") return $"{count:N0} changed files · Refreshed {files!.RefreshedAt(directory):HH:mm:ss} · {PanelShortcuts.RefreshKey.Keys} refresh";
+        if (location.Kind == "working")
+            return $"{count:N0} changed files · Refreshed {files!.RefreshedAt(directory):HH:mm:ss} · {PanelShortcuts.RefreshKey.Keys} refresh";
         return (location.Kind is "commit" or "changes" ? "Changes · /" + location.RelativePath : "Snapshot") + $" · {count:N0} items{selection} · vs first parent";
     }
 }

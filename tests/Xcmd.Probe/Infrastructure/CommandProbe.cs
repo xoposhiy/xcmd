@@ -25,10 +25,12 @@ public static class CommandProbe
 
     public static LaunchFixture Prepare(ProbeContext context)
     {
-        var target = Path.Combine(context.FixturePath, "application & 日本語"); Directory.CreateDirectory(target);
+        var target = Path.Combine(context.FixturePath, "application & 日本語");
+        Directory.CreateDirectory(target);
         foreach (var path in Directory.EnumerateFiles(Path.Combine(AppContext.BaseDirectory, "launch-probe")))
             File.Copy(path, Path.Combine(target, Path.GetFileName(path)));
-        var executable = Path.Combine(target, "tool with spaces.exe"); File.Move(Path.Combine(target, "Xcmd.LaunchProbe.exe"), executable);
+        var executable = Path.Combine(target, "tool with spaces.exe");
+        File.Move(Path.Combine(target, "Xcmd.LaunchProbe.exe"), executable);
         return new(target, executable, Path.Combine(target, "launch-report.json"));
     }
 
@@ -53,9 +55,14 @@ public static class CommandProbe
         var timer = Stopwatch.StartNew();
         while (true)
         {
-            try { return await File.ReadAllTextAsync(path); }
+            try
+            {
+                return await File.ReadAllTextAsync(path);
+            }
             catch (IOException error) when ((error.HResult & 0xffff) is 32 or 33 && timer.Elapsed < TimeSpan.FromSeconds(5))
-            { await Task.Delay(25); }
+            {
+                await Task.Delay(25);
+            }
         }
     }
 

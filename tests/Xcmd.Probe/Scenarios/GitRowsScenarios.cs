@@ -12,7 +12,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class GitRowsScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("git-rows-ignored-child-repository", "An ignored child repository has no Git markers in its parent repository", async c =>
         {

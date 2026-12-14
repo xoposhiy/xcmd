@@ -15,7 +15,8 @@ internal static class DialogActions
         {
             var focused = window.FocusManager?.GetFocusedElement();
             var selected = focused is Button and not RadioButton ? actions.FirstOrDefault(action => action == focused) : primary;
-            foreach (var action in actions) action.IsDefault = action == selected;
+            foreach (var action in actions)
+                action.IsDefault = action == selected;
         }, RoutingStrategies.Bubble);
     }
 }

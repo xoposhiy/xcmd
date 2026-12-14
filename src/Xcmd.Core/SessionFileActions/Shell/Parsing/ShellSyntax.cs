@@ -47,43 +47,66 @@ internal static class ShellSyntax
         string? body = null;
         void Finish(string separator)
         {
-            if (words.Count == 0) return;
+            if (words.Count == 0)
+                return;
             var assignment = Regex.Match(words[0], @"^(\$\w+)=(.*)$");
             if (assignment.Success)
             {
                 words[0] = assignment.Groups[1].Value;
                 words.Insert(1, "=");
-                if (assignment.Groups[2].Length > 0) words.Insert(2, assignment.Groups[2].Value);
+                if (assignment.Groups[2].Length > 0)
+                    words.Insert(2, assignment.Groups[2].Value);
             }
             var name = words[0].ToLowerInvariant();
             var args = words.Skip(1).ToArray();
             if (name is "cd" or "set-location" or "push-location" or "pushd")
             {
-                if (name is "pushd" or "push-location") stack.Push(cwd);
+                if (name is "pushd" or "push-location")
+                    stack.Push(cwd);
                 cwd = paths.Resolve(args.LastOrDefault() ?? "~", cwd) ?? "";
             }
             else if (name is "popd" or "pop-location")
             {
-                if (stack.TryPop(out var previous)) cwd = previous;
+                if (stack.TryPop(out var previous))
+                    cwd = previous;
             }
-            else result.Add(new(words[0], args, cwd, body, separator));
+            else
+                result.Add(new(words[0], args, cwd, body, separator));
             words.Clear();
             body = null;
         }
         foreach (Match token in Tokens.Matches(script))
         {
             var word = token.Value;
-            if (word is ";" or "|" or "&&" or "||" or "\n" or "&") Finish(word);
+            if (word is ";" or "|" or "&&" or "||" or "\n" or "&")
+                Finish(word);
             // The braces of a statement block, as in `if (x) { Get-Content a }`, separate commands.
             // A script block argument, as in `ForEach-Object { $_ }`, stays with its command.
-            else if (word == "{" && OpensStatementBlock(words)) { blocks.Push(true); Finish(";"); }
+            else if (word == "{" && OpensStatementBlock(words))
+            {
+                blocks.Push(true);
+                Finish(";");
+            }
             // A brace without an open brace word closes a block that started inside a word, as in `if(x){`.
-            else if (word == "}" && (!blocks.TryPop(out var statementBlock) || statementBlock)) Finish(";");
-            else if (word == "{") { blocks.Push(false); words.Add(word); }
-            else if (word.Length > 2 && word.EndsWith("){")) { words.Add(word[..^1]); blocks.Push(true); Finish(";"); }
-            else if (word == ",") continue;
-            else if (bodies.TryGetValue(word, out var source)) body = source;
-            else words.Add(word.Trim('"', '\''));
+            else if (word == "}" && (!blocks.TryPop(out var statementBlock) || statementBlock))
+                Finish(";");
+            else if (word == "{")
+            {
+                blocks.Push(false);
+                words.Add(word);
+            }
+            else if (word.Length > 2 && word.EndsWith("){"))
+            {
+                words.Add(word[..^1]);
+                blocks.Push(true);
+                Finish(";");
+            }
+            else if (word == ",")
+                continue;
+            else if (bodies.TryGetValue(word, out var source))
+                body = source;
+            else
+                words.Add(word.Trim('"', '\''));
         }
         Finish("");
         return result;

@@ -23,7 +23,8 @@ public static class Snapshots
         long total = 0;
         foreach (var path in paths)
         {
-            if (result.ContainsKey(path) || !File.Exists(path)) continue;
+            if (result.ContainsKey(path) || !File.Exists(path))
+                continue;
             string? text = null;
             if (result.Count < MaxFiles && total < MaxCallBytes)
             {
@@ -40,7 +41,8 @@ public static class Snapshots
         try
         {
             using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
-            if (stream.Length > MaxFileBytes) return null;
+            if (stream.Length > MaxFileBytes)
+                return null;
             var bytes = new byte[stream.Length];
             stream.ReadExactly(bytes);
             return Decode(bytes);
@@ -53,9 +55,12 @@ public static class Snapshots
 
     private static string? Decode(byte[] bytes)
     {
-        if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE) return Encoding.Unicode.GetString(bytes, 2, bytes.Length - 2);
-        if (bytes.Length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF) return Encoding.BigEndianUnicode.GetString(bytes, 2, bytes.Length - 2);
-        if (bytes.AsSpan(0, Math.Min(bytes.Length, BinaryProbeBytes)).Contains((byte)0)) return null;
+        if (bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE)
+            return Encoding.Unicode.GetString(bytes, 2, bytes.Length - 2);
+        if (bytes.Length >= 2 && bytes[0] == 0xFE && bytes[1] == 0xFF)
+            return Encoding.BigEndianUnicode.GetString(bytes, 2, bytes.Length - 2);
+        if (bytes.AsSpan(0, Math.Min(bytes.Length, BinaryProbeBytes)).Contains((byte)0))
+            return null;
         var start = bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF ? 3 : 0;
         return Encoding.UTF8.GetString(bytes, start, bytes.Length - start);
     }

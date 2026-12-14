@@ -17,7 +17,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class AgentSessionScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("agent-session-location-shortcuts", "Switch between files and all agent sessions through the location chooser", async c =>
         {

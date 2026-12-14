@@ -19,7 +19,8 @@ internal sealed class CognitiveComplexity : CSharpSyntaxWalker
 
     public override void Visit(SyntaxNode? node)
     {
-        if (node is null or LocalFunctionStatementSyntax or AnonymousFunctionExpressionSyntax) return;
+        if (node is null or LocalFunctionStatementSyntax or AnonymousFunctionExpressionSyntax)
+            return;
         if (IsBoolean(node))
         {
             SyntaxKind previous = SyntaxKind.None;
@@ -42,7 +43,8 @@ internal sealed class CognitiveComplexity : CSharpSyntaxWalker
             return;
         }
 
-        if (node is GotoStatementSyntax or ContinueStatementSyntax || node is BreakStatementSyntax && LeavesLoop(node)) score++;
+        if (node is GotoStatementSyntax or ContinueStatementSyntax || node is BreakStatementSyntax && LeavesLoop(node))
+            score++;
         base.Visit(node);
     }
 
@@ -98,7 +100,8 @@ internal sealed class CognitiveComplexity : CSharpSyntaxWalker
     private void VisitOperands(SyntaxNode left, SyntaxNode right, SyntaxKind kind, ref SyntaxKind previous)
     {
         VisitBoolean(left, ref previous);
-        if (previous != kind) score++;
+        if (previous != kind)
+            score++;
         previous = kind;
         VisitBoolean(right, ref previous);
     }

@@ -15,7 +15,10 @@ public sealed class FileTransferDialog : Window
 {
     public TextBox Destination { get; } = new TextBox() { Name = "TransferDestination" }.WithFeedbackId("FileTransferDialog.Destination");
     public TextBlock Error { get; } = UiLayout.Error();
-    public bool IsSubmitting { get; set; }
+    public bool IsSubmitting
+    {
+        get; set;
+    }
     public event Action<string>? Submitted;
 
     public FileTransferDialog(FileOperationKind kind, FileEntry[] sources, string directory, Feedback.FeedbackController feedback, bool copyHere = false)
@@ -23,8 +26,11 @@ public sealed class FileTransferDialog : Window
         var destination = copyHere && sources.Length == 1 ? Path.Combine(directory, FileOperationNames.CopyName(sources[0]))
             : Path.TrimEndingDirectorySeparator(directory) + Path.DirectorySeparatorChar;
         Title = kind == FileOperationKind.Copy ? "Copy" : "Move";
-        Width = 620; MinWidth = 440; SizeToContent = SizeToContent.Height;
-        CanResize = false; WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        Width = 620;
+        MinWidth = 440;
+        SizeToContent = SizeToContent.Height;
+        CanResize = false;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
         Destination.Text = destination;
         AutomationProperties.SetAutomationId(Destination, "file-transfer.destination");
         var source = new TextBlock
@@ -36,7 +42,8 @@ public sealed class FileTransferDialog : Window
         var confirmKey = kind == FileOperationKind.Copy ? OperationShortcuts.Copy : OperationShortcuts.Move;
         var confirm = new Button { Content = new AccessText { Text = confirmKey.AccessLabel(Title), ShowAccessKey = true }.WithFeedbackId("FileTransferDialog.confirmLabel"), Name = "ConfirmFileTransfer", IsDefault = true }.WithFeedbackId("FileTransferDialog.confirm");
         var cancel = new Button { Content = new AccessText { Text = OperationShortcuts.Cancel.AccessLabel("Cancel"), ShowAccessKey = true }.WithFeedbackId("FileTransferDialog.cancelLabel"), Name = "CancelFileTransfer", Margin = new Thickness(8, 0, 0, 0) }.WithFeedbackId("FileTransferDialog.cancel");
-        confirm.Click += (_, _) => Submit(); cancel.Click += (_, _) => Close();
+        confirm.Click += (_, _) => Submit();
+        cancel.Click += (_, _) => Close();
         DialogActions.FollowFocus(this, confirm, cancel);
         Content = new StackPanel
         {
@@ -51,17 +58,39 @@ public sealed class FileTransferDialog : Window
         Opened += (_, _) =>
         {
             Destination.Focus();
-            if (Path.EndsInDirectorySeparator(destination)) Destination.SelectAll();
-            else { Destination.SelectionStart = destination.Length - Path.GetFileName(destination).Length; Destination.SelectionEnd = destination.Length; }
+            if (Path.EndsInDirectorySeparator(destination))
+                Destination.SelectAll();
+            else
+            {
+                Destination.SelectionStart = destination.Length - Path.GetFileName(destination).Length;
+                Destination.SelectionEnd = destination.Length;
+            }
         };
         AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (feedback.IsPickingIn(this) || feedback.ActiveComment != null) return;
-            if (OperationShortcuts.Cancel.Matches(e)) { Close(); e.Handled = true; }
-            else if (confirmKey.Matches(e)) { Submit(); e.Handled = true; }
-            else if (e.Key == Key.Enter && Destination.IsKeyboardFocusWithin) { Submit(); e.Handled = true; }
+            if (feedback.IsPickingIn(this) || feedback.ActiveComment != null)
+                return;
+            if (OperationShortcuts.Cancel.Matches(e))
+            {
+                Close();
+                e.Handled = true;
+            }
+            else if (confirmKey.Matches(e))
+            {
+                Submit();
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Enter && Destination.IsKeyboardFocusWithin)
+            {
+                Submit();
+                e.Handled = true;
+            }
         }, RoutingStrategies.Tunnel);
     }
 
-    private void Submit() { if (!IsSubmitting) Submitted?.Invoke(Destination.Text ?? ""); }
+    private void Submit()
+    {
+        if (!IsSubmitting)
+            Submitted?.Invoke(Destination.Text ?? "");
+    }
 }

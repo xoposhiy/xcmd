@@ -20,7 +20,8 @@ internal sealed class SyntaxSelectionForeground : Control
     public override void Render(DrawingContext context)
     {
         if (!presenter.ShowSelectionHighlight ||
-            presenter.SelectionForegroundBrush is not { } brush || presenter.SelectionStart == presenter.SelectionEnd) return;
+            presenter.SelectionForegroundBrush is not { } brush || presenter.SelectionStart == presenter.SelectionEnd)
+            return;
 
         var layout = presenter.TextLayout;
         var positions = presenter.LinePositions;
@@ -32,7 +33,8 @@ internal sealed class SyntaxSelectionForeground : Control
         {
             var line = lines[index];
             var top = positions.Top(index);
-            if (top >= viewport?.Bottom || line.FirstTextSourceIndex >= end) break;
+            if (top >= viewport?.Bottom || line.FirstTextSourceIndex >= end)
+                break;
             var from = Math.Max(start, line.FirstTextSourceIndex);
             var to = Math.Min(end, line.FirstTextSourceIndex + line.Length);
             foreach (var bounds in line.GetTextBounds(from, to - from))
@@ -46,8 +48,10 @@ internal sealed class SyntaxSelectionForeground : Control
         using var clip = context.PushClip(bounds);
         foreach (var run in line.TextRuns)
         {
-            if (run is not DrawableTextRun drawable) continue;
-            if (x >= bounds.Right) break;
+            if (run is not DrawableTextRun drawable)
+                continue;
+            if (x >= bounds.Right)
+                break;
             if (x + drawable.Size.Width > bounds.Left && run is ShapedTextRun shaped)
             {
                 using var offset = context.PushTransform(Matrix.CreateTranslation(x, top + line.Baseline - shaped.Baseline));

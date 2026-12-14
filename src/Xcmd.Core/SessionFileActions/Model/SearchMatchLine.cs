@@ -20,9 +20,11 @@ internal static class SearchMatchLine
     {
         var match = Numbered.Match(line);
         var numbered = match.Success;
-        if (!numbered) match = Unnumbered.Match(line);
+        if (!numbered)
+            match = Unnumbered.Match(line);
         var path = match.Groups[1];
-        if (!match.Success || !RecordedPaths.LooksLikeFile(path.Value) || IsSentence(path.Value)) return null;
+        if (!match.Success || !RecordedPaths.LooksLikeFile(path.Value) || IsSentence(path.Value))
+            return null;
         var text = numbered ? line[match.Length..] : line[(path.Index + path.Length + 1)..];
         return new(path.Value, text, numbered && match.Value.EndsWith('-'));
     }

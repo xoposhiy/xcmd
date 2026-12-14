@@ -20,7 +20,8 @@ public static class SearchInteractionProbe
     {
         var index = table.ItemsSource!.Cast<object>().ToList().IndexOf(item);
         Check(index >= 0, "The selected detail row exists");
-        table.ScrollIntoView(index); table.UpdateLayout();
+        table.ScrollIntoView(index);
+        table.UpdateLayout();
         var row = table.ContainerFromIndex(index) ?? throw new InvalidOperationException("The detail row is not realized.");
         await FeedbackProbe.DoubleClickAsync(context, window, row);
     }

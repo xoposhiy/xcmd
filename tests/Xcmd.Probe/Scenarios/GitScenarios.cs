@@ -16,7 +16,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class GitScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("git-workflows-polling", "Panels share workflow results and poll active runs more often", async c =>
         {

@@ -24,7 +24,8 @@ internal sealed class SearchCommand(List<ShellCommand> commands, ShellCommand co
     public static bool? MatchesPattern(ShellCommand c, string text)
     {
         var pattern = c.FindOptionValue("-e", "--regexp", "-Pattern") ?? CommandArguments.PositionalValues(c).FirstOrDefault();
-        if (ChangesMatches(c) || pattern == null || c.Is("select-string", "sls") && pattern.Contains(',')) return null;
+        if (ChangesMatches(c) || pattern == null || c.Is("select-string", "sls") && pattern.Contains(','))
+            return null;
         return Matcher(c, pattern)?.IsMatch(text);
     }
 
@@ -38,7 +39,8 @@ internal sealed class SearchCommand(List<ShellCommand> commands, ShellCommand co
     {
         var recognized = new List<RecognizedFile>();
         var c = command;
-        if (c.Args.Contains("--files")) return recognized;
+        if (c.Args.Contains("--files"))
+            return recognized;
         var positional = CommandArguments.PositionalValues(c).ToArray();
         var namedPattern = c.FindOptionValue("-e", "--regexp", "-Pattern");
         var pattern = namedPattern ?? positional.FirstOrDefault();
@@ -48,7 +50,8 @@ internal sealed class SearchCommand(List<ShellCommand> commands, ShellCommand co
         {
             var hit = files.Length == 1 && !ListsPaths(c) && !result.DiagnosticOnly &&
                 OutputShowsMatches(file, pattern);
-            if (paths.ToRecognizedFile(file, hit ? FileAction.ReadPart : null, c.Directory) is { } found) recognized.Add(found);
+            if (paths.ToRecognizedFile(file, hit ? FileAction.ReadPart : null, c.Directory) is { } found)
+                recognized.Add(found);
         }
         return recognized;
     }
@@ -56,13 +59,16 @@ internal sealed class SearchCommand(List<ShellCommand> commands, ShellCommand co
     // The output shows lines that the pattern matches in the file.
     private bool OutputShowsMatches(string file, string? pattern)
     {
-        if (string.IsNullOrEmpty(pattern) || !ShellSyntax.HasOutput(result.Output) || ShellPipes.HidesOutput(commands, command)) return false;
+        if (string.IsNullOrEmpty(pattern) || !ShellSyntax.HasOutput(result.Output) || ShellPipes.HidesOutput(commands, command))
+            return false;
         var lines = result.Output.Split('\n').Select(line => line.TrimEnd('\r'))
             .Where(line => SearchMatchLine.FindPath(line) == null && !SearchDiagnostic.IsMatch(line)).ToArray();
         var ownOutput = OwnsOutput();
-        if (ownOutput && commands.Count(IsSearch) == 1 && lines.Any(line => NumberedMatch.IsMatch(line))) return true;
+        if (ownOutput && commands.Count(IsSearch) == 1 && lines.Any(line => NumberedMatch.IsMatch(line)))
+            return true;
         var matcher = Matcher(command, pattern);
-        if (matcher == null) return false;
+        if (matcher == null)
+            return false;
         var allowBare = ownOutput || ReadsSameFile(file);
         return lines.Any(line => IsHit(line, matcher, allowBare));
     }
@@ -73,7 +79,8 @@ internal sealed class SearchCommand(List<ShellCommand> commands, ShellCommand co
 
     private bool ReadsSameFile(string file)
     {
-        if (paths.Resolve(file, command.Directory) is not { } target) return false;
+        if (paths.Resolve(file, command.Directory) is not { } target)
+            return false;
         return commands.Where(ReadCommands.IsRead).Any(read => ReadCommands.ReadTargets(read).Any(path =>
             paths.Comparer.Equals(paths.Resolve(path, read.Directory), target)));
     }
@@ -81,12 +88,17 @@ internal sealed class SearchCommand(List<ShellCommand> commands, ShellCommand co
     private static Regex? Matcher(ShellCommand c, string pattern)
     {
         var expression = Expression(c, pattern);
-        if (expression.Length > MaxPatternLength) return null;
+        if (expression.Length > MaxPatternLength)
+            return null;
         var ignoreCase = c.Args.Contains("--ignore-case") || c.Args.Contains("--smart-case") || HasFlag(c, 'i') || HasFlag(c, 'S') ||
             c.Is("select-string", "sls") && !c.Args.Contains("-CaseSensitive", StringComparer.OrdinalIgnoreCase);
         var options = RegexOptions.CultureInvariant | RegexOptions.NonBacktracking;
-        if (ignoreCase) options |= RegexOptions.IgnoreCase;
-        try { return new Regex(expression, options); }
+        if (ignoreCase)
+            options |= RegexOptions.IgnoreCase;
+        try
+        {
+            return new Regex(expression, options);
+        }
         catch (ArgumentException) { return null; }
         catch (NotSupportedException) { return null; }
     }
@@ -95,7 +107,8 @@ internal sealed class SearchCommand(List<ShellCommand> commands, ShellCommand co
     {
         var literal = HasFlag(c, 'F') || c.Args.Contains("--fixed-strings") ||
             c.Args.Contains("-SimpleMatch", StringComparer.OrdinalIgnoreCase);
-        if (literal) return Regex.Escape(pattern);
+        if (literal)
+            return Regex.Escape(pattern);
         var basic = c.Is("grep") && !HasFlag(c, 'E') && !HasFlag(c, 'P') &&
             !c.Args.Contains("--extended-regexp") && !c.Args.Contains("--perl-regexp");
         return basic ? BasicPattern(pattern) : pattern;
@@ -110,7 +123,8 @@ internal sealed class SearchCommand(List<ShellCommand> commands, ShellCommand co
         """\[(?:\\.|[^\]\\])*\]|\\.|[(){}+?|]""", match =>
         {
             var value = match.Value;
-            if (value.Length == 1) return "\\" + value;
+            if (value.Length == 1)
+                return "\\" + value;
             return value.Length == 2 && value[0] == '\\' && "(){}+?|".Contains(value[1]) ? value[1..] : value;
         });
 

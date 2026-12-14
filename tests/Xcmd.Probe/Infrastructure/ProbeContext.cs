@@ -13,7 +13,10 @@ namespace Xcmd.Probe.Infrastructure;
 
 public sealed partial class ProbeContext : IDisposable
 {
-    public string OutputPath { get; }
+    public string OutputPath
+    {
+        get;
+    }
     public InputDriver Input => new(Window);
     public Dictionary<string, object> Measurements { get; } = [];
     public List<string> InputTrace { get; } = [];
@@ -26,15 +29,18 @@ public sealed partial class ProbeContext : IDisposable
         {
             await Task.Delay(5);
             await UpdateLayoutAsync();
-            if (watch.Elapsed > TimeSpan.FromSeconds(20)) throw new TimeoutException("The application did not become idle.");
+            if (watch.Elapsed > TimeSpan.FromSeconds(20))
+                throw new TimeoutException("The application did not become idle.");
         } while (IsBusy);
     }
 
     public async Task UpdateLayoutAsync()
     {
         await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
-        foreach (var window in OpenWindows()) window.UpdateLayout();
-        foreach (var window in OpenWindows()) VerifyHeadlessWindow(window);
+        foreach (var window in OpenWindows())
+            window.UpdateLayout();
+        foreach (var window in OpenWindows())
+            VerifyHeadlessWindow(window);
         AvaloniaHeadlessPlatform.ForceRenderTimerTick();
     }
 
@@ -65,11 +71,16 @@ public sealed partial class ProbeContext : IDisposable
     {
         if (target.IsVisible)
         {
-            try { release(target); return; }
+            try
+            {
+                release(target);
+                return;
+            }
             // Headless input runs dispatcher jobs before it looks up the window backend.
             catch (ObjectDisposedException error) when (error.ObjectName == target.GetType().Name && target.TryGetPlatformHandle() == null) { }
         }
-        if (target != Window && Window.IsVisible) release(Window);
+        if (target != Window && Window.IsVisible)
+            release(Window);
     }
 
     public async Task TextAsync(string text, Window? target = null)
@@ -95,10 +106,12 @@ public sealed partial class ProbeContext : IDisposable
 
     public async Task ClickPartAsync(Control control, double x, double y, Window? target = null)
     {
-        target ??= Window; target.UpdateLayout();
+        target ??= Window;
+        target.UpdateLayout();
         var point = control.TranslatePoint(new Point(control.Bounds.Width * x, control.Bounds.Height * y), target)!.Value;
         InputTrace.Add($"click part {control.Name} {x},{y}");
-        target.MouseMove(point); target.MouseDown(point, MouseButton.Left);
+        target.MouseMove(point);
+        target.MouseDown(point, MouseButton.Left);
         ReleaseInput(target, window => window.MouseUp(point, MouseButton.Left));
         await SettleAsync();
     }
@@ -130,7 +143,8 @@ public sealed partial class ProbeContext : IDisposable
 
     public static void Check(bool condition, string message)
     {
-        if (!condition) throw new InvalidOperationException(message);
+        if (!condition)
+            throw new InvalidOperationException(message);
     }
 
     public static void Equal<T>(T expected, T actual, string message) =>

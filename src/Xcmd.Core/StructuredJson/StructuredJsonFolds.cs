@@ -3,7 +3,10 @@ using System.Collections.Immutable;
 
 namespace Xcmd.Core.StructuredJson;
 
-public enum JsonPeerAction { Collapse, Expand, ApplyLayout }
+public enum JsonPeerAction
+{
+    Collapse, Expand, ApplyLayout
+}
 
 public sealed record StructuredJsonFolds(ImmutableHashSet<int> Expanded, ImmutableHashSet<int> SearchExpanded)
 {
@@ -15,24 +18,32 @@ public sealed record StructuredJsonFolds(ImmutableHashSet<int> Expanded, Immutab
         expanded ? Expanded.Add(id) : Expanded.Remove(id), SearchExpanded.Remove(id));
 
     public StructuredJsonFolds Reveal(StructuredJsonTree tree, int id) =>
-        this with { Expanded = Expanded.Union(tree.Ancestors(id).Where(ancestor => !SearchExpanded.Contains(ancestor))) };
+        this with
+        {
+            Expanded = Expanded.Union(tree.Ancestors(id).Where(ancestor => !SearchExpanded.Contains(ancestor)))
+        };
 
     public StructuredJsonFolds RevealSearch(IEnumerable<int> containers) =>
-        this with { SearchExpanded = containers.ToImmutableHashSet().Except(Expanded) };
+        this with
+        {
+            SearchExpanded = containers.ToImmutableHashSet().Except(Expanded)
+        };
 
     public StructuredJsonFolds ClearSearch() => this with { SearchExpanded = SearchExpanded.Clear() };
 
     public JsonPeerResult Navigate(StructuredJsonTree tree, int id, int direction, CancellationToken token)
     {
         var group = tree.PeerGroup(id, includeObjectRecords: true);
-        if (group == null) return new(this, id, 0, false);
+        if (group == null)
+            return new(this, id, 0, false);
         var skipped = 0;
         var count = tree[group.Container].Children.Count;
         for (var index = tree[group.Item].Index + direction; index >= 0 && index < count; index += direction)
         {
             token.ThrowIfCancellationRequested();
             var target = tree.ResolvePeer(group, index);
-            if (target >= 0) return new(Reveal(tree, target), target, skipped, true);
+            if (target >= 0)
+                return new(Reveal(tree, target), target, skipped, true);
             skipped++;
         }
         return new(this, id, skipped, true);
@@ -50,14 +61,21 @@ public sealed record StructuredJsonFolds(ImmutableHashSet<int> Expanded, Immutab
         for (var index = 0; index < count; index++)
         {
             token.ThrowIfCancellationRequested();
-            if (action == JsonPeerAction.ApplyLayout && index == tree[group.Item].Index) continue;
+            if (action == JsonPeerAction.ApplyLayout && index == tree[group.Item].Index)
+                continue;
             var target = tree.ResolvePeer(group, index);
-            if (target < 0 || !tree[target].IsContainer) { skipped++; continue; }
+            if (target < 0 || !tree[target].IsContainer)
+            {
+                skipped++;
+                continue;
+            }
             if (action == JsonPeerAction.ApplyLayout)
             {
-                if (!CopyLayout(tree, id, target, edits, token)) skipped++;
+                if (!CopyLayout(tree, id, target, edits, token))
+                    skipped++;
             }
-            else if (tree[target].CanFold) edits.Set(target, action == JsonPeerAction.Expand);
+            else if (tree[target].CanFold)
+                edits.Set(target, action == JsonPeerAction.Expand);
         }
         return new(new(edits.Expanded.ToImmutable(), edits.SearchExpanded.ToImmutable()), id, skipped, true);
     }
@@ -70,12 +88,18 @@ public sealed record StructuredJsonFolds(ImmutableHashSet<int> Expanded, Immutab
         while (pairs.TryPop(out var pair))
         {
             token.ThrowIfCancellationRequested();
-            if (pair.Target < 0 || tree[pair.Source].Kind != tree[pair.Target].Kind) { complete = false; continue; }
-            if (tree[pair.Target].CanFold) edits.Set(pair.Target, tree[pair.Source].CanFold && IsExpanded(pair.Source));
+            if (pair.Target < 0 || tree[pair.Source].Kind != tree[pair.Target].Kind)
+            {
+                complete = false;
+                continue;
+            }
+            if (tree[pair.Target].CanFold)
+                edits.Set(pair.Target, tree[pair.Source].CanFold && IsExpanded(pair.Source));
             foreach (var child in tree[pair.Source].Children)
             {
                 token.ThrowIfCancellationRequested();
-                if (tree[child].IsContainer) pairs.Push((child, tree.MatchingChild(pair.Target, child)));
+                if (tree[child].IsContainer)
+                    pairs.Push((child, tree.MatchingChild(pair.Target, child)));
             }
         }
         return complete;
@@ -85,8 +109,10 @@ public sealed record StructuredJsonFolds(ImmutableHashSet<int> Expanded, Immutab
     {
         public void Set(int id, bool expanded)
         {
-            if (expanded) Expanded.Add(id);
-            else Expanded.Remove(id);
+            if (expanded)
+                Expanded.Add(id);
+            else
+                Expanded.Remove(id);
             SearchExpanded.Remove(id);
         }
     }

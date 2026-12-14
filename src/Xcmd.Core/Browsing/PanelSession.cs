@@ -11,9 +11,18 @@ public sealed class PanelSession(IFileSystem fileSystem)
     public string DirectoryPath { get; private set; } = "";
     public IReadOnlyList<FileEntry> Entries { get; private set; } = [];
     public SortOrder SortOrder { get; private set; } = new();
-    public string? Error { get; private set; }
-    public bool IsLoading { get; private set; }
-    public long Revision { get; private set; }
+    public string? Error
+    {
+        get; private set;
+    }
+    public bool IsLoading
+    {
+        get; private set;
+    }
+    public long Revision
+    {
+        get; private set;
+    }
     public IFileSystem FileSystem => fileSystem;
     public IReadOnlyList<string> PreviousDirectories => history.PreviousDirectories;
     public string DirectoryForDrive(string root) => history.DirectoryForDrive(root);
@@ -23,9 +32,11 @@ public sealed class PanelSession(IFileSystem fileSystem)
     public void RestoreNavigation(PanelState state)
     {
         SortOrder = state.Sort;
-        if (!GitPath.IsLog(DirectoryPath)) Entries = PanelRules.Sort(Entries, SortOrder);
+        if (!GitPath.IsLog(DirectoryPath))
+            Entries = PanelRules.Sort(Entries, SortOrder);
         cursors.Clear();
-        foreach (var cursor in state.Cursors) cursors[cursor.Key] = cursor.Value;
+        foreach (var cursor in state.Cursors)
+            cursors[cursor.Key] = cursor.Value;
         history.Restore(state.History, DirectoryPath, state.DriveDirectories);
         Revision++;
     }
@@ -34,7 +45,8 @@ public sealed class PanelSession(IFileSystem fileSystem)
 
     public void RememberCursor(string? name)
     {
-        if (name != null && DirectoryPath.Length > 0) cursors[DirectoryPath] = name;
+        if (name != null && DirectoryPath.Length > 0)
+            cursors[DirectoryPath] = name;
     }
 
     public string? RememberedCursor => cursors.GetValueOrDefault(DirectoryPath);
@@ -49,7 +61,8 @@ public sealed class PanelSession(IFileSystem fileSystem)
         try
         {
             var (fullPath, entries) = await ReadDirectoryAsync(path, nearestExistingParent, request.Token);
-            if (request.IsCancellationRequested) return false;
+            if (request.IsCancellationRequested)
+                return false;
             DirectoryPath = fullPath;
             var parent = PanelRules.ParentEntry(DirectoryPath);
             var navigationEntries = parent == null ? entries : entries.Prepend(parent);
@@ -61,14 +74,17 @@ public sealed class PanelSession(IFileSystem fileSystem)
         catch (OperationCanceledException) when (request.IsCancellationRequested) { return false; }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
         {
-            if (!request.IsCancellationRequested) Error = error.Message;
+            if (!request.IsCancellationRequested)
+                Error = error.Message;
             return false;
         }
         finally
         {
-            if (ReferenceEquals(loading, request)) IsLoading = false;
+            if (ReferenceEquals(loading, request))
+                IsLoading = false;
             request.Dispose();
-            if (ReferenceEquals(loading, request)) loading = null;
+            if (ReferenceEquals(loading, request))
+                loading = null;
         }
     }
 
@@ -78,17 +94,24 @@ public sealed class PanelSession(IFileSystem fileSystem)
         while (true)
         {
             token.ThrowIfCancellationRequested();
-            try { return (current, await fileSystem.ReadDirectoryAsync(current, token)); }
+            try
+            {
+                return (current, await fileSystem.ReadDirectoryAsync(current, token));
+            }
             catch (DirectoryNotFoundException) when (nearestExistingParent && ArchivePath.Parent(current) is { })
-            { current = ArchivePath.Parent(current)!; }
+            {
+                current = ArchivePath.Parent(current)!;
+            }
         }
     }
 
     public void SortBy(SortField field)
     {
-        if (GitPath.IsLog(DirectoryPath)) return;
+        if (GitPath.IsLog(DirectoryPath))
+            return;
         SortOrder = new(field, SortOrder.Field == field && !SortOrder.Descending);
-        if (!GitPath.IsLog(DirectoryPath)) Entries = PanelRules.Sort(Entries, SortOrder);
+        if (!GitPath.IsLog(DirectoryPath))
+            Entries = PanelRules.Sort(Entries, SortOrder);
         Revision++;
     }
 }

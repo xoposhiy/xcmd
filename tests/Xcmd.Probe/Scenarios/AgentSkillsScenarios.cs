@@ -11,7 +11,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class AgentSkillsScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("agentic-skills-discovery", "Global skill roots, plugin scope, exact package matching", async c =>
         {

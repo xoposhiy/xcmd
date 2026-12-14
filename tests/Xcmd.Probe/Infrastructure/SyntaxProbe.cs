@@ -48,7 +48,8 @@ public static class SyntaxProbe
         var presenter = viewer.Reader.TextContent.GetVisualDescendants().OfType<TextPresenter>().Single();
         var bounds = presenter.TextLayout.HitTestTextPosition(viewer.Reader.TextContent.SelectionStart);
         var point = presenter.TranslatePoint(new Point(bounds.X + 2, bounds.Y + 2), viewer)!.Value;
-        viewer.MouseDown(point, MouseButton.Right); viewer.MouseUp(point, MouseButton.Right);
+        viewer.MouseDown(point, MouseButton.Right);
+        viewer.MouseUp(point, MouseButton.Right);
         await context.SettleAsync();
         var menu = viewer.Reader.TextContent.ContextMenu!;
         ProbeContext.Check(menu.IsOpen, "Right click opens the code context menu");
@@ -68,7 +69,10 @@ public static class SyntaxProbe
     }
 
     public sealed record Sample(string File, string Language, string Text, string Marker, SyntaxKind Kind);
-    public static IReadOnlyList<Sample> Samples { get; } =
+    public static IReadOnlyList<Sample> Samples
+    {
+        get;
+    } =
     [
         new("sample.html", "html", "<div class=\"box\">Hello</div>\n<script>const n = 42;</script>", "div", SyntaxKind.Tag),
         new("sample.json", "json", "{\"answer\": 42, \"message\": \"hello\"}", "42", SyntaxKind.Number),
@@ -119,7 +123,8 @@ public static class SyntaxProbe
         var background = ((ISolidColorBrush)viewer.Reader.TextContent.Background!).Color;
         foreach (var color in colors)
         {
-            var first = Luminance(color); var second = Luminance(background);
+            var first = Luminance(color);
+            var second = Luminance(background);
             ProbeContext.Check((Math.Max(first, second) + .05) / (Math.Min(first, second) + .05) >= 4.5, "Syntax colors meet the reader contrast target");
         }
     }

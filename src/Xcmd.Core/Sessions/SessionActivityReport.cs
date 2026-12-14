@@ -5,8 +5,14 @@ public sealed record SessionActivityRow(string Key, string Number, string Captio
     IReadOnlyList<SessionResponseActivity> Responses, SessionActionCounts Counts)
 {
     public IReadOnlyList<SessionActivityRow> Children { get; init; } = [];
-    public long? Waiting { get; init; }
-    public long? ActiveUntil { get; init; }
+    public long? Waiting
+    {
+        get; init;
+    }
+    public long? ActiveUntil
+    {
+        get; init;
+    }
 }
 
 public sealed record SessionActivityReference(string Name, IReadOnlyList<SessionResponseActivity> Responses);
@@ -14,15 +20,42 @@ public sealed record SessionActivityReference(string Name, IReadOnlyList<Session
 public sealed class SessionActivityReport
 {
     public const long WaitingThreshold = 20 * 60 * 1000;
-    public SessionTrace Trace { get; }
-    public IReadOnlyList<SessionActivityRow> Timeline { get; }
-    public IReadOnlyList<SessionResponseActivity> Responses { get; }
-    public IReadOnlyDictionary<string, IReadOnlyList<SessionActivityRow>> AgentRows { get; }
-    public IReadOnlyList<SessionActivityReference> Skills { get; }
-    public IReadOnlyList<SessionActivityReference> Servers { get; }
-    public SessionActivityMetrics Totals { get; }
-    public IReadOnlyDictionary<TraceCall, SessionToolResultContext> ToolResults { get; }
-    public IReadOnlyDictionary<TraceCall, SessionContextByAction> CallContext { get; }
+    public SessionTrace Trace
+    {
+        get;
+    }
+    public IReadOnlyList<SessionActivityRow> Timeline
+    {
+        get;
+    }
+    public IReadOnlyList<SessionResponseActivity> Responses
+    {
+        get;
+    }
+    public IReadOnlyDictionary<string, IReadOnlyList<SessionActivityRow>> AgentRows
+    {
+        get;
+    }
+    public IReadOnlyList<SessionActivityReference> Skills
+    {
+        get;
+    }
+    public IReadOnlyList<SessionActivityReference> Servers
+    {
+        get;
+    }
+    public SessionActivityMetrics Totals
+    {
+        get;
+    }
+    public IReadOnlyDictionary<TraceCall, SessionToolResultContext> ToolResults
+    {
+        get;
+    }
+    public IReadOnlyDictionary<TraceCall, SessionContextByAction> CallContext
+    {
+        get;
+    }
 
     public SessionActivityReport(SessionTrace trace, CancellationToken token = default)
     {
@@ -69,14 +102,20 @@ public sealed class SessionActivityReport
         foreach (var file in call.Files.Where(file => file.Action == "Read"))
         {
             var parts = file.Path.Split('/');
-            if (parts.Length >= 2 && parts[^1].Equals("SKILL.md", StringComparison.OrdinalIgnoreCase)) yield return parts[^2];
+            if (parts.Length >= 2 && parts[^1].Equals("SKILL.md", StringComparison.OrdinalIgnoreCase))
+                yield return parts[^2];
         }
-        if (call.InvokedSkill is { Length: > 0 } name) yield return name;
+        if (call.InvokedSkill is { Length: > 0 } name)
+            yield return name;
     }
 
     private static IEnumerable<string> McpServers(TraceCall call)
     {
-        if (call.McpServer is { Length: > 0 } server) { yield return server; yield break; }
+        if (call.McpServer is { Length: > 0 } server)
+        {
+            yield return server;
+            yield break;
+        }
         if (call.ToolName?.Split("__", StringSplitOptions.None) is ["mcp", { Length: > 0 } name, { Length: > 0 }, ..])
             yield return name;
     }

@@ -13,7 +13,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class FeedbackRemarksScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("remarks-search-query-controls-and-history", "UC23; keep results while editing, Enter on options, field navigation and saved query history", async c =>
         {

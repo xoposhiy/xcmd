@@ -35,19 +35,24 @@ internal static class ShellLoopReads
 
     public static List<RecognizedFile> Recognize(ShellInput input, ShellResult result, RecordedPaths paths)
     {
-        if (input.Shell is not (null or ShellKind.Bash) || result.DiagnosticOnly || !ShellSyntax.HasOutput(result.Output)) return [];
+        if (input.Shell is not (null or ShellKind.Bash) || result.DiagnosticOnly || !ShellSyntax.HasOutput(result.Output))
+            return [];
         var loop = Loop.Match(input.Command);
         if (!loop.Success || Value(loop, "extension") != Value(loop, "suffix") || Value(loop, "item") == Value(loop, "name") ||
-            Variable(Value(loop, "argument")) != Value(loop, "item")) return [];
+            Variable(Value(loop, "argument")) != Value(loop, "item"))
+            return [];
         var directory = paths.WorkingDirectory;
         if (loop.Groups["directory"].Success)
             directory = paths.Resolve(Value(loop, "directory"), directory) ?? "";
         var format = Format.Match(Value(loop, "format"));
-        if (!format.Success || Variable(Value(format, "key")) != Value(loop, "name")) return [];
+        if (!format.Success || Variable(Value(format, "key")) != Value(loop, "name"))
+            return [];
         var target = ExcerptTarget(Value(format, "excerpt"), directory, paths);
-        if (target == null || !TryTemplate(target, loop, out var prefix, out var suffix)) return [];
+        if (target == null || !TryTemplate(target, loop, out var prefix, out var suffix))
+            return [];
         if (!MatchesTarget(Value(format, "count"), target, directory, paths) ||
-            !MatchesTarget(Value(loop, "prepare"), target, directory, paths)) return [];
+            !MatchesTarget(Value(loop, "prepare"), target, directory, paths))
+            return [];
 
         var unit = Value(format, "unit");
         var counter = format.Groups["count"].Success ? @"\d+" + unit + @"[ \t]+" : "";
@@ -56,17 +61,20 @@ internal static class ShellLoopReads
         var lines = result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         // An unrelated output line can mean that the displayed rows came from another command.
         var ids = lines.Select(line => Value(row.Match(line), "id")).Distinct().Take(MaxFiles + 1).ToArray();
-        if (ids.Length > MaxFiles || ids.Contains("")) return [];
+        if (ids.Length > MaxFiles || ids.Contains(""))
+            return [];
         return ids.Select(id => paths.ToRecognizedFile(prefix + id + suffix, FileAction.ReadPart, directory))
             .OfType<RecognizedFile>().ToList();
     }
 
     private static string? ExcerptTarget(string excerpt, string directory, RecordedPaths paths)
     {
-        if (excerpt.IndexOfAny([';', '&', '<', '>', '`']) >= 0) return null;
+        if (excerpt.IndexOfAny([';', '&', '<', '>', '`']) >= 0)
+            return null;
         var parts = excerpt.Split('|');
         var reader = ShellSyntax.Parse(parts[0], directory, paths);
-        if (reader is not [var command] || command.Separator.Length > 0 || !parts.Skip(1).All(IsFilter)) return null;
+        if (reader is not [var command] || command.Separator.Length > 0 || !parts.Skip(1).All(IsFilter))
+            return null;
         return command.Name switch
         {
             "sed" when command.Args is ["-n", var range, var path] &&
@@ -101,25 +109,32 @@ internal static class ShellLoopReads
     // A Bash loop that prints each file name followed by its numbered contents: `for f in a.txt; do echo "=== $f"; cat -n "$f"; done`.
     public static IEnumerable<RecognizedFile> RecognizeNumbered(List<ShellCommand> commands, ShellResult result, RecordedPaths paths)
     {
-        if (result.DiagnosticOnly) yield break;
+        if (result.DiagnosticOnly)
+            yield break;
         var lines = result.Output.Replace("\r", "").Split('\n');
         for (var index = 0; index + 3 < commands.Count; index++)
         {
             var loop = commands[index];
             var body = index + 1;
             var start = commands[body];
-            if (!start.Is("do")) continue;
-            if (start.Args.Length == 0 && start.Separator == "\n") body++;
-            if (body + 2 >= commands.Count) continue;
+            if (!start.Is("do"))
+                continue;
+            if (start.Args.Length == 0 && start.Separator == "\n")
+                body++;
+            if (body + 2 >= commands.Count)
+                continue;
             var header = commands[body];
             var read = commands[body + 1];
             var end = commands[body + 2];
-            if (!TryMatch(loop, header, read, end, out var prefix)) continue;
+            if (!TryMatch(loop, header, read, end, out var prefix))
+                continue;
             for (var line = 0; line + 1 < lines.Length; line++)
             {
-                if (!lines[line].StartsWith(prefix, StringComparison.Ordinal) || !FirstNumberedLine.IsMatch(lines[line + 1])) continue;
+                if (!lines[line].StartsWith(prefix, StringComparison.Ordinal) || !FirstNumberedLine.IsMatch(lines[line + 1]))
+                    continue;
                 var file = lines[line][prefix.Length..];
-                if (!loop.Args.Skip(2).Any(pattern => MatchesPattern(pattern, file))) continue;
+                if (!loop.Args.Skip(2).Any(pattern => MatchesPattern(pattern, file)))
+                    continue;
                 if (paths.ToRecognizedFile(file, result.ClassifyRead(read, file, wholeFile: true), read.Directory) is { } found)
                     yield return found;
             }
@@ -133,15 +148,18 @@ internal static class ShellLoopReads
             !Regex.IsMatch(item, @"^[A-Za-z_]\w*$") || header.Separator is not (";" or "\n") ||
             !read.Is("cat") || read.Separator is not (";" or "\n") ||
             read.Args is not ["-n" or "--number", var operand] || !end.Is("done") || end.Args.Length != 0 ||
-            end.Separator is "|" or "&") return false;
-        if (operand != "$" + item && operand != "$" + "{" + item + "}") return false;
+            end.Separator is "|" or "&")
+            return false;
+        if (operand != "$" + item && operand != "$" + "{" + item + "}")
+            return false;
         var format = header switch
         {
             { Name: "do", Args: ["echo", var argument] } => argument,
             { Name: "echo", Args: [var argument] } => argument,
             _ => ""
         };
-        if (!format.EndsWith(operand, StringComparison.Ordinal)) return false;
+        if (!format.EndsWith(operand, StringComparison.Ordinal))
+            return false;
         prefix = format[..^operand.Length];
         return prefix.Length > 0 && prefix.EndsWith(' ') && !prefix.Contains('$') && !prefix.Contains('\\') && !prefix.Contains('\u0060');
     }
@@ -151,7 +169,8 @@ internal static class ShellLoopReads
         var slash = pattern.LastIndexOf('/');
         var directory = pattern[..(slash + 1)];
         if (directory.IndexOfAny(['*', '?', '[', '$']) >= 0 ||
-            !file.StartsWith(directory, StringComparison.Ordinal) || file.Length <= directory.Length) return false;
+            !file.StartsWith(directory, StringComparison.Ordinal) || file.Length <= directory.Length)
+            return false;
         var name = file[directory.Length..];
         var leaf = pattern[(slash + 1)..];
         return !name.Contains('/') && !name.Contains('\\') && (!name.StartsWith('.') || leaf.StartsWith('.')) &&

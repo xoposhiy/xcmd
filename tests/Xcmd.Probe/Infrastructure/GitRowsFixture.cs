@@ -15,7 +15,8 @@ public static class GitRowsFixture
     public static async Task CreateAsync(ProbeContext context, bool conflict = false)
     {
         var root = context.LeftPath;
-        foreach (var folder in new[] { "dirty/nested", "clean-folder", "old-folder", "deleted-folder", "ignored", "new-tree" }) Directory.CreateDirectory(Path.Combine(root, folder));
+        foreach (var folder in new[] { "dirty/nested", "clean-folder", "old-folder", "deleted-folder", "ignored", "new-tree" })
+            Directory.CreateDirectory(Path.Combine(root, folder));
         File.WriteAllText(Path.Combine(root, "dirty/nested/tracked.txt"), "initial\n");
         File.WriteAllText(Path.Combine(root, "clean-folder/clean.txt"), "clean\n");
         File.WriteAllText(Path.Combine(root, "old-folder/source.txt"), "rename me\n");
@@ -29,8 +30,10 @@ public static class GitRowsFixture
         await GitFixture.RunAsync(root, "config", "core.excludesFile", Path.Combine(root, ".git", "info", "exclude"));
         await GitFixture.RunAsync(root, "config", "user.name", "Probe");
         await GitFixture.RunAsync(root, "config", "user.email", "probe@example.test");
-        await GitFixture.RunAsync(root, "add", "."); await GitFixture.RunAsync(root, "commit", "-m", "initial");
-        if (conflict) await CreateConflictAsync(root);
+        await GitFixture.RunAsync(root, "add", ".");
+        await GitFixture.RunAsync(root, "commit", "-m", "initial");
+        if (conflict)
+            await CreateConflictAsync(root);
         File.AppendAllText(Path.Combine(root, "alpha.txt"), "modified");
         File.AppendAllText(Path.Combine(root, "zeta.md"), "staged");
         await GitFixture.RunAsync(root, "add", "zeta.md");
@@ -57,7 +60,10 @@ public static class GitRowsFixture
         await GitFixture.RunAsync(root, "checkout", "main");
         File.WriteAllText(Path.Combine(root, "folder1/inside.txt"), "main branch\n");
         await GitFixture.RunAsync(root, "commit", "-am", "main");
-        try { await GitFixture.RunAsync(root, "merge", "other"); }
+        try
+        {
+            await GitFixture.RunAsync(root, "merge", "other");
+        }
         catch (IOException) { return; }
         throw new InvalidOperationException("The fixture merge must create a conflict.");
     }

@@ -47,7 +47,10 @@ internal sealed class SyntaxTextPresenter : TextPresenter
         // Selection uses the existing glyph positions. The base presenter still draws its background and caret.
         var previous = repaintSelection;
         repaintSelection = change.Property == SelectionStartProperty || change.Property == SelectionEndProperty;
-        try { base.OnPropertyChanged(change); }
+        try
+        {
+            base.OnPropertyChanged(change);
+        }
         finally { repaintSelection = previous; }
     }
 

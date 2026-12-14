@@ -21,7 +21,8 @@ internal sealed class PanelNameSearch(WorkspacePanels panels, Action<string> set
         }
         if (nameJump.Active && e.KeyModifiers == KeyModifiers.None && e.Key is Key.Up or Key.Down)
         {
-            if (panels.Active.MoveNameMatch(nameJump, e.Key == Key.Down)) rememberDirectory(panels.Active);
+            if (panels.Active.MoveNameMatch(nameJump, e.Key == Key.Down))
+                rememberDirectory(panels.Active);
             e.Handled = true;
             return true;
         }
@@ -31,7 +32,8 @@ internal sealed class PanelNameSearch(WorkspacePanels panels, Action<string> set
             e.Handled = true;
             return true;
         }
-        if (e.Key is not (Key.LeftShift or Key.RightShift)) Reset();
+        if (e.Key is not (Key.LeftShift or Key.RightShift))
+            Reset();
         return false;
     }
 
@@ -45,9 +47,17 @@ internal sealed class PanelNameSearch(WorkspacePanels panels, Action<string> set
     internal void Reset()
     {
         var active = nameJump.Active;
-        nameJump.Reset(); quickStrokes.Clear(); physicalPrefix = true; suppressQuickText = false;
-        if (active) { panels.Left.ShowNameMatches(null); panels.Right.ShowNameMatches(null); }
-        if (active) setStatus(lastError() ?? "Ready");
+        nameJump.Reset();
+        quickStrokes.Clear();
+        physicalPrefix = true;
+        suppressQuickText = false;
+        if (active)
+        {
+            panels.Left.ShowNameMatches(null);
+            panels.Right.ShowNameMatches(null);
+        }
+        if (active)
+            setStatus(lastError() ?? "Ready");
     }
 
     private bool CanJump(KeyModifiers modifiers) =>
@@ -56,8 +66,10 @@ internal sealed class PanelNameSearch(WorkspacePanels panels, Action<string> set
     private bool JumpPhysical(KeyEventArgs e)
     {
         var stroke = KeyboardLayouts.FromPhysicalSymbol(e.PhysicalKey.ToQwertyKeySymbol(false), e.KeyModifiers.HasFlag(KeyModifiers.Shift));
-        if (stroke == null) return false;
-        if (!nameJump.Active) nameJump.Begin();
+        if (stroke == null)
+            return false;
+        if (!nameJump.Active)
+            nameJump.Begin();
         var text = string.IsNullOrEmpty(e.KeySymbol) ? stroke.Fallback : e.KeySymbol;
         var preview = nameJump.Prefix + text;
         var strokes = quickStrokes.Append(stroke).ToArray();
@@ -84,11 +96,16 @@ internal sealed class PanelNameSearch(WorkspacePanels panels, Action<string> set
 
     internal void JumpText(string text)
     {
-        if (suppressQuickText) { suppressQuickText = false; return; }
+        if (suppressQuickText)
+        {
+            suppressQuickText = false;
+            return;
+        }
         foreach (var character in text.EnumerateRunes())
         {
             var suffix = character.ToString();
-            if (ApplyQuickJump(suffix, KeyboardLayouts.PrefixCandidates(nameJump.Prefix + suffix))) physicalPrefix = false;
+            if (ApplyQuickJump(suffix, KeyboardLayouts.PrefixCandidates(nameJump.Prefix + suffix)))
+                physicalPrefix = false;
         }
     }
 }

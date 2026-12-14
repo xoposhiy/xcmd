@@ -14,7 +14,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class PriorityBatchScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("priority-new-file", "UC07; Shift+F4 creates without overwrite and edits the literal path", async c =>
         {

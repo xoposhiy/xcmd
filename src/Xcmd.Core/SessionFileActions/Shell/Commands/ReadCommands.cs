@@ -26,7 +26,8 @@ internal static class ReadCommands
         foreach (var target in targets)
         {
             var action = edits ? result.ClassifyWrite(FileAction.WritePart) : result.ClassifyRead(c, target, whole);
-            if (paths.ToRecognizedFile(target, action, c.Directory) is { } file) files.Add(file);
+            if (paths.ToRecognizedFile(target, action, c.Directory) is { } file)
+                files.Add(file);
         }
         return files;
     }
@@ -52,11 +53,14 @@ internal static class ReadCommands
     private static bool DeliveredBelowLineLimit(ShellCommand operation, List<ShellCommand> commands, ShellResult result)
     {
         var output = result.Output;
-        if (!result.Complete || commands.Count != 1 || !ShellSyntax.HasOutput(output)) return false;
+        if (!result.Complete || commands.Count != 1 || !ShellSyntax.HasOutput(output))
+            return false;
         var limit = LineLimit(operation);
-        if (limit == null || !limit.All(char.IsAsciiDigit) || !int.TryParse(limit, out var count)) return false;
+        if (limit == null || !limit.All(char.IsAsciiDigit) || !int.TryParse(limit, out var count))
+            return false;
         if (operation.Args.Any(arg => arg.StartsWith("-c", StringComparison.Ordinal) || arg.StartsWith("--bytes") ||
-            arg.Equals("-Delimiter", StringComparison.OrdinalIgnoreCase))) return false;
+            arg.Equals("-Delimiter", StringComparison.OrdinalIgnoreCase)))
+            return false;
         var lines = output.Count(character => character == '\n') + (output.EndsWith('\n') ? 0 : 1);
         return lines < count;
     }

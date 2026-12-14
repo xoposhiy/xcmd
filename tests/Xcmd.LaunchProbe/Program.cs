@@ -6,7 +6,8 @@ if (args.FirstOrDefault() == "--session-reader") return await SessionReaderStub.
 if (args.FirstOrDefault() is "--hold-file" or "--hold-directory")
 {
     using var heldFile = args[0] == "--hold-file" ? new FileStream(args[1], FileMode.Open, FileAccess.Read, FileShare.None) : null;
-    if (args[0] == "--hold-directory") Environment.CurrentDirectory = args[1];
+    if (args[0] == "--hold-directory")
+        Environment.CurrentDirectory = args[1];
     await File.WriteAllTextAsync(args[2], Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
     await Console.In.ReadLineAsync();
     return 0;

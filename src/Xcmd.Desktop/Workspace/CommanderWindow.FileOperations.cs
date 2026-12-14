@@ -13,9 +13,18 @@ public sealed partial class CommanderWindow
 {
     private readonly IFileOperationStore operationStore;
     private readonly FileOperationDecisions decisions;
-    public FileOperationQueue Operations { get; }
-    public FileOperationsView OperationsView { get; }
-    public Window? OperationDialog { get; private set; }
+    public FileOperationQueue Operations
+    {
+        get;
+    }
+    public FileOperationsView OperationsView
+    {
+        get;
+    }
+    public Window? OperationDialog
+    {
+        get; private set;
+    }
 
     private FileEntry[] SelectedOperationEntries()
     {
@@ -25,28 +34,55 @@ public sealed partial class CommanderWindow
 
     private void TransferSelected(FileOperationKind kind, bool samePanel = false)
     {
-        if (HasOpenDialog) return;
+        if (HasOpenDialog)
+            return;
         var selected = SelectedOperationEntries();
-        if (selected.Length == 0) return;
+        if (selected.Length == 0)
+            return;
         if (kind != FileOperationKind.Copy && selected.FirstOrDefault(entry => ArchivePath.IsEntry(entry.FullPath)) is { } virtualSource)
-        { SetError(ArchivePath.ReadOnlyMessage(virtualSource.FullPath, "Archives are read-only. Use F5 to copy files out.")); return; }
+        {
+            SetError(ArchivePath.ReadOnlyMessage(virtualSource.FullPath, "Archives are read-only. Use F5 to copy files out."));
+            return;
+        }
         ResetQuickJump();
         SetError(null);
         var sourceDirectory = ActivePanel.OperationDirectory;
-        if (!samePanel && OppositePanel.ShowsSpecialSource) { SetError("Choose a destination folder in the other panel first."); return; }
-        if (!samePanel && (OppositePanel.IsSearchResults || OppositePanel.HasHistory)) { SetError("Open a destination folder in the other panel first (Escape leaves search results or Git history)."); return; }
+        if (!samePanel && OppositePanel.ShowsSpecialSource)
+        {
+            SetError("Choose a destination folder in the other panel first.");
+            return;
+        }
+        if (!samePanel && (OppositePanel.IsSearchResults || OppositePanel.HasHistory))
+        {
+            SetError("Open a destination folder in the other panel first (Escape leaves search results or Git history).");
+            return;
+        }
         var targetDirectory = samePanel ? sourceDirectory : OppositePanel.Session.DirectoryPath;
-        if (ArchivePath.IsEntry(targetDirectory)) { SetError(ArchivePath.ReadOnlyMessage(targetDirectory, "Archives are read-only. Choose a regular destination folder.")); return; }
+        if (ArchivePath.IsEntry(targetDirectory))
+        {
+            SetError(ArchivePath.ReadOnlyMessage(targetDirectory, "Archives are read-only. Choose a regular destination folder."));
+            return;
+        }
         decisions.ShowTransfer(kind, selected, sourceDirectory, targetDirectory, samePanel);
     }
 
     private void DeleteSelected(bool permanently)
     {
-        if (HasOpenDialog) return;
-        if (ArchivePath.IsEntry(ActivePanel.Session.DirectoryPath)) { SetError(ArchivePath.ReadOnlyMessage(ActivePanel.Session.DirectoryPath, "Archives are read-only. Entries cannot be deleted.")); return; }
+        if (HasOpenDialog)
+            return;
+        if (ArchivePath.IsEntry(ActivePanel.Session.DirectoryPath))
+        {
+            SetError(ArchivePath.ReadOnlyMessage(ActivePanel.Session.DirectoryPath, "Archives are read-only. Entries cannot be deleted."));
+            return;
+        }
         var selected = SelectedOperationEntries();
-        if (selected.Length == 0) return;
-        if (selected.FirstOrDefault(entry => ArchivePath.IsEntry(entry.FullPath)) is { } virtualEntry) { SetError(ArchivePath.ReadOnlyMessage(virtualEntry.FullPath, "Archives are read-only. Entries cannot be deleted.")); return; }
+        if (selected.Length == 0)
+            return;
+        if (selected.FirstOrDefault(entry => ArchivePath.IsEntry(entry.FullPath)) is { } virtualEntry)
+        {
+            SetError(ArchivePath.ReadOnlyMessage(virtualEntry.FullPath, "Archives are read-only. Entries cannot be deleted."));
+            return;
+        }
         ResetQuickJump();
         var request = new FileOperationRequest(permanently ? FileOperationKind.Delete : FileOperationKind.Recycle, selected);
         decisions.ShowDelete(request);
@@ -60,7 +96,8 @@ public sealed partial class CommanderWindow
     private void TrackOperationDialog(Window? dialog)
     {
         OperationDialog = dialog;
-        if (dialog == null) return;
+        if (dialog == null)
+            return;
         Feedback.Attach(dialog);
         dialog.AddHandler(KeyUpEvent, (_, e) => launchKeysHeld.Remove(e.Key), RoutingStrategies.Tunnel);
     }
@@ -71,8 +108,10 @@ public sealed partial class CommanderWindow
         {
             Execute(RefreshOperationPanelsAsync);
             var failure = job.Outcomes.FirstOrDefault(result => result.Kind == FileOutcomeKind.Failed);
-            if (failure != null) SetError(Path.GetFileName(failure.Source) + ": " + failure.Message);
-            else status.Text = job.Request.Kind == FileOperationKind.CreateZip && job.State == FileOperationState.Completed
+            if (failure != null)
+                SetError(Path.GetFileName(failure.Source) + ": " + failure.Message);
+            else
+                status.Text = job.Request.Kind == FileOperationKind.CreateZip && job.State == FileOperationState.Completed
                 ? $"ZIP created: {job.Request.NewName} · {job.CompletedFiles:N0} files"
                 : $"{job.Request.Kind}: {job.ProcessedFiles:N0}/{job.TotalFiles:N0} files · {job.SkippedFiles:N0} skipped · {job.State}";
         };
@@ -83,7 +122,8 @@ public sealed partial class CommanderWindow
         foreach (var panel in new[] { Left, Right })
         {
             bool CanApply() => panel.EditingRow == null && !HasOpenDialog && !Feedback.IsActive && !IsNameSearchActive;
-            if (CanApply()) await panel.RefreshAsync(CanApply, () => ActivePanel == panel && panel.Table.IsKeyboardFocusWithin);
+            if (CanApply())
+                await panel.RefreshAsync(CanApply, () => ActivePanel == panel && panel.Table.IsKeyboardFocusWithin);
         }
     }
 }

@@ -70,7 +70,8 @@ internal sealed class SkillFilterPane : Border
         Child = root;
         name.TextChanged += (_, _) => UpdateFilter();
         sources.Changed += UpdateFilter;
-        foreach (var agent in agents) agent.IsCheckedChanged += (_, _) => UpdateFilter();
+        foreach (var agent in agents)
+            agent.IsCheckedChanged += (_, _) => UpdateFilter();
         UpdateFilter();
     }
 
@@ -126,7 +127,8 @@ internal sealed class SkillFilterPane : Border
             }.WithFeedbackId("SkillFilterDialog.copyChoice");
             radio.IsCheckedChanged += (_, _) =>
             {
-                if (radio.IsChecked != true) return;
+                if (radio.IsChecked != true)
+                    return;
                 copyFilter = value;
                 UpdateFilter();
             };
@@ -152,7 +154,8 @@ internal sealed class SkillFilterPane : Border
     {
         clearing = true;
         name.Text = "";
-        foreach (var agent in agents) agent.IsChecked = false;
+        foreach (var agent in agents)
+            agent.IsChecked = false;
         sources.Clear();
         copies[0].IsChecked = true;
         clearing = false;
@@ -161,7 +164,8 @@ internal sealed class SkillFilterPane : Border
 
     private void UpdateFilter()
     {
-        if (clearing) return;
+        if (clearing)
+            return;
         var filter = new SkillFilter(name.Text?.Trim() ?? "",
             agents.Where(agent => agent.IsChecked == true).Select(agent => (string)agent.Content!).ToArray(),
             sources.Selection, copyFilter);

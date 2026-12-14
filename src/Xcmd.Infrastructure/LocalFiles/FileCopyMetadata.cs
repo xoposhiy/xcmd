@@ -13,13 +13,18 @@ internal static class FileCopyMetadata
 
     public static long Copy(string source, string temporary, IProgress<long> progress, CancellationToken token)
     {
-        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("File copying requires Windows.");
+        if (!OperatingSystem.IsWindows())
+            throw new PlatformNotSupportedException("File copying requires Windows.");
         long reported = 0;
         CopyProgress callback = (total, transferred, _, _, _, _, _, _, _) =>
         {
-            if (token.IsCancellationRequested) return 1;
+            if (token.IsCancellationRequested)
+                return 1;
             if (reported == 0 || Stopwatch.GetElapsedTime(reported).TotalMilliseconds >= 80 || transferred == total)
-            { progress.Report(transferred); reported = Stopwatch.GetTimestamp(); }
+            {
+                progress.Report(transferred);
+                reported = Stopwatch.GetTimestamp();
+            }
             return 0;
         };
         if (!CopyFileExW(NativePath(source), NativePath(temporary), callback, 0, 0, 1))
@@ -56,16 +61,22 @@ internal static class FileCopyMetadata
         if (handle == -1)
         {
             var error = Marshal.GetLastWin32Error();
-            if (error is 38 or 87 or 1 or 50) return [];
+            if (error is 38 or 87 or 1 or 50)
+                return [];
             throw Failure("Could not inspect additional data streams: ", error);
         }
         try
         {
             var streams = new List<string>();
-            do { if (data.Name != "::$DATA") streams.Add(data.Name + "|" + data.Size); }
+            do
+            {
+                if (data.Name != "::$DATA")
+                    streams.Add(data.Name + "|" + data.Size);
+            }
             while (FindNextStreamW(handle, out data));
             var error = Marshal.GetLastWin32Error();
-            if (error != 38) throw Failure("Could not inspect additional data streams: ", error);
+            if (error != 38)
+                throw Failure("Could not inspect additional data streams: ", error);
             return streams.Order(StringComparer.Ordinal).ToArray();
         }
         finally { FindClose(handle); }
@@ -74,7 +85,8 @@ internal static class FileCopyMetadata
     private static string NativePath(string path)
     {
         var fullPath = Path.GetFullPath(path);
-        if (fullPath.StartsWith(@"\\?\", StringComparison.Ordinal)) return fullPath;
+        if (fullPath.StartsWith(@"\\?\", StringComparison.Ordinal))
+            return fullPath;
         return fullPath.StartsWith(@"\\", StringComparison.Ordinal) ? @"\\?\UNC\" + fullPath[2..] : @"\\?\" + fullPath;
     }
 

@@ -14,7 +14,10 @@ public static class IssueCli
             return Run(explicitStore ? arguments[2..] : arguments, store, output, error);
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or ArgumentException)
-        { error.WriteLine(failure.Message); return 1; }
+        {
+            error.WriteLine(failure.Message);
+            return 1;
+        }
     }
 
     public static int Run(string[] arguments, IssueStore store, TextWriter output, TextWriter error)
@@ -39,7 +42,8 @@ public static class IssueCli
             var issues = arguments is ["list"] or ["list", "--all"]
                 ? store.Read().Where(item => arguments.Length == 2 || item.Status != Xcmd.Core.Feedback.FeedbackIssue.Closed).ToArray()
                 : store.Change(arguments[0], arguments[1..]);
-            foreach (var issue in issues) output.WriteLine(IssueStore.Serialize(issue));
+            foreach (var issue in issues)
+                output.WriteLine(IssueStore.Serialize(issue));
             return 0;
         }
         catch (Exception failure) when (failure is IOException or InvalidDataException or System.Text.Json.JsonException or UnauthorizedAccessException or ArgumentException or InvalidOperationException)

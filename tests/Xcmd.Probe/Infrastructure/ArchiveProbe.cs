@@ -39,9 +39,11 @@ public static class ArchiveProbe
     private static async Task<Xcmd.Core.Browsing.FileEntry?> FindFileAsync(Xcmd.Core.Browsing.IFileSystem files, string directory)
     {
         var entries = await files.ReadDirectoryAsync(directory, CancellationToken.None);
-        if (entries.FirstOrDefault(entry => !entry.IsDirectory && !entry.IsLink) is { } file) return file;
+        if (entries.FirstOrDefault(entry => !entry.IsDirectory && !entry.IsLink) is { } file)
+            return file;
         foreach (var folder in entries.Where(entry => entry.IsDirectory && !entry.IsLink))
-            if (await FindFileAsync(files, folder.FullPath) is { } child) return child;
+            if (await FindFileAsync(files, folder.FullPath) is { } child)
+                return child;
         return null;
     }
 
@@ -54,7 +56,8 @@ public static class ArchiveProbe
             ("sample.tar.bz2", "QlpoOTFBWSZTWdOetAIAAHN/gMqACABAAeWACABAAGcH3kAICCAAdRBT0QDygGTR6m1BJQmjQZAANB9OwahA1yEIl3KodXClAhgMNJwi8T2CM7BDYTXPeMIuYaToiwUuGCXnbMyfEhVcDypV9b+RFB+LuSKcKEhpz1oBAA=="),
             ("sample.tar.xz", "/Td6WFoAAATm1rRGAgAhARYAAAB0L+Wj4Cf/AHJdADMbyc2KqWBCzUmPliJ6isaO+6zWWENzwN74/qy8E89UW5KfGGyXYhrVvlpCy51YsGrMo0nnmXZUqyVpZUfyZRofIwmio+oCY9es8bBszYbb6pQEZBLjrs9Paz9B62wyTxqH5xXRJIUhpVKAbr51MaQAAAAAAHnx7uF7/pVmAAGOAYBQAABOEGpbscRn+wIAAAAABFla")
         ];
-        foreach (var sample in samples) File.WriteAllBytes(Path.Combine(context.LeftPath, sample.Name), Convert.FromBase64String(sample.Data));
+        foreach (var sample in samples)
+            File.WriteAllBytes(Path.Combine(context.LeftPath, sample.Name), Convert.FromBase64String(sample.Data));
     }
 
     public static void Zip(string path, params (string Name, string Text)[] files)

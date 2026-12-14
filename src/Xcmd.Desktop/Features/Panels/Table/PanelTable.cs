@@ -13,8 +13,14 @@ namespace Xcmd.Desktop.Features.Panels.Table;
 internal sealed class PanelTable : TableView
 {
     protected override Type StyleKeyOverride => typeof(TableView);
-    internal Func<int> CurrentIndex { get; set; }
-    internal Action<int, Key, bool> MoveTo { get; set; }
+    internal Func<int> CurrentIndex
+    {
+        get; set;
+    }
+    internal Action<int, Key, bool> MoveTo
+    {
+        get; set;
+    }
     internal event Action? RowOpened;
 
     internal PanelTable(bool fileRows = false)
@@ -30,17 +36,24 @@ internal sealed class PanelTable : TableView
         if (!fileRows)
         {
             Styles.Add(new Style(s => s.OfType<TableViewRow>())
-            { Setters = { new Setter(TemplatedControl.BackgroundProperty, Brushes.Transparent) } });
+            {
+                Setters = { new Setter(TemplatedControl.BackgroundProperty, Brushes.Transparent) }
+            });
             Styles.Add(new Style(s => s.OfType<TableViewRow>().Class(":selected"))
-            { Setters = { new Setter(TemplatedControl.BackgroundProperty, UiPalette.InactiveCursor) } });
+            {
+                Setters = { new Setter(TemplatedControl.BackgroundProperty, UiPalette.InactiveCursor) }
+            });
             Styles.Add(new Style(s => s.OfType<TableView>().Class("active-panel").Descendant().OfType<TableViewRow>().Class(":selected"))
-            { Setters = { new Setter(TemplatedControl.BackgroundProperty, UiPalette.Cursor) } });
+            {
+                Setters = { new Setter(TemplatedControl.BackgroundProperty, UiPalette.Cursor) }
+            });
         }
         CurrentIndex = () => SelectedIndex;
         MoveTo = (index, _, _) => { SelectedIndex = index; FocusRow(index); };
         DoubleTapped += (_, e) =>
         {
-            if ((e.Source as Control)?.FindAncestorOfType<TableViewRow>(includeSelf: true) != null) RowOpened?.Invoke();
+            if ((e.Source as Control)?.FindAncestorOfType<TableViewRow>(includeSelf: true) != null)
+                RowOpened?.Invoke();
         };
     }
 
@@ -85,23 +98,29 @@ internal sealed class PanelTable : TableView
 
     internal bool HandleCursorKey(KeyEventArgs e)
     {
-        if (MarkKeys.Route(this, e)) return true;
-        if (e.KeyModifiers == KeyModifiers.Shift) return false;
+        if (MarkKeys.Route(this, e))
+            return true;
+        if (e.KeyModifiers == KeyModifiers.Shift)
+            return false;
         var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
-        if (e.Key is not (Key.Home or Key.End) && (ctrl || e.Key is not (Key.Up or Key.Down or Key.PageUp or Key.PageDown))) return false;
+        if (e.Key is not (Key.Home or Key.End) && (ctrl || e.Key is not (Key.Up or Key.Down or Key.PageUp or Key.PageDown)))
+            return false;
         MoveCursor(e.Key, e.KeyModifiers.HasFlag(KeyModifiers.Shift));
         return true;
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
-        if (!e.Handled && HandleCursorKey(e)) e.Handled = true;
-        else base.OnKeyDown(e);
+        if (!e.Handled && HandleCursorKey(e))
+            e.Handled = true;
+        else
+            base.OnKeyDown(e);
     }
 
     internal void MoveCursor(Key key, bool extend)
     {
-        if (ItemCount == 0) return;
+        if (ItemCount == 0)
+            return;
         var current = Math.Max(0, CurrentIndex());
         var target = key switch
         {
@@ -127,9 +146,14 @@ internal sealed class PanelTable : TableView
         UpdateLayout();
         if (index >= 0 && index < ItemCount)
         {
-            if (scrollIntoView) ScrollIntoView(index);
+            if (scrollIntoView)
+                ScrollIntoView(index);
             UpdateLayout();
-            if (ContainerFromIndex(index) is Control row) { row.Focus(); return; }
+            if (ContainerFromIndex(index) is Control row)
+            {
+                row.Focus();
+                return;
+            }
         }
         Focus();
     }

@@ -60,7 +60,8 @@ internal static class InspectorStyle
             VerticalContentAlignment = VerticalAlignment.Center
         }.WithFeedbackId(id);
         button.Click += (_, _) => click();
-        if (tip != null) ToolTip.SetTip(button, tip);
+        if (tip != null)
+            ToolTip.SetTip(button, tip);
         return button;
     }
 
@@ -144,7 +145,8 @@ internal static class InspectorStyle
     internal static string Duration(long ms)
     {
         var time = TimeSpan.FromMilliseconds(Math.Max(0, ms));
-        if (ms is > 0 and < 1000) return $"{ms} ms";
+        if (ms is > 0 and < 1000)
+            return $"{ms} ms";
         return time.TotalHours >= 1 ? $"{(long)time.TotalHours}:{time.Minutes:00}:{time.Seconds:00}" : $"{(int)time.TotalMinutes}:{time.Seconds:00}";
     }
 

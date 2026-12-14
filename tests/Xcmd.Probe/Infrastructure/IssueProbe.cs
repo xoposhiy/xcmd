@@ -22,7 +22,8 @@ public static class IssueProbe
             RedirectStandardOutput = true,
             RedirectStandardError = true
         };
-        foreach (var argument in new[] { typeof(CommanderWindow).Assembly.Location, "issues", "--store", store, "start", id }) start.ArgumentList.Add(argument);
+        foreach (var argument in new[] { typeof(CommanderWindow).Assembly.Location, "issues", "--store", store, "start", id })
+            start.ArgumentList.Add(argument);
         return Process.Start(start) ?? throw new IOException("The issue CLI could not start.");
     }
 
@@ -31,7 +32,10 @@ public static class IssueProbe
         var output = process.StandardOutput.ReadToEndAsync();
         var error = process.StandardError.ReadToEndAsync();
         using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
-        try { await process.WaitForExitAsync(timeout.Token); }
+        try
+        {
+            await process.WaitForExitAsync(timeout.Token);
+        }
         catch { if (!process.HasExited) process.Kill(entireProcessTree: true); throw; }
         return (process.ExitCode, await output, await error);
     }

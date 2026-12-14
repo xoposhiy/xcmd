@@ -26,19 +26,29 @@ public sealed partial class FeedbackController
     private int writes;
     public bool IsSaving => writes != 0;
     public ObservableCollection<FeedbackIssue> Notes { get; } = [];
-    public IssueStore? Store { get; set; }
+    public IssueStore? Store
+    {
+        get; set;
+    }
     public bool IsPicking => surfaces.Values.Any(surface => surface.IsPicking);
     public CommentDialog? ActiveComment => comments.LastOrDefault();
-    public Window? ActiveNotes { get; private set; }
+    public Window? ActiveNotes
+    {
+        get; private set;
+    }
     public string ReleaseId { get; set; } = "development";
-    public string? ListPath { get; set; }
+    public string? ListPath
+    {
+        get; set;
+    }
     public bool IsActive => IsPicking || selection != null || ActiveComment != null || ActiveNotes != null || IsSaving;
 
     internal FeedbackController(Window owner, Grid content, FeedbackActions actions)
     {
         this.owner = owner;
         this.actions = actions;
-        if (PointTakenAdapter.Installed) ConnectTracker();
+        if (PointTakenAdapter.Installed)
+            ConnectTracker();
         surfaces[owner] = new FeedbackSurface(this, owner, content, actions.SetHint, actions.RestoreFocus);
     }
 
@@ -47,7 +57,8 @@ public sealed partial class FeedbackController
 
     public void Attach(Window window, bool showButton = true, Action<string>? setHint = null, Action? focusFallback = null)
     {
-        if (surfaces.ContainsKey(window)) return;
+        if (surfaces.ContainsKey(window))
+            return;
         window.Icon ??= owner.Icon;
         if (Connected)
         {
@@ -71,35 +82,52 @@ public sealed partial class FeedbackController
         ToolTip.SetTip(button, "Start feedback. While picking, use Ctrl+click or Alt+click to open a control.");
         AutomationProperties.SetAutomationId(button, "feedback.start");
         button.Click += (_, _) => Begin(window);
-        if (showButton) { Grid.SetRow(button, 1); layout.Children.Add(button); }
+        if (showButton)
+        {
+            Grid.SetRow(button, 1);
+            layout.Children.Add(button);
+        }
         window.Content = null;
-        if (original != null) layout.Children.Add(original);
-        var root = new Grid().WithFeedbackId("FeedbackController.root"); root.Children.Add(layout); window.Content = root;
-        if (showButton && double.IsFinite(window.Height)) window.Height += 32;
+        if (original != null)
+            layout.Children.Add(original);
+        var root = new Grid().WithFeedbackId("FeedbackController.root");
+        root.Children.Add(layout);
+        window.Content = root;
+        if (showButton && double.IsFinite(window.Height))
+            window.Height += 32;
         surfaces[window] = new FeedbackSurface(this, window, root, setHint ?? actions.SetHint, previousFocus =>
         {
-            if (window.IsVisible && previousFocus?.Focus() != true) focusFallback?.Invoke();
+            if (window.IsVisible && previousFocus?.Focus() != true)
+                focusFallback?.Invoke();
         });
         window.Closed += (_, _) => surfaces.Remove(window);
     }
 
     public void Begin(Window? window = null)
     {
-        foreach (var surface in surfaces.Values) surface.Cancel();
+        foreach (var surface in surfaces.Values)
+            surface.Cancel();
         surfaces[window ?? owner].Begin();
     }
-    public void Cancel() { foreach (var surface in surfaces.Values) surface.Cancel(); }
+    public void Cancel()
+    {
+        foreach (var surface in surfaces.Values)
+            surface.Cancel();
+    }
 
     public void Restore(IEnumerable<FeedbackIssue> notes)
     {
-        if (Notes.SequenceEqual(notes)) return;
+        if (Notes.SequenceEqual(notes))
+            return;
         Notes.Clear();
-        foreach (var note in notes) Notes.Add(note);
+        foreach (var note in notes)
+            Notes.Add(note);
     }
 
     public async Task RefreshAsync()
     {
-        if (Store != null) Restore(await Store.ReadAsync());
+        if (Store != null)
+            Restore(await Store.ReadAsync());
     }
 
     internal static Control? Target(Control? source)
@@ -133,7 +161,8 @@ public sealed partial class FeedbackController
 
     public CommentDialog? Report(Window source, Control control, string context, Action? onSaved = null)
     {
-        if (IsActive || !surfaces.TryGetValue(source, out var surface)) return null;
+        if (IsActive || !surfaces.TryGetValue(source, out var surface))
+            return null;
         return OpenComment(source, control, surface, [], context, onSaved);
     }
 
@@ -143,9 +172,12 @@ public sealed partial class FeedbackController
         var target = DescribeInteraction(control, "Comment");
         var id = target.ElementId;
         var name = target.ElementName;
-        if (control.DataContext is IFeedbackRow row && !name.Contains(row.Name, StringComparison.Ordinal)) name = row.Name + ": " + name;
-        if (source != owner) name = source.Title + ": " + name;
-        if (FeedbackTarget.Scope(control) is { } scope) name = scope + ": " + name;
+        if (control.DataContext is IFeedbackRow row && !name.Contains(row.Name, StringComparison.Ordinal))
+            name = row.Name + ": " + name;
+        if (source != owner)
+            name = source.Title + ": " + name;
+        if (FeedbackTarget.Scope(control) is { } scope)
+            name = scope + ": " + name;
         var actionPath = interactions.Length == 0 ? null : string.Join(" > ", interactions.Select(step => step.ElementName).Append(target.ElementName));
         surface.ClosePopups();
         var dialog = new CommentDialog(name, this, actionPath, context) { Background = owner.Background }.WithFeedbackId("FeedbackController.dialog");
@@ -154,18 +186,24 @@ public sealed partial class FeedbackController
         var submitting = false;
         dialog.Submitted += text =>
         {
-            if (submitting) return;
+            if (submitting)
+                return;
             submitting = true;
             writes++;
             actions.Execute(async () =>
             {
-                try { await SaveCommentAsync(dialog, id, name, text, context, onSaved); }
+                try
+                {
+                    await SaveCommentAsync(dialog, id, name, text, context, onSaved);
+                }
                 finally { submitting = false; writes--; }
             });
         };
         dialog.Closed += (_, _) =>
         {
-            comments.Remove(dialog); surface.Cancel(); actions.RecordActivity();
+            comments.Remove(dialog);
+            surface.Cancel();
+            actions.RecordActivity();
             surface.RestoreFocus(previousFocus);
         };
         _ = dialog.ShowDialog(source);
@@ -177,7 +215,8 @@ public sealed partial class FeedbackController
     {
         try
         {
-            if (Store == null) throw new InvalidOperationException("The issue store has not been configured.");
+            if (Store == null)
+                throw new InvalidOperationException("The issue store has not been configured.");
             var report = context == null ? text.Trim() : text.Trim() + "\n\n" + context;
             await Store.AddAsync(new(Guid.NewGuid().ToString("N"), FeedbackIssue.New, report, new(id, name), ReleaseId));
             dialog.Close();
@@ -186,12 +225,16 @@ public sealed partial class FeedbackController
             onSaved?.Invoke();
         }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
-        { dialog.SaveError.Text = "Could not save comment. " + error.Message; actions.Trace(error.ToString()); }
+        {
+            dialog.SaveError.Text = "Could not save comment. " + error.Message;
+            actions.Trace(error.ToString());
+        }
     }
 
     public void ShowNotes()
     {
-        if (IsActive || !actions.CanShowNotes()) return;
+        if (IsActive || !actions.CanShowNotes())
+            return;
         var list = new ListBox { Name = "FeedbackNotes", Focusable = true }.WithFeedbackId("FeedbackController.list");
         AutomationProperties.SetAutomationId(list, "feedback.notes");
         list.ItemTemplate = new FuncDataTemplate<FeedbackIssue>((note, _) => note == null ? new Border().WithFeedbackId("FeedbackController.empty") : new StackPanel
@@ -213,12 +256,16 @@ public sealed partial class FeedbackController
         var tabs = new TabControl { Name = "FeedbackTabs", ItemsSource = new[] { openTab, resolvedTab }, SelectedIndex = 0 }.WithFeedbackId("FeedbackController.tabs");
         void RefreshNotes()
         {
-            var selectedOpen = list.SelectedItem; var selectedResolved = resolved.SelectedItem;
+            var selectedOpen = list.SelectedItem;
+            var selectedResolved = resolved.SelectedItem;
             var openNotes = Notes.Where(note => note.Status != FeedbackIssue.Closed).Reverse().ToArray();
             var resolvedNotes = Notes.Where(note => note.Status == FeedbackIssue.Closed).Reverse().ToArray();
-            list.ItemsSource = openNotes; resolved.ItemsSource = resolvedNotes;
-            list.SelectedItem = selectedOpen; resolved.SelectedItem = selectedResolved;
-            openTab.Header = $"Open ({openNotes.Length})"; resolvedTab.Header = $"Closed ({resolvedNotes.Length})";
+            list.ItemsSource = openNotes;
+            resolved.ItemsSource = resolvedNotes;
+            list.SelectedItem = selectedOpen;
+            resolved.SelectedItem = selectedResolved;
+            openTab.Header = $"Open ({openNotes.Length})";
+            resolvedTab.Header = $"Closed ({resolvedNotes.Length})";
         }
         System.Collections.Specialized.NotifyCollectionChangedEventHandler notesChanged = (_, _) => RefreshNotes();
         Notes.CollectionChanged += notesChanged;
@@ -232,10 +279,16 @@ public sealed partial class FeedbackController
             {
                 notesError.Text = null;
                 if ((tabs.SelectedIndex == 0 ? list : resolved).SelectedItem is FeedbackIssue note && Store != null)
-                { await Store.RemoveAsync(note.Id); await RefreshAsync(); }
+                {
+                    await Store.RemoveAsync(note.Id);
+                    await RefreshAsync();
+                }
             }
             catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
-            { notesError.Text = error.Message; actions.Trace(error.ToString()); }
+            {
+                notesError.Text = error.Message;
+                actions.Trace(error.ToString());
+            }
             finally { writes--; }
         });
         var dialog = new Window
@@ -252,17 +305,21 @@ public sealed partial class FeedbackController
         close.Click += (_, _) => dialog.Close();
         var layout = new Grid { Margin = UiPalette.FormMargin, RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto,Auto"), RowSpacing = 8 }.WithFeedbackId("FeedbackController.layout.2");
         layout.Children.Add(new TextBlock { Text = "Use Feedback or F12 to add a comment. Run an agent to fix and commit one group of related issues.", FontSize = UiPalette.MetaSize, TextWrapping = TextWrapping.Wrap }.WithFeedbackId("FeedbackController.ShowNotes"));
-        Grid.SetRow(tabs, 1); layout.Children.Add(tabs);
+        Grid.SetRow(tabs, 1);
+        layout.Children.Add(tabs);
         var location = new TextBlock
         {
             Text = ListPath == null ? "Issues are stored in the repository." : "Issue store: " + ListPath,
             FontSize = UiPalette.MetaSize,
             TextWrapping = TextWrapping.Wrap
         }.WithFeedbackId("FeedbackController.location");
-        Grid.SetRow(location, 2); layout.Children.Add(location);
-        Grid.SetRow(notesError, 3); layout.Children.Add(notesError);
+        Grid.SetRow(location, 2);
+        layout.Children.Add(location);
+        Grid.SetRow(notesError, 3);
+        layout.Children.Add(notesError);
         var buttons = UiLayout.Actions(BuildAgentButton(notesError), remove, close);
-        Grid.SetRow(buttons, 4); layout.Children.Add(buttons);
+        Grid.SetRow(buttons, 4);
+        layout.Children.Add(buttons);
         dialog.Content = layout;
         dialog.AddHandler(InputElement.KeyDownEvent, (_, e) => { if (IsPickingIn(dialog)) return; if (e.Key == Key.Escape) { dialog.Close(); e.Handled = true; } }, RoutingStrategies.Tunnel);
         Attach(dialog);
@@ -294,13 +351,19 @@ public sealed class CommentDialog : Window
 
     public CommentDialog(string elementName, FeedbackController? feedback = null, string? actionPath = null, string? context = null)
     {
-        Title = "Add a comment"; Width = 560; SizeToContent = SizeToContent.Height;
+        Title = "Add a comment";
+        Width = 560;
+        SizeToContent = SizeToContent.Height;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         AutomationProperties.SetAutomationId(Editor, "feedback.comment");
         var add = new Button { Content = "Add comment", Name = "AddComment", IsEnabled = false }.WithFeedbackId("FeedbackController.add");
         add.Classes.Add("primary");
         Editor.TextChanged += (_, _) => add.IsEnabled = !string.IsNullOrWhiteSpace(Editor.Text);
-        void Submit() { if (!string.IsNullOrWhiteSpace(Editor.Text)) Submitted?.Invoke(Editor.Text); }
+        void Submit()
+        {
+            if (!string.IsNullOrWhiteSpace(Editor.Text))
+                Submitted?.Invoke(Editor.Text);
+        }
         add.Click += (_, _) => Submit();
         var cancel = new Button { Content = "Cancel" }.WithFeedbackId("FeedbackController.cancel");
         cancel.Click += (_, _) => Close();
@@ -321,9 +384,18 @@ public sealed class CommentDialog : Window
         }.WithFeedbackId("FeedbackController.content.4");
         AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (feedback?.IsPickingIn(this) == true) return;
-            if (Cancel.Matches(e)) { Close(); e.Handled = true; }
-            else if (Save.Matches(e)) { Submit(); e.Handled = true; }
+            if (feedback?.IsPickingIn(this) == true)
+                return;
+            if (Cancel.Matches(e))
+            {
+                Close();
+                e.Handled = true;
+            }
+            else if (Save.Matches(e))
+            {
+                Submit();
+                e.Handled = true;
+            }
         }, RoutingStrategies.Tunnel);
     }
 }

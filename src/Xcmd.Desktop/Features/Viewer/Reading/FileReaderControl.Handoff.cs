@@ -35,20 +35,31 @@ public abstract partial class FileReaderControl
         if (restoreStructured)
         {
             await EnterStructuredAsync(anchor, anchor, anchor, token);
-            if (structuredReader.IsActive) return;
+            if (structuredReader.IsActive)
+                return;
         }
-        if (state.Diff && CanShowDiff(gitFile) && await TryShowDiffAsync(gitFile!, anchor, token)) return;
-        if (Mode == FileViewMode.Image) { await RenderPageAsync(token); return; }
+        if (state.Diff && CanShowDiff(gitFile) && await TryShowDiffAsync(gitFile!, anchor, token))
+            return;
+        if (Mode == FileViewMode.Image)
+        {
+            await RenderPageAsync(token);
+            return;
+        }
         var offset = Math.Max(0, anchor - FileSlice.PageSize / 4) / 4 * 4;
         await LoadPageAsync(offset, token);
     }
 
     internal void RestoreReadingPosition(ViewerReadingState state)
     {
-        if (Mode == FileViewMode.Image) return;
-        if (diff != null) PlaceDiff(diff.RestorePosition(state.FirstByte, state.DiffPosition), force: true);
-        else RestoreTopByte(state.FirstByte);
-        if (textScroll != null) textScroll.Offset = new Vector(state.ScrollX, textScroll.Offset.Y);
-        if (state.Follow) ToggleFollowing();
+        if (Mode == FileViewMode.Image)
+            return;
+        if (diff != null)
+            PlaceDiff(diff.RestorePosition(state.FirstByte, state.DiffPosition), force: true);
+        else
+            RestoreTopByte(state.FirstByte);
+        if (textScroll != null)
+            textScroll.Offset = new Vector(state.ScrollX, textScroll.Offset.Y);
+        if (state.Follow)
+            ToggleFollowing();
     }
 }

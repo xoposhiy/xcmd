@@ -13,7 +13,10 @@ public sealed class SyntaxTextBox : TextBox
 {
     private SyntaxTextPresenter? syntaxPresenter;
     private IReadOnlyDictionary<SyntaxKind, IBrush> palette = SyntaxPalette.Create(ReaderThemes.Default);
-    public SyntaxDocument? Syntax { get; private set; }
+    public SyntaxDocument? Syntax
+    {
+        get; private set;
+    }
     protected override Type StyleKeyOverride => typeof(TextBox);
 
     public SyntaxTextBox()
@@ -44,10 +47,12 @@ public sealed class SyntaxTextBox : TextBox
 
     internal (int First, int End) VisibleCharacters(double top, double bottom)
     {
-        if (syntaxPresenter == null || bottom <= top) return (0, 0);
+        if (syntaxPresenter == null || bottom <= top)
+            return (0, 0);
         var positions = syntaxPresenter.LinePositions;
         var lines = positions.Use(syntaxPresenter.TextLayout);
-        if (lines.Count == 0) return (0, 0);
+        if (lines.Count == 0)
+            return (0, 0);
         var last = lines[positions.At(Math.BitDecrement(bottom))];
         return (lines[positions.At(top)].FirstTextSourceIndex,
             Math.Min(last.FirstTextSourceIndex + last.Length, Text?.Length ?? 0));

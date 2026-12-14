@@ -38,7 +38,8 @@ internal static class CodexToolCall
 
     internal static ToolResult? MergeResult(ToolResult? recorded, ToolResult? request)
     {
-        if (recorded == null || request == null) return recorded ?? request;
+        if (recorded == null || request == null)
+            return recorded ?? request;
         return recorded with
         {
             Output = string.IsNullOrEmpty(recorded.Output) || recorded.Status == ToolStatus.Running
@@ -63,10 +64,15 @@ internal static class CodexToolCall
     {
         var output = result.Output ?? "";
         var receipt = Regex.Match(output, @"(?im)^Success\.[ \t]*Updated the following files:[ \t]*\r?$");
-        if (!receipt.Success) return result;
+        if (!receipt.Success)
+            return result;
         var confirmed = Regex.Matches(output[(receipt.Index + receipt.Length)..], @"(?m)^([AMD]) (.+?)\r?$").Select(m =>
             new FileChange(m.Groups[2].Value, Kind(m.Groups[1].Value))).ToArray();
-        return result with { Status = result.Status ?? ToolStatus.Succeeded, ConfirmedChanges = confirmed };
+        return result with
+        {
+            Status = result.Status ?? ToolStatus.Succeeded,
+            ConfirmedChanges = confirmed
+        };
     }
 
     private static FileChange[] Changes(JsonElement args) => args.ValueKind == JsonValueKind.Object

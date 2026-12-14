@@ -20,7 +20,8 @@ public static partial class PathMentions
 
         foreach (var token in Tokens(text).Take(MaxTokens))
         {
-            if (!tried.Add(token)) continue;
+            if (!tried.Add(token))
+                continue;
             if (Resolve(token, workingDirectory, homeDirectory) is { } path && fileExists(path))
                 found.Add(path);
         }
@@ -55,14 +56,16 @@ public static partial class PathMentions
 
     private static string? OnlyMatch(Dictionary<string, AccessKind> files)
     {
-        if (files.Count == 1) return files.Keys.Single();
+        if (files.Count == 1)
+            return files.Keys.Single();
         var used = files.Where(file => (file.Value & ~AccessKind.Open) != AccessKind.None).ToList();
         return used.Count == 1 ? used[0].Key : null;
     }
 
     private static string WithoutCurrentDirectory(string token)
     {
-        while (token.StartsWith("./", StringComparison.Ordinal)) token = token[2..];
+        while (token.StartsWith("./", StringComparison.Ordinal))
+            token = token[2..];
         return token;
     }
 
@@ -89,7 +92,8 @@ public static partial class PathMentions
 
     public static string? Resolve(string token, string? workingDirectory, string? homeDirectory)
     {
-        if (token.Length is < 2 or > 400) return null;
+        if (token.Length is < 2 or > 400)
+            return null;
         if (token.StartsWith("file:///", StringComparison.OrdinalIgnoreCase))
             token = Uri.UnescapeDataString(token["file:///".Length..]);
 
@@ -99,14 +103,17 @@ public static partial class PathMentions
 
         if (token.StartsWith("~/") || token.StartsWith("~\\"))
         {
-            if (homeDirectory is null) return null;
+            if (homeDirectory is null)
+                return null;
             token = Path.Combine(homeDirectory, token[2..]);
         }
 
         try
         {
-            if (DriveRoot().IsMatch(token)) return Path.GetFullPath(token);
-            if (workingDirectory is null || token.StartsWith('/') || token.StartsWith('\\')) return null;
+            if (DriveRoot().IsMatch(token))
+                return Path.GetFullPath(token);
+            if (workingDirectory is null || token.StartsWith('/') || token.StartsWith('\\'))
+                return null;
             return Path.GetFullPath(Path.Combine(workingDirectory, token));
         }
         catch (Exception exception) when (exception is ArgumentException or NotSupportedException or PathTooLongException)

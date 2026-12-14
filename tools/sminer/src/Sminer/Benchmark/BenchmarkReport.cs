@@ -34,7 +34,8 @@ internal static class BenchmarkReport
         Row("Path", scores.Path);
         Row("Family", scores.Family);
         Row("Action", scores.Action);
-        foreach (var (name, score) in scores.ByFamily.Concat(scores.ByAction)) Row(name, score);
+        foreach (var (name, score) in scores.ByFamily.Concat(scores.ByAction))
+            Row(name, score);
         output.WriteLine();
 
         void Row(string name, Score score) => output.WriteLine(
@@ -52,7 +53,10 @@ internal static class BenchmarkReport
         .OrderByDescending(group => group.Count())
         .Select(group => new
         {
-            group.Key.Reference, group.Key.Predicted, group.Key.CoarseReference, group.Key.CoarsePredicted,
+            group.Key.Reference,
+            group.Key.Predicted,
+            group.Key.CoarseReference,
+            group.Key.CoarsePredicted,
             Result = group.Key.Result.ToString(),
             Count = group.Count()
         }).ToArray();

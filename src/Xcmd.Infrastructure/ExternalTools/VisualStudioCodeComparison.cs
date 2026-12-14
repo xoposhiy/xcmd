@@ -10,7 +10,8 @@ public sealed class VisualStudioCodeComparison(string? executable = null)
     public Task<ExternalLaunch> PrepareAsync(FileComparison files) => Task.Run(() =>
     {
         foreach (var path in new[] { files.LeftPath, files.RightPath })
-            if (!File.Exists(path)) throw new IOException("Cannot compare: the file is no longer available: " + path);
+            if (!File.Exists(path))
+                throw new IOException("Cannot compare: the file is no longer available: " + path);
         var program = executable ?? FindExecutable();
         if (program == null || !File.Exists(program))
             throw new IOException("Visual Studio Code was not found. Install VS Code to compare files.");
@@ -20,7 +21,8 @@ public sealed class VisualStudioCodeComparison(string? executable = null)
 
     private static string? FindExecutable()
     {
-        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("VS Code comparison requires Windows.");
+        if (!OperatingSystem.IsWindows())
+            throw new PlatformNotSupportedException("VS Code comparison requires Windows.");
         const string appKey = @"\Software\Microsoft\Windows\CurrentVersion\App Paths\Code.exe";
         var registered = new[]
         {

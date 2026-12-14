@@ -31,12 +31,17 @@ internal sealed class SessionReaderLease(Func<ProcessStartInfo> startInfo, TimeS
             }
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(shutdown.Token);
             timeout.CancelAfter(TimeSpan.FromMinutes(2));
-            try { await read(process!, first, timeout.Token).ConfigureAwait(false); }
+            try
+            {
+                await read(process!, first, timeout.Token).ConfigureAwait(false);
+            }
             catch (Exception error)
             {
                 await StopAsync().ConfigureAwait(false);
-                if (error is OperationCanceledException && !shutdown.IsCancellationRequested) throw new IOException("The session reader timed out.", error);
-                if (error is IOException && Volatile.Read(ref diagnostic) is { } message) throw new IOException(message, error);
+                if (error is OperationCanceledException && !shutdown.IsCancellationRequested)
+                    throw new IOException("The session reader timed out.", error);
+                if (error is IOException && Volatile.Read(ref diagnostic) is { } message)
+                    throw new IOException(message, error);
                 throw;
             }
             idle = new CancellationTokenSource();
@@ -64,7 +69,8 @@ internal sealed class SessionReaderLease(Func<ProcessStartInfo> startInfo, TimeS
             catch (OperationCanceledException) when (lease.IsCancellationRequested) { return; }
             try
             {
-                if (idle != lease) return;
+                if (idle != lease)
+                    return;
                 idle = null;
                 await StopAsync().ConfigureAwait(false);
             }
@@ -76,8 +82,13 @@ internal sealed class SessionReaderLease(Func<ProcessStartInfo> startInfo, TimeS
     {
         using var worker = process;
         process = null;
-        if (worker == null) return;
-        try { if (!worker.HasExited) worker.Kill(entireProcessTree: true); }
+        if (worker == null)
+            return;
+        try
+        {
+            if (!worker.HasExited)
+                worker.Kill(entireProcessTree: true);
+        }
         catch (InvalidOperationException) when (worker.HasExited) { }
         await worker.WaitForExitAsync().ConfigureAwait(false);
     }
@@ -86,7 +97,11 @@ internal sealed class SessionReaderLease(Func<ProcessStartInfo> startInfo, TimeS
     {
         await shutdown.CancelAsync().ConfigureAwait(false);
         await gate.WaitAsync().ConfigureAwait(false);
-        try { CancelExpiry(); await StopAsync().ConfigureAwait(false); }
+        try
+        {
+            CancelExpiry();
+            await StopAsync().ConfigureAwait(false);
+        }
         finally { gate.Release(); }
     }
 }

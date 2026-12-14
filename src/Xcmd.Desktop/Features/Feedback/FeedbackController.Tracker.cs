@@ -25,7 +25,10 @@ public sealed partial class FeedbackController
 
     private void ConnectTracker()
     {
-        try { shortcut = new(PointTakenAdapter.Shortcut()); }
+        try
+        {
+            shortcut = new(PointTakenAdapter.Shortcut());
+        }
         catch (Exception error) { actions.Trace("Could not read the Point Taken shortcut: " + error.Message); }
         adapter = new PointTakenAdapter(
             async pick => await Dispatcher.UIThread.InvokeAsync(() => StartSelection(pick), DispatcherPriority.Background),
@@ -34,15 +37,18 @@ public sealed partial class FeedbackController
             () => ReleaseId, actions.Trace);
         var opened = Window.WindowOpenedEvent.AddClassHandler<Window>((window, _) =>
         {
-            if (!surfaces.ContainsKey(window)) AttachTrackerWindow(window, null, null);
-            if (origin != null && window != origin && !hasTarget) surfaces[origin].Cancel();
+            if (!surfaces.ContainsKey(window))
+                AttachTrackerWindow(window, null, null);
+            if (origin != null && window != origin && !hasTarget)
+                surfaces[origin].Cancel();
         }, RoutingStrategies.Bubble | RoutingStrategies.Direct, handledEventsToo: true);
         owner.Closed += (_, _) => { opened.Dispose(); adapter.Dispose(); };
     }
 
     private void AttachTrackerWindow(Window window, Action<string>? hint, Action? fallback)
     {
-        if (surfaces.ContainsKey(window)) return;
+        if (surfaces.ContainsKey(window))
+            return;
         surfaces[window] = new FeedbackSurface(this, window, window.Content as Control ?? window, hint ?? actions.SetHint,
             previous => { if (window.IsActive && previous?.Focus() != true) fallback?.Invoke(); });
         window.Closed += (_, _) => surfaces.Remove(window);
@@ -50,10 +56,14 @@ public sealed partial class FeedbackController
     internal bool ShortcutMatches(KeyEventArgs e) => shortcut.Matches(e);
     internal void RequestPick(Window window)
     {
-        if (IsActive || window.TryGetPlatformHandle() is not { } handle) return;
+        if (IsActive || window.TryGetPlatformHandle() is not { } handle)
+            return;
         actions.Execute(async () =>
         {
-            try { await PointTakenAdapter.ActivateAsync(handle.Handle); }
+            try
+            {
+                await PointTakenAdapter.ActivateAsync(handle.Handle);
+            }
             catch (Exception error) { actions.SetHint("Start Point Taken to report an issue."); actions.Trace(error.Message); }
         });
     }
@@ -65,10 +75,12 @@ public sealed partial class FeedbackController
 
     private ChannelReader<object?>? StartSelection(PointTakenPick pick)
     {
-        if (IsActive) return null;
+        if (IsActive)
+            return null;
         var source = surfaces.Keys.FirstOrDefault(window => window.IsVisible && window.IsActive && window.IsEnabled &&
             window.TryGetPlatformHandle()?.Handle == (nint)pick.Hwnd);
-        if (source == null) return null;
+        if (source == null)
+            return null;
         origin = source;
         previousFocus = source.FocusManager?.GetFocusedElement() as Control;
         selection = Channel.CreateUnbounded<object?>();
@@ -77,14 +89,17 @@ public sealed partial class FeedbackController
         surfaces[source].Begin();
         if (pick.Point is { } location)
         {
-            if (pick.UseControl) surfaces[source].UseAtScreenPoint(new(location.X, location.Y), pick.RightButton);
-            else surfaces[source].SelectAtScreenPoint(new(location.X, location.Y), pick.AncestorSourceId);
+            if (pick.UseControl)
+                surfaces[source].UseAtScreenPoint(new(location.X, location.Y), pick.RightButton);
+            else
+                surfaces[source].SelectAtScreenPoint(new(location.X, location.Y), pick.AncestorSourceId);
         }
         return selection.Reader;
     }
     internal void SelectTarget(Window window, Control control, IReadOnlyList<FeedbackInteraction> actionsTaken)
     {
-        if (origin != window || selection == null) return;
+        if (origin != window || selection == null)
+            return;
         try
         {
             var target = DescribeInteraction(control, "Comment");
@@ -92,7 +107,11 @@ public sealed partial class FeedbackController
             {
                 projectId = "xcmd",
                 build = ReleaseId,
-                window = new { kind = window.GetType().Name, name = window == owner ? null : window.Title },
+                window = new
+                {
+                    kind = window.GetType().Name,
+                    name = window == owner ? null : window.Title
+                },
                 target = new
                 {
                     sourceId = target.ElementId,
@@ -104,24 +123,35 @@ public sealed partial class FeedbackController
                     instance = (control.DataContext as IFeedbackRow)?.Name
                 },
                 actionPath = actionsTaken.Count == 0 ? null : actionsTaken.Select(step => new
-                { sourceId = step.ElementId, name = step.ElementName == step.ElementId ? null : step.ElementName }).ToArray(),
+                {
+                    sourceId = step.ElementId,
+                    name = step.ElementName == step.ElementId ? null : step.ElementName
+                }).ToArray(),
                 context = FeedbackTarget.Context(control)
             };
             adapter?.AllowTrackerFocus();
             hasTarget = true;
             selection.Writer.TryWrite(snapshot);
             surfaces[window].ClosePopups();
-            if (repeatTargets) surfaces[window].Begin();
+            if (repeatTargets)
+                surfaces[window].Begin();
         }
         catch (Exception error) { selection.Writer.TryComplete(error); }
     }
     internal void EndSelection(Window window)
     {
-        if (origin != window || selection == null) return;
-        if (!window.IsVisible) { selection.Writer.TryComplete(); return; }
-        if (hasTarget) adapter?.AllowTrackerFocus();
+        if (origin != window || selection == null)
+            return;
+        if (!window.IsVisible)
+        {
+            selection.Writer.TryComplete();
+            return;
+        }
+        if (hasTarget)
+            adapter?.AllowTrackerFocus();
         selection.Writer.TryWrite(null);
-        if (hasTarget && repeatTargets) surfaces[window].Begin();
+        if (hasTarget && repeatTargets)
+            surfaces[window].Begin();
     }
     private void FinishSelection()
     {
@@ -132,7 +162,8 @@ public sealed partial class FeedbackController
         if (source != null && surfaces.TryGetValue(source, out var surface))
         {
             surface.Cancel();
-            if (source.IsActive) surface.RestoreFocus(previousFocus);
+            if (source.IsActive)
+                surface.RestoreFocus(previousFocus);
         }
         previousFocus = null;
         actions.RecordActivity();

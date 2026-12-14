@@ -47,24 +47,49 @@ public sealed partial class CommanderWindow : Window
     public CommandLineView CommandLine { get; } = new CommandLineView().WithFeedbackId("CommanderWindow.Launching.CommandLine");
     public Grid TitleBar => frame.TitleBar;
     private readonly FileViewingController viewing;
-    public FileSearchController FileSearch { get; }
-    public GitHistoryController GitHistory { get; }
+    public FileSearchController FileSearch
+    {
+        get;
+    }
+    public GitHistoryController GitHistory
+    {
+        get;
+    }
     private readonly ArchiveController archives;
     public FileViewerWindow? Viewer => viewing.Viewer;
     public IReadOnlyList<FileViewerWindow> Viewers => viewing.Viewers;
     public string ViewerThemeId => viewing.ThemeId;
     public event Func<Task>? ViewerThemeChanged;
-    internal async Task NotifyViewerThemeChangedAsync() { if (ViewerThemeChanged != null) await ViewerThemeChanged(); }
+    internal async Task NotifyViewerThemeChangedAsync()
+    {
+        if (ViewerThemeChanged != null)
+            await ViewerThemeChanged();
+    }
     private readonly ShellInteractionController shell;
     private readonly PanelClipboardController panelClipboard;
     private readonly PanelSourceController panelSources;
     public bool IsMenuOpen => panelSources.IsOpen || shell.IsMenuOpen || mainMenu?.IsOpen == true || viewing.IsQuickViewMenuOpen || Left.Git.IsMenuOpen || Right.Git.IsMenuOpen;
-    public PanelView Left { get; }
-    public PanelView Right { get; }
-    public PanelView ActivePanel { get; private set; }
+    public PanelView Left
+    {
+        get;
+    }
+    public PanelView Right
+    {
+        get;
+    }
+    public PanelView ActivePanel
+    {
+        get; private set;
+    }
     public PanelView OppositePanel => ActivePanel == Left ? Right : Left;
-    public NameDialog? ActiveDialog { get; private set; }
-    public DirectoryNavigationDialog? ActiveNavigationDialog { get; private set; }
+    public NameDialog? ActiveDialog
+    {
+        get; private set;
+    }
+    public DirectoryNavigationDialog? ActiveNavigationDialog
+    {
+        get; private set;
+    }
     public IReadOnlyList<Window> SessionInspectors => panelSources?.Inspectors ?? [];
     public Window? SessionInspector => SessionInspectors.LastOrDefault();
     public Control? ActiveSkillFilter => panelSources.ActiveSkillFilter;
@@ -72,10 +97,16 @@ public sealed partial class CommanderWindow : Window
     public FavoriteDirectories Favorites { get; } = new();
     public event Func<Task>? FavoritesChanged;
     public bool IsBusy => pendingActions > 0 || Left.Session.IsLoading || Right.Session.IsLoading || Left.IsCommitMessageLoading || Right.IsCommitMessageLoading || Operations.HasPendingWork || viewing.IsBusy || panelClipboard?.IsBusy == true || shell.IsDragBusy;
-    public string? LastError { get; private set; }
+    public string? LastError
+    {
+        get; private set;
+    }
     public string StatusMessage => status.Text ?? "";
     public List<string> Trace { get; } = [];
-    public FeedbackController Feedback { get; }
+    public FeedbackController Feedback
+    {
+        get;
+    }
     public DirectoryUsageBook DirectoryUsage { get; } = new();
     private bool restoringVisits;
     public RestartReadiness Readiness => new(IsBusy, nameSearch.Active || pointerHeld || IsActive && CommandLine.HasFocusedDraft || Left.EditingRow != null || Right.EditingRow != null,
@@ -85,17 +116,35 @@ public sealed partial class CommanderWindow : Window
     private string updateText = "";
     private bool updateReady;
     public string UpdateMessage => updateMessage.Text ?? "";
-    public void SetUpdateMessage(string message) { freshRelease = false; updateText = message; RefreshUpdateMessage(); }
-    internal void SetUpdateReady(bool ready) { updateReady = ready; RefreshUpdateMessage(); }
+    public void SetUpdateMessage(string message)
+    {
+        freshRelease = false;
+        updateText = message;
+        RefreshUpdateMessage();
+    }
+    internal void SetUpdateReady(bool ready)
+    {
+        updateReady = ready;
+        RefreshUpdateMessage();
+    }
     private void RefreshUpdateMessage() => updateMessage.Text = !updateReady ? updateText
         : updateText.Length == 0 ? "Update ready · Restarts when idle" : "Update ready · " + updateText;
-    public void ShowUpdatedMessage() { SetUpdateMessage("Just updated · new version"); freshRelease = true; }
+    public void ShowUpdatedMessage()
+    {
+        SetUpdateMessage("Just updated · new version");
+        freshRelease = true;
+    }
     public void RecordActivity()
     {
         lastInput = Stopwatch.GetTimestamp();
-        if (freshRelease) SetUpdateMessage("");
+        if (freshRelease)
+            SetUpdateMessage("");
     }
-    internal void EndPointerDrag() { pointerHeld = false; RecordActivity(); }
+    internal void EndPointerDrag()
+    {
+        pointerHeld = false;
+        RecordActivity();
+    }
     public void RefreshUptime() => UpdateUptime(runningTime.Elapsed);
     public string UptimeText { get; private set; } = "Uptime: 0 min.";
     public string ReleaseCaption => Feedback?.ReleaseId is { } release && release != "development" ? "Xcmd · " + release : "Xcmd";
@@ -103,13 +152,15 @@ public sealed partial class CommanderWindow : Window
     {
         UptimeText = $"Uptime: {Math.Max(0, (long)elapsed.TotalMinutes)} min.";
         var title = ReleaseCaption + " · " + UptimeText;
-        if (Title != title) Title = title;
+        if (Title != title)
+            Title = title;
     }
     public void SetRestarting(bool value)
     {
         restarting = value;
         IsEnabled = !value;
-        foreach (var viewer in Viewers) viewer.IsEnabled = !value;
+        foreach (var viewer in Viewers)
+            viewer.IsEnabled = !value;
     }
 
     public CommanderWindow(IFileSystem? fileSystem = null, IExternalLauncher? externalLauncher = null, string? editorPath = null, string? archiveCacheRoot = null, IArchiveContents? archiveContents = null, ShellInteractionController? shellInteraction = null, string? claudeExecutable = null, string? comparisonExecutable = null)
@@ -191,8 +242,10 @@ public sealed partial class CommanderWindow : Window
             panel.WorkedInDirectory += RememberDirectory;
             panel.LocationVisited += (_, current) =>
             {
-                if (!restoringVisits) DirectoryUsage.Seed([current]);
-                if (panel == ActivePanel) CommandLine.SetDirectory(ArchivePath.WorkingDirectory(current));
+                if (!restoringVisits)
+                    DirectoryUsage.Seed([current]);
+                if (panel == ActivePanel)
+                    CommandLine.SetDirectory(ArchivePath.WorkingDirectory(current));
                 GitHistory.UpdateCommands();
             };
             panel.LoadingRequested += source => { if (source == sizePanel) CancelDirectorySizes(); };
@@ -257,9 +310,14 @@ public sealed partial class CommanderWindow : Window
     {
         pendingActions++;
         LastError = null;
-        try { await action(); }
+        try
+        {
+            await action();
+        }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
-        { SetError(error.Message); }
+        {
+            SetError(error.Message);
+        }
         finally { pendingActions--; }
     }
 
@@ -267,34 +325,81 @@ public sealed partial class CommanderWindow : Window
     {
         LastError = error;
         status.Text = error ?? "Ready";
-        if (error != null) Trace.Add("error: " + error);
+        if (error != null)
+            Trace.Add("error: " + error);
     }
 
     internal void SetStatusMessage(string message) => status.Text = message;
 
     private void OnKeyDown(object? sender, KeyEventArgs e)
     {
-        if (LocationShortcuts.Favorites.IsKey(e)) favoritesKeyHeld = true;
-        if (restarting) { e.Handled = true; return; }
-        if (Feedback.IsPicking) { if (e.Key == Key.Escape) Feedback.Cancel(); e.Handled = true; return; }
-        if (Feedback.ActiveComment != null || Feedback.ActiveNotes != null) return;
-        if (RouteWorkspaceInput(e)) return;
-        if (HandleFavoritesShortcut(e)) { e.Handled = true; return; }
-        if (HasGitActionsFocus)
+        if (LocationShortcuts.Favorites.IsKey(e))
+            favoritesKeyHeld = true;
+        if (restarting)
         {
-            if (e.Key == Key.Enter && !BeginLaunchKey(e.Key)) e.Handled = true;
+            e.Handled = true;
             return;
         }
-        if (GitHistory.CancelPending(e)) { e.Handled = true; return; }
+        if (Feedback.IsPicking)
+        {
+            if (e.Key == Key.Escape)
+                Feedback.Cancel();
+            e.Handled = true;
+            return;
+        }
+        if (Feedback.ActiveComment != null || Feedback.ActiveNotes != null)
+            return;
+        if (RouteWorkspaceInput(e))
+            return;
+        if (HandleFavoritesShortcut(e))
+        {
+            e.Handled = true;
+            return;
+        }
+        if (HasGitActionsFocus)
+        {
+            if (e.Key == Key.Enter && !BeginLaunchKey(e.Key))
+                e.Handled = true;
+            return;
+        }
+        if (GitHistory.CancelPending(e))
+        {
+            e.Handled = true;
+            return;
+        }
         if (Route(KeyScope.Find, e))
-        { ResetQuickJump(); e.Handled = true; return; }
-        if (HandleFocusedInput(e)) return;
-        if (shortcuts.HandleGitKey(e)) { ResetQuickJump(); e.Handled = true; return; }
-        if (ActivePanel.EditingRow != null) { HandleRenameKey(e); return; }
-        if (HandleQuickViewKey(e)) { e.Handled = true; return; }
-        if (HandlePanelShortcut(e)) { e.Handled = true; return; }
-        if (nameSearch.HandleKey(e)) return;
-        if (!HandlePanelKey(e)) return;
+        {
+            ResetQuickJump();
+            e.Handled = true;
+            return;
+        }
+        if (HandleFocusedInput(e))
+            return;
+        if (shortcuts.HandleGitKey(e))
+        {
+            ResetQuickJump();
+            e.Handled = true;
+            return;
+        }
+        if (ActivePanel.EditingRow != null)
+        {
+            HandleRenameKey(e);
+            return;
+        }
+        if (HandleQuickViewKey(e))
+        {
+            e.Handled = true;
+            return;
+        }
+        if (HandlePanelShortcut(e))
+        {
+            e.Handled = true;
+            return;
+        }
+        if (nameSearch.HandleKey(e))
+            return;
+        if (!HandlePanelKey(e))
+            return;
         Trace.Add($"key: {e.KeyModifiers}+{e.Key}; panel: {ActivePanel.Id}");
         e.Handled = true;
     }
@@ -305,7 +410,8 @@ public sealed partial class CommanderWindow : Window
 
     internal bool HandleWorkspaceShortcut(KeyScope scope, KeyEventArgs e)
     {
-        if (!Route(scope, e)) return false;
+        if (!Route(scope, e))
+            return false;
         e.Handled = true;
         return true;
     }
@@ -329,51 +435,97 @@ public sealed partial class CommanderWindow : Window
     private void OnKeyUp(object? sender, KeyEventArgs e)
     {
         launchKeysHeld.Remove(e.Key);
-        if (ReleaseFavoritesKey(e)) { e.Handled = true; return; }
-        if (e.Key is not (Key.LeftAlt or Key.RightAlt)) return;
+        if (ReleaseFavoritesKey(e))
+        {
+            e.Handled = true;
+            return;
+        }
+        if (e.Key is not (Key.LeftAlt or Key.RightAlt))
+            return;
         nameSearch.ReleaseAlt();
-        if (!viewing.IsQuickViewFocused) e.Handled = true;
+        if (!viewing.IsQuickViewFocused)
+            e.Handled = true;
     }
 
     private bool HandleFocusedInput(KeyEventArgs e)
     {
         if (OperationsView.IsKeyboardFocusWithin)
         {
-            if (e.Key == Key.Escape) { ActivePanel.FocusCurrent(); e.Handled = true; }
+            if (e.Key == Key.Escape)
+            {
+                ActivePanel.FocusCurrent();
+                e.Handled = true;
+            }
             return true;
         }
         if (CommandLine.HasKeyboardFocus)
         {
-            if (Route(KeyScope.Directory, e) || commandLineController.HandleEditorKey(e)) e.Handled = true;
+            if (Route(KeyScope.Directory, e) || commandLineController.HandleEditorKey(e))
+                e.Handled = true;
             return true;
         }
-        if (ActivePanel.HasCommitMessageFocus) { ActivePanel.HandleCommitMessageKey(e); return true; }
+        if (ActivePanel.HasCommitMessageFocus)
+        {
+            ActivePanel.HandleCommitMessageKey(e);
+            return true;
+        }
         return false;
     }
 
     private async Task OpenCurrentAsync(PanelView panel)
     {
-        if (panel.ShowsAgentSessions) { await panelSources.ResumeAsync(panel); return; }
-        if (panel.ShowsAgentSkills) { ViewSkill(panel); return; }
-        if (panel.HasHistory) { await GitHistory.OpenCurrentAsync(panel); return; }
-        if (panel.Current is not { } row) return;
-        if (row.Entry.IsParent) { await OpenParentAsync(panel); return; }
-        if (!row.Entry.IsDirectory) RememberDirectory(panel);
-        if (!row.Entry.IsDirectory && ArchivePath.OpensOnEnter(row.Entry.FullPath))
-        { await OpenArchiveAsync(panel); return; }
+        if (panel.ShowsAgentSessions)
+        {
+            await panelSources.ResumeAsync(panel);
+            return;
+        }
+        if (panel.ShowsAgentSkills)
+        {
+            ViewSkill(panel);
+            return;
+        }
+        if (panel.HasHistory)
+        {
+            await GitHistory.OpenCurrentAsync(panel);
+            return;
+        }
+        if (panel.Current is not { } row)
+            return;
+        if (row.Entry.IsParent)
+        {
+            await OpenParentAsync(panel);
+            return;
+        }
         if (!row.Entry.IsDirectory)
-        { await OpenFileExternallyAsync(row.Entry.FullPath, panel.OperationDirectory); return; }
+            RememberDirectory(panel);
+        if (!row.Entry.IsDirectory && ArchivePath.OpensOnEnter(row.Entry.FullPath))
+        {
+            await OpenArchiveAsync(panel);
+            return;
+        }
+        if (!row.Entry.IsDirectory)
+        {
+            await OpenFileExternallyAsync(row.Entry.FullPath, panel.OperationDirectory);
+            return;
+        }
         await panel.LoadAsync(row.Entry.FullPath, selectName: "..");
         panel.FocusCurrent();
     }
 
     private void OnTextInput(object? sender, TextInputEventArgs e)
     {
-        if (restarting || Feedback.IsActive || keyboardHelp.IsKeyboardFocusWithin || ActiveSkillFilter?.IsKeyboardFocusWithin == true) return;
-        if (ActivePanel.EditingRow != null || HasOpenDialog || IsMenuOpen || viewing.IsQuickViewFocused || CommandLine.HasKeyboardFocus || string.IsNullOrEmpty(e.Text)) return;
-        if (ActivePanel.ShowsSpecialSource && (!ActivePanel.ShowsAgentSkills || !nameSearch.Active || !ActivePanel.IsKeyboardFocusWithin)) return;
+        if (restarting || Feedback.IsActive || keyboardHelp.IsKeyboardFocusWithin || ActiveSkillFilter?.IsKeyboardFocusWithin == true)
+            return;
+        if (ActivePanel.EditingRow != null || HasOpenDialog || IsMenuOpen || viewing.IsQuickViewFocused || CommandLine.HasKeyboardFocus || string.IsNullOrEmpty(e.Text))
+            return;
+        if (ActivePanel.ShowsSpecialSource && (!ActivePanel.ShowsAgentSkills || !nameSearch.Active || !ActivePanel.IsKeyboardFocusWithin))
+            return;
         if (!nameSearch.Active)
-        { CommandLine.InsertText(e.Text); e.Handled = true; return; }
+        {
+            CommandLine.InsertText(e.Text);
+            e.Handled = true;
+            return;
+        }
         nameSearch.JumpText(e.Text);
         e.Handled = true;
     }
@@ -381,15 +533,27 @@ public sealed partial class CommanderWindow : Window
     private void OpenCreateDirectoryDialog()
     {
         var panel = ActivePanel;
-        if (panel.IsSearchResults) { SetError("Open a folder before creating a directory (Escape leaves search results)."); return; }
-        if (ArchivePath.IsEntry(panel.Session.DirectoryPath)) { SetError(ArchivePath.ReadOnlyMessage(panel.Session.DirectoryPath, "Archives are read-only. Choose a regular folder.")); return; }
+        if (panel.IsSearchResults)
+        {
+            SetError("Open a folder before creating a directory (Escape leaves search results).");
+            return;
+        }
+        if (ArchivePath.IsEntry(panel.Session.DirectoryPath))
+        {
+            SetError(ArchivePath.ReadOnlyMessage(panel.Session.DirectoryPath, "Archives are read-only. Choose a regular folder."));
+            return;
+        }
         var dialog = new NameDialog(Feedback) { Background = Background }.WithFeedbackId("CommanderWindow.dialog");
         Feedback.Attach(dialog);
         ActiveDialog = dialog;
         dialog.Submitted += name => Execute(async () =>
         {
             var error = PanelRules.ValidateName(name);
-            if (error != null) { dialog.Error.Text = error; return; }
+            if (error != null)
+            {
+                dialog.Error.Text = error;
+                return;
+            }
             try
             {
                 await panel.Session.FileSystem.CreateDirectoryAsync(panel.Session.DirectoryPath, name);
@@ -398,7 +562,9 @@ public sealed partial class CommanderWindow : Window
                 panel.FocusCurrent();
             }
             catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
-            { dialog.Error.Text = failure.Message; }
+            {
+                dialog.Error.Text = failure.Message;
+            }
         });
         dialog.Closed += (_, _) => { ActiveDialog = null; RecordActivity(); panel.FocusCurrent(); };
         _ = dialog.ShowDialog(this);
@@ -407,7 +573,8 @@ public sealed partial class CommanderWindow : Window
 
     private void OpenNavigation(PanelView panel, DirectoryList initial)
     {
-        if (HasOpenDialog) return;
+        if (HasOpenDialog)
+            return;
         panel.CancelRename();
         ResetQuickJump();
         var current = panel.Session.DirectoryPath;
@@ -420,17 +587,20 @@ public sealed partial class CommanderWindow : Window
         dialog.OpenAgentSessionsRequested += () =>
         {
             dialog.Close();
-            if (panel.ShowsAgentSessions && panel.AgentFilter == null) return;
+            if (panel.ShowsAgentSessions && panel.AgentFilter == null)
+                return;
             PreparePanelSource(panel);
             panelSources.ShowSessions(panel, null);
         };
         dialog.OpenRequested += directory => Execute(async () =>
         {
-            if (dialog.IsOpening) return;
+            if (dialog.IsOpening)
+                return;
             dialog.SetOpening(true);
             var loaded = await panel.LoadAsync(directory, nearestExistingParent: true);
             dialog.SetOpening(false);
-            if (!dialog.IsVisible) return;
+            if (!dialog.IsVisible)
+                return;
             if (loaded)
             {
                 if (panel.ShowsSpecialSource)
@@ -438,14 +608,17 @@ public sealed partial class CommanderWindow : Window
                     panel.LeaveSpecialSource();
                     Activate(panel);
                 }
-                SetError(null); dialog.Close();
+                SetError(null);
+                dialog.Close();
                 SetStatusMessage(DirectoryNavigationDialog.OpenedMessage(directory, panel.Session.DirectoryPath));
             }
-            else dialog.ShowError(panel.Session.Error ?? "The directory could not be opened.");
+            else
+                dialog.ShowError(panel.Session.Error ?? "The directory could not be opened.");
         });
         dialog.Closed += (_, _) =>
         {
-            if (dialog.IsOpening) panel.Session.CancelLoad();
+            if (dialog.IsOpening)
+                panel.Session.CancelLoad();
             ActiveNavigationDialog = null;
             RecordActivity();
             panel.FocusCurrent();

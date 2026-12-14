@@ -9,7 +9,10 @@ public sealed record WindowPlacement(int X, int Y, double Width, double Height, 
 public sealed record WorkspaceState(int Version, PanelState Left, PanelState Right, string ActivePanel,
     WindowPlacement Window, [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] FeedbackNote[]? Notes = null, DirectoryUsage[]? Usage = null, FavoriteDirectory[]? Favorites = null, int UsageVersion = 0, CommandLineState? CommandLine = null, string ViewerThemeId = "dark", FileSearchState? FileSearch = null, FeedbackAgent FeedbackAgent = FeedbackAgent.Codex)
 {
-    public string[]? DirectoryHistory { get; init; }
+    public string[]? DirectoryHistory
+    {
+        get; init;
+    }
 
     public IEnumerable<string> GetDirectoryHistory() => DirectoryHistory ?? new[] { Left, Right }
         .SelectMany(panel => panel.History.Prepend(panel.DirectoryPath).Select((path, index) => (path, index)))
@@ -24,7 +27,8 @@ public sealed record WorkspaceState(int Version, PanelState Left, PanelState Rig
         ValidatePanel(Right);
         if (DirectoryHistory != null && !ValidHistory(DirectoryHistory))
             throw new InvalidDataException("The saved directory history is invalid.");
-        if (!ValidSize(Window.Width) || !ValidSize(Window.Height)) throw new InvalidDataException("The saved window size is invalid.");
+        if (!ValidSize(Window.Width) || !ValidSize(Window.Height))
+            throw new InvalidDataException("The saved window size is invalid.");
         ValidateCommandLine();
         ValidateUsage();
         ValidateFavorites();
@@ -33,7 +37,8 @@ public sealed record WorkspaceState(int Version, PanelState Left, PanelState Rig
 
     private void ValidateFileSearch()
     {
-        if (FileSearch is not { } search) return;
+        if (FileSearch is not { } search)
+            return;
         if (search.Name == null || search.Text == null || search.Name.Length > 1024 || search.Text.Length > 1024 ||
             new[] { search.NameHistory, search.TextHistory }.Any(history => history is { } items &&
                 (items.Length > 100 || items.Any(item => item == null || item.Length > 1024))) ||
@@ -64,7 +69,8 @@ public sealed record WorkspaceState(int Version, PanelState Left, PanelState Rig
 
     private static void ValidateSearchPanel(SearchPanelState? results)
     {
-        if (results == null) return;
+        if (results == null)
+            return;
         if (!ValidDirectoryPath(results.Root) || results.Results == null || results.Results.Length > 20000 || !results.Results.All(ValidSearchResult) ||
             results.Selected == null || results.Sort == null || !Enum.IsDefined(results.Sort.Field) || !ValidOffset(results.ScrollX) || !ValidOffset(results.ScrollY))
             throw new InvalidDataException("The saved search result panel is invalid.");
@@ -103,14 +109,16 @@ public sealed record WorkspaceState(int Version, PanelState Left, PanelState Rig
 
     private void ValidateFavorites()
     {
-        if (Favorites is not { } favorites) return;
+        if (Favorites is not { } favorites)
+            return;
         if (favorites.Length > 256 || !favorites.All(ValidFavorite) || !HasUniqueFavorites(favorites))
             throw new InvalidDataException("The saved favorites are invalid.");
     }
 
     private static bool ValidFavorite(FavoriteDirectory? favorite)
     {
-        if (favorite == null) return false;
+        if (favorite == null)
+            return false;
         return !string.IsNullOrWhiteSpace(favorite.Id) && !string.IsNullOrWhiteSpace(favorite.Name) &&
             favorite.Name.Length <= 100 && !favorite.Name.Any(char.IsControl) && ValidDirectoryPath(favorite.Path);
     }

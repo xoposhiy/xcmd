@@ -3,7 +3,10 @@ using System.Text;
 
 namespace Xcmd.Core.StructuredJson;
 
-public enum JsonElementKind { Object, Array, Scalar }
+public enum JsonElementKind
+{
+    Object, Array, Scalar
+}
 
 public readonly record struct JsonMember(string Name, int Occurrence)
 {
@@ -51,9 +54,12 @@ public sealed class StructuredJsonTree
         {
             token.ThrowIfCancellationRequested();
             var element = elements[id];
-            if (element.Kind != JsonElementKind.Object) continue;
-            if (HasObjectPeers(element, token)) objectPeerContainers.Add(id);
-            if (element.Children.Count < 16) continue;
+            if (element.Kind != JsonElementKind.Object)
+                continue;
+            if (HasObjectPeers(element, token))
+                objectPeerContainers.Add(id);
+            if (element.Children.Count < 16)
+                continue;
             var members = new Dictionary<JsonMember, int>();
             foreach (var child in element.Children)
             {
@@ -72,20 +78,23 @@ public sealed class StructuredJsonTree
         foreach (var child in element.Children)
         {
             token.ThrowIfCancellationRequested();
-            if (elements[child].Kind == JsonElementKind.Object && ++records == 2) return true;
+            if (elements[child].Kind == JsonElementKind.Object && ++records == 2)
+                return true;
         }
         return false;
     }
 
     public IEnumerable<int> Ancestors(int id)
     {
-        for (var parent = elements[id].Parent; parent >= 0; parent = elements[parent].Parent) yield return parent;
+        for (var parent = elements[id].Parent; parent >= 0; parent = elements[parent].Parent)
+            yield return parent;
     }
 
     public int ElementAt(int sourcePosition)
     {
         var id = 0;
-        while (TryFindChild(id, sourcePosition, out var child)) id = child;
+        while (TryFindChild(id, sourcePosition, out var child))
+            id = child;
         return id;
     }
 
@@ -97,8 +106,10 @@ public sealed class StructuredJsonTree
         while (low < high)
         {
             var middle = low + (high - low) / 2;
-            if (elements[children[middle]].Start <= position) low = middle + 1;
-            else high = middle;
+            if (elements[children[middle]].Start <= position)
+                low = middle + 1;
+            else
+                high = middle;
         }
         child = low == 0 ? -1 : children[low - 1];
         return child >= 0 && position < elements[child].End;
@@ -142,11 +153,13 @@ public sealed class StructuredJsonTree
     {
         var container = elements[group.Container];
         var id = container.Children[index];
-        if (container.Kind == JsonElementKind.Object && elements[id].Kind != JsonElementKind.Object) return -1;
+        if (container.Kind == JsonElementKind.Object && elements[id].Kind != JsonElementKind.Object)
+            return -1;
         foreach (var step in group.RelativePath)
         {
             id = MatchingChild(id, step);
-            if (id < 0) break;
+            if (id < 0)
+                break;
         }
         return id;
     }
@@ -157,10 +170,13 @@ public sealed class StructuredJsonTree
         var step = elements[source];
         if (step.Member is not { } member)
             return target.Kind == JsonElementKind.Array && step.Index < target.Children.Count ? target.Children[step.Index] : -1;
-        if (target.Kind != JsonElementKind.Object) return -1;
-        if (largeObjects.TryGetValue(parent, out var members)) return members.GetValueOrDefault(member, -1);
+        if (target.Kind != JsonElementKind.Object)
+            return -1;
+        if (largeObjects.TryGetValue(parent, out var members))
+            return members.GetValueOrDefault(member, -1);
         foreach (var child in target.Children)
-            if (elements[child].Member == member) return child;
+            if (elements[child].Member == member)
+                return child;
         return -1;
     }
 }

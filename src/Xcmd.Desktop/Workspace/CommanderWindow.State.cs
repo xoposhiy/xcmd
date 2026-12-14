@@ -16,7 +16,9 @@ public sealed partial class CommanderWindow
     public WorkspaceState CaptureWorkspace() => new(1, Left.CaptureState(), Right.CaptureState(), ActivePanel.Id,
         Placement.Capture(), null, DirectoryUsage.Capture(), Favorites.Items.ToArray(), UsageVersion: 2,
         CommandLine.Capture(), ViewerThemeId, FileSearch.Capture(), Feedback.Agent)
-    { DirectoryHistory = DirectoryUsage.CaptureHistory() };
+    {
+        DirectoryHistory = DirectoryUsage.CaptureHistory()
+    };
 
     public void TrackPlacement() => Placement.Track();
 
@@ -26,7 +28,8 @@ public sealed partial class CommanderWindow
     internal InspectorHandoff[] CaptureInspectors() => panelSources.CaptureInspectors();
     public void RestoreInspectors(InspectorHandoff[] inspectors)
     {
-        foreach (var saved in inspectors) panelSources.OpenInspector(saved.Session, saved);
+        foreach (var saved in inspectors)
+            panelSources.OpenInspector(saved.Session, saved);
     }
 
     public async Task RestoreWorkspaceAsync(WorkspaceState state)
@@ -34,7 +37,10 @@ public sealed partial class CommanderWindow
         state.Validate();
         Placement.Restore(state.Window);
         restoringVisits = true;
-        try { await Task.WhenAll(Left.RestoreStateAsync(state.Left), Right.RestoreStateAsync(state.Right)); }
+        try
+        {
+            await Task.WhenAll(Left.RestoreStateAsync(state.Left), Right.RestoreStateAsync(state.Right));
+        }
         finally { restoringVisits = false; }
         DirectoryUsage.RestoreWorkspace(state, Left.Session.DirectoryPath, Right.Session.DirectoryPath);
         Favorites.Restore(state.Favorites ?? []);
@@ -53,9 +59,12 @@ public sealed partial class CommanderWindow
     {
         ActivePanel.FocusCurrent();
         UpdateLayout();
-        if (restoredState is not { } state) return;
-        Left.RestoreScroll(state.Left); Right.RestoreScroll(state.Right);
-        if (state.CommandLine?.Focused == true) CommandLine.FocusCommand();
+        if (restoredState is not { } state)
+            return;
+        Left.RestoreScroll(state.Left);
+        Right.RestoreScroll(state.Right);
+        if (state.CommandLine?.Focused == true)
+            CommandLine.FocusCommand();
         CommandLine.RestoreSelection(state.CommandLine);
     }
 }

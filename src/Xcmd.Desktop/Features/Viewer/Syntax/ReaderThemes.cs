@@ -7,13 +7,20 @@ internal sealed record ReaderTheme(string Id, string Name, string Background, st
 {
     public bool IsDark
     {
-        get { var color = Color.Parse(Background); return 299 * color.R + 587 * color.G + 114 * color.B < 128000; }
+        get
+        {
+            var color = Color.Parse(Background);
+            return 299 * color.R + 587 * color.G + 114 * color.B < 128000;
+        }
     }
 }
 
 internal static class ReaderThemes
 {
-    public static IReadOnlyList<ReaderTheme> All { get; } =
+    public static IReadOnlyList<ReaderTheme> All
+    {
+        get;
+    } =
     [
         new("light", "Cream", "#fff2cf", "#000000", "#edead8", "#ccc09a", "#c8b860"),
         new("github", "GitHub", "#ffffff", "#1f2328", "#f6f8fa", "#d0d7de", "#0969da"),

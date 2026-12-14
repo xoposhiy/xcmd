@@ -16,8 +16,13 @@ internal static class TraceJson
 
     internal static JsonElement Object(string raw)
     {
-        if (!raw.TrimStart().StartsWith('{')) return default;
-        try { using var doc = JsonDocument.Parse(raw); return doc.RootElement.Clone(); }
+        if (!raw.TrimStart().StartsWith('{'))
+            return default;
+        try
+        {
+            using var doc = JsonDocument.Parse(raw);
+            return doc.RootElement.Clone();
+        }
         catch (JsonException) { return default; }
     }
 

@@ -14,7 +14,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class OperationUsabilityScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("review-enter-on-cancel-keeps-files", "UC04; UC05; UC35; Enter activates the focused Cancel action", async c =>
         {

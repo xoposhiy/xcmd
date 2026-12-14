@@ -12,7 +12,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class GitNavigationScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("git-navigation-cached-ignore", "Ignored names stay gray while Git refreshes after navigation", async c =>
         {

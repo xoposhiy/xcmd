@@ -76,9 +76,11 @@ public static class GitHistoryProbe
         var splitter = panel.GetVisualDescendants().OfType<GridSplitter>().Single(control => control.Name == "GitMessageDivider");
         var height = panel.CommitMessage.Bounds.Height;
         var point = splitter.TranslatePoint(new Point(splitter.Bounds.Width / 2, 2), context.Window)!.Value;
-        context.Input.MovePointer(point); context.Input.PressPointer(point, MouseButton.Left);
+        context.Input.MovePointer(point);
+        context.Input.PressPointer(point, MouseButton.Left);
         var destination = point + new Vector(0, -60);
-        context.Input.MovePointer(destination); context.Input.ReleasePointer(destination, MouseButton.Left);
+        context.Input.MovePointer(destination);
+        context.Input.ReleasePointer(destination, MouseButton.Left);
         await context.SettleAsync();
         ProbeContext.Check(panel.CommitMessage.Bounds.Height > height + 10, "The message divider changes the reading area height");
         ProbeContext.Check(panel.Table.Bounds.Height >= 84, "The divider preserves a useful commit list");

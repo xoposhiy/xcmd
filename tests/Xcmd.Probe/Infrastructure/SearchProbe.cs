@@ -15,9 +15,11 @@ public static class SearchProbe
             await GitAsync(context.LeftPath, "init", "--quiet");
             await GitAsync(context.LeftPath, "config", "core.excludesFile", Path.Combine(context.FixturePath, "empty-excludes"));
         }
-        if (context.Window.FileSearch.Window == null) await context.KeyAsync(Key.F7, RawInputModifiers.Alt);
+        if (context.Window.FileSearch.Window == null)
+            await context.KeyAsync(Key.F7, RawInputModifiers.Alt);
         var window = context.Window.FileSearch.Window ?? throw new InvalidOperationException("Alt+F7 opens file search.");
-        window.NameEditor.Text = name; window.TextEditor.Text = text;
+        window.NameEditor.Text = name;
+        window.TextEditor.Text = text;
         window.NameEditor.Focus();
         context.PressKey(Key.Enter, target: window);
         await context.SettleAsync();
@@ -29,9 +31,11 @@ public static class SearchProbe
     public static async Task GitAsync(string root, params string[] arguments)
     {
         var start = new ProcessStartInfo("git") { WorkingDirectory = root, UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
-        foreach (var argument in arguments) start.ArgumentList.Add(argument);
+        foreach (var argument in arguments)
+            start.ArgumentList.Add(argument);
         using var process = Process.Start(start)!;
-        var output = process.StandardOutput.ReadToEndAsync(); var error = process.StandardError.ReadToEndAsync();
+        var output = process.StandardOutput.ReadToEndAsync();
+        var error = process.StandardError.ReadToEndAsync();
         await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(10));
         ProbeContext.Equal(0, process.ExitCode, "Git fixture command: " + await error + await output);
         var objects = Path.Combine(root, ".git", "objects");

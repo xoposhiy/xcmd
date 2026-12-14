@@ -74,7 +74,8 @@ internal sealed class IssueDatabase : IDisposable
                     row[column] = Marshal.PtrToStringUTF8(Native.ColumnText(statement, column), Native.ColumnBytes(statement, column)) ?? "";
                 rows.Add(row);
             }
-            if (status != 101) Check(status);
+            if (status != 101)
+                Check(status);
             return rows.ToArray();
         }
         finally { if (statement != 0) Native.Finalize(statement); }
@@ -82,15 +83,18 @@ internal sealed class IssueDatabase : IDisposable
 
     private void Check(int result)
     {
-        if (result == 0) return;
+        if (result == 0)
+            return;
         var message = connection == 0 ? "Could not open database" : Marshal.PtrToStringUTF8(Native.ErrorMessage(connection));
         throw new IOException($"Issue database error ({result}): {message}");
     }
 
     public void Dispose()
     {
-        if (connection == 0) return;
-        Native.Close(connection); connection = 0;
+        if (connection == 0)
+            return;
+        Native.Close(connection);
+        connection = 0;
     }
 
     private static class Native

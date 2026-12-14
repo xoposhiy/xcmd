@@ -27,7 +27,8 @@ public sealed class ControlledArchiveContents(string cacheDirectory) : IArchiveC
 
     public Task<long> ExtractAsync(string source, string destination, bool replace, IProgress<long> progress, CancellationToken token)
     {
-        if (nextExtraction is not { } gate || gate.Path != source) return actual.ExtractAsync(source, destination, replace, progress, token);
+        if (nextExtraction is not { } gate || gate.Path != source)
+            return actual.ExtractAsync(source, destination, replace, progress, token);
         nextExtraction = null;
         return actual.ExtractAsync(source, destination, replace, new PausingProgress(progress, gate, token), token);
     }
@@ -38,10 +39,14 @@ public sealed class ControlledArchiveContents(string cacheDirectory) : IArchiveC
         public void Report(long value)
         {
             progress.Report(value);
-            if (entered) return;
+            if (entered)
+                return;
             entered = true;
             gate.Entered.TrySetResult();
-            try { gate.Release.Task.WaitAsync(token).GetAwaiter().GetResult(); }
+            try
+            {
+                gate.Release.Task.WaitAsync(token).GetAwaiter().GetResult();
+            }
             catch (OperationCanceledException) { gate.WasCancelled = true; throw; }
         }
     }
@@ -60,7 +65,10 @@ public sealed class ControlledArchiveContents(string cacheDirectory) : IArchiveC
     private static async Task WaitForReleaseAsync(ReadGate gate, CancellationToken token)
     {
         gate.Entered.TrySetResult();
-        try { await gate.Release.Task.WaitAsync(token); }
+        try
+        {
+            await gate.Release.Task.WaitAsync(token);
+        }
         catch (OperationCanceledException) { gate.WasCancelled = true; throw; }
     }
     public void Dispose() => actual.Dispose();

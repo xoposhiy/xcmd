@@ -7,7 +7,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class LauncherScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("launcher-report-publication-waits-for-unlock", "UC40; bounded report reading under real Windows sharing locks", LauncherProbe.CheckReportPublicationAsync),
         new("launcher-startup-restores-workspace", "UC40; UC38; startup measurement", async c =>

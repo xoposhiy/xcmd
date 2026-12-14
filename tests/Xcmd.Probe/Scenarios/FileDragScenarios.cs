@@ -8,7 +8,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class FileDragScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("file-drag-selection-and-target", "Dragging keeps the selected files, supports both buttons and targets the folder under the pointer", async c =>
         {

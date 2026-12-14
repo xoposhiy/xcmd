@@ -18,12 +18,16 @@ public static class FileOperationProbe
 
     public static async Task CopyAsync(ProbeContext c)
     {
-        await c.KeyAsync(Key.F5); ConfirmTransfer(c); await c.SettleAsync();
+        await c.KeyAsync(Key.F5);
+        ConfirmTransfer(c);
+        await c.SettleAsync();
     }
 
     public static async Task MoveAsync(ProbeContext c)
     {
-        await c.KeyAsync(Key.F6); ConfirmTransfer(c); await c.SettleAsync();
+        await c.KeyAsync(Key.F6);
+        ConfirmTransfer(c);
+        await c.SettleAsync();
     }
 
     public static void ConfirmTransfer(ProbeContext c)
@@ -37,7 +41,8 @@ public static class FileOperationProbe
         var watch = Stopwatch.StartNew();
         while (!ready())
         {
-            if (watch.Elapsed > TimeSpan.FromSeconds(8)) throw new TimeoutException("File operation state did not become ready.");
+            if (watch.Elapsed > TimeSpan.FromSeconds(8))
+                throw new TimeoutException("File operation state did not become ready.");
             await Task.Delay(5);
             AvaloniaHeadlessPlatform.ForceRenderTimerTick();
         }
@@ -46,9 +51,15 @@ public static class FileOperationProbe
     public static async Task PrepareSeparatedMarksAsync(ProbeContext context, string cursor, string other)
     {
         var panel = context.Window.Left;
-        var state = panel.CaptureState() with { Cursor = cursor, Selected = [cursor, other], ScrollY = 520 };
+        var state = panel.CaptureState() with
+        {
+            Cursor = cursor,
+            Selected = [cursor, other],
+            ScrollY = 520
+        };
         await panel.RestoreStateAsync(state);
-        panel.FocusCurrent(); panel.RestoreScroll(state);
+        panel.FocusCurrent();
+        panel.RestoreScroll(state);
         await DrainRenderingAsync(context);
     }
 
@@ -98,21 +109,26 @@ public static class FileOperationProbe
 
     private static void VerifyAndRestore(string original, Action<string> verify, bool directoryItem)
     {
-        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Recycle Bin fixtures require Windows.");
+        if (!OperatingSystem.IsWindows())
+            throw new PlatformNotSupportedException("Recycle Bin fixtures require Windows.");
         using var identity = WindowsIdentity.GetCurrent();
         var directory = Path.Combine(Path.GetPathRoot(original)!, "$Recycle.Bin", identity.User!.Value);
         foreach (var metadata in Directory.EnumerateFiles(directory, "$I*"))
         {
             var data = File.ReadAllBytes(metadata);
-            if (data.Length < 28) continue;
+            if (data.Length < 28)
+                continue;
             var version = BitConverter.ToInt64(data, 0);
             var start = version == 2 ? 28 : 24;
             var path = Encoding.Unicode.GetString(data, start, data.Length - start).TrimEnd('\0');
-            if (!path.Equals(original, StringComparison.OrdinalIgnoreCase)) continue;
+            if (!path.Equals(original, StringComparison.OrdinalIgnoreCase))
+                continue;
             var payload = Path.Combine(directory, "$R" + Path.GetFileName(metadata)[2..]);
             verify(payload);
-            if (directoryItem) Directory.Move(payload, original);
-            else File.Move(payload, original);
+            if (directoryItem)
+                Directory.Move(payload, original);
+            else
+                File.Move(payload, original);
             File.Delete(metadata);
             return;
         }
@@ -122,5 +138,9 @@ public static class FileOperationProbe
 
 public sealed class CancelCopyProgress(CancellationTokenSource cancellation) : IProgress<long>
 {
-    public void Report(long value) { if (value > 0) cancellation.Cancel(); }
+    public void Report(long value)
+    {
+        if (value > 0)
+            cancellation.Cancel();
+    }
 }

@@ -13,7 +13,8 @@ internal sealed class CodexStatistics(Guid session) : TranscriptStatistics
     public override void Record(JsonElement record)
     {
         var data = record.Field("payload");
-        if (Guid.TryParse(data.Str("thread_id"), out var owner) && owner != session) return;
+        if (Guid.TryParse(data.Str("thread_id"), out var owner) && owner != session)
+            return;
         var type = data.Str("type");
         switch (record.Str("type"))
         {
@@ -21,7 +22,8 @@ internal sealed class CodexStatistics(Guid session) : TranscriptStatistics
                 ContextWindow = Tokens(data, "context_window") ?? ContextWindow;
                 break;
             case "turn_context":
-                if (data.Str("model") is { Length: > 0 } model) Model = model;
+                if (data.Str("model") is { Length: > 0 } model)
+                    Model = model;
                 break;
             case "response_item" when type is "function_call" or "custom_tool_call" or "web_search_call" or "local_shell_call" or "image_generation_call" or "tool_search_call":
                 ToolCall(data.Str("call_id") is { Length: > 0 } call ? call : data.Str("id"));

@@ -46,16 +46,21 @@ internal sealed class WorkflowFixture : TimeProvider
 internal sealed class WorkflowRemote
 {
     private TaskCompletionSource<string?>? nextTip;
-    public string? RequestedCommit { get; private set; }
+    public string? RequestedCommit
+    {
+        get; private set;
+    }
     public string RunCommit { get; set; } = "first";
     public string Conclusion { get; set; } = "success";
     public void DelayTip() => nextTip = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public void ReturnTip(string value) => nextTip?.TrySetResult(value);
     public Task<string?> RunAsync(string[] args)
     {
-        if (args.Contains("repos/team/project/branches/main")) return nextTip?.Task ?? Task.FromResult<string?>("first");
+        if (args.Contains("repos/team/project/branches/main"))
+            return nextTip?.Task ?? Task.FromResult<string?>("first");
         if (args[0] != "run" || !args.Contains("--commit") || !args.Contains("--branch")
-            || !args[^1].Split(',').Contains("url")) throw new InvalidOperationException("Unexpected GitHub CLI arguments.");
+            || !args[^1].Split(',').Contains("url"))
+            throw new InvalidOperationException("Unexpected GitHub CLI arguments.");
         RequestedCommit = args[Array.IndexOf(args, "--commit") + 1];
         var runId = RunCommit == "first" ? "123" : "456";
         return Task.FromResult<string?>($$"""[{"workflowDatabaseId":1,"workflowName":"Verify","headSha":"{{RunCommit}}","status":"completed","conclusion":"{{Conclusion}}","url":"https://github.com/team/project/actions/runs/{{runId}}"}]""");

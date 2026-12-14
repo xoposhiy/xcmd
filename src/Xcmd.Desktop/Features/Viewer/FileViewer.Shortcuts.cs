@@ -12,10 +12,15 @@ public sealed partial class FileViewer
 {
     internal static readonly Shortcut QuickViewToggle = new("Ctrl+Q", matchPhysical: true);
 
-    private void OpenExternally() { if (AllowExternalAction()) RunExternal(() => open(CurrentPath)); }
+    private void OpenExternally()
+    {
+        if (AllowExternalAction())
+            RunExternal(() => open(CurrentPath));
+    }
     private void EditFromKeyboard()
     {
-        if (!AllowExternalAction() || editKeyHeld) return;
+        if (!AllowExternalAction() || editKeyHeld)
+            return;
         editKeyHeld = true;
         RunExternal(() => edit(CurrentPath));
     }
@@ -23,13 +28,18 @@ public sealed partial class FileViewer
     private void MoveBlock(int direction)
     {
         var delta = direction * FileSlice.PageSize;
-        if (diff == null) Run(t => LoadPageAsync((structuredReader.IsActive ? FirstVisibleByte : ByteOffset) + delta, t));
-        else PlaceDiff(DiffTop + delta);
+        if (diff == null)
+            Run(t => LoadPageAsync((structuredReader.IsActive ? FirstVisibleByte : ByteOffset) + delta, t));
+        else
+            PlaceDiff(DiffTop + delta);
     }
 
     internal static partial class ReaderShortcuts
     {
-        internal enum ViewerScope { Early, Close, File, Search, Reading, External }
+        internal enum ViewerScope
+        {
+            Early, Close, File, Search, Reading, External
+        }
         internal sealed record ViewerCommand(Shortcut Key, string Title, string Id, string? Menu, ViewerScope Scope, Action<FileViewer> Run,
             string Topic = ShortcutCategory.Reader, string? Description = null, Func<FileViewer, bool>? When = null,
             Action<FileViewer, MenuItem>? Attach = null, bool TextOnly = false, Action<FileViewer>? OnKey = null);
@@ -89,14 +99,19 @@ public sealed partial class FileViewer
         {
             foreach (var command in Shortcuts)
             {
-                if (command.Scope != scope || !command.Key.Matches(e) || command.When?.Invoke(reader) == false) continue;
+                if (command.Scope != scope || !command.Key.Matches(e) || command.When?.Invoke(reader) == false)
+                    continue;
                 (command.OnKey ?? command.Run)(reader);
                 return true;
             }
             return false;
         }
 
-        private static MenuItem CheckItem(MenuItem item) { item.ToggleType = MenuItemToggleType.CheckBox; return item; }
+        private static MenuItem CheckItem(MenuItem item)
+        {
+            item.ToggleType = MenuItemToggleType.CheckBox;
+            return item;
+        }
         private static bool CanNavigateFiles(FileViewer v) => v.HasFile && !v.IsEmbedded && v.Mode != FileViewMode.Structured;
         private static IEnumerable<ViewerCommand> ModeCommands()
         {
@@ -107,6 +122,11 @@ public sealed partial class FileViewer
                 Description: "Open the specialized view for an image or JSON file", Attach: (v, i) => v.specializedModeItem = ModeItem(i));
         }
 
-        private static MenuItem ModeItem(MenuItem item) { item.ToggleType = MenuItemToggleType.Radio; item.GroupName = "mode"; return item; }
+        private static MenuItem ModeItem(MenuItem item)
+        {
+            item.ToggleType = MenuItemToggleType.Radio;
+            item.GroupName = "mode";
+            return item;
+        }
     }
 }

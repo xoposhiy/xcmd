@@ -31,12 +31,18 @@ public sealed class WorkspaceLifecycle : IDisposable
     private ViewerHandoffStore? restoredViewers;
     private InspectorHandoff[] restoredInspectors = [];
     public Task PendingWork { get; private set; } = Task.CompletedTask;
-    public string? UpdateError { get; private set; }
+    public string? UpdateError
+    {
+        get; private set;
+    }
     public event Action? Initialized;
 
     public WorkspaceLifecycle(CommanderWindow window, SessionStore store, ReleaseCatalog? releases, RestartProcess? restart = null, IssueStore? issues = null)
     {
-        this.window = window; this.store = store; this.releases = releases; this.restart = restart ?? new RestartProcess();
+        this.window = window;
+        this.store = store;
+        this.releases = releases;
+        this.restart = restart ?? new RestartProcess();
         directoryUpdates = new DirectoryUpdates(window);
         window.Feedback.ReleaseId = releases?.CurrentId ?? "development";
         window.RefreshUptime();
@@ -57,14 +63,21 @@ public sealed class WorkspaceLifecycle : IDisposable
         window.FileTypeSettingsPath = Path.Combine(Path.GetDirectoryName(store.Path)!, "file-types.json");
         await window.ReloadFileTypesAsync();
         WorkspaceState? state = null;
-        try { state = await store.ReadAsync(); }
+        try
+        {
+            state = await store.ReadAsync();
+        }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
         {
-            if (requireSavedSession) throw;
-            window.SetUpdateMessage("The saved session could not be restored. Starting a new session."); window.Trace.Add(error.ToString());
+            if (requireSavedSession)
+                throw;
+            window.SetUpdateMessage("The saved session could not be restored. Starting a new session.");
+            window.Trace.Add(error.ToString());
         }
-        if (state == null && requireSavedSession) throw new InvalidDataException("The restart session is missing.");
-        if (state != null && directories.Length == 0) await window.RestoreWorkspaceAsync(state);
+        if (state == null && requireSavedSession)
+            throw new InvalidDataException("The restart session is missing.");
+        if (state != null && directories.Length == 0)
+            await window.RestoreWorkspaceAsync(state);
         else
         {
             var left = directories.ElementAtOrDefault(0) ?? Environment.CurrentDirectory;
@@ -79,7 +92,8 @@ public sealed class WorkspaceLifecycle : IDisposable
             }
         }
         window.Closing += OnClosing;
-        if (state?.Notes is { } legacy && window.Feedback.Store is { } issueStore) await issueStore.ImportAsync(legacy, once: true);
+        if (state?.Notes is { } legacy && window.Feedback.Store is { } issueStore)
+            await issueStore.ImportAsync(legacy, once: true);
         await window.Feedback.RefreshAsync();
         window.Closed += OnClosed;
         await SaveAsync();
@@ -88,8 +102,10 @@ public sealed class WorkspaceLifecycle : IDisposable
             await window.PrepareViewersAsync(await snapshot.ReadAsync());
             restoredInspectors = await snapshot.ReadInspectorsAsync();
         }
-        if (requireSavedSession && window.UpdateMessage.Length == 0) window.ShowUpdatedMessage();
-        if (!requireSavedSession) StartMonitoring();
+        if (requireSavedSession && window.UpdateMessage.Length == 0)
+            window.ShowUpdatedMessage();
+        if (!requireSavedSession)
+            StartMonitoring();
         Initialized?.Invoke();
     }
 
@@ -128,9 +144,15 @@ public sealed class WorkspaceLifecycle : IDisposable
 
     private async Task SavePreferenceAsync(string message)
     {
-        try { await SaveAsync(); }
+        try
+        {
+            await SaveAsync();
+        }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        { window.SetUpdateMessage(message); window.Trace.Add(error.ToString()); }
+        {
+            window.SetUpdateMessage(message);
+            window.Trace.Add(error.ToString());
+        }
     }
 
     private async void OnTick(object? sender, EventArgs e)
@@ -141,18 +163,26 @@ public sealed class WorkspaceLifecycle : IDisposable
 
     public async Task PollAsync()
     {
-        if (checking || disposed || allowClose) return;
+        if (checking || disposed || allowClose)
+            return;
         window.RefreshUptime();
         ObserveDirectoryAttention();
         checking = true;
         try
         {
-            try { await window.Feedback.RefreshAsync(); }
+            try
+            {
+                await window.Feedback.RefreshAsync();
+            }
             catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
-            { window.SetUpdateMessage("Could not read issues. Existing feedback has been kept."); window.Trace.Add(error.ToString()); }
+            {
+                window.SetUpdateMessage("Could not read issues. Existing feedback has been kept.");
+                window.Trace.Add(error.ToString());
+            }
             if (closeRequested)
             {
-                if (!window.IsBusy && !window.Left.IsCommitting && !window.Right.IsCommitting) await SaveAndCloseAsync();
+                if (!window.IsBusy && !window.Left.IsCommitting && !window.Right.IsCommitting)
+                    await SaveAndCloseAsync();
                 return;
             }
             await CheckForUpdateAsync();
@@ -170,12 +200,14 @@ public sealed class WorkspaceLifecycle : IDisposable
 
     private async Task CheckForUpdateAsync()
     {
-        if (releases == null) return;
+        if (releases == null)
+            return;
         var next = await releases.FindNextAsync();
         var canRestart = window.Readiness.CanRestart && saving.CurrentCount != 0;
         var pending = next != null && next.Id != failedRelease;
         window.SetUpdateReady(pending && !canRestart);
-        if (pending && canRestart) await ReplaceProcessAsync(next!);
+        if (pending && canRestart)
+            await ReplaceProcessAsync(next!);
     }
 
     private async Task ReplaceProcessAsync(ReleaseInfo release)
@@ -190,8 +222,10 @@ public sealed class WorkspaceLifecycle : IDisposable
         try
         {
             await SaveAsync(state);
-            if (viewers.Length > 0) await snapshot.SaveAsync(viewers, lifetime.Token);
-            if (inspectors.Length > 0) await snapshot.SaveInspectorsAsync(inspectors, lifetime.Token);
+            if (viewers.Length > 0)
+                await snapshot.SaveAsync(viewers, lifetime.Token);
+            if (inspectors.Length > 0)
+                await snapshot.SaveInspectorsAsync(inspectors, lifetime.Token);
             await restart.PrepareAsync(release, store.Path, handoff, lifetime.Token);
         }
         catch
@@ -210,12 +244,14 @@ public sealed class WorkspaceLifecycle : IDisposable
         var readiness = window.Readiness;
         var visit = attention.Observe(window.ActivePanel.Session.DirectoryPath, now,
             window.IsActive && !readiness.Busy && !readiness.DialogOpen && !readiness.FeedbackActive && readiness.IdleFor < TimeSpan.FromMinutes(1));
-        if (visit != null) window.DirectoryUsage.Visit(visit, now);
+        if (visit != null)
+            window.DirectoryUsage.Visit(visit, now);
     }
 
     private void OnClosing(object? sender, WindowClosingEventArgs e)
     {
-        if (allowClose) return;
+        if (allowClose)
+            return;
         e.Cancel = true;
         closeRequested = true;
         window.SetUpdateMessage("Saving session before closing…");
@@ -223,16 +259,26 @@ public sealed class WorkspaceLifecycle : IDisposable
 
     private async Task SaveAndCloseAsync()
     {
-        try { await SaveAsync(); allowClose = true; window.Close(); }
+        try
+        {
+            await SaveAsync();
+            allowClose = true;
+            window.Close();
+        }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        { closeRequested = false; window.SetUpdateMessage("Could not save the session. The application remains open."); window.Trace.Add(error.ToString()); }
+        {
+            closeRequested = false;
+            window.SetUpdateMessage("Could not save the session. The application remains open.");
+            window.Trace.Add(error.ToString());
+        }
     }
 
     private void OnClosed(object? sender, EventArgs e) => Dispose();
 
     public void Dispose()
     {
-        if (disposed) return;
+        if (disposed)
+            return;
         disposed = true;
         timer.Stop();
         directoryUpdates.Dispose();

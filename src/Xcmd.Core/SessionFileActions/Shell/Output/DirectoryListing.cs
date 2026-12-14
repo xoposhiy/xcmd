@@ -24,14 +24,26 @@ internal sealed class DirectoryListing(RecordedPaths paths, ShellCommand[] lists
         var baseDirForLine = list?.Directory ?? fileList?.Directory ?? directory;
         if (list?.Args.FirstOrDefault(IsDirectoryOperand) is { } operand)
             baseDirForLine = paths.Resolve(operand, baseDirForLine) ?? baseDirForLine;
-        if (lists.Length != 0 && name.StartsWith("Directory:", StringComparison.OrdinalIgnoreCase)) { header = name[10..].Trim(); return []; }
-        if (lists.Length != 0 && Regex.IsMatch(name, @"^[\w./\\-]+:$")) { header = paths.Resolve(name[..^1], list!.Directory); return []; }
+        if (lists.Length != 0 && name.StartsWith("Directory:", StringComparison.OrdinalIgnoreCase))
+        {
+            header = name[10..].Trim();
+            return [];
+        }
+        if (lists.Length != 0 && Regex.IsMatch(name, @"^[\w./\\-]+:$"))
+        {
+            header = paths.Resolve(name[..^1], list!.Directory);
+            return [];
+        }
         if (longEntry.Success && list != null)
         {
             var entry = longEntry.Groups[2].Value.Split(" -> ")[0].TrimEnd('*', '/');
             return longEntry.Groups[1].Value != "d" ? Mention(entry, header ?? baseDirForLine) : [];
         }
-        if (Regex.IsMatch(name, @"^Name\s+Length$", RegexOptions.IgnoreCase)) { table = true; return []; }
+        if (Regex.IsMatch(name, @"^Name\s+Length$", RegexOptions.IgnoreCase))
+        {
+            table = true;
+            return [];
+        }
         if (table && lists.Length > 0 && Regex.Match(line, @"^\s*(.+?)\s+\d+\s*$") is { Success: true } cell)
             return Mention(cell.Groups[1].Value, header ?? baseDirForLine);
         return RecognizePlainName(name, onlyCommand, baseDirForLine);
@@ -44,10 +56,12 @@ internal sealed class DirectoryListing(RecordedPaths paths, ShellCommand[] lists
 
     private List<RecognizedFile> RecognizePlainName(string name, bool onlyCommand, string baseDirForLine)
     {
-        if (name.EndsWith('/') || name.EndsWith('\\') || name.Contains("...") || name.StartsWith("warning:") || name.StartsWith("diff --")) return [];
+        if (name.EndsWith('/') || name.EndsWith('\\') || name.Contains("...") || name.StartsWith("warning:") || name.StartsWith("diff --"))
+            return [];
         if (fileList != null && onlyCommand && Regex.IsMatch(name, @"^[\w./\\-]+$"))
             return Mention(name, fileList.Directory);
-        if (lists.Length > 0) name = name.TrimEnd('*');
+        if (lists.Length > 0)
+            name = name.TrimEnd('*');
         return IsFileName(name) ? Mention(name, header ?? (fileList?.Directory ?? baseDirForLine)) : [];
     }
 

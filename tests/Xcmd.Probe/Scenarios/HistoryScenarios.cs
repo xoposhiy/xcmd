@@ -10,7 +10,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class HistoryScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("history-parent-selects-exited-folder", "UC15; Parent navigation selects the exited folder after opening it from history", async c =>
         {

@@ -12,7 +12,8 @@ internal static class SessionReaderStub
         {
             if (agent == "Claude")
             {
-                if (line is not ("recent" or "list")) return 1;
+                if (line is not ("recent" or "list"))
+                    return 1;
                 Console.WriteLine(JsonSerializer.Serialize(new[] { new { id = session, topic = title, cwd = "", updated = 0, fileSize = 2048 } }));
                 Console.WriteLine();
                 continue;
@@ -20,17 +21,33 @@ internal static class SessionReaderStub
             using var request = JsonDocument.Parse(line);
             var root = request.RootElement;
             var method = root.GetProperty("method").GetString();
-            if (method == "initialized") continue;
+            if (method == "initialized")
+                continue;
             object result;
-            if (method == "initialize" && !initialized) { initialized = true; result = new { }; }
+            if (method == "initialize" && !initialized)
+            {
+                initialized = true;
+                result = new
+                {
+                };
+            }
             else if (method == "thread/list" && initialized)
             {
                 var archived = root.GetProperty("params").GetProperty("archived").GetBoolean();
                 var rows = new[] { new { id = session, name = title, cwd = Environment.CurrentDirectory, path = Path.Combine(Environment.CurrentDirectory, "session.jsonl"), updatedAt = 0, status = new { type = "active", activeFlags = Array.Empty<string>() } } };
-                result = new { data = archived ? [] : rows, nextCursor = (string?)null };
+                result = new
+                {
+                    data = archived ? [] : rows,
+                    nextCursor = (string?)null
+                };
             }
-            else return 1;
-            Console.WriteLine(JsonSerializer.Serialize(new { id = root.GetProperty("id").GetInt32(), result }));
+            else
+                return 1;
+            Console.WriteLine(JsonSerializer.Serialize(new
+            {
+                id = root.GetProperty("id").GetInt32(),
+                result
+            }));
         }
         return 0;
     }

@@ -25,13 +25,15 @@ public static class GitFixture
         var start = new ProcessStartInfo("git") { WorkingDirectory = directory, UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
         if (commitDate is { } date)
             start.Environment["GIT_COMMITTER_DATE"] = date.ToString("O", System.Globalization.CultureInfo.InvariantCulture);
-        foreach (var argument in arguments) start.ArgumentList.Add(argument);
+        foreach (var argument in arguments)
+            start.ArgumentList.Add(argument);
         using var process = Process.Start(start)!;
         var output = process.StandardOutput.ReadToEndAsync();
         var error = process.StandardError.ReadToEndAsync();
         await process.WaitForExitAsync();
         await output;
-        if (process.ExitCode != 0) throw new IOException(await error);
+        if (process.ExitCode != 0)
+            throw new IOException(await error);
         await error;
     }
 
@@ -45,11 +47,20 @@ public static class GitFixture
 
 public sealed class DelayedGitReader : IGitStatusReader
 {
-    public string? Root { get; set; }
-    public TaskCompletionSource<string?>? RootRead { get; set; }
+    public string? Root
+    {
+        get; set;
+    }
+    public TaskCompletionSource<string?>? RootRead
+    {
+        get; set;
+    }
     public Task<string?> FindRootAsync(string directory, CancellationToken cancellationToken) =>
         RootRead?.Task ?? Task.FromResult(Root);
-    public TaskCompletionSource<GitStatus[]>? Children { get; set; }
+    public TaskCompletionSource<GitStatus[]>? Children
+    {
+        get; set;
+    }
     public TaskCompletionSource ChildReadStarted { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public Task<GitStatus[]> ReadChildRepositoriesAsync(string directory, CancellationToken cancellationToken)
     {
@@ -79,7 +90,8 @@ public sealed class ChildRepositoryFixture : IDisposable
 
     public void Dispose()
     {
-        if (Directory.Exists(Path.Combine(Repository, ".git"))) GitFixture.AllowCleanup(Repository);
+        if (Directory.Exists(Path.Combine(Repository, ".git")))
+            GitFixture.AllowCleanup(Repository);
         Directory.Delete(Root, recursive: true);
     }
 }

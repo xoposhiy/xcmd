@@ -82,15 +82,25 @@ internal static class SessionActivityFileFilter
             }
         });
         panel.Styles.Add(new Style(s => s.OfType<ToggleButton>().Class(FilterClass).Class(":checked"))
-        { Setters = { new Setter(TemplatedControl.BackgroundProperty, UiPalette.Raised) } });
+        {
+            Setters = { new Setter(TemplatedControl.BackgroundProperty, UiPalette.Raised) }
+        });
         panel.Styles.Add(new Style(s => s.OfType<ToggleButton>().Class(FilterClass)
             .PropertyEquals(ToggleButton.IsCheckedProperty, false).Template().OfType<Path>().Name("Included"))
-        { Setters = { new Setter(Visual.OpacityProperty, 0d) } });
+        {
+            Setters = { new Setter(Visual.OpacityProperty, 0d) }
+        });
         panel.Styles.Add(new Style(s => s.OfType<ToggleButton>().Class(FilterClass).Class(":pointerover"))
-        { Setters = { new Setter(TemplatedControl.BorderBrushProperty, UiPalette.Secondary) } });
+        {
+            Setters = { new Setter(TemplatedControl.BorderBrushProperty, UiPalette.Secondary) }
+        });
         panel.Styles.Add(new Style(s => s.OfType<ToggleButton>().Class(FilterClass).Class(":focus-visible"))
-        { Setters = { new Setter(TemplatedControl.BorderBrushProperty, UiPalette.Focus) } });
+        {
+            Setters = { new Setter(TemplatedControl.BorderBrushProperty, UiPalette.Focus) }
+        });
         panel.Styles.Add(new Style(s => s.OfType<ToggleButton>().Class(FilterClass).Class(":pressed"))
-        { Setters = { new Setter(TemplatedControl.BackgroundProperty, InspectorStyle.Subtle) } });
+        {
+            Setters = { new Setter(TemplatedControl.BackgroundProperty, InspectorStyle.Subtle) }
+        });
     }
 }

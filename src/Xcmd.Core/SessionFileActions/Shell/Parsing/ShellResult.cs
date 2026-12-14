@@ -32,9 +32,11 @@ internal sealed class ShellResult(ToolResult? result, List<ShellCommand> command
 
     public FileAction? ClassifyRead(ShellCommand operation, string file, bool wholeFile)
     {
-        if (BlocksRead(operation, file)) return null;
+        if (BlocksRead(operation, file))
+            return null;
         var content = DeliversFileContent(operation);
-        if (!content && Failed) return null;
+        if (!content && Failed)
+            return null;
         return wholeFile && DeliversWholeFile(operation, content) ? FileAction.ReadFull : FileAction.ReadPart;
     }
 
@@ -45,9 +47,11 @@ internal sealed class ShellResult(ToolResult? result, List<ShellCommand> command
 
     private bool DeliversWholeFile(ShellCommand operation, bool content)
     {
-        if (clipped || operation.Separator == "|") return false;
+        if (clipped || operation.Separator == "|")
+            return false;
         var emptyFile = Complete && result?.Output == "" && commands.Count == 1;
-        if (!content && !emptyFile) return false;
+        if (!content && !emptyFile)
+            return false;
         return Complete || Failed && FailsAfter(operation);
     }
 
@@ -60,26 +64,33 @@ internal sealed class ShellResult(ToolResult? result, List<ShellCommand> command
             var text = line.TrimStart();
             if (fence != null)
             {
-                if (text.StartsWith(fence, StringComparison.Ordinal)) fence = null;
+                if (text.StartsWith(fence, StringComparison.Ordinal))
+                    fence = null;
             }
-            else if (text.StartsWith("```") || text.StartsWith("~~~")) fence = text[..3];
-            else if (Clipping.IsMatch(line)) return true;
+            else if (text.StartsWith("```") || text.StartsWith("~~~"))
+                fence = text[..3];
+            else if (Clipping.IsMatch(line))
+                return true;
         }
         return false;
     }
 
     private bool DeliversFileContent(ShellCommand operation)
     {
-        if (DiagnosticOnly || ShellPipes.HidesOutput(commands, operation)) return false;
+        if (DiagnosticOnly || ShellPipes.HidesOutput(commands, operation))
+            return false;
         var beforeError = Diagnostic.Match(Output) is { Success: true } match && Failed ? Output[..match.Index] : Output;
         return beforeError.Split('\n').Any(line => IsFileContentLine(line.Trim(), operation));
     }
 
     private bool IsFileContentLine(string value, ShellCommand operation)
     {
-        if (!ShellSyntax.HasOutput(value) || Clipping.IsMatch(value) || value == gitRootLine) return false;
-        if (Failed && Missing.IsMatch(value) && value.Contains(':')) return false;
-        if (commands.Any(c => c.Is("echo", "write-output", "printf") && c.Args.Contains(value))) return false;
+        if (!ShellSyntax.HasOutput(value) || Clipping.IsMatch(value) || value == gitRootLine)
+            return false;
+        if (Failed && Missing.IsMatch(value) && value.Contains(':'))
+            return false;
+        if (commands.Any(c => c.Is("echo", "write-output", "printf") && c.Args.Contains(value)))
+            return false;
         return !commands.Any(c => PrintsNumberedMatches(c) && c != operation && NumberedMatchLine.IsMatch(value));
     }
 

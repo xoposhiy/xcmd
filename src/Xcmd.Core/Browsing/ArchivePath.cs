@@ -15,10 +15,13 @@ public static class ArchivePath
 
     public static string? Parent(string path)
     {
-        if (GitPath.IsEntry(path)) return GitPath.Parent(path);
-        if (!IsEntry(path)) return Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(path));
+        if (GitPath.IsEntry(path))
+            return GitPath.Parent(path);
+        if (!IsEntry(path))
+            return Path.GetDirectoryName(Path.TrimEndingDirectorySeparator(path));
         var name = EntryName(path);
-        if (name.Length == 0) return Parent(Source(path));
+        if (name.Length == 0)
+            return Parent(Source(path));
         var separator = name.LastIndexOf('/');
         return separator < 0 ? Root(Source(path)) : Path.Combine(Root(Source(path)), name[..separator].Replace('/', '\\'));
     }
@@ -34,7 +37,9 @@ public static class ArchivePath
 
     public static void RequireWritable(string path)
     {
-        if (GitPath.IsEntry(path)) throw new IOException("Git history is read-only. Choose a regular folder.");
-        if (IsEntry(path)) throw new IOException("Archives are read-only. Copy files to a regular folder first.");
+        if (GitPath.IsEntry(path))
+            throw new IOException("Git history is read-only. Choose a regular folder.");
+        if (IsEntry(path))
+            throw new IOException("Archives are read-only. Copy files to a regular folder first.");
     }
 }

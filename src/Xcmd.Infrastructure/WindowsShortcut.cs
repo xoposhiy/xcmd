@@ -9,10 +9,15 @@ public static unsafe class WindowsShortcut
 
     public static void Create(string path, string launcher, string? icon = null)
     {
-        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Xcmd shortcuts require Windows.");
+        if (!OperatingSystem.IsWindows())
+            throw new PlatformNotSupportedException("Xcmd shortcuts require Windows.");
         var apartment = CoInitializeEx(0, 2);
-        if (apartment < 0 && apartment != unchecked((int)0x80010106)) Marshal.ThrowExceptionForHR(apartment);
-        try { CreateLink(path, launcher, Path.GetFullPath(icon ?? launcher)); }
+        if (apartment < 0 && apartment != unchecked((int)0x80010106))
+            Marshal.ThrowExceptionForHR(apartment);
+        try
+        {
+            CreateLink(path, launcher, Path.GetFullPath(icon ?? launcher));
+        }
         finally { if (apartment >= 0) CoUninitialize(); }
     }
 

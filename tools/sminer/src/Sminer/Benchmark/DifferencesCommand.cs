@@ -99,7 +99,8 @@ public static class DifferencesCommand
         foreach (var tool in results.GroupBy(item => (item.Call.Key.Agent, item.Call.Tool))
             .OrderByDescending(group => group.Sum(item => item.Files.Length)))
             console.WriteLine($"  {tool.Key.Agent} / {tool.Key.Tool}: {tool.Sum(item => item.Files.Length)} in {tool.Count()} calls");
-        if (shown != results.Length) console.WriteLine($"Showing {shown} of {results.Length} calls.");
+        if (shown != results.Length)
+            console.WriteLine($"Showing {shown} of {results.Length} calls.");
     }
 
     private static Dictionary<CallKey, ToolCall> ReadDetails(BenchmarkInputs inputs, CallDifferences[] selected)
@@ -107,7 +108,8 @@ public static class DifferencesCommand
         var details = new Dictionary<CallKey, ToolCall>();
         foreach (var group in selected.GroupBy(item => item.Call.Transcript))
         {
-            if (inputs.Read(group.Key, transcript: true) is not { } data) continue;
+            if (inputs.Read(group.Key, transcript: true) is not { } data)
+                continue;
             var calls = FileActionTranscript.Read(BenchmarkInputs.Lines(data)).Calls.ToLookup(call => call.Id);
             foreach (var item in group)
                 if (calls[item.Call.Key.Call].FirstOrDefault() is { } match)
@@ -127,7 +129,8 @@ public static class DifferencesCommand
             console.WriteLine($"  {ResultName(outcome.Result)} {outcome.Value ?? "Path"}  {file.Path}");
             console.WriteLine($"    Dataset [{categories.Reference}]  Recognizer [{categories.Predicted}]");
         }
-        if (details == null) return;
+        if (details == null)
+            return;
         if (!details.TryGetValue(key, out var call))
         {
             console.WriteLine("  Call details are unavailable in the saved transcript.");
@@ -170,7 +173,8 @@ public static class DifferencesCommand
             {
                 var name = args[index];
                 var value = name == "--details" ? "" : ReadValue(args, name, ref index);
-                if (!options.TryAdd(name, value)) throw new ArgumentException($"Option {name} was repeated.");
+                if (!options.TryAdd(name, value))
+                    throw new ArgumentException($"Option {name} was repeated.");
             }
             string? Option(string name) => options.GetValueOrDefault(name);
             var filterValue = Option("--value");
@@ -185,7 +189,8 @@ public static class DifferencesCommand
 
         private static string ReadValue(string[] args, string name, ref int index)
         {
-            if (!ValueOptions.Contains(name)) throw new ArgumentException($"Unknown option {name}.");
+            if (!ValueOptions.Contains(name))
+                throw new ArgumentException($"Unknown option {name}.");
             if (++index >= args.Length || string.IsNullOrWhiteSpace(args[index]) || args[index].StartsWith("--", StringComparison.Ordinal))
                 throw new ArgumentException($"Option {name} needs a value.");
             return args[index];
@@ -201,14 +206,16 @@ public static class DifferencesCommand
                 null => value == null || value.Contains('.') ? ScoreLevel.Action : ScoreLevel.Family,
                 _ => throw new ArgumentException("Choose path, family, or action for --level.")
             };
-            if (value == null) return level;
+            if (value == null)
+                return level;
             var valid = level switch
             {
                 ScoreLevel.Family => ComparedPath.Families.Contains(value, StringComparer.OrdinalIgnoreCase),
                 ScoreLevel.Action => ComparedPath.Families.Any(family => Matches(value, family + ".Full") || Matches(value, family + ".Part")),
                 _ => false
             };
-            if (!valid) throw new ArgumentException($"Value {value} is unavailable at the {level} level.");
+            if (!valid)
+                throw new ArgumentException($"Value {value} is unavailable at the {level} level.");
             return level;
         }
 

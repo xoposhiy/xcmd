@@ -21,7 +21,10 @@ using static Xcmd.Desktop.Features.Viewer.Inspector.Presentation.InspectorStyle;
 internal sealed class SessionActivityDetails : UserControl
 {
     private sealed record CallLine(SessionResponseActivity Entry, TraceCall Call);
-    private enum Section { Message, Tree, ReadOrder, Calls }
+    private enum Section
+    {
+        Message, Tree, ReadOrder, Calls
+    }
 
     private readonly SessionActivityReport report;
     private readonly double callContextScale;
@@ -89,7 +92,10 @@ internal sealed class SessionActivityDetails : UserControl
     private void AddTab([FeedbackId] string id, string title) =>
         modes.Items.Add(new TabItem { Header = title, FontSize = 16 }.WithFeedbackId(id));
 
-    internal int SelectedTab { get => modes.SelectedIndex; set => modes.SelectedIndex = value; }
+    internal int SelectedTab
+    {
+        get => modes.SelectedIndex; set => modes.SelectedIndex = value;
+    }
 
     internal void SetIgnoredFiles(IReadOnlySet<string> paths) => files.SetIgnored(paths);
 
@@ -110,7 +116,8 @@ internal sealed class SessionActivityDetails : UserControl
     {
         if (row?.Message is { } text)
         {
-            if (messageKey == row.Key) return;
+            if (messageKey == row.Key)
+                return;
             messageKey = row.Key;
             messageHeading.Text = $"{row.Number}  {(text.IsUser ? "User prompt" : "Agent reply")}";
             messageText.IsVisible = true;
@@ -186,12 +193,14 @@ internal sealed class SessionActivityDetails : UserControl
         button.Classes.Add("quiet");
         AutomationProperties.SetName(button, (number + " " + title + " " + status).TrimEnd());
         AutomationProperties.SetHelpText(button, actionNames);
-        if (call.Failed) AutomationProperties.SetItemStatus(button, "Failed");
+        if (call.Failed)
+            AutomationProperties.SetItemStatus(button, "Failed");
         ToolTip.SetTip(button, (call.Failed ? "Failed\n" : "") + actionNames + "\n" + (call.Evidence ?? call.Title));
         button.Click += (_, _) => showCall(call, line.Entry.Response.Cost.Usage, this);
 
         var row = Grid("SessionActivity.callRow", $"{SessionContextGlyph.GraphWidth},*");
-        if (call.Failed) row.Background = FailedCallSurface;
+        if (call.Failed)
+            row.Background = FailedCallSurface;
         Put(row, CallContext(call));
         Put(row, button, 1);
         return row;
@@ -201,9 +210,12 @@ internal sealed class SessionActivityDetails : UserControl
     {
         var counts = SessionActionCounts.For(call);
         var actions = new List<string>(3);
-        if (counts.Reads > 0) actions.Add("Read");
-        if (counts.Writes > 0) actions.Add("Write");
-        if (counts.Runs > 0) actions.Add("Execute");
+        if (counts.Reads > 0)
+            actions.Add("Read");
+        if (counts.Writes > 0)
+            actions.Add("Write");
+        if (counts.Runs > 0)
+            actions.Add("Execute");
         return actions.Count == 0 ? "Other" : string.Join(", ", actions);
     }
 

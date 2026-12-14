@@ -18,14 +18,18 @@ internal sealed class ShellProperties(ShellProperties.IPropertyStore store, bool
     {
         var key = new PropertyKey(ApplicationProperties, id);
         var value = new PropertyVariant { Type = text == null ? (ushort)0 : (ushort)31, Text = text == null ? 0 : Marshal.StringToCoTaskMemUni(text) };
-        try { Marshal.ThrowExceptionForHR(store.SetValue(in key, in value)); }
+        try
+        {
+            Marshal.ThrowExceptionForHR(store.SetValue(in key, in value));
+        }
         finally { Marshal.FreeCoTaskMem(value.Text); }
     }
 
     public void Commit() => Marshal.ThrowExceptionForHR(store.Commit());
     public void Dispose()
     {
-        if (ownsStore && OperatingSystem.IsWindows()) Marshal.FinalReleaseComObject(store);
+        if (ownsStore && OperatingSystem.IsWindows())
+            Marshal.FinalReleaseComObject(store);
     }
 
     [ComImport, Guid("886D8EEB-8CF2-4446-8D02-CDBA1DBDCF99"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]

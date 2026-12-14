@@ -19,16 +19,21 @@ internal sealed class FileOperationDecisions(OperationDialogHost host, IFileOper
         TrackConfirmation(dialog);
         dialog.Submitted += text => ui.Execute(async () =>
         {
-            if (dialog.IsSubmitting) return;
+            if (dialog.IsSubmitting)
+                return;
             dialog.IsSubmitting = true;
             try
             {
                 var request = await FileTransferPlanner.PlanAsync(store, kind, selected, sourceDirectory, text, CancellationToken.None);
-                if (!dialog.IsVisible) return;
-                dialog.Close(); Confirmed?.Invoke(request);
+                if (!dialog.IsVisible)
+                    return;
+                dialog.Close();
+                Confirmed?.Invoke(request);
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-            { dialog.Error.Text = error.Message; }
+            {
+                dialog.Error.Text = error.Message;
+            }
             finally { dialog.IsSubmitting = false; }
         });
         _ = dialog.ShowDialog(host.Window);
@@ -51,15 +56,19 @@ internal sealed class FileOperationDecisions(OperationDialogHost host, IFileOper
     public void ShowRenameError(FileOperationError failure, PanelView panel, Action completed)
     {
         var dialog = new FileErrorDialog(failure, host.Feedback, panel.EditingRow?.DraftName, panel.CommitRenameAsync)
-        { Background = host.Window.Background }.WithFeedbackId("CommanderWindow.renameError");
+        {
+            Background = host.Window.Background
+        }.WithFeedbackId("CommanderWindow.renameError");
         host.Track(dialog);
         dialog.Decided += action => { if (action == FileErrorAction.Cancel) dialog.Close(); };
         dialog.Closed += (_, _) =>
         {
             host.Track(null);
             host.RecordActivity();
-            if (panel.EditingRow == null) completed();
-            else panel.RenameEditor?.Focus();
+            if (panel.EditingRow == null)
+                completed();
+            else
+                panel.RenameEditor?.Focus();
         };
         _ = dialog.ShowDialog(host.Window);
     }
@@ -96,7 +105,8 @@ internal sealed class FileOperationDecisions(OperationDialogHost host, IFileOper
         {
             host.Track(null);
             completion.TrySetResult(cancelled);
-            host.RecordActivity(); focusActivePanel();
+            host.RecordActivity();
+            focusActivePanel();
         };
         using var registration = cancellationToken.Register(() => Dispatcher.UIThread.Post(() => dialog.Close()));
         _ = dialog.ShowDialog(host.Window);

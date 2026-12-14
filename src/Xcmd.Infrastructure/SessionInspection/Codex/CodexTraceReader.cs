@@ -29,7 +29,8 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
     {
         stream.Line = line;
         var p = record.Field("payload");
-        if (!IsOwn(record, p, line)) return;
+        if (!IsOwn(record, p, line))
+            return;
         trace.Observe(at);
         switch (record.Str("type"))
         {
@@ -39,8 +40,10 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
             case "session_meta":
             case "turn_context":
                 responses.Context(p);
-                if (agent == SessionTrace.MainAgent && p.Str("model") is { Length: > 0 } model) trace.Model = model;
-                if (p.Str("cwd") is { Length: > 0 } location) cwd = location;
+                if (agent == SessionTrace.MainAgent && p.Str("model") is { Length: > 0 } model)
+                    trace.Model = model;
+                if (p.Str("cwd") is { Length: > 0 } location)
+                    cwd = location;
                 break;
             case "token_usage_record":
                 responses.Usage(p, at, line);
@@ -70,12 +73,17 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
     // A spawned agent's file repeats records from the parent's file; the parent reader already reads them.
     private bool IsOwn(JsonElement record, JsonElement payload, int line)
     {
-        if (Guid.TryParse(payload.Str("thread_id"), out var owner) && owner != thread) return false;
-        if (line > 1) return line > copiedHistoryEnd;
-        if (record.Str("type") != "session_meta") return true;
+        if (Guid.TryParse(payload.Str("thread_id"), out var owner) && owner != thread)
+            return false;
+        if (line > 1)
+            return line > copiedHistoryEnd;
+        if (record.Str("type") != "session_meta")
+            return true;
         // The ordinal is the zero-based line of the agent's own first record.
-        if (ResponseUsageReader.Count(payload, "subagent_history_start_ordinal") is { } start) copiedHistoryEnd = (int)Math.Min(start, int.MaxValue);
-        if (payload.Str("forked_from_id").Length > 0) trace.ForkedAgents.Add(agent);
+        if (ResponseUsageReader.Count(payload, "subagent_history_start_ordinal") is { } start)
+            copiedHistoryEnd = (int)Math.Min(start, int.MaxValue);
+        if (payload.Str("forked_from_id").Length > 0)
+            trace.ForkedAgents.Add(agent);
         return true;
     }
 
@@ -96,7 +104,8 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
                     RecordType = p.Str("type") == "custom_tool_call" ? "Custom tool call" : "Function call",
                     Shell = TraceJson.Object(input).Str("shell")
                 };
-                if (script != null) scripts[stream.Line] = script;
+                if (script != null)
+                    scripts[stream.Line] = script;
                 break;
             case "function_call_output":
             case "custom_tool_call_output":
@@ -115,7 +124,8 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
             case "message" when p.Str("role") == "assistant":
                 var title = p.Field("content").Words();
                 responses.Output(at, stream.Line, title);
-                if (p.Str("phase") != "analysis") dialogue.Add(title, false, at, stream.Line, DialogueSource.Response);
+                if (p.Str("phase") != "analysis")
+                    dialogue.Add(title, false, at, stream.Line, DialogueSource.Response);
                 break;
             case "reasoning":
                 responses.Output(at, stream.Line);
@@ -140,7 +150,10 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
         }
         var failed = exit is not (null or 0) || output.StartsWith("Failed", StringComparison.OrdinalIgnoreCase) ||
             output.StartsWith("apply_patch verification failed", StringComparison.OrdinalIgnoreCase);
-        var call = TraceRecords.Call(agent, tool with { Directory = location }, at, command, output, failed);
+        var call = TraceRecords.Call(agent, tool with
+        {
+            Directory = location
+        }, at, command, output, failed);
         raw.Add((id, toolName, call with
         {
             Id = stream.Line,
@@ -165,25 +178,35 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
         if (type is "UserMessage" or "AgentMessage")
         {
             var words = item.Field("content").Words();
-            if (item.Str("phase") != "analysis") dialogue.Add(words, type == "UserMessage", end, stream.Line, DialogueSource.Item);
-            if (type == "UserMessage") responses.Boundary(end, stream.Line);
-            else responses.Output(at, stream.Line, words);
+            if (item.Str("phase") != "analysis")
+                dialogue.Add(words, type == "UserMessage", end, stream.Line, DialogueSource.Item);
+            if (type == "UserMessage")
+                responses.Boundary(end, stream.Line);
+            else
+                responses.Output(at, stream.Line, words);
             return;
         }
         if (type == "SubAgentActivity")
         {
-            if (item.Str("kind") is not ("spawned" or "started")) return;
+            if (item.Str("kind") is not ("spawned" or "started"))
+                return;
             Child(item.Str("agent_thread_id"), item.Str("agent_path"));
             // A newer spawn result has only the task name; this event links the call to the agent's thread.
             spawnedThreads.TryAdd(item.Str("id"), item.Str("agent_thread_id"));
             return;
         }
-        if (CodexToolItem.Read(item, agent, cwd, trace, start, end) is not { } call) return;
-        foreach (var child in call.LinkedAgents) Child(child, "");
+        if (CodexToolItem.Read(item, agent, cwd, trace, start, end) is not { } call)
+            return;
+        foreach (var child in call.LinkedAgents)
+            Child(child, "");
         trace.Observe(start);
         trace.Observe(end);
         runtimeIds.Add(item.Str("id"));
-        structured.Add((item.Str("id"), call with { Id = stream.Line, EmissionOrder = stream.Line }));
+        structured.Add((item.Str("id"), call with
+        {
+            Id = stream.Line,
+            EmissionOrder = stream.Line
+        }));
     }
 
     internal void Finish()
@@ -193,18 +216,28 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
         var ends = structured.Select(row => row.Call.End).Order().ToArray();
         foreach (var (id, tool, call) in raw)
         {
-            if (runtimeIds.Contains(id) || expanded.Contains(call.EmissionOrder)) continue;
-            if (tool is "exec_command" or "apply_patch" && HasNestedCall(call)) continue;
-            trace.Calls.Add(call with { Response = responses.Resolve(call.Response), FileResult = fileResults.For(call.EmissionOrder) });
+            if (runtimeIds.Contains(id) || expanded.Contains(call.EmissionOrder))
+                continue;
+            if (tool is "exec_command" or "apply_patch" && HasNestedCall(call))
+                continue;
+            trace.Calls.Add(call with
+            {
+                Response = responses.Resolve(call.Response),
+                FileResult = fileResults.For(call.EmissionOrder)
+            });
         }
         foreach (var (id, tool) in pending)
             if (!runtimeIds.Contains(id))
-                trace.AddPending(agent, tool with { Response = responses.Resolve(tool.Response) });
+                trace.AddPending(agent, tool with
+                {
+                    Response = responses.Resolve(tool.Response)
+                });
 
         bool HasNestedCall(TraceCall call)
         {
             var i = Array.BinarySearch(ends, call.Start);
-            if (i < 0) i = ~i;
+            if (i < 0)
+                i = ~i;
             return i < ends.Length && ends[i] <= call.End;
         }
     }
@@ -226,7 +259,8 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
                 var window = windows[next++];
                 active.Enqueue(window, (-window.Start, -window.Order));
             }
-            while (active.TryPeek(out var candidate, out _) && candidate.End < start) active.Dequeue();
+            while (active.TryPeek(out var candidate, out _) && candidate.End < start)
+                active.Dequeue();
             var (response, order) = responses.Tool(id);
             var delivered = rawCall?.DeliveredResult;
             if (response == null && active.TryPeek(out var envelope, out _))
@@ -245,7 +279,8 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
     {
         response ??= responses.Runtime(start);
         var output = call.Output;
-        if (string.IsNullOrEmpty(output)) output = rawCall?.Output ?? output;
+        if (string.IsNullOrEmpty(output))
+            output = rawCall?.Output ?? output;
         var linkedAgents = call.LinkedAgents.Count > 0 ? call.LinkedAgents : rawCall?.LinkedAgents ?? [];
         return call with
         {
@@ -268,7 +303,8 @@ internal sealed class CodexTraceReader(TraceRecords trace, string agent, Guid th
 
     private static ToolInput? StructuredFileInput(ToolInput? input, ToolInput? originalInput, PendingTool? pendingCall)
     {
-        if (input == null) return null;
+        if (input == null)
+            return null;
         if (originalInput == null && pendingCall != null)
             originalInput = RecordedToolCall.Input(pendingCall.Name, TraceJson.Object(pendingCall.Input), pendingCall.Input);
         return originalInput == null ? input : CodexToolCall.MergeInput(input, originalInput);

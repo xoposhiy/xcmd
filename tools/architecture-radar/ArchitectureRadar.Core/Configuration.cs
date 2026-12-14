@@ -31,7 +31,8 @@ public sealed record RadarConfiguration(
 
     private void ValidateScope(List<string> problems)
     {
-        if (Code?.Measure is not { Length: > 0 }) problems.Add("Select at least one project in code.measure.");
+        if (Code?.Measure is not { Length: > 0 })
+            problems.Add("Select at least one project in code.measure.");
         if (string.IsNullOrWhiteSpace(StoryTag) || StoryTag.Any(char.IsWhiteSpace))
             problems.Add("storyTag must be one nonempty word.");
         if (Duplicates is null || Duplicates.MinimumTokens < 1)
@@ -50,7 +51,8 @@ public sealed record RadarConfiguration(
                 problems.Add($"Unknown metric '{name}' in levels.");
                 continue;
             }
-            if (levels is null) continue;
+            if (levels is null)
+                continue;
             foreach (var (kind, values) in levels.Where(entry => !ValidLimits(metric, entry.Key, entry.Value)))
                 problems.Add($"Invalid limits for {name}/{kind}.");
         }
@@ -68,13 +70,16 @@ public sealed record RadarConfiguration(
 
     private void ValidateRules(List<string> problems)
     {
-        if (Rules is null) problems.Add("rules must be an array.");
+        if (Rules is null)
+            problems.Add("rules must be an array.");
         foreach (var rule in Rules ?? [])
         {
             if (rule is not ({ Forbid: not null, AllowOnly: null } or { Forbid: null, AllowOnly: not null }))
                 problems.Add("Each rule must have exactly one of forbid or allowOnly.");
-            if (rule?.Forbid is { To: not { Length: > 0 } }) problems.Add("A forbid rule needs a target.");
-            if (rule?.AllowOnly is { ModuleDepth: <= 0 }) problems.Add("allowOnly.moduleDepth must be positive.");
+            if (rule?.Forbid is { To: not { Length: > 0 } })
+                problems.Add("A forbid rule needs a target.");
+            if (rule?.AllowOnly is { ModuleDepth: <= 0 })
+                problems.Add("allowOnly.moduleDepth must be positive.");
             if (rule?.AllowOnly?.Allow?.Values.Any(patterns => patterns is null) == true)
                 problems.Add("Each allowOnly.allow entry must be an array of namespace patterns.");
             foreach (var pattern in NamespacePattern.All(rule).Where(pattern => !NamespacePattern.Valid(pattern)))
@@ -84,7 +89,8 @@ public sealed record RadarConfiguration(
 
     private void ValidateExceptions(List<string> problems)
     {
-        if (Exceptions is null) problems.Add("exceptions must be an array.");
+        if (Exceptions is null)
+            problems.Add("exceptions must be an array.");
         foreach (var exception in Exceptions ?? [])
         {
             if (exception is null || string.IsNullOrWhiteSpace(exception.Reason) || string.IsNullOrWhiteSpace(exception.Module) ||
@@ -102,22 +108,27 @@ public static class NamespacePattern
 
     public static bool Matches(string pattern, string name)
     {
-        if (pattern == name || pattern == "**") return true;
-        if (!pattern.Contains('*')) return false;
+        if (pattern == name || pattern == "**")
+            return true;
+        if (!pattern.Contains('*'))
+            return false;
         return Matches(pattern.Split('.'), 0, name.Split('.'), 0);
     }
 
     public static IEnumerable<string> All(Rule? rule)
     {
-        if (rule?.Forbid is { } forbid) return (forbid.To ?? []).Prepend(forbid.From);
-        if (rule?.AllowOnly is not { } allow) return [];
+        if (rule?.Forbid is { } forbid)
+            return (forbid.To ?? []).Prepend(forbid.From);
+        if (rule?.AllowOnly is not { } allow)
+            return [];
         return (allow.Shared ?? []).Concat(allow.Within ?? []).Concat((allow.Allow ?? []).Keys)
             .Concat((allow.Allow ?? []).Values.SelectMany(patterns => patterns ?? [])).Prepend(allow.From);
     }
 
     private static bool Matches(string[] pattern, int part, string[] name, int segment)
     {
-        if (part == pattern.Length) return segment == name.Length;
+        if (part == pattern.Length)
+            return segment == name.Length;
         if (pattern[part] == "**")
             return Matches(pattern, part + 1, name, segment) || segment < name.Length && Matches(pattern, part, name, segment + 1);
         return segment < name.Length && (pattern[part] == "*" || pattern[part] == name[segment])

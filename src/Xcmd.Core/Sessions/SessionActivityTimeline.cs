@@ -18,9 +18,15 @@ internal sealed class SessionActivityTimeline
     private readonly Dictionary<SessionResponse, decimal?> contextAfter = [];
     private readonly CancellationToken token;
 
-    internal IReadOnlyList<SessionActivityRow> Main { get; }
+    internal IReadOnlyList<SessionActivityRow> Main
+    {
+        get;
+    }
     internal IReadOnlyDictionary<string, IReadOnlyList<SessionActivityRow>> Agents => byAgent;
-    internal IReadOnlyList<SessionResponseActivity> Responses { get; }
+    internal IReadOnlyList<SessionResponseActivity> Responses
+    {
+        get;
+    }
     internal Dictionary<TraceCall, SessionToolResultContext> ToolResults { get; } = new(ReferenceEqualityComparer.Instance);
     internal Dictionary<TraceCall, SessionContextByAction> CallContext { get; } = new(ReferenceEqualityComparer.Instance);
 
@@ -38,7 +44,8 @@ internal sealed class SessionActivityTimeline
         var index = 0;
         foreach (var agent in trace.Agents.Concat(messages.Select(group => group.Key)).Distinct())
         {
-            if (linked.Contains(agent)) continue;
+            if (linked.Contains(agent))
+                continue;
             BuildAgent(agent, "A" + (++index).ToString(CultureInfo.InvariantCulture));
         }
 
@@ -67,10 +74,12 @@ internal sealed class SessionActivityTimeline
             var selected = group.Concat(children.SelectMany(child => child.Entries)).ToArray();
             entries.AddRange(group);
             aggregate.AddRange(selected);
-            if (index < 0) continue;
+            if (index < 0)
+                continue;
             var message = dialogue[index];
             var end = group.Where(entry => entry.HasActivity).Select(entry => entry.End).Append(message.At).Max();
-            if (index + 1 < dialogue.Length && !dialogue[index + 1].IsUser) end = Math.Max(end, dialogue[index + 1].At);
+            if (index + 1 < dialogue.Length && !dialogue[index + 1].IsUser)
+                end = Math.Max(end, dialogue[index + 1].At);
             rows.Add(new($"message/{agent}/{message.Order}", number, message.Text, message, selected,
                 selected.Aggregate(default(SessionActionCounts), (sum, entry) => sum + entry.Counts))
             {
@@ -78,7 +87,8 @@ internal sealed class SessionActivityTimeline
                 ActiveUntil = end
             });
         }
-        if (agent != SessionTrace.MainAgent) byAgent.Add(agent, rows);
+        if (agent != SessionTrace.MainAgent)
+            byAgent.Add(agent, rows);
         return new(rows, aggregate);
     }
 
@@ -107,7 +117,8 @@ internal sealed class SessionActivityTimeline
             var batch = calls.Count == 0 ? null : ToolBatchNumber(response, calls.Min(group => group.Key), dialogue, numbers, toolBatches);
             var growth = response.Record.IsRecorded ? context.Add(response.Cost.Usage) : default;
             var additions = response.Record.IsRecorded ? attribution.For(response, growth, own) : [];
-            if (response.Record.IsRecorded) contextAfter[response] = context.Size;
+            if (response.Record.IsRecorded)
+                contextAfter[response] = context.Size;
             foreach (var segment in additions.Keys.Concat(calls.Select(group => group.Key)).Append(own).Distinct())
             {
                 var operations = calls[segment].ToArray();
@@ -145,7 +156,8 @@ internal sealed class SessionActivityTimeline
         var reply = 0;
         var prompt = WithNumber(prefix, 0);
         numbers[0] = prompt;
-        if (prefix.Length > 0 && !dialogue.Any(message => message.IsUser)) prompt = prefix;
+        if (prefix.Length > 0 && !dialogue.Any(message => message.IsUser))
+            prompt = prefix;
         for (var index = 0; index < dialogue.Count; index++)
         {
             if (dialogue[index].IsUser)
@@ -154,7 +166,8 @@ internal sealed class SessionActivityTimeline
                 reply = 0;
                 numbers[index + 1] = prompt;
             }
-            else numbers[index + 1] = WithNumber(prompt, ++reply);
+            else
+                numbers[index + 1] = WithNumber(prompt, ++reply);
         }
         return numbers;
     }
@@ -167,8 +180,10 @@ internal sealed class SessionActivityTimeline
         {
             var middle = first + (last - first) / 2;
             var message = dialogue[middle];
-            if (message.At < at || message.At == at && message.Order <= order) first = middle + 1;
-            else last = middle;
+            if (message.At < at || message.At == at && message.Order <= order)
+                first = middle + 1;
+            else
+                last = middle;
         }
         return first;
     }
@@ -177,7 +192,8 @@ internal sealed class SessionActivityTimeline
     {
         foreach (var entry in group)
             foreach (var id in entry.Calls.SelectMany(call => call.LinkedAgents))
-                if (streams.TryGetValue(NormalizeStream(id), out var agent) && linked.Add(agent)) yield return (agent, entry.Response);
+                if (streams.TryGetValue(NormalizeStream(id), out var agent) && linked.Add(agent))
+                    yield return (agent, entry.Response);
     }
 
     private static IEnumerable<SessionActivityRow> WithPauses(IReadOnlyList<SessionActivityRow> rows)
@@ -187,7 +203,10 @@ internal sealed class SessionActivityTimeline
         {
             var gap = row.Message!.At - end;
             if (row.Message.IsUser && gap > SessionActivityReport.WaitingThreshold)
-                yield return new("wait/" + row.Key, "", "Waiting for the user", null, [], default) { Waiting = gap };
+                yield return new("wait/" + row.Key, "", "Waiting for the user", null, [], default)
+                {
+                    Waiting = gap
+                };
             yield return row;
             end = Math.Max(end ?? row.Message.At, row.ActiveUntil ?? row.Message.At);
         }

@@ -19,7 +19,8 @@ public sealed partial class DirectoryNavigationDialog
     {
         var paths = Directories.Items.OfType<string>().Concat(FavoriteLocations().Select(item => item is Xcmd.Core.Browsing.FavoriteDirectory favorite ? favorite.Path : (string)item)).ToArray();
         missingLocations = await DirectoryAvailability.MissingAsync(paths);
-        foreach (var (label, path) in locationLabels) ApplyAvailability(label, path);
+        foreach (var (label, path) in locationLabels)
+            ApplyAvailability(label, path);
     }
 
     private void TrackLocation(TextBlock label, string path)
@@ -37,10 +38,13 @@ public sealed partial class DirectoryNavigationDialog
 
     private bool HandleListMovement(KeyEventArgs e)
     {
-        if (e.KeyModifiers is not (KeyModifiers.None or KeyModifiers.Control or KeyModifiers.Shift)) return false;
-        if (e.Key is not (Key.PageUp or Key.PageDown or Key.Home or Key.End)) return false;
+        if (e.KeyModifiers is not (KeyModifiers.None or KeyModifiers.Control or KeyModifiers.Shift))
+            return false;
+        if (e.Key is not (Key.PageUp or Key.PageDown or Key.Home or Key.End))
+            return false;
         ResetNameSearch();
-        if (activeList.ItemCount == 0) return true;
+        if (activeList.ItemCount == 0)
+            return true;
         var viewport = activeList.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault()?.Viewport.Height ?? activeList.Bounds.Height;
         var page = Math.Max(1, (int)(viewport / UiPalette.RowHeight) - 2);
         var current = Math.Max(0, activeList.SelectedIndex);

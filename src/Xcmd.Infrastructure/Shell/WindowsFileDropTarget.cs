@@ -20,13 +20,19 @@ public sealed class WindowsFileDropTarget(nint owner, Func<ShellDropPoint, strin
         // The file surface owns OLE drops for this window, including Shell-only formats.
         RevokeDragDrop(owner);
         var result = RegisterDragDrop(owner, this);
-        if (result < 0) { OleUninitialize(); Marshal.ThrowExceptionForHR(result); }
+        if (result < 0)
+        {
+            OleUninitialize();
+            Marshal.ThrowExceptionForHR(result);
+        }
         registered = true;
     }
 
     public int DragEnter(IDataObject value, uint keys, ShellDropPoint point, ref uint effect)
     {
-        DragLeave(); data = value; activity(true);
+        DragLeave();
+        data = value;
+        activity(true);
         return DragOver(keys, point, ref effect);
     }
 
@@ -40,16 +46,23 @@ public sealed class WindowsFileDropTarget(nint owner, Func<ShellDropPoint, strin
                 LeaveTarget();
                 if (path != null && data != null)
                 {
-                    target = Target(path, owner); destination = path;
+                    target = Target(path, owner);
+                    destination = path;
                     Marshal.ThrowExceptionForHR(target.DragEnter(data, keys, point, ref effect));
                     return 0;
                 }
             }
-            if (target == null) effect = 0;
-            else Marshal.ThrowExceptionForHR(target.DragOver(keys, point, ref effect));
+            if (target == null)
+                effect = 0;
+            else
+                Marshal.ThrowExceptionForHR(target.DragOver(keys, point, ref effect));
         }
         catch (Exception error) when (error is COMException or IOException or UnauthorizedAccessException or ArgumentException)
-        { effect = 0; LeaveTarget(); reportError("Drag and drop: " + error.Message); }
+        {
+            effect = 0;
+            LeaveTarget();
+            reportError("Drag and drop: " + error.Message);
+        }
         return 0;
     }
 
@@ -58,37 +71,57 @@ public sealed class WindowsFileDropTarget(nint owner, Func<ShellDropPoint, strin
         try
         {
             DragOver(keys, point, ref effect);
-            if (target == null || effect == 0) effect = 0;
+            if (target == null || effect == 0)
+                effect = 0;
             else
             {
                 var dropTarget = target;
-                target = null; destination = null;
-                try { Marshal.ThrowExceptionForHR(dropTarget.Drop(value, keys, point, ref effect)); }
+                target = null;
+                destination = null;
+                try
+                {
+                    Marshal.ThrowExceptionForHR(dropTarget.Drop(value, keys, point, ref effect));
+                }
                 finally { Release(dropTarget); }
             }
             completed(effect);
         }
         catch (Exception error) when (error is COMException or IOException or UnauthorizedAccessException or ArgumentException)
-        { effect = 0; reportError("Drag and drop: " + error.Message); }
+        {
+            effect = 0;
+            reportError("Drag and drop: " + error.Message);
+        }
         finally { DragLeave(); }
         return 0;
     }
 
     public int DragLeave()
     {
-        LeaveTarget(); data = null; activity(false);
+        LeaveTarget();
+        data = null;
+        activity(false);
         return 0;
     }
 
     private void LeaveTarget()
     {
-        if (target != null) { target.DragLeave(); Release(target); target = null; }
+        if (target != null)
+        {
+            target.DragLeave();
+            Release(target);
+            target = null;
+        }
         destination = null;
     }
 
     public void Dispose()
     {
         DragLeave();
-        if (registered) { RevokeDragDrop(owner); OleUninitialize(); registered = false; }
+        if (registered)
+        {
+            RevokeDragDrop(owner);
+            OleUninitialize();
+            registered = false;
+        }
     }
 }

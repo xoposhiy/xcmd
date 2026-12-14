@@ -8,7 +8,8 @@ internal static class JunieExtensions
     internal static (string Path, string Name)[] List(SkillScan scan, string root)
     {
         var manifest = Path.Combine(root, "extensions.json");
-        if (!File.Exists(manifest)) return [];
+        if (!File.Exists(manifest))
+            return [];
         return scan.Read(() =>
         {
             using var document = JsonDocument.Parse(File.ReadAllText(manifest));

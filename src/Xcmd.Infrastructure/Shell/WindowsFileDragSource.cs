@@ -7,7 +7,10 @@ namespace Xcmd.Infrastructure.Shell;
 
 public interface IFileDragSource
 {
-    (int Width, int Height) DragSize { get; }
+    (int Width, int Height) DragSize
+    {
+        get;
+    }
     uint Drag(string[] paths, bool rightButton);
 }
 
@@ -38,11 +41,15 @@ public sealed class WindowsFileDragSource : IFileDragSource
 
 public sealed class ShellDragData : IDisposable
 {
-    public IDataObject Data { get; }
+    public IDataObject Data
+    {
+        get;
+    }
 
     public ShellDragData(string[] paths)
     {
-        if (paths.Length == 0) throw new ArgumentException("Select files to drag.", nameof(paths));
+        if (paths.Length == 0)
+            throw new ArgumentException("Select files to drag.", nameof(paths));
         var pidls = new List<nint>();
         IShellItemArray? array = null;
         try
@@ -60,7 +67,8 @@ public sealed class ShellDragData : IDisposable
         finally
         {
             Release(array);
-            foreach (var pidl in pidls) Marshal.FreeCoTaskMem(pidl);
+            foreach (var pidl in pidls)
+                Marshal.FreeCoTaskMem(pidl);
         }
     }
 

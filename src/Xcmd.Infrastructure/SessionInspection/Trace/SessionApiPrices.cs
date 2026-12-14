@@ -19,7 +19,8 @@ internal static class SessionApiPrices
 
     internal static ResponseCost Price(string provider, string? model, ResponseUsage? usage)
     {
-        if (usage == null) return ResponseCost.Missing(model, Snapshot);
+        if (usage == null)
+            return ResponseCost.Missing(model, Snapshot);
         var prices = Prices.Value.Field(provider);
         var name = model ?? "";
         var alias = prices.Field("aliases").Str(name);
@@ -29,7 +30,8 @@ internal static class SessionApiPrices
 
         var input = usage.Input + (decimal)usage.CacheRead + usage.CacheWrites.Values.Sum(value => (decimal)value);
         var limits = rates.Field("longContext");
-        if (limits.ValueKind == JsonValueKind.Object && input > limits.Number("aboveInputTokens")) rates = limits;
+        if (limits.ValueKind == JsonValueKind.Object && input > limits.Number("aboveInputTokens"))
+            rates = limits;
         var tariff = ReadRates(rates);
         var longContext = prices.Field("longContext");
         if (rates.Field("hasLongContextRates").ValueKind == JsonValueKind.True && input > longContext.Number("aboveInputTokens"))

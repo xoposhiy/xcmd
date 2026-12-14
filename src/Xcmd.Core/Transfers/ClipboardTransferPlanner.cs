@@ -20,17 +20,28 @@ public static class ClipboardTransferPlanner
         {
             cancellationToken.ThrowIfCancellationRequested();
             var target = Path.Combine(destination, source.Name);
-            if (!source.FullPath.Equals(target, StringComparison.OrdinalIgnoreCase)) { transfers.Add(source); continue; }
-            if (cut) continue;
+            if (!source.FullPath.Equals(target, StringComparison.OrdinalIgnoreCase))
+            {
+                transfers.Add(source);
+                continue;
+            }
+            if (cut)
+                continue;
             var number = 0;
             string name;
-            do { name = FileOperationNames.CopyName(source, ++number); target = Path.Combine(destination, name); }
+            do
+            {
+                name = FileOperationNames.CopyName(source, ++number);
+                target = Path.Combine(destination, name);
+            }
             while (reserved.Contains(target) || await store.InspectAsync(target, cancellationToken) != null);
             reserved.Add(target);
             requests.Add(new(FileOperationKind.Copy, [source], destination, name));
         }
-        if (transfers.Count > 0) requests.Add(new(cut ? FileOperationKind.Move : FileOperationKind.Copy, transfers.ToArray(), destination));
-        foreach (var request in requests) FileOperationRules.ValidateRequest(request);
+        if (transfers.Count > 0)
+            requests.Add(new(cut ? FileOperationKind.Move : FileOperationKind.Copy, transfers.ToArray(), destination));
+        foreach (var request in requests)
+            FileOperationRules.ValidateRequest(request);
         return requests;
     }
 }

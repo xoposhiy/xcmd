@@ -56,8 +56,10 @@ internal static class RecordedToolCall
     private static ShellKind? Shell(string shell, ShellKind? defaultShell)
     {
         var name = shell.Replace('\\', '/').Split('/')[^1].ToLowerInvariant().Replace(".exe", "");
-        if (name is "pwsh" or "powershell" || defaultShell == ShellKind.PowerShell) return ShellKind.PowerShell;
-        if (name == "cmd") return ShellKind.Cmd;
+        if (name is "pwsh" or "powershell" || defaultShell == ShellKind.PowerShell)
+            return ShellKind.PowerShell;
+        if (name == "cmd")
+            return ShellKind.Cmd;
         return name is "bash" or "sh" or "zsh" || defaultShell == ShellKind.Bash ? ShellKind.Bash : null;
     }
 
@@ -67,7 +69,8 @@ internal static class RecordedToolCall
     internal static string CommandText(JsonElement args)
     {
         var parts = args.Items().Select(a => a.Words()).ToArray();
-        if (parts.Length == 0) return args.Words();
+        if (parts.Length == 0)
+            return args.Words();
         var index = CommandSwitch(parts);
         return index >= 0 ? string.Join(" ", parts.Skip(index + 1)) : string.Join(" ", parts);
     }

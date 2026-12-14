@@ -39,7 +39,11 @@ public static class CallLabeler
         for (var index = 0; index < candidatesWithImage.Count; index++)
         {
             var candidate = candidatesWithImage[index];
-            if (suffixMentions.Contains(candidate.Path)) candidatesWithImage[index] = candidate with { Mentioned = true };
+            if (suffixMentions.Contains(candidate.Path))
+                candidatesWithImage[index] = candidate with
+                {
+                    Mentioned = true
+                };
         }
         var imageRead = ImageReadLabel(call, candidatesWithImage);
         if (imageRead != null && !candidatesWithImage.Any(candidate => SamePath(candidate.Path, imageRead.Path)))
@@ -60,9 +64,13 @@ public static class CallLabeler
 
     private static FileLabel? ImageReadLabel(CallText call, IReadOnlyList<Candidate> candidates)
     {
-        if (call.DeliveredImagePath is not { } path) return null;
+        if (call.DeliveredImagePath is not { } path)
+            return null;
         var candidate = candidates.FirstOrDefault(file => SamePath(file.Path, path)) ?? new(path, AccessKind.None, true, null);
-        return Labeled(candidate with { Mentioned = true }, FileAction.ReadFull, Coverage.Empty, LabelBasis.ToolResult);
+        return Labeled(candidate with
+        {
+            Mentioned = true
+        }, FileAction.ReadFull, Coverage.Empty, LabelBasis.ToolResult);
     }
 
     private static bool SamePath(string first, string second) =>
@@ -73,7 +81,8 @@ public static class CallLabeler
         var reads = ExplainOutput(output, files);
 
         var labels = new List<FileLabel>();
-        if (imageRead != null) labels.Add(imageRead);
+        if (imageRead != null)
+            labels.Add(imageRead);
         foreach (var (candidate, lines) in files)
         {
             var found = imageRead != null && SamePath(candidate.Path, imageRead.Path);
@@ -127,11 +136,14 @@ public static class CallLabeler
                     .ThenByDescending(option => option.Source.Candidate.Read)
                     .ThenBy(option => option.Source.Candidate.Path, StringComparer.OrdinalIgnoreCase)
                     .FirstOrDefault();
-                if (best.Claim is null) break;
+                if (best.Claim is null)
+                    break;
 
-                if (!claims.TryGetValue(best.Source.Candidate, out var pairs)) claims[best.Source.Candidate] = pairs = [];
+                if (!claims.TryGetValue(best.Source.Candidate, out var pairs))
+                    claims[best.Source.Candidate] = pairs = [];
                 pairs.AddRange(best.Claim.Pairs);
-                foreach (var (textPosition, _) in best.Claim.Pairs) taken[textPosition] = true;
+                foreach (var (textPosition, _) in best.Claim.Pairs)
+                    taken[textPosition] = true;
                 open.Remove(best.Source);
             }
         }
@@ -144,7 +156,8 @@ public static class CallLabeler
     {
         var used = new bool[lines.Count];
         if (claims.TryGetValue(candidate, out var pairs))
-            foreach (var (_, filePosition) in pairs) used[filePosition] = true;
+            foreach (var (_, filePosition) in pairs)
+                used[filePosition] = true;
         return used;
     }
 
@@ -166,7 +179,8 @@ public static class CallLabeler
                 var whole = lines.DistinctCount > 0 && (double)claim.LongestRun / lines.DistinctCount >= FullShare;
                 return Labeled(candidate, whole ? FileAction.WriteFull : FileAction.WritePart, coverage, LabelBasis.Content);
             }
-            if (IsCopy(candidate, lines, files)) return null;
+            if (IsCopy(candidate, lines, files))
+                return null;
         }
 
         var accesses = candidate.Accesses;

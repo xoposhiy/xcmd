@@ -19,7 +19,10 @@ using Xcmd.Infrastructure.SessionInspection;
 
 namespace Xcmd.Desktop.Features.Viewer.Inspector.Files;
 
-internal enum SessionFileCommand { Open, LocateLeft, LocateRight }
+internal enum SessionFileCommand
+{
+    Open, LocateLeft, LocateRight
+}
 
 internal sealed class SessionActivityFileList : UserControl
 {
@@ -66,8 +69,10 @@ internal sealed class SessionActivityFileList : UserControl
             var button = SessionActivityFileFilter.Create(kind);
             button.IsCheckedChanged += (_, _) =>
             {
-                if (button.IsChecked == true) kinds.Add(kind);
-                else kinds.Remove(kind);
+                if (button.IsChecked == true)
+                    kinds.Add(kind);
+                else
+                    kinds.Remove(kind);
                 Refresh();
             };
             filters.Children.Add(button);
@@ -118,7 +123,8 @@ internal sealed class SessionActivityFileList : UserControl
     {
         files = value;
         scopeContext = context;
-        if (scopeChanged) folderStates.Clear();
+        if (scopeChanged)
+            folderStates.Clear();
     }
 
     internal void SetFileTypes(FileTypes value)
@@ -132,7 +138,8 @@ internal sealed class SessionActivityFileList : UserControl
         var refresh = ignored.Count > 0 || paths.Count > 0;
         ignored = paths;
         hideIgnored.IsVisible = paths.Count > 0;
-        if (refresh) Refresh((rows.SelectedItem as FileLine)?.Path);
+        if (refresh)
+            Refresh((rows.SelectedItem as FileLine)?.Path);
     }
 
     internal void UseReadOrder(bool enabled)
@@ -171,7 +178,8 @@ internal sealed class SessionActivityFileList : UserControl
             var read = members.Count(file => file.WasRead);
             var written = members.Count(file => file.Writes > 0);
             yield return new(root, $"{root}  ·  {FileCount(read)} read · {FileCount(written)} written", null, default, -1);
-            foreach (var row in Children(root, members, 0, 0)) yield return row;
+            foreach (var row in Children(root, members, 0, 0))
+                yield return row;
         }
     }
 
@@ -204,7 +212,8 @@ internal sealed class SessionActivityFileList : UserControl
             var name = label == "/" ? label : label.TrimEnd('/');
             yield return new(path, name, null, context, depth, Folder: true, Open: open);
             if (open)
-                foreach (var row in Children(root, children, next, depth + 1)) yield return row;
+                foreach (var row in Children(root, children, next, depth + 1))
+                    yield return row;
         }
     }
 
@@ -245,13 +254,17 @@ internal sealed class SessionActivityFileList : UserControl
         name.TextTrimming = TextTrimming.None;
         var status = line.Ignored ? "Ignored by Git" : line.Kind.ToString();
         ToolTip.SetTip(name, line.Folder ? line.Path : line.Path + "\n" + status);
-        if (!line.Folder) AutomationProperties.SetItemStatus(name, status);
-        if (line.Folder) InspectorStyle.Put(row, FolderButton(line, name), 1);
+        if (!line.Folder)
+            AutomationProperties.SetItemStatus(name, status);
+        if (line.Folder)
+            InspectorStyle.Put(row, FolderButton(line, name), 1);
         else
         {
-            if (readOrder) PutReadOrderNumber(row, line);
+            if (readOrder)
+                PutReadOrderNumber(row, line);
             var file = InspectorStyle.Grid("SessionActivity.fileEntry", $"{IconColumnWidth},*");
-            if (!readOrder) file.Margin = new Thickness(TreeInset + (line.Depth + 1) * Indent, 0, 0, 0);
+            if (!readOrder)
+                file.Margin = new Thickness(TreeInset + (line.Depth + 1) * Indent, 0, 0, 0);
             InspectorStyle.Put(file, EntryIcon("SessionActivity.fileIcon", line));
             var label = new WrapPanel
             {
@@ -323,7 +336,8 @@ internal sealed class SessionActivityFileList : UserControl
 
     private bool ToggleSelected()
     {
-        if (rows.SelectedItem is not FileLine { Folder: true } line) return false;
+        if (rows.SelectedItem is not FileLine { Folder: true } line)
+            return false;
         Toggle(line);
         return true;
     }
@@ -339,11 +353,16 @@ internal sealed class SessionActivityFileList : UserControl
     {
         if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None && e.Source is not Button)
             e.Handled = ToggleSelected();
-        if (rows.SelectedItem is not FileLine { Depth: >= 0, Folder: false } line) return;
-        if (e.Key == Key.F3 && e.KeyModifiers == KeyModifiers.None) UseFile(line, SessionFileCommand.Open);
-        else if (e.Key == Key.Left && e.KeyModifiers == KeyModifiers.Control) UseFile(line, SessionFileCommand.LocateLeft);
-        else if (e.Key == Key.Right && e.KeyModifiers == KeyModifiers.Control) UseFile(line, SessionFileCommand.LocateRight);
-        else return;
+        if (rows.SelectedItem is not FileLine { Depth: >= 0, Folder: false } line)
+            return;
+        if (e.Key == Key.F3 && e.KeyModifiers == KeyModifiers.None)
+            UseFile(line, SessionFileCommand.Open);
+        else if (e.Key == Key.Left && e.KeyModifiers == KeyModifiers.Control)
+            UseFile(line, SessionFileCommand.LocateLeft);
+        else if (e.Key == Key.Right && e.KeyModifiers == KeyModifiers.Control)
+            UseFile(line, SessionFileCommand.LocateRight);
+        else
+            return;
         e.Handled = true;
     }
 
@@ -388,9 +407,11 @@ internal sealed class SessionActivityFileList : UserControl
     {
         errorTimer?.Dispose();
         errorTimer = null;
-        if (errorFile is not { } file) return;
+        if (errorFile is not { } file)
+            return;
         errorFile = null;
         file.Name.Text = file.Label;
-        if (errorToast.Parent is WrapPanel label) label.Children.Remove(errorToast);
+        if (errorToast.Parent is WrapPanel label)
+            label.Children.Remove(errorToast);
     }
 }

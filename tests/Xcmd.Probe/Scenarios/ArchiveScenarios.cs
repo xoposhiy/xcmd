@@ -9,7 +9,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class ArchiveScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("archive-enter-browse-view-extract-return", "UC21; Enter, F3, F5 and parent navigation through actual controls", async c =>
         {

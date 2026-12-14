@@ -44,7 +44,8 @@ public static class BenchmarkCommand
         var inputs = new BenchmarkInputs(root,
             summary == null ? null : BenchmarkInputs.SavedFiles(JsonNode.Parse(File.ReadAllText(summary))), refreshTranscripts);
         var (references, duplicates) = inputs.ReadCalls();
-        if (references.Count == 0) throw new InvalidDataException($"No labeled tool calls found in {Path.Combine(root, "calls")}.");
+        if (references.Count == 0)
+            throw new InvalidDataException($"No labeled tool calls found in {Path.Combine(root, "calls")}.");
 
         var predictions = new List<Prediction>();
         var scored = new List<ScoredCall>();
@@ -57,7 +58,13 @@ public static class BenchmarkCommand
             {
                 if (calls?[call.Key.Call].FirstOrDefault() is not { } found)
                 {
-                    unmatched.Add(new { call.Key, call.Tool, call.Transcript, Reason = data == null ? "Transcript copy unavailable" : "Tool call ID absent from recognized transcript calls" });
+                    unmatched.Add(new
+                    {
+                        call.Key,
+                        call.Tool,
+                        call.Transcript,
+                        Reason = data == null ? "Transcript copy unavailable" : "Tool call ID absent from recognized transcript calls"
+                    });
                     continue;
                 }
 

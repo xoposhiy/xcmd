@@ -32,16 +32,19 @@ internal static class SyntaxScopes
         foreach (var scope in scopes.Reverse())
         {
             var kind = Classify(scope);
-            if (kind != SyntaxKind.Plain) return kind;
+            if (kind != SyntaxKind.Plain)
+                return kind;
         }
         return SyntaxKind.Plain;
     }
 
     private static SyntaxKind Classify(string scope)
     {
-        if (scope.Contains("property-name", StringComparison.Ordinal)) return SyntaxKind.Property;
+        if (scope.Contains("property-name", StringComparison.Ordinal))
+            return SyntaxKind.Property;
         foreach (var (prefix, kind) in Rules)
-            if (scope.StartsWith(prefix, StringComparison.Ordinal)) return kind;
+            if (scope.StartsWith(prefix, StringComparison.Ordinal))
+                return kind;
         return SyntaxKind.Plain;
     }
 }

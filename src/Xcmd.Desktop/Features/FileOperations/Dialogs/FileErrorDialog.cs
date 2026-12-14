@@ -13,7 +13,10 @@ namespace Xcmd.Desktop.Features.FileOperations.Dialogs;
 public sealed class FileErrorDialog : Window
 {
     public event Action<FileErrorAction>? Decided;
-    public FileUsersView? Users { get; private set; }
+    public FileUsersView? Users
+    {
+        get; private set;
+    }
     private readonly CancellationTokenSource lifetime = new();
     private readonly ContentControl usersHost = new ContentControl().WithFeedbackId("FileErrorDialog.usersHost");
     private readonly TextBlock message = new TextBlock { TextWrapping = TextWrapping.Wrap }.WithFeedbackId("FileErrorDialog.content");
@@ -32,8 +35,11 @@ public sealed class FileErrorDialog : Window
         this.feedback = feedback;
         this.retryRename = retryRename;
         var rename = retryRename != null;
-        Title = rename ? "Rename failed" : "File operation failed"; Width = 620; MinWidth = 440;
-        SizeToContent = SizeToContent.Height; CanResize = false;
+        Title = rename ? "Rename failed" : "File operation failed";
+        Width = 620;
+        MinWidth = 440;
+        SizeToContent = SizeToContent.Height;
+        CanResize = false;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         retry = Choice(OperationShortcuts.Retry.AccessLabel("Retry"), FileErrorAction.Retry);
         var skip = Choice(OperationShortcuts.SkipError.AccessLabel("Skip"), FileErrorAction.Skip);
@@ -61,11 +67,16 @@ public sealed class FileErrorDialog : Window
         }
         content.Children.Add(message);
         content.Children.Add(usersHost);
-        if (rename) content.Children.Add(guidance);
+        if (rename)
+            content.Children.Add(guidance);
         SetFailure(failure);
         if (hasUsers && !rename)
             foreach (var link in new[] { retry, skip })
-            { link.Background = Brushes.Transparent; link.BorderThickness = new Thickness(0); link.Foreground = UiPalette.Focus; }
+            {
+                link.Background = Brushes.Transparent;
+                link.BorderThickness = new Thickness(0);
+                link.Foreground = UiPalette.Focus;
+            }
         content.Children.Add(UiLayout.Actions(retry, skip, skipAll, cancel));
         Content = content;
         DialogActions.FollowFocus(this, retry, skip, skipAll, cancel);
@@ -113,7 +124,8 @@ public sealed class FileErrorDialog : Window
     private void AttachKeyboard(FeedbackController feedback, bool canSkip, bool canSkipAll) =>
         AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (feedback.IsPickingIn(this) || feedback.ActiveComment != null) return;
+            if (feedback.IsPickingIn(this) || feedback.ActiveComment != null)
+                return;
             FileErrorAction? action = e switch
             {
                 _ when OperationShortcuts.Cancel.Matches(e) => FileErrorAction.Cancel,
@@ -122,23 +134,28 @@ public sealed class FileErrorDialog : Window
                 _ when canSkipAll && OperationShortcuts.SkipAll.Matches(e) => FileErrorAction.SkipAll,
                 _ => null
             };
-            if (action is not { } choice) return;
-            Decide(choice); e.Handled = true;
+            if (action is not { } choice)
+                return;
+            Decide(choice);
+            e.Handled = true;
         }, RoutingStrategies.Tunnel);
 
     private async Task RetryWhenReadyAsync(FileUsersView view)
     {
         try
         {
-            while (feedback.IsActive) await Task.Delay(100, lifetime.Token);
-            if (!lifetime.IsCancellationRequested && Users == view) Decide(FileErrorAction.Retry);
+            while (feedback.IsActive)
+                await Task.Delay(100, lifetime.Token);
+            if (!lifetime.IsCancellationRequested && Users == view)
+                Decide(FileErrorAction.Retry);
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { }
     }
 
     private void Decide(FileErrorAction action)
     {
-        if (decided || retrying) return;
+        if (decided || retrying)
+            return;
         if (action == FileErrorAction.Retry && retryRename is { } attempt)
         {
             _ = RetryRenameAsync(attempt);
@@ -174,7 +191,11 @@ public sealed class FileErrorDialog : Window
             retry.IsEnabled = cancel.IsEnabled = true;
             retry.Focus();
         }
-        if (failure == null) { Close(); return; }
+        if (failure == null)
+        {
+            Close();
+            return;
+        }
 
         retryStatus.Text = "Rename still failed.";
         SetFailure(failure);

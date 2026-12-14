@@ -9,7 +9,8 @@ public static class WindowsTaskbar
 {
     public static string? ConfigureProcess() => TryConfigure(() =>
     {
-        if (OperatingSystem.IsWindows()) Marshal.ThrowExceptionForHR(SetCurrentProcessExplicitAppUserModelID(WindowsShortcut.ApplicationId));
+        if (OperatingSystem.IsWindows())
+            Marshal.ThrowExceptionForHR(SetCurrentProcessExplicitAppUserModelID(WindowsShortcut.ApplicationId));
     });
 
     public static string? ConfigureWindow(nint window, string launcher, string? icon = null) => TryConfigure(() =>
@@ -24,12 +25,17 @@ public static class WindowsTaskbar
     public static string? ClearWindow(nint window) => TryConfigure(() =>
     {
         using var properties = ShellProperties.ForWindow(window);
-        foreach (var id in new uint[] { 5, 2, 4, 3 }) properties.Set(id, null);
+        foreach (var id in new uint[] { 5, 2, 4, 3 })
+            properties.Set(id, null);
     });
 
     private static string? TryConfigure(Action configure)
     {
-        try { configure(); return null; }
+        try
+        {
+            configure();
+            return null;
+        }
         catch (Exception error) { return error.ToString(); }
     }
 

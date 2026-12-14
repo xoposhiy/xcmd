@@ -10,10 +10,15 @@ public sealed class RecordingFileDragSource : IFileDragSource
 {
     public (int Width, int Height) DragSize => (4, 4);
     public List<(string[] Paths, bool Right)> Drags { get; } = [];
-    public Action? DuringDrag { get; set; }
+    public Action? DuringDrag
+    {
+        get; set;
+    }
     public uint Drag(string[] paths, bool rightButton)
     {
-        Drags.Add((paths, rightButton)); DuringDrag?.Invoke(); return 0;
+        Drags.Add((paths, rightButton));
+        DuringDrag?.Invoke();
+        return 0;
     }
 }
 
@@ -33,15 +38,23 @@ public static class FileDragProbe
 
     public static Task NativeAsync(string[] paths, string destination, uint keys, uint expected)
     {
-        if (!OperatingSystem.IsWindows()) throw new PlatformNotSupportedException("Windows Shell drag tests require Windows.");
+        if (!OperatingSystem.IsWindows())
+            throw new PlatformNotSupportedException("Windows Shell drag tests require Windows.");
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() =>
         {
-            try { Native(paths, destination, keys, expected); completion.SetResult(); }
+            try
+            {
+                Native(paths, destination, keys, expected);
+                completion.SetResult();
+            }
             catch (Exception error) { completion.SetException(error); }
         })
-        { IsBackground = true };
-        thread.SetApartmentState(ApartmentState.STA); thread.Start();
+        {
+            IsBackground = true
+        };
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
         return completion.Task.WaitAsync(TimeSpan.FromSeconds(15));
     }
 
@@ -49,7 +62,8 @@ public static class FileDragProbe
     {
         Marshal.ThrowExceptionForHR(OleInitialize(0));
         var window = CreateWindowExW(0, "STATIC", "Xcmd hidden drop probe", 0, 0, 0, 100, 100, 0, 0, 0, 0);
-        if (window == 0) throw new InvalidOperationException("The hidden drop target could not be created.");
+        if (window == 0)
+            throw new InvalidOperationException("The hidden drop target could not be created.");
         try
         {
             var errors = new List<string>();

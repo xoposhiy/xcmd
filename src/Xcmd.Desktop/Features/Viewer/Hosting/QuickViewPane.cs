@@ -8,7 +8,10 @@ internal sealed class QuickViewPane : Border
 {
     private PanelView? source;
     private PanelView? destination;
-    public FileViewer? Reader { get; private set; }
+    public FileViewer? Reader
+    {
+        get; private set;
+    }
 
     public QuickViewPane()
     {
@@ -32,7 +35,8 @@ internal sealed class QuickViewPane : Border
 
     public bool HidePreview()
     {
-        if (source == null || destination == null) return false;
+        if (source == null || destination == null)
+            return false;
         source.CurrentEntryChanged -= Refresh;
         Reader?.Stop();
         Reader = null;
@@ -46,13 +50,16 @@ internal sealed class QuickViewPane : Border
     public void CloseFromReader()
     {
         var active = source;
-        if (HidePreview()) active?.FocusCurrent(scrollIntoView: false);
+        if (HidePreview())
+            active?.FocusCurrent(scrollIntoView: false);
     }
 
     public void SwitchFocus()
     {
-        if (IsKeyboardFocusWithin) FocusSource();
-        else Reader?.FocusReader();
+        if (IsKeyboardFocusWithin)
+            FocusSource();
+        else
+            Reader?.FocusReader();
     }
 
     public void FocusSource()
@@ -63,7 +70,11 @@ internal sealed class QuickViewPane : Border
 
     private void Refresh()
     {
-        if (source?.HasHistory == true) { HidePreview(); return; }
+        if (source?.HasHistory == true)
+        {
+            HidePreview();
+            return;
+        }
         Reader?.Preview(source?.Current?.Entry is { IsDirectory: false } entry ? entry.FullPath : null);
     }
 }

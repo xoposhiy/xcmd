@@ -16,7 +16,8 @@ internal static class PathMentions
     // The call shows the home directory when it prints `~` or $HOME, or when it names `~/x` and prints one absolute path that ends with `/x`.
     public static string? FindHomeDirectory(ToolCall call)
     {
-        if (call.Input is not ShellInput input || call.Result?.Output is not { } output) return null;
+        if (call.Input is not ShellInput input || call.Result?.Output is not { } output)
+            return null;
         if (input.Command.Trim() is "echo ~" or "echo \"$HOME\"" or "Write-Output $HOME" or "Write-Output $env:USERPROFILE")
             return output.Trim();
 
@@ -35,7 +36,8 @@ internal static class PathMentions
     public static List<RecognizedFile> Recognize(string? output, IReadOnlyList<RecognizedFile> recognized, RecordedPaths paths)
     {
         var files = new List<RecognizedFile>();
-        if (string.IsNullOrEmpty(output)) return files;
+        if (string.IsNullOrEmpty(output))
+            return files;
         var readFolders = recognized.Where(file => file.Action is FileAction.ReadFull or FileAction.ReadPart)
             .Select(file => ParentDirectory(file.Path)).DistinctBy(RecordedPaths.ComparisonKey).Take(2).ToArray();
         var directory = readFolders.Length switch
@@ -45,7 +47,8 @@ internal static class PathMentions
             _ => null
         };
         var plainOutput = Link.Replace(output, " ");
-        foreach (var path in FindAbsoluteMentions(plainOutput)) Record(path, null);
+        foreach (var path in FindAbsoluteMentions(plainOutput))
+            Record(path, null);
         // A plain `./x` mention is usually printed by a command such as find or a script, which names paths from the working directory.
         foreach (var mention in FindMentions(plainOutput))
             if (mention.StartsWith('.') || mention.StartsWith("~/"))
@@ -53,7 +56,8 @@ internal static class PathMentions
         foreach (Match link in Link.Matches(output))
         {
             var target = link.Groups["target"].Value.Split('#', '?')[0];
-            if (target.Length > 0) RecordFrom(Uri.UnescapeDataString(target), directory);
+            if (target.Length > 0)
+                RecordFrom(Uri.UnescapeDataString(target), directory);
         }
         return files;
 
@@ -65,7 +69,8 @@ internal static class PathMentions
 
         void Record(string target, string? baseDirectory)
         {
-            if (paths.ToRecognizedFile(target, null, baseDirectory) is { } file) files.Add(file);
+            if (paths.ToRecognizedFile(target, null, baseDirectory) is { } file)
+                files.Add(file);
         }
     }
 

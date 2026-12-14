@@ -32,7 +32,8 @@ internal static class CommandArguments
         {
             var value = variables == null ? raw : variables.Expand(raw, c.Directory);
             if (value is { Length: > 0 } && !value.StartsWith('$') && !int.TryParse(value, out _) &&
-                value.IndexOfAny(['(', ')', '*', '|', '?', '=', '<', '>']) < 0) yield return value;
+                value.IndexOfAny(['(', ')', '*', '|', '?', '=', '<', '>']) < 0)
+                yield return value;
         }
     }
 
@@ -44,17 +45,30 @@ internal static class CommandArguments
         var openValue = 0;
         foreach (var raw in c.Args)
         {
-            if (openValue > 0) { openValue += ParenthesisBalance(raw); continue; }
+            if (openValue > 0)
+            {
+                openValue += ParenthesisBalance(raw);
+                continue;
+            }
             if (skip)
             {
                 skip = false;
-                if (raw.StartsWith('(') || raw.StartsWith("@(")) openValue = Math.Max(0, ParenthesisBalance(raw));
+                if (raw.StartsWith('(') || raw.StartsWith("@("))
+                    openValue = Math.Max(0, ParenthesisBalance(raw));
                 continue;
             }
-            if (raw == "--" && !optionsEnded) { optionsEnded = true; continue; }
+            if (raw == "--" && !optionsEnded)
+            {
+                optionsEnded = true;
+                continue;
+            }
             if (IsRedirect(raw) || !optionsEnded && TakesValue(c, raw))
-            { skip = true; continue; }
-            if (optionsEnded || !raw.StartsWith('-')) yield return raw;
+            {
+                skip = true;
+                continue;
+            }
+            if (optionsEnded || !raw.StartsWith('-'))
+                yield return raw;
         }
     }
 

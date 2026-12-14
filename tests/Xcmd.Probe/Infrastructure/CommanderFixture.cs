@@ -10,7 +10,10 @@ namespace Xcmd.Probe.Infrastructure;
 
 public sealed partial class ProbeContext
 {
-    public string FixturePath { get; }
+    public string FixturePath
+    {
+        get;
+    }
     public string LeftPath => Path.Combine(FixturePath, "left");
     public string RightPath => Path.Combine(FixturePath, "right");
     public ControlledFileSystem FileSystem { get; } = new();
@@ -18,9 +21,18 @@ public sealed partial class ProbeContext
     internal AgentSessionFixture AgentSessions { get; } = new();
     public RecordingShellInteraction Shell { get; } = new();
     public RecordingFileDragSource FileDrag { get; } = new();
-    public FileDragDropController DragDrop { get; }
-    public ControlledArchiveContents Archives { get; }
-    public CommanderWindow Window { get; }
+    public FileDragDropController DragDrop
+    {
+        get;
+    }
+    public ControlledArchiveContents Archives
+    {
+        get;
+    }
+    public CommanderWindow Window
+    {
+        get;
+    }
 
     public ProbeContext(string outputPath)
     {
@@ -53,7 +65,8 @@ public sealed partial class ProbeContext
     {
         var file = Path.Combine(LeftPath, name);
         File.WriteAllText(file, contents);
-        if (modified != null) File.SetLastWriteTimeUtc(file, modified.Value);
+        if (modified != null)
+            File.SetLastWriteTimeUtc(file, modified.Value);
     }
 
     public async Task StartAsync()
@@ -79,21 +92,31 @@ public sealed partial class ProbeContext
     private IEnumerable<Window> OpenWindows()
     {
         yield return Window;
-        if (Window.ActiveDialog is { } dialog) yield return dialog;
-        if (Window.ActiveNavigationDialog is { } history) yield return history;
-        if (Window.OperationDialog is { } operation) yield return operation;
-        if (Window.FileSearch.Window is { } search) yield return search;
-        foreach (var inspector in Window.SessionInspectors) yield return inspector;
-        foreach (var viewer in Window.Viewers) yield return viewer;
-        if (Window.Feedback.ActiveComment is { } comment) yield return comment;
-        if (Window.Feedback.ActiveNotes is { } notes) yield return notes;
+        if (Window.ActiveDialog is { } dialog)
+            yield return dialog;
+        if (Window.ActiveNavigationDialog is { } history)
+            yield return history;
+        if (Window.OperationDialog is { } operation)
+            yield return operation;
+        if (Window.FileSearch.Window is { } search)
+            yield return search;
+        foreach (var inspector in Window.SessionInspectors)
+            yield return inspector;
+        foreach (var viewer in Window.Viewers)
+            yield return viewer;
+        if (Window.Feedback.ActiveComment is { } comment)
+            yield return comment;
+        if (Window.Feedback.ActiveNotes is { } notes)
+            yield return notes;
     }
 
     public void CaptureFailure()
     {
         CaptureFailure("failure");
-        if (Window.ActiveNavigationDialog is { } history) CaptureFailure("failure-history", history);
-        if (Window.FileSearch.Window is { } search) CaptureFailure("failure-search", search);
+        if (Window.ActiveNavigationDialog is { } history)
+            CaptureFailure("failure-history", history);
+        if (Window.FileSearch.Window is { } search)
+            CaptureFailure("failure-search", search);
     }
 
     public object Snapshot() => new
@@ -103,10 +126,35 @@ public sealed partial class ProbeContext
         busy = Window.IsBusy,
         error = Window.LastError,
         dialog = Window.ActiveDialog?.Title ?? Window.ActiveNavigationDialog?.Title ?? Window.OperationDialog?.Title ?? Window.Viewer?.Title,
-        viewer = Window.Viewer is { } viewer ? new { viewer.Reader.CurrentPath, viewer.Reader.Mode, viewer.Reader.ByteOffset, viewer.Reader.FileLength, viewer.Reader.Information, viewer.Reader.Error, viewer.Reader.IsLoading, viewer.Reader.HasImage, viewer.Reader.ReadingStatus, viewer.Reader.FirstVisibleByte, viewer.Reader.VisibleEnd, viewer.Reader.ViewedPercent } : null,
+        viewer = Window.Viewer is { } viewer ? new
+        {
+            viewer.Reader.CurrentPath,
+            viewer.Reader.Mode,
+            viewer.Reader.ByteOffset,
+            viewer.Reader.FileLength,
+            viewer.Reader.Information,
+            viewer.Reader.Error,
+            viewer.Reader.IsLoading,
+            viewer.Reader.HasImage,
+            viewer.Reader.ReadingStatus,
+            viewer.Reader.FirstVisibleByte,
+            viewer.Reader.VisibleEnd,
+            viewer.Reader.ViewedPercent
+        } : null,
         operations = Window.Operations.Jobs.Select(job => new { job.Id, job.State, job.CurrentPath, job.BytesTransferred, job.TotalFiles, job.ProcessedFiles, job.SkippedFiles, job.FailedEntries, job.TotalBytes, job.ProcessedBytes, job.TotalsComplete, job.Outcomes }),
-        historyDialog = Window.ActiveNavigationDialog is { } history ? new { selected = history.Directories.SelectedItem, history.IsOpening, history.Error } : null,
-        search = Window.FileSearch.Window is { } search ? new { search.StatusMessage, search.IsSearching, failures = search.Session?.Failures, results = SearchProbe.Results(search) } : null,
+        historyDialog = Window.ActiveNavigationDialog is { } history ? new
+        {
+            selected = history.Directories.SelectedItem,
+            history.IsOpening,
+            history.Error
+        } : null,
+        search = Window.FileSearch.Window is { } search ? new
+        {
+            search.StatusMessage,
+            search.IsSearching,
+            failures = search.Session?.Failures,
+            results = SearchProbe.Results(search)
+        } : null,
         left = PanelSnapshot(Window.Left),
         right = PanelSnapshot(Window.Right),
         input = InputTrace,
@@ -135,7 +183,8 @@ public sealed partial class ProbeContext
         Window.ActiveNavigationDialog?.Close();
         Window.OperationDialog?.Close();
         Window.FileSearch.Window?.Close();
-        foreach (var viewer in Window.Viewers.ToArray()) viewer.Close();
+        foreach (var viewer in Window.Viewers.ToArray())
+            viewer.Close();
         Window.Feedback.ActiveComment?.Close();
         Window.Feedback.ActiveNotes?.Close();
         Window.Close();

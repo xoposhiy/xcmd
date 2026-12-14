@@ -23,7 +23,11 @@ public sealed class PanelSearchResults(string root, IReadOnlyList<FileSearchResu
         items = items.Select(result => result.Entry.FullPath.Equals(entry.FullPath, StringComparison.OrdinalIgnoreCase)
             ? result with
             {
-                Entry = entry with { Name = name, FullPath = Path.Combine(ArchivePath.Parent(entry.FullPath)!, name) },
+                Entry = entry with
+                {
+                    Name = name,
+                    FullPath = Path.Combine(ArchivePath.Parent(entry.FullPath)!, name)
+                },
                 RelativePath = renamed
             } : result).ToArray();
         return (previous, renamed);
@@ -35,19 +39,30 @@ public sealed class PanelSearchResults(string root, IReadOnlyList<FileSearchResu
         var updated = new List<FileSearchResult>();
         foreach (var group in snapshot.GroupBy(result => ArchivePath.Parent(result.Entry.FullPath), StringComparer.OrdinalIgnoreCase))
         {
-            if (group.Key == null) { updated.AddRange(group); continue; }
+            if (group.Key == null)
+            {
+                updated.AddRange(group);
+                continue;
+            }
             try
             {
                 var entries = await fileSystem.ReadDirectoryAsync(group.Key, CancellationToken.None);
                 var byPath = entries.ToDictionary(entry => entry.FullPath, StringComparer.OrdinalIgnoreCase);
                 foreach (var result in group)
-                    if (byPath.TryGetValue(result.Entry.FullPath, out var entry)) updated.Add(result with { Entry = entry });
+                    if (byPath.TryGetValue(result.Entry.FullPath, out var entry))
+                        updated.Add(result with
+                        {
+                            Entry = entry
+                        });
             }
             catch (DirectoryNotFoundException) { }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-            { updated.AddRange(group); }
+            {
+                updated.AddRange(group);
+            }
         }
-        if (items != snapshot || !canApply()) return false;
+        if (items != snapshot || !canApply())
+            return false;
         items = updated.ToArray();
         return true;
     }

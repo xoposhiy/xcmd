@@ -18,7 +18,8 @@ public sealed record FileActionTranscript(IReadOnlyList<TranscriptToolCall> Call
         foreach (var raw in lines)
         {
             line++;
-            if (string.IsNullOrWhiteSpace(raw)) continue;
+            if (string.IsNullOrWhiteSpace(raw))
+                continue;
             try
             {
                 using var json = JsonDocument.Parse(raw);
@@ -55,7 +56,8 @@ public sealed record FileActionTranscript(IReadOnlyList<TranscriptToolCall> Call
 
         private TranscriptToolCall CompleteItem(TranscriptToolCall item, TranscriptToolCall? request)
         {
-            if (request == null) return item;
+            if (request == null)
+                return item;
             return item with
             {
                 Line = request.Line,
@@ -69,7 +71,13 @@ public sealed record FileActionTranscript(IReadOnlyList<TranscriptToolCall> Call
         }
 
         private TranscriptToolCall Complete(TranscriptToolCall row) =>
-            results.For(row.Line) is { } result ? row with { Call = row.Call with { Result = result } } : row;
+            results.For(row.Line) is { } result ? row with
+            {
+                Call = row.Call with
+                {
+                    Result = result
+                }
+            } : row;
 
         internal void Accept(JsonElement row, int line)
         {
@@ -77,12 +85,17 @@ public sealed record FileActionTranscript(IReadOnlyList<TranscriptToolCall> Call
             var payload = row.Field("payload");
             if (kind is "session_meta" or "turn_context")
             {
-                if (kind == "session_meta") owner = payload.Str("id");
-                if (payload.Str("cwd") is { Length: > 0 } directory) cwd = directory;
+                if (kind == "session_meta")
+                    owner = payload.Str("id");
+                if (payload.Str("cwd") is { Length: > 0 } directory)
+                    cwd = directory;
             }
-            if (owner.Length > 0 && payload.Str("thread_id") is { Length: > 0 } thread && thread != owner) return;
-            if (payload.Str("type") == "item_completed") Structured(payload.Field("item"), line);
-            else if (kind == "response_item") Raw(payload, line);
+            if (owner.Length > 0 && payload.Str("thread_id") is { Length: > 0 } thread && thread != owner)
+                return;
+            if (payload.Str("type") == "item_completed")
+                Structured(payload.Field("item"), line);
+            else if (kind == "response_item")
+                Raw(payload, line);
             else if (kind is "assistant" or "user" && row.Field("message").ValueKind == JsonValueKind.Object)
                 Claude(row, line);
         }
@@ -90,7 +103,8 @@ public sealed record FileActionTranscript(IReadOnlyList<TranscriptToolCall> Call
         private void Structured(JsonElement item, int line)
         {
             var type = item.Str("type");
-            if (type is "" or "AgentMessage" or "UserMessage" or "Reasoning" or "SubAgentActivity" or "ContextCompaction") return;
+            if (type is "" or "AgentMessage" or "UserMessage" or "Reasoning" or "SubAgentActivity" or "ContextCompaction")
+                return;
             var name = type == "McpToolCall" ? item.Str("tool") : type;
             var args = type switch
             {
@@ -104,7 +118,10 @@ public sealed record FileActionTranscript(IReadOnlyList<TranscriptToolCall> Call
             var result = new ToolResult(output.ValueKind == JsonValueKind.String ? output.GetString() : null, status,
                 RecordedToolCall.Truncated(item), type == "ImageView" && status == ToolStatus.Succeeded);
             var id = item.Str("id");
-            structured.Add((id, new(line, line, new(name, RecordedToolCall.Directory(item, cwd), input, result)) { Id = id }));
+            structured.Add((id, new(line, line, new(name, RecordedToolCall.Directory(item, cwd), input, result))
+            {
+                Id = id
+            }));
         }
 
         private void Raw(JsonElement p, int line)
@@ -116,24 +133,37 @@ public sealed record FileActionTranscript(IReadOnlyList<TranscriptToolCall> Call
                 var name = p.Str("name");
                 var text = p.Str("arguments") is { Length: > 0 } args ? args : p.Str("input");
                 var json = TraceJson.Object(text);
-                pending[id] = new(line, line, new(name, RecordedToolCall.Directory(json, cwd), RecordedToolCall.Input(name, json, text))) { Id = id };
+                pending[id] = new(line, line, new(name, RecordedToolCall.Directory(json, cwd), RecordedToolCall.Input(name, json, text)))
+                {
+                    Id = id
+                };
             }
             else if (type is "function_call_output" or "custom_tool_call_output" && pending.Remove(id, out var request))
             {
                 var body = p.Field("output").Words();
                 var input = p.Str("input");
-                if (input.Length == 0) input = requests.GetValueOrDefault(request.Line, "");
+                if (input.Length == 0)
+                    input = requests.GetValueOrDefault(request.Line, "");
                 results.Record(request.Call.Tool, input, body, request.Line);
-                raw.Add((id, request with { End = line, Call = request.Call with { Result = new(body) } }));
+                raw.Add((id, request with
+                {
+                    End = line,
+                    Call = request.Call with
+                    {
+                        Result = new(body)
+                    }
+                }));
             }
-            if (type is "function_call" or "custom_tool_call") requests[line] = p.Str("arguments");
+            if (type is "function_call" or "custom_tool_call")
+                requests[line] = p.Str("arguments");
         }
 
         private readonly Dictionary<int, string> requests = [];
 
         private void Claude(JsonElement row, int line)
         {
-            if (row.Str("cwd") is { Length: > 0 } dir) cwd = dir;
+            if (row.Str("cwd") is { Length: > 0 } dir)
+                cwd = dir;
             var content = row.Field("message").Field("content");
             var nativeResult = content.Items().Count(part => part.Str("type") == "tool_result") == 1 ? row.Field("toolUseResult") : default;
             foreach (var part in content.Items())
@@ -144,12 +174,22 @@ public sealed record FileActionTranscript(IReadOnlyList<TranscriptToolCall> Call
                     var args = part.Field("input");
                     var name = part.Str("name");
                     var id = part.Str("id");
-                    pending[id] = new(line, line, new(name, cwd, RecordedToolCall.Input(name, args, args.Words()))) { Id = id };
+                    pending[id] = new(line, line, new(name, cwd, RecordedToolCall.Input(name, args, args.Words())))
+                    {
+                        Id = id
+                    };
                 }
                 else if (type == "tool_result" && pending.Remove(part.Str("tool_use_id"), out var request))
                 {
                     var result = ClaudeToolCall.ReadResult(part, nativeResult);
-                    claude.Add(request with { End = line, Call = request.Call with { Result = result } });
+                    claude.Add(request with
+                    {
+                        End = line,
+                        Call = request.Call with
+                        {
+                            Result = result
+                        }
+                    });
                 }
             }
         }

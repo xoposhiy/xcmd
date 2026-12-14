@@ -14,14 +14,16 @@ public abstract partial class FileReaderControl
 
     private protected void CaptureByteCursor(out long caret, out long start, out long end)
     {
-        if (structuredReader.IsActive) structuredReader.CapturePosition(out caret, out start, out end);
+        if (structuredReader.IsActive)
+            structuredReader.CapturePosition(out caret, out start, out end);
         else if (Mode == FileViewMode.Text)
         {
             caret = ByteAtCharacter(TextContent.CaretIndex);
             start = ByteAtCharacter(TextContent.SelectionStart);
             end = ByteAtCharacter(TextContent.SelectionEnd);
         }
-        else caret = start = end = FirstVisibleByte;
+        else
+            caret = start = end = FirstVisibleByte;
 
         if (start == end && (caret < FirstVisibleByte || caret > VisibleEnd))
             caret = start = end = FirstVisibleContentByte();
@@ -29,15 +31,18 @@ public abstract partial class FileReaderControl
 
     private protected long FirstVisibleContentByte()
     {
-        if (Mode != FileViewMode.Text || TextContent.Text is not { } text) return FirstVisibleByte;
+        if (Mode != FileViewMode.Text || TextContent.Text is not { } text)
+            return FirstVisibleByte;
         var (first, end) = VisibleCharacters();
-        while (first < end && text[first] is ' ' or '\t' or '\r' or '\n') first++;
+        while (first < end && text[first] is ' ' or '\t' or '\r' or '\n')
+            first++;
         return first < end ? ByteAtCharacter(first) : FirstVisibleByte;
     }
 
     private protected async Task EnterStructuredAsync(long caret, long start, long end, CancellationToken token)
     {
-        if (!CanUseStructured || structuredReader.IsActive) return;
+        if (!CanUseStructured || structuredReader.IsActive)
+            return;
         indexingStructured = true;
         UpdateReadingPosition();
         try
@@ -46,18 +51,24 @@ public abstract partial class FileReaderControl
             BindScrolling();
             structuredReader.AttachViewport(textScroll, presenter);
             await structuredReader.OpenAsync(CurrentPath, encoding, caret, start, end, token);
-            if (structuredReader.IsActive) information.Text = $"{FileLength:N0} bytes · {encoding.WebName} · Structured JSON";
+            if (structuredReader.IsActive)
+                information.Text = $"{FileLength:N0} bytes · {encoding.WebName} · Structured JSON";
             UpdateControls();
         }
         finally
         {
-            if (!token.IsCancellationRequested) { indexingStructured = false; UpdateReadingPosition(); }
+            if (!token.IsCancellationRequested)
+            {
+                indexingStructured = false;
+                UpdateReadingPosition();
+            }
         }
     }
 
     private protected void SetStructuredMode()
     {
-        if (diff != null) ClearDiff();
+        if (diff != null)
+            ClearDiff();
         Mode = FileViewMode.Structured;
         automaticMode = false;
         UpdateControls();
@@ -89,8 +100,10 @@ public abstract partial class FileReaderControl
 
     private protected async Task RefreshStructuredAsync(CancellationToken token)
     {
-        if (!structuredReader.IsActive) return;
-        if (!await structuredReader.HasChangedAsync(CurrentPath, token)) return;
+        if (!structuredReader.IsActive)
+            return;
+        if (!await structuredReader.HasChangedAsync(CurrentPath, token))
+            return;
         CaptureByteCursor(out var caret, out var start, out var end);
         ClearSearch(focus: false);
         await LeaveStructuredAsync(FileViewMode.Text, caret, start, end, token);

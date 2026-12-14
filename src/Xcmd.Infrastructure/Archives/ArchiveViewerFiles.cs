@@ -22,7 +22,10 @@ public sealed class ArchiveViewerFiles(IArchiveContents archives) : IViewerFiles
         await files.ReadImageAsync(await archives.MaterializeAsync(path, cancellationToken), cancellationToken);
 
     public async Task<FileTextMatch?> FindAsync(FileTextQuery query, CancellationToken cancellationToken) =>
-        await files.FindAsync(query with { Path = (await archives.ViewerSourceAsync(query.Path, cancellationToken)).Path }, cancellationToken);
+        await files.FindAsync(query with
+        {
+            Path = (await archives.ViewerSourceAsync(query.Path, cancellationToken)).Path
+        }, cancellationToken);
 
     public async Task<Stream> OpenTextAsync(string path, CancellationToken cancellationToken) =>
         await files.OpenTextAsync((await archives.ViewerSourceAsync(path, cancellationToken)).Path, cancellationToken);

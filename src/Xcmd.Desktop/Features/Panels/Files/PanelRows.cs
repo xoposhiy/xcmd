@@ -19,7 +19,8 @@ internal sealed class PanelRows(FileTypes fileTypes)
         foreach (var row in rows)
         {
             ApplyFileColor(row);
-            if (showMeasurements) row.SetMeasurement(measurements.GetValueOrDefault(row.Name));
+            if (showMeasurements)
+                row.SetMeasurement(measurements.GetValueOrDefault(row.Name));
             row.SetCut(cutPaths.Contains(row.Entry.FullPath));
         }
     }
@@ -27,13 +28,15 @@ internal sealed class PanelRows(FileTypes fileTypes)
     public void SetCutPaths(IEnumerable<string> paths)
     {
         cutPaths = paths.ToHashSet(StringComparer.OrdinalIgnoreCase);
-        foreach (var row in Items) row.SetCut(cutPaths.Contains(row.Entry.FullPath));
+        foreach (var row in Items)
+            row.SetCut(cutPaths.Contains(row.Entry.FullPath));
     }
 
     public void SetFileTypes(FileTypes types)
     {
         fileTypes = types;
-        foreach (var row in Items) ApplyFileColor(row);
+        foreach (var row in Items)
+            ApplyFileColor(row);
     }
 
     private void ApplyFileColor(FileRow row) => row.SetFileColor(FileTypeColors.For(fileTypes, row.Name, row.Entry.IsDirectory));
@@ -57,7 +60,8 @@ internal sealed class PanelRows(FileTypes fileTypes)
     {
         var row = Items.FirstOrDefault(row => row.Name.Equals(measurement.Name, StringComparison.OrdinalIgnoreCase) &&
             row.Entry.IsDirectory && !row.Entry.IsParent);
-        if (row == null) return false;
+        if (row == null)
+            return false;
         measurements[row.Name] = measurement;
         row.SetMeasurement(measurement);
         return true;
@@ -68,7 +72,8 @@ internal sealed class PanelRows(FileTypes fileTypes)
 
     public void RestoreMeasurements(DirectoryMeasurement[]? saved)
     {
-        foreach (var measurement in saved ?? []) measurements[measurement.Name] = measurement;
+        foreach (var measurement in saved ?? [])
+            measurements[measurement.Name] = measurement;
     }
 
     public void RetainMeasurements(IReadOnlyList<FileEntry> entries)
@@ -76,14 +81,19 @@ internal sealed class PanelRows(FileTypes fileTypes)
         var previous = Items.ToDictionary(row => row.Entry.FullPath, row => row.Entry, StringComparer.OrdinalIgnoreCase);
         var unchanged = entries.Where(entry => previous.TryGetValue(entry.FullPath, out var old) && CanKeepMeasurement(entry, old))
             .Select(entry => entry.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        foreach (var name in measurements.Keys.Where(name => !unchanged.Contains(name)).ToArray()) measurements.Remove(name);
+        foreach (var name in measurements.Keys.Where(name => !unchanged.Contains(name)).ToArray())
+            measurements.Remove(name);
     }
 
     private bool CanKeepMeasurement(FileEntry entry, FileEntry previous)
     {
-        if (entry == previous) return true;
+        if (entry == previous)
+            return true;
         // Windows can refresh a directory's cached timestamp after its contents were measured.
         return measurements.TryGetValue(entry.Name, out var measurement) && entry.ModifiedUtc <= measurement.MeasuredAt.UtcDateTime &&
-            entry with { ModifiedUtc = previous.ModifiedUtc } == previous;
+            entry with
+            {
+                ModifiedUtc = previous.ModifiedUtc
+            } == previous;
     }
 }

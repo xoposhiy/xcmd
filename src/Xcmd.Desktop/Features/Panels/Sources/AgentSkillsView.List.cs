@@ -42,9 +42,11 @@ internal sealed partial class AgentSkillsView
         Table.ItemsSource = rows;
         Table.SelectedItem = rows.FirstOrDefault(skill => skill.Locations.Any(location =>
             string.Equals(location.FilePath, selectedPath, StringComparison.OrdinalIgnoreCase))) ?? rows.FirstOrDefault();
-        if (focus) Table.FocusRow(Table.SelectedIndex);
+        if (focus)
+            Table.FocusRow(Table.SelectedIndex);
         status.Text = ListStatus(rows.Length);
-        if (catalog.UnreadableLocations > 0) status.Text += $" · Unreadable locations: {catalog.UnreadableLocations}";
+        if (catalog.UnreadableLocations > 0)
+            status.Text += $" · Unreadable locations: {catalog.UnreadableLocations}";
     }
 
     private string SortKey(AgentSkill skill) => sortColumn switch
@@ -56,7 +58,8 @@ internal sealed partial class AgentSkillsView
 
     private string ListStatus(int shown)
     {
-        if (Filter.IsActive) return shown == 0 ? "No skills match the filters" : $"Skills: {shown} of {catalog.Skills.Count} · Filtered";
+        if (Filter.IsActive)
+            return shown == 0 ? "No skills match the filters" : $"Skills: {shown} of {catalog.Skills.Count} · Filtered";
         return shown == 0 ? "No installed skills found" : $"Skills: {shown}";
     }
 }

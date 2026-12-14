@@ -10,7 +10,10 @@ public sealed class ReadGate(string path)
     public string Path { get; } = path;
     public TaskCompletionSource Entered { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
-    public bool WasCancelled { get; set; }
+    public bool WasCancelled
+    {
+        get; set;
+    }
 }
 
 public sealed class ControlledFileSystem : IFileSystem, IFileOperationStore
@@ -24,7 +27,10 @@ public sealed class ControlledFileSystem : IFileSystem, IFileOperationStore
     private readonly HashSet<string> deniedReads = new(StringComparer.OrdinalIgnoreCase);
     private readonly Dictionary<string, IReadOnlyList<FileEntry>> suppliedDirectories = new(StringComparer.OrdinalIgnoreCase);
     public void SupplyDirectory(string path, IReadOnlyList<FileEntry> entries) => suppliedDirectories[path] = entries;
-    public bool ForceCopyMove { get; set; }
+    public bool ForceCopyMove
+    {
+        get; set;
+    }
     public ControlledFileSystem() => operations = new LocalFileOperations(this);
     public void DenyRead(string path) => deniedReads.Add(path);
     public ReadGate PauseNextCopy(string path) => nextCopy = new ReadGate(path);
@@ -37,13 +43,18 @@ public sealed class ControlledFileSystem : IFileSystem, IFileOperationStore
 
     public async Task<IReadOnlyList<FileEntry>> ReadDirectoryAsync(string path, CancellationToken cancellationToken)
     {
-        if (deniedReads.Contains(path)) throw new UnauthorizedAccessException("Controlled directory access failure.");
-        if (suppliedDirectories.TryGetValue(path, out var supplied)) return supplied;
+        if (deniedReads.Contains(path))
+            throw new UnauthorizedAccessException("Controlled directory access failure.");
+        if (suppliedDirectories.TryGetValue(path, out var supplied))
+            return supplied;
         if (nextRead is { } gate && path.Equals(gate.Path, StringComparison.OrdinalIgnoreCase))
         {
             nextRead = null;
             gate.Entered.TrySetResult();
-            try { await gate.Release.Task.WaitAsync(cancellationToken); }
+            try
+            {
+                await gate.Release.Task.WaitAsync(cancellationToken);
+            }
             catch (OperationCanceledException) { gate.WasCancelled = true; throw; }
         }
         return await actual.ReadDirectoryAsync(path, cancellationToken);
@@ -66,11 +77,15 @@ public sealed class ControlledFileSystem : IFileSystem, IFileOperationStore
         {
             nextRemoval = null;
             gate.Entered.TrySetResult();
-            try { await gate.Release.Task.WaitAsync(cancellationToken); }
+            try
+            {
+                await gate.Release.Task.WaitAsync(cancellationToken);
+            }
             catch (OperationCanceledException) { gate.WasCancelled = true; throw; }
         }
         await operations.RemoveAsync(entry, recycle, cancellationToken);
-        if (!entry.IsDirectory && nextRemoval != null) removalsBeforePause--;
+        if (!entry.IsDirectory && nextRemoval != null)
+            removalsBeforePause--;
     }
     public async Task<long> CopyAsync(string source, string destination, bool replace, IProgress<long> progress, CancellationToken cancellationToken)
     {
@@ -78,7 +93,10 @@ public sealed class ControlledFileSystem : IFileSystem, IFileOperationStore
         {
             nextCopy = null;
             gate.Entered.TrySetResult();
-            try { await gate.Release.Task.WaitAsync(cancellationToken); }
+            try
+            {
+                await gate.Release.Task.WaitAsync(cancellationToken);
+            }
             catch (OperationCanceledException) { gate.WasCancelled = true; throw; }
         }
         return await operations.CopyAsync(source, destination, replace, progress, cancellationToken);

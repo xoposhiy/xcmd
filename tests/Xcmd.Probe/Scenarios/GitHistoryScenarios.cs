@@ -13,7 +13,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class GitHistoryScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("git-history-locate-working-file", "Ctrl+Left and Ctrl+Right locate Git files and folders on disk in the other panel", async c =>
         {

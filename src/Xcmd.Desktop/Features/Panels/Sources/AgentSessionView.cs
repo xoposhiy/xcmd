@@ -30,7 +30,8 @@ internal sealed partial class AgentSessionView : Grid
         Table.Background = Background;
         Table.SelectionChanged += (_, _) =>
         {
-            if (updatingRows) return;
+            if (updatingRows)
+                return;
             userSelected = true;
             ShowStatistics();
         };
@@ -42,10 +43,12 @@ internal sealed partial class AgentSessionView : Grid
             : Cell("—", UiPalette.Secondary, "Transcript size unavailable"), TextAlignment.Right);
         AddColumn("Updated", new GridLength(1.5, GridUnitType.Star), UpdatedCell).MaxWidth = 132;
         Children.Add(Heading);
-        SetRow(Table, 1); Children.Add(Table);
+        SetRow(Table, 1);
+        Children.Add(Table);
         var line = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12 }.WithFeedbackId("AgentSessionView.footerLine");
         line.Children.Add(statistics);
-        SetColumn(status, 1); line.Children.Add(status);
+        SetColumn(status, 1);
+        line.Children.Add(status);
         var footer = new Border
         {
             Child = line,
@@ -54,7 +57,8 @@ internal sealed partial class AgentSessionView : Grid
             BorderThickness = new Thickness(0, 1, 0, 0),
             ClipToBounds = true
         }.WithFeedbackId("AgentSessionView.footer");
-        SetRow(footer, 2); Children.Add(footer);
+        SetRow(footer, 2);
+        Children.Add(footer);
     }
 
     private TableViewColumn AddColumn(string title, GridLength width, Func<AgentSession, TextBlock> cell, TextAlignment alignment = TextAlignment.Left)
@@ -74,7 +78,8 @@ internal sealed partial class AgentSessionView : Grid
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
             CellTemplate = new FuncDataTemplate<AgentSession>((row, _) =>
             {
-                if (row == null) return null;
+                if (row == null)
+                    return null;
                 var text = cell(row);
                 text.TextAlignment = alignment;
                 return text;
@@ -97,7 +102,8 @@ internal sealed partial class AgentSessionView : Grid
             var current = keep ? sessions.Find(selected) ?? sessions.Rows.ElementAtOrDefault(Math.Clamp(index, 0, Math.Max(0, sessions.Rows.Count - 1)))
                 : sessions.Rows.FirstOrDefault();
             Table.SelectedItem = current;
-            if (focus && selected != current) Table.FocusRow(Table.SelectedIndex, scrollIntoView: false);
+            if (focus && selected != current)
+                Table.FocusRow(Table.SelectedIndex, scrollIntoView: false);
         }
         finally { updatingRows = false; }
         ShowStatistics();
@@ -129,7 +135,8 @@ internal sealed partial class AgentSessionView : Grid
             MaxLines = 1,
             TextTrimming = TextTrimming.CharacterEllipsis
         }.WithFeedbackId("AgentSessionView.cell");
-        if (color != null) text.Foreground = color;
+        if (color != null)
+            text.Foreground = color;
         ToolTip.SetTip(text, tip ?? value);
         return text;
     }

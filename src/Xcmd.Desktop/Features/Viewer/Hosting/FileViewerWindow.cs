@@ -18,7 +18,10 @@ public sealed class FileViewerWindow : Window
     private readonly string[] paths;
     private readonly ViewerDocument? document;
 
-    public FileViewer Reader { get; }
+    public FileViewer Reader
+    {
+        get;
+    }
     internal string WorkingDirectory { get; init; } = "";
 
     public FileViewerWindow(string[] paths, int index, IViewerFiles files, FeedbackController feedback,
@@ -27,7 +30,10 @@ public sealed class FileViewerWindow : Window
         this.paths = paths;
         this.document = document;
         Reader = new FileViewer(paths, index, files, feedback, edit, open, Close, document).WithFeedbackId("FileViewerWindow.reader");
-        Width = 1120; Height = 760; MinWidth = 640; MinHeight = 300;
+        Width = 1120;
+        Height = 760;
+        MinWidth = 640;
+        MinHeight = 300;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         WindowHeader.Configure(this);
         AutomationProperties.SetAutomationId(this, "viewer.window");
@@ -56,7 +62,10 @@ public sealed class FileViewerWindow : Window
     {
         WindowStartupLocation = WindowStartupLocation.Manual;
         TrackPlacement();
-        placement.Restore(saved with { Active = false });
+        placement.Restore(saved with
+        {
+            Active = false
+        });
     }
 
     private nint RestoreKeyboardFocus(nint window, uint message, nint wParam, nint lParam, ref bool handled)
@@ -73,7 +82,8 @@ public sealed class FileViewerWindow : Window
     internal void FitInitialSize(Window owner)
     {
         var screen = owner.Screens.ScreenFromWindow(owner) ?? Screens.Primary;
-        if (screen == null) return;
+        if (screen == null)
+            return;
         Width = Math.Clamp(screen.WorkingArea.Width / screen.Scaling - 24, MinWidth, Width);
         Height = Math.Clamp(screen.WorkingArea.Height / screen.Scaling - 24, MinHeight, Height);
     }

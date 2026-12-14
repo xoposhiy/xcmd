@@ -14,7 +14,10 @@ internal sealed class PanelSelection(PanelTable table, Func<List<FileRow>> rows,
     private bool active;
     private List<FileRow> Rows => rows();
     public IReadOnlyCollection<FileRow> MarkedRows => highlightedMarks;
-    public bool HasKeyboardMarks { get; private set; }
+    public bool HasKeyboardMarks
+    {
+        get; private set;
+    }
     public FileRow? Current => Rows.FirstOrDefault(row => row.Name == cursorName) ?? table.SelectedItem as FileRow;
 
     public string[] SelectedNames() => table.SelectedItems?.OfType<FileRow>().Where(row => !row.Entry.IsParent).Select(row => row.Name).ToArray() ?? [];
@@ -35,12 +38,15 @@ internal sealed class PanelSelection(PanelTable table, Func<List<FileRow>> rows,
         var selected = table.SelectedItems?.OfType<FileRow>().ToHashSet() ?? [];
         var current = Current;
         var previous = highlightedRow?.Entry;
-        if (highlightedRow != current) highlightedRow?.SetCurrent(false, active);
+        if (highlightedRow != current)
+            highlightedRow?.SetCurrent(false, active);
         highlightedRow = current;
         highlightedRow?.SetCurrent(true, active);
         var marked = HasKeyboardMarks || selected.Count > 1 ? selected.Where(row => !row.Entry.IsParent).ToHashSet() : [];
-        foreach (var row in highlightedMarks.Except(marked)) row.SetMarked(false);
-        foreach (var row in marked.Except(highlightedMarks)) row.SetMarked(true);
+        foreach (var row in highlightedMarks.Except(marked))
+            row.SetMarked(false);
+        foreach (var row in marked.Except(highlightedMarks))
+            row.SetMarked(true);
         highlightedMarks = marked;
         return previous;
     }
@@ -66,7 +72,8 @@ internal sealed class PanelSelection(PanelTable table, Func<List<FileRow>> rows,
         foreach (var row in Rows.Where(row => selected.Contains(row.Name, StringComparer.OrdinalIgnoreCase)))
             table.SelectedItems?.Add(row);
         var cursor = Rows.FirstOrDefault(row => row.Name.Equals(current, StringComparison.OrdinalIgnoreCase));
-        if (!HasKeyboardMarks && table.SelectedItems?.Count == 0) table.SelectedItem = cursor ?? Rows.FirstOrDefault();
+        if (!HasKeyboardMarks && table.SelectedItems?.Count == 0)
+            table.SelectedItem = cursor ?? Rows.FirstOrDefault();
         cursorName = (cursor ?? table.SelectedItem as FileRow ?? Rows.FirstOrDefault())?.Name;
     }
 
@@ -76,14 +83,17 @@ internal sealed class PanelSelection(PanelTable table, Func<List<FileRow>> rows,
         {
             var next = Rows[Math.Clamp(index, 0, Rows.Count - 1)];
             SetCursor(next);
-            if (!HasKeyboardMarks && table.SelectedItems?.Count == 0 && hadSelection) table.SelectedItem = next;
+            if (!HasKeyboardMarks && table.SelectedItems?.Count == 0 && hadSelection)
+                table.SelectedItem = next;
         }
-        if (!hadSelection) table.SelectedItems?.Clear();
+        if (!hadSelection)
+            table.SelectedItems?.Clear();
     }
 
     public void RestoreEmptySelection(string[] selected)
     {
-        if (selected.Length == 0) table.SelectedItems?.Clear();
+        if (selected.Length == 0)
+            table.SelectedItems?.Clear();
     }
 
     public void FocusCurrent(bool scrollIntoView = true)
@@ -102,9 +112,15 @@ internal sealed class PanelSelection(PanelTable table, Func<List<FileRow>> rows,
 
     internal void MoveTo(int index, Key key, bool extend)
     {
-        if (key is Key.Up or Key.Down) { MoveOneRow(index, extend); return; }
-        if (extend) ToggleRange(index);
-        else SelectIndex(index);
+        if (key is Key.Up or Key.Down)
+        {
+            MoveOneRow(index, extend);
+            return;
+        }
+        if (extend)
+            ToggleRange(index);
+        else
+            SelectIndex(index);
         SetCursor(Rows[index]);
         FocusCurrent();
     }
@@ -112,7 +128,8 @@ internal sealed class PanelSelection(PanelTable table, Func<List<FileRow>> rows,
     private void SelectIndex(int index)
     {
         ResetRange();
-        if (!HasKeyboardMarks && SelectedNames().Length <= 1) table.SelectedIndex = index;
+        if (!HasKeyboardMarks && SelectedNames().Length <= 1)
+            table.SelectedIndex = index;
     }
 
     private void ToggleRange(int index)
@@ -131,20 +148,28 @@ internal sealed class PanelSelection(PanelTable table, Func<List<FileRow>> rows,
     private void MoveOneRow(int next, bool mark)
     {
         ResetRange();
-        if (Current is not { } current || Rows.Count == 0) return;
+        if (Current is not { } current || Rows.Count == 0)
+            return;
         var hadMarks = HasMarks;
-        if (mark || hadMarks) SetKeyboardMarks(true);
+        if (mark || hadMarks)
+            SetKeyboardMarks(true);
         if (HasKeyboardMarks)
         {
             var selected = hadMarks ? CaptureRowSelection().Where(name => name != "..").ToHashSet(StringComparer.OrdinalIgnoreCase)
                 : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            if (mark && !current.Entry.IsParent && !selected.Add(current.Name)) selected.Remove(current.Name);
+            if (mark && !current.Entry.IsParent && !selected.Add(current.Name))
+                selected.Remove(current.Name);
             SetCursor(Rows[next]);
             FocusCurrent();
             ReplaceSelection(Rows.Where(row => selected.Contains(row.Name)));
             updateView();
         }
-        else { table.SelectedIndex = next; SetCursor(Rows[next]); FocusCurrent(); }
+        else
+        {
+            table.SelectedIndex = next;
+            SetCursor(Rows[next]);
+            FocusCurrent();
+        }
     }
 
     public void ClearMarks()
@@ -164,14 +189,20 @@ internal sealed class PanelSelection(PanelTable table, Func<List<FileRow>> rows,
     public void SelectClickedRow(FileRow row, bool toggle)
     {
         BeginPointerSelection(toggle);
-        if (toggle) table.SelectedItems?.Remove(row);
-        else { table.SelectedItems?.Clear(); table.SelectedItem = row; }
+        if (toggle)
+            table.SelectedItems?.Remove(row);
+        else
+        {
+            table.SelectedItems?.Clear();
+            table.SelectedItem = row;
+        }
         FocusPointerRow(row);
     }
 
     private void ReplaceSelection(IEnumerable<FileRow> selected)
     {
         table.SelectedItems?.Clear();
-        foreach (var row in selected) table.SelectedItems?.Add(row);
+        foreach (var row in selected)
+            table.SelectedItems?.Add(row);
     }
 }

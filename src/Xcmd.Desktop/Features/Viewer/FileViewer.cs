@@ -37,14 +37,21 @@ public sealed partial class FileViewer : DiffReaderControl
         Func<string, Task> edit, Func<string, Task> open, Action close, ViewerDocument? document = null)
         : base(paths, index, files, feedback, document)
     {
-        this.edit = edit; this.open = open;
+        this.edit = edit;
+        this.open = open;
         this.close = close;
         FeedbackTarget.SetContext(TextContent, () =>
         {
             var selected = TextContent.SelectedText ?? "";
             var length = Math.Min(4096, selected.Length);
-            if (length < selected.Length && length > 0 && char.IsHighSurrogate(selected[length - 1])) length--;
-            return new { selectedText = selected[..length], selectedLength = selected.Length, syntax = TextContent.Syntax?.Language?.Name ?? "Plain text" };
+            if (length < selected.Length && length > 0 && char.IsHighSurrogate(selected[length - 1]))
+                length--;
+            return new
+            {
+                selectedText = selected[..length],
+                selectedLength = selected.Length,
+                syntax = TextContent.Syntax?.Language?.Name ?? "Plain text"
+            };
         });
         Focusable = true;
         Background = UiPalette.Canvas;
@@ -87,24 +94,39 @@ public sealed partial class FileViewer : DiffReaderControl
         ScrollViewer.SetHorizontalScrollBarVisibility(TextContent, ScrollBarVisibility.Auto);
         ScrollViewer.SetVerticalScrollBarVisibility(TextContent, ScrollBarVisibility.Hidden);
         diffOverlay.IsVisible = false;
-        viewerBody.Children.Add(diffOverlay); viewerBody.Children.Add(TextContent); viewerBody.Children.Add(structuredReader.Highlight); viewerBody.Children.Add(image);
-        Grid.SetColumn(FileScroll, 1); viewerBody.Children.Add(FileScroll);
-        Grid.SetRow(viewerBody, 1); layout.Children.Add(viewerBody);
+        viewerBody.Children.Add(diffOverlay);
+        viewerBody.Children.Add(TextContent);
+        viewerBody.Children.Add(structuredReader.Highlight);
+        viewerBody.Children.Add(image);
+        Grid.SetColumn(FileScroll, 1);
+        viewerBody.Children.Add(FileScroll);
+        Grid.SetRow(viewerBody, 1);
+        layout.Children.Add(viewerBody);
         if (IsEmbedded)
         {
             searchPanel.ColumnDefinitions = new ColumnDefinitions("Auto,*");
             searchPanel.RowDefinitions = new RowDefinitions("Auto,Auto");
         }
         searchPanel.Children.Add(new TextBlock { Text = "Find", VerticalAlignment = VerticalAlignment.Center }.WithFeedbackId("FileViewerWindow.BuildContent"));
-        Grid.SetColumn(Search, 1); searchPanel.Children.Add(Search);
-        if (IsEmbedded) { Grid.SetRow(searchStatus, 1); Grid.SetColumnSpan(searchStatus, 2); }
-        else Grid.SetColumn(searchStatus, 2);
+        Grid.SetColumn(Search, 1);
+        searchPanel.Children.Add(Search);
+        if (IsEmbedded)
+        {
+            Grid.SetRow(searchStatus, 1);
+            Grid.SetColumnSpan(searchStatus, 2);
+        }
+        else
+            Grid.SetColumn(searchStatus, 2);
         searchPanel.Children.Add(searchStatus);
-        Grid.SetRow(searchPanel, 2); layout.Children.Add(searchPanel);
-        Grid.SetRow(error, 3); layout.Children.Add(error);
-        Grid.SetRow(information, 4); layout.Children.Add(information);
+        Grid.SetRow(searchPanel, 2);
+        layout.Children.Add(searchPanel);
+        Grid.SetRow(error, 3);
+        layout.Children.Add(error);
+        Grid.SetRow(information, 4);
+        layout.Children.Add(information);
         statusBar.Child = BuildStatusBar();
-        Grid.SetRow(statusBar, 5); layout.Children.Add(statusBar);
+        Grid.SetRow(statusBar, 5);
+        layout.Children.Add(statusBar);
         return layout;
     }
 
@@ -123,8 +145,10 @@ public sealed partial class FileViewer : DiffReaderControl
 
     internal void SetFeedbackHint(string text)
     {
-        feedbackNotice?.Dispose(); feedbackNotice = null;
-        feedbackStatus.Text = text; feedbackStatus.IsVisible = text.Length > 0;
+        feedbackNotice?.Dispose();
+        feedbackNotice = null;
+        feedbackStatus.Text = text;
+        feedbackStatus.IsVisible = text.Length > 0;
         readingStatus.IsVisible = text.Length == 0;
     }
 
@@ -134,7 +158,8 @@ public sealed partial class FileViewer : DiffReaderControl
         feedbackNotice = Avalonia.Threading.DispatcherTimer.RunOnce(() =>
         {
             feedbackNotice = null;
-            if (!closed && !feedback.IsActive) SetFeedbackHint("");
+            if (!closed && !feedback.IsActive)
+                SetFeedbackHint("");
         }, TimeSpan.FromSeconds(3));
     }
 }

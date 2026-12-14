@@ -13,11 +13,16 @@ internal static class ArchiveCompression
         var length = input.ReadAtLeast(header, header.Length, throwOnEndOfStream: false);
         input.Position = 0;
         var bytes = header[..length];
-        if (bytes.StartsWith("BZh"u8)) return CompressionType.BZip2;
-        if (bytes.StartsWith(new byte[] { 0xFD, 0x37, 0x7A, 0x58, 0x5A, 0 })) return CompressionType.Xz;
-        if (bytes.StartsWith("LZIP"u8)) return CompressionType.LZip;
-        if (bytes.StartsWith(new byte[] { 0x28, 0xB5, 0x2F, 0xFD })) return CompressionType.ZStandard;
-        if (bytes.StartsWith(new byte[] { 0x1F, 0x9D })) return CompressionType.Lzw;
+        if (bytes.StartsWith("BZh"u8))
+            return CompressionType.BZip2;
+        if (bytes.StartsWith(new byte[] { 0xFD, 0x37, 0x7A, 0x58, 0x5A, 0 }))
+            return CompressionType.Xz;
+        if (bytes.StartsWith("LZIP"u8))
+            return CompressionType.LZip;
+        if (bytes.StartsWith(new byte[] { 0x28, 0xB5, 0x2F, 0xFD }))
+            return CompressionType.ZStandard;
+        if (bytes.StartsWith(new byte[] { 0x1F, 0x9D }))
+            return CompressionType.Lzw;
         return null;
     }
 
@@ -30,7 +35,11 @@ internal static class ArchiveCompression
         var buffer = new byte[131072];
         long size = 0;
         int count;
-        while ((count = data.Read(buffer)) != 0) { token.ThrowIfCancellationRequested(); size = checked(size + count); }
+        while ((count = data.Read(buffer)) != 0)
+        {
+            token.ThrowIfCancellationRequested();
+            size = checked(size + count);
+        }
         return size;
     }
 }

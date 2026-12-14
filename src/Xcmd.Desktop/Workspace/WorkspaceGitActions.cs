@@ -27,9 +27,11 @@ internal sealed class WorkspaceGitActions(WorkspaceHost host, OperationDialogHos
     private async Task OpenBranchesAsync(PanelView panel, string root, string? selectedBranch = null, string? error = null)
     {
         var branches = await GitBranches.LocalAsync(root);
-        if (!host.Owner.IsVisible || host.HasOpenDialog() || host.Panels.Active != panel || panel.Git.Status?.Root != root) return;
+        if (!host.Owner.IsVisible || host.HasOpenDialog() || host.Panels.Active != panel || panel.Git.Status?.Root != root)
+            return;
         var dialog = new GitBranchDialog(panel.Git.Status, branches, selectedBranch) { Background = host.Owner.Background }.WithFeedbackId("CommanderWindow.branches");
-        if (error != null) dialog.ShowError(error);
+        if (error != null)
+            dialog.ShowError(error);
         dialogs.Track(dialog);
         dialog.Closed += (_, _) => { dialogs.Track(null); host.RecordActivity(); host.Panels.Active.FocusCurrent(scrollIntoView: false); };
         dialog.SwitchRequested += name => host.Ui.Execute(() => SwitchAsync(panel, root, name, dialog));
@@ -38,16 +40,22 @@ internal sealed class WorkspaceGitActions(WorkspaceHost host, OperationDialogHos
 
     private async Task SwitchAsync(PanelView panel, string root, string name, GitBranchDialog? dialog = null)
     {
-        if (switching) return;
+        if (switching)
+            return;
         switching = true;
         dialog?.SetSwitching(true);
         host.Ui.SetStatus("Switching to " + name + "…");
-        try { await GitBranches.SwitchAsync(root, name); }
+        try
+        {
+            await GitBranches.SwitchAsync(root, name);
+        }
         catch (IOException failure)
         {
             host.Ui.SetError(failure.Message);
-            if (dialog != null) dialog.ShowError(failure.Message);
-            else await OpenBranchesAsync(panel, root, name, failure.Message);
+            if (dialog != null)
+                dialog.ShowError(failure.Message);
+            else
+                await OpenBranchesAsync(panel, root, name, failure.Message);
             return;
         }
         finally { switching = false; dialog?.SetSwitching(false); }
@@ -56,7 +64,8 @@ internal sealed class WorkspaceGitActions(WorkspaceHost host, OperationDialogHos
         host.Ui.SetStatus("Switched to " + name + ".");
         foreach (var item in new[] { host.Panels.Left, host.Panels.Right })
         {
-            if (!string.Equals(item.Git.Status?.Root, root, StringComparison.OrdinalIgnoreCase)) continue;
+            if (!string.Equals(item.Git.Status?.Root, root, StringComparison.OrdinalIgnoreCase))
+                continue;
             await item.RefreshAsync(() => item.EditingRow == null, () => host.Panels.Active == item);
             await item.Git.PendingWork;
             item.Git.Refresh();

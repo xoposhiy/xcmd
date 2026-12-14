@@ -41,15 +41,23 @@ public sealed class FileOperationsView : Border
     public FileOperationsView(FileOperationQueue queue)
     {
         this.queue = queue;
-        Name = "FileOperations"; IsVisible = false; Padding = new Thickness(8); Margin = new Thickness(0, 4, 0, 2);
+        Name = "FileOperations";
+        IsVisible = false;
+        Padding = new Thickness(8);
+        Margin = new Thickness(0, 4, 0, 2);
         Background = UiPalette.Raised;
         KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Cycle);
         var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto") }.WithFeedbackId("FileOperationsView.header");
         header.Children.Add(new StackPanel { Height = 40, Spacing = 1, Children = { summary, currentPath } }.WithFeedbackId("FileOperationsView.content"));
-        Grid.SetColumn(cancelCurrent, 1); header.Children.Add(cancelCurrent);
-        Grid.SetColumn(cancelSelected, 2); header.Children.Add(cancelSelected);
-        Grid.SetColumn(toggle, 3); header.Children.Add(toggle);
-        details.Children.Add(jobs); Grid.SetColumn(report, 1); details.Children.Add(report);
+        Grid.SetColumn(cancelCurrent, 1);
+        header.Children.Add(cancelCurrent);
+        Grid.SetColumn(cancelSelected, 2);
+        header.Children.Add(cancelSelected);
+        Grid.SetColumn(toggle, 3);
+        header.Children.Add(toggle);
+        details.Children.Add(jobs);
+        Grid.SetColumn(report, 1);
+        details.Children.Add(report);
         Child = new StackPanel { Spacing = 6, Children = { header, Progress, details } }.WithFeedbackId("FileOperationsView.content.2");
         AutomationProperties.SetAutomationId(this, "file-operations");
         AutomationProperties.SetAutomationId(Progress, "file-operations.progress");
@@ -65,18 +73,26 @@ public sealed class FileOperationsView : Border
 
     public void ToggleDetails()
     {
-        if (queue.Jobs.Count == 0) return;
-        details.IsVisible = !details.IsVisible; toggle.Content = details.IsVisible ? "Hide details" : "Details"; Refresh();
-        if (details.IsVisible) FocusJobs();
-        else FilesRequested?.Invoke();
+        if (queue.Jobs.Count == 0)
+            return;
+        details.IsVisible = !details.IsVisible;
+        toggle.Content = details.IsVisible ? "Hide details" : "Details";
+        Refresh();
+        if (details.IsVisible)
+            FocusJobs();
+        else
+            FilesRequested?.Invoke();
     }
 
     private void FocusJobs() => Dispatcher.UIThread.Post(() =>
     {
-        if (!details.IsVisible) return;
+        if (!details.IsVisible)
+            return;
         jobs.UpdateLayout();
-        if (jobs.ContainerFromIndex(jobs.SelectedIndex) is Control row) row.Focus();
-        else jobs.Focus();
+        if (jobs.ContainerFromIndex(jobs.SelectedIndex) is Control row)
+            row.Focus();
+        else
+            jobs.Focus();
     }, DispatcherPriority.Input);
 
     private FileOperationJob? Current() => queue.Jobs.FirstOrDefault(job => !job.IsFinished && job.State != FileOperationState.Queued);
@@ -100,36 +116,46 @@ public sealed class FileOperationsView : Border
         var focusedCurrent = cancelCurrent.IsFocused;
         var focusedSelected = cancelSelected.IsFocused;
         UpdateVisibility();
-        if (queue.Jobs.Count == 0) return;
+        if (queue.Jobs.Count == 0)
+            return;
         var current = Current() ?? queue.Jobs[^1];
-        refreshedJob = current; refreshedState = current.State; refreshedJobCount = queue.Jobs.Count;
+        refreshedJob = current;
+        refreshedState = current.State;
+        refreshedJobCount = queue.Jobs.Count;
         TrackRunningTime(current);
-        if (!IsVisible) return;
+        if (!IsVisible)
+            return;
         var waiting = queue.Jobs.Count(job => job.State == FileOperationState.Queued);
         var counts = current.State == FileOperationState.Counting ? $"Counting files · {current.TotalFiles:N0} found"
             : $"{current.ProcessedFiles:N0}/{current.TotalFiles:N0} files";
         var extra = current.SkippedFiles > 0 ? $" · {current.SkippedFiles:N0} skipped" : "";
-        if (current.FailedEntries > 0) extra += $" · {current.FailedEntries:N0} failed";
-        if (!current.TotalsComplete) extra += " · count incomplete";
-        if (waiting > 0) extra += $" · {waiting} queued";
+        if (current.FailedEntries > 0)
+            extra += $" · {current.FailedEntries:N0} failed";
+        if (!current.TotalsComplete)
+            extra += " · count incomplete";
+        if (waiting > 0)
+            extra += $" · {waiting} queued";
         var remaining = FileOperationProgress.Remaining(current, runningTime);
         var estimate = current.State == FileOperationState.Running ? remaining is { } eta ? " · " + Estimate(eta) : " · Estimating time" : "";
         var action = current.IsFinished || current.State == FileOperationState.WaitingForConflict ? $"{Kind(current.Request.Kind)} · {State(current.State)}" : Kind(current.Request.Kind);
         var attention = current.State == FileOperationState.WaitingForConflict ? " · finish the current edit or dialog" : "";
         summary.Text = $"{action} · {counts}{extra}{estimate}{attention}";
-        currentPath.Text = current.CurrentPath; ToolTip.SetTip(currentPath, current.CurrentPath);
+        currentPath.Text = current.CurrentPath;
+        ToolTip.SetTip(currentPath, current.CurrentPath);
         Progress.IsIndeterminate = current.State == FileOperationState.Counting;
         Progress.Value = FileOperationProgress.Fraction(current) * 100;
         ToolTip.SetTip(summary, summary.Text);
         cancelCurrent.IsEnabled = Current() is { State: not FileOperationState.Cancelling };
         cancelSelected.IsVisible = details.IsVisible;
-        if (details.IsVisible) RefreshJobs(focusedJobs, focusedCurrent, focusedSelected);
+        if (details.IsVisible)
+            RefreshJobs(focusedJobs, focusedCurrent, focusedSelected);
     }
 
     private void OnQueueChanged()
     {
         var current = Current() ?? queue.Jobs.LastOrDefault();
-        if (current != refreshedJob || current?.State != refreshedState || queue.Jobs.Count != refreshedJobCount) Refresh();
+        if (current != refreshedJob || current?.State != refreshedState || queue.Jobs.Count != refreshedJobCount)
+            Refresh();
     }
 
     private void RefreshJobs(bool focusedJobs, bool focusedCurrent, bool focusedSelected)
@@ -137,21 +163,28 @@ public sealed class FileOperationsView : Border
         var selected = jobs.SelectedIndex;
         var labels = queue.Jobs.Select(Label).ToArray();
         var changed = jobs.ItemsSource is not string[] previous || !previous.SequenceEqual(labels);
-        if (changed) jobs.ItemsSource = labels;
+        if (changed)
+            jobs.ItemsSource = labels;
         jobs.SelectedIndex = selected >= 0 ? Math.Min(selected, queue.Jobs.Count - 1) : queue.Jobs.Count - 1;
         ShowReport();
-        if (changed && focusedJobs || focusedCurrent && !cancelCurrent.IsEnabled || focusedSelected && !cancelSelected.IsEnabled) FocusJobs();
+        if (changed && focusedJobs || focusedCurrent && !cancelCurrent.IsEnabled || focusedSelected && !cancelSelected.IsEnabled)
+            FocusJobs();
     }
 
     private void UpdateVisibility()
     {
         var pending = queue.HasPendingWork;
         var running = queue.Jobs.Any(job => job.State is FileOperationState.Counting or FileOperationState.Running or FileOperationState.WaitingForConflict or FileOperationState.Cancelling);
-        if (running && runningSince == 0) runningSince = Stopwatch.GetTimestamp();
-        if (!running) runningSince = 0;
-        if (runningSince != 0 && Stopwatch.GetElapsedTime(runningSince).TotalSeconds >= 1) automaticallyShown = true;
-        if (!pending && wasPending) finishedAt = Stopwatch.GetTimestamp();
-        if (!pending && finishedAt != 0 && Stopwatch.GetElapsedTime(finishedAt).TotalSeconds >= 1.5) automaticallyShown = false;
+        if (running && runningSince == 0)
+            runningSince = Stopwatch.GetTimestamp();
+        if (!running)
+            runningSince = 0;
+        if (runningSince != 0 && Stopwatch.GetElapsedTime(runningSince).TotalSeconds >= 1)
+            automaticallyShown = true;
+        if (!pending && wasPending)
+            finishedAt = Stopwatch.GetTimestamp();
+        if (!pending && finishedAt != 0 && Stopwatch.GetElapsedTime(finishedAt).TotalSeconds >= 1.5)
+            automaticallyShown = false;
         wasPending = pending;
         IsVisible = details.IsVisible || automaticallyShown;
     }
@@ -159,9 +192,13 @@ public sealed class FileOperationsView : Border
     private void TrackRunningTime(FileOperationJob job)
     {
         var now = Stopwatch.GetTimestamp();
-        if (timedJob == job && timingRunning) runningTime += Stopwatch.GetElapsedTime(measuredAt, now);
-        if (timedJob != job) runningTime = TimeSpan.Zero;
-        timedJob = job; measuredAt = now; timingRunning = job.State == FileOperationState.Running;
+        if (timedJob == job && timingRunning)
+            runningTime += Stopwatch.GetElapsedTime(measuredAt, now);
+        if (timedJob != job)
+            runningTime = TimeSpan.Zero;
+        timedJob = job;
+        measuredAt = now;
+        timingRunning = job.State == FileOperationState.Running;
     }
 
     private static string Estimate(TimeSpan time) => time.TotalDays >= 1 ? $"~{Math.Ceiling(time.TotalDays):N0} d left"

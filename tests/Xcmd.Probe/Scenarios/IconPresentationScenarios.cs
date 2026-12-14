@@ -6,7 +6,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class IconPresentationScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("icons-navigation-unchanged-refresh", "A background reread keeps visible folder icons when directory entries have not changed", async c =>
         {

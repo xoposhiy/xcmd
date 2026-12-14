@@ -33,7 +33,8 @@ public static class BootstrapProgram
                 CreateNoWindow = true,
                 WorkingDirectory = Environment.CurrentDirectory
             };
-            foreach (var argument in args) start.ArgumentList.Add(argument);
+            foreach (var argument in args)
+                start.ArgumentList.Add(argument);
             using var process = Process.Start(start) ?? throw new IOException("The verified release could not be started.");
             return 0;
         }

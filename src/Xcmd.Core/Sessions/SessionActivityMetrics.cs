@@ -23,8 +23,14 @@ public sealed record SessionActivityMetrics(decimal AddedInputTokens, decimal Mo
     int Responses, int ToolCalls, decimal ApiCost, int MissingCosts, int IncompleteContext)
 {
     public decimal ContextTokensAdded => AddedInputTokens + ModelOutputTokens;
-    public decimal StartupContextTokens { get; init; }
-    public SessionContextByAction ContextByAction { get; init; }
+    public decimal StartupContextTokens
+    {
+        get; init;
+    }
+    public SessionContextByAction ContextByAction
+    {
+        get; init;
+    }
 
     internal static SessionActivityMetrics For(IEnumerable<SessionResponseActivity> responses)
     {
@@ -38,12 +44,14 @@ public sealed record SessionActivityMetrics(decimal AddedInputTokens, decimal Mo
             output += entry.Context.Output;
             startup += entry.Context.StartupInput;
             actions += entry.Context.ByAction;
-            if (!entry.OwnsUsage) continue;
+            if (!entry.OwnsUsage)
+                continue;
             var response = entry.Response;
             api += response.Record.IsRecorded ? 1 : 0;
             cost += response.Cost.Usd ?? 0;
             missingCost += response.Cost.Usd == null ? 1 : 0;
-            if (!entry.Context.Complete) incompleteContext++;
+            if (!entry.Context.Complete)
+                incompleteContext++;
         }
         return new(input, output, api, calls, cost, missingCost, incompleteContext)
         {
@@ -55,8 +63,14 @@ public sealed record SessionActivityMetrics(decimal AddedInputTokens, decimal Mo
 
 public readonly record struct SessionContextAddition(decimal Input, decimal Output, bool Complete)
 {
-    public decimal StartupInput { get; init; }
-    public SessionContextByAction ByAction { get; init; }
+    public decimal StartupInput
+    {
+        get; init;
+    }
+    public SessionContextByAction ByAction
+    {
+        get; init;
+    }
 }
 
 /// <summary>
@@ -103,7 +117,10 @@ public readonly record struct SessionToolResultContext(decimal Tokens, int Resul
 public sealed record SessionResponseActivity(SessionResponse Response, string Number, SessionActionCounts Counts,
     IReadOnlyList<TraceCall> Calls, bool OwnsUsage, SessionContextAddition Context)
 {
-    public string? ToolBatchNumber { get; init; }
+    public string? ToolBatchNumber
+    {
+        get; init;
+    }
     public string Agent => Response.Agent;
     internal bool HasActivity => OwnsUsage || Calls.Count > 0;
     public long Start => OwnsUsage || Calls.Count == 0 ? Response.At : Calls.Min(call => call.Start);

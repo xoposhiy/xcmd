@@ -29,6 +29,9 @@ public static class Metrics
     public static readonly Metric Rules = new("dependencyRules", "Dependency rules",
         "Code must not use namespaces that the configured rules forbid.", []);
 
-    public static IReadOnlyList<Metric> All { get; } =
+    public static IReadOnlyList<Metric> All
+    {
+        get;
+    } =
         [Sloc, Parameters, Cognitive, ModuleComplexity, Duplicates, FileClusters, NamespaceClusters, Tangling, Scattering, MissingStory, Rules];
 }

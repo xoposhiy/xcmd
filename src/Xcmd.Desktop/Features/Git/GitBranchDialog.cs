@@ -25,7 +25,10 @@ internal sealed class GitBranchDialog : Window
     public GitBranchDialog(GitStatus status, GitBranchTip[] tips, string? selectedBranch = null)
     {
         Title = "Switch local branch";
-        Width = 500; Height = 420; MinWidth = 360; MinHeight = 320;
+        Width = 500;
+        Height = 420;
+        MinWidth = 360;
+        MinHeight = 320;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         var current = new TextBlock { Text = "Current: " + status.Branch, TextTrimming = TextTrimming.CharacterEllipsis }
             .WithFeedbackId("GitBranchDialog.current");
@@ -47,7 +50,8 @@ internal sealed class GitBranchDialog : Window
         confirm.Click += (_, _) => RequestSwitch();
         branches.AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (e.Key != Key.Enter || e.KeyModifiers != KeyModifiers.None) return;
+            if (e.Key != Key.Enter || e.KeyModifiers != KeyModifiers.None)
+                return;
             e.Handled = true;
             RequestSwitch();
         }, RoutingStrategies.Tunnel);
@@ -58,7 +62,11 @@ internal sealed class GitBranchDialog : Window
         Control list = tips.Length > 0 ? branches :
             new TextBlock { Text = "This repository has no local branches yet." }.WithFeedbackId("GitBranchDialog.help");
         var rows = new Control[] { current, list, details, UiLayout.Actions(confirm, cancel) };
-        for (var i = 0; i < rows.Length; i++) { Grid.SetRow(rows[i], i); grid.Children.Add(rows[i]); }
+        for (var i = 0; i < rows.Length; i++)
+        {
+            Grid.SetRow(rows[i], i);
+            grid.Children.Add(rows[i]);
+        }
         Content = grid;
         DialogActions.FollowFocus(this, confirm, cancel);
         Opened += (_, _) => Dispatcher.UIThread.Post(FocusSelection, DispatcherPriority.Input);
@@ -83,13 +91,15 @@ internal sealed class GitBranchDialog : Window
 
     private void RequestSwitch()
     {
-        if (!switching && confirm.IsEnabled && branches.SelectedItem is GitBranchTip tip) SwitchRequested?.Invoke(tip.Name);
+        if (!switching && confirm.IsEnabled && branches.SelectedItem is GitBranchTip tip)
+            SwitchRequested?.Invoke(tip.Name);
     }
 
     private void FocusSelection()
     {
         var index = Math.Max(0, branches.SelectedIndex);
-        if (index < branches.ItemCount) branches.ScrollIntoView(index);
+        if (index < branches.ItemCount)
+            branches.ScrollIntoView(index);
         (branches.ContainerFromIndex(index) ?? branches).Focus();
     }
 
@@ -99,6 +109,7 @@ internal sealed class GitBranchDialog : Window
     {
         switching = value;
         IsEnabled = !value;
-        if (!value) FocusSelection();
+        if (!value)
+            FocusSelection();
     }
 }

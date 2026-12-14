@@ -21,7 +21,8 @@ public static class WorkspaceProbe
         var timeout = Stopwatch.StartNew();
         while (!condition())
         {
-            if (timeout.Elapsed > TimeSpan.FromSeconds(25)) throw new TimeoutException("The workspace action did not complete.");
+            if (timeout.Elapsed > TimeSpan.FromSeconds(25))
+                throw new TimeoutException("The workspace action did not complete.");
             await Task.Delay(20);
             await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
         }
@@ -39,7 +40,9 @@ public static class WorkspaceProbe
                 return true;
             }
             catch (IOException error) when (error is FileNotFoundException or DirectoryNotFoundException || (error.HResult & 0xFFFF) is 32 or 33)
-            { return false; }
+            {
+                return false;
+            }
         });
         return report!;
     }
@@ -57,8 +60,13 @@ public static class WorkspaceProbe
                 File.Copy(source, target);
             }
         }
-        else File.WriteAllText(Path.Combine(directory, "Xcmd.Probe.exe"), "Invalid executable fixture");
-        File.WriteAllText(Path.Combine(directory, "release.json"), JsonSerializer.Serialize(new { id, restartProtocol = 1 }));
+        else
+            File.WriteAllText(Path.Combine(directory, "Xcmd.Probe.exe"), "Invalid executable fixture");
+        File.WriteAllText(Path.Combine(directory, "release.json"), JsonSerializer.Serialize(new
+        {
+            id,
+            restartProtocol = 1
+        }));
         File.WriteAllText(Path.Combine(directory, "verification.json"), "{\"total\":1,\"failures\":0}");
         return Path.Combine(directory, "Xcmd.Probe.exe");
     }
@@ -66,11 +74,15 @@ public static class WorkspaceProbe
     public static RunningApplication StartHost(string executable, string session, string releases, string reports, string? failRelease = null, bool openViewers = false)
     {
         var start = new ProcessStartInfo(executable) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Path.GetDirectoryName(executable)! };
-        start.ArgumentList.Add("--lifecycle-host"); start.ArgumentList.Add("--session"); start.ArgumentList.Add(session);
+        start.ArgumentList.Add("--lifecycle-host");
+        start.ArgumentList.Add("--session");
+        start.ArgumentList.Add(session);
         start.Environment["XCMD_TEST_RELEASES"] = releases;
         start.Environment["XCMD_TEST_REPORTS"] = reports;
-        if (failRelease != null) start.Environment["XCMD_TEST_FAIL_RELEASE"] = failRelease;
-        if (openViewers) start.Environment[ViewerHandoffProbe.Flag] = "1";
+        if (failRelease != null)
+            start.Environment["XCMD_TEST_FAIL_RELEASE"] = failRelease;
+        if (openViewers)
+            start.Environment[ViewerHandoffProbe.Flag] = "1";
         return new(Process.Start(start) ?? throw new InvalidOperationException("The headless lifecycle host did not start."));
     }
 }

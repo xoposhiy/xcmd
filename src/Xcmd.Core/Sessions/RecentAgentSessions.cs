@@ -7,7 +7,10 @@ public sealed class RecentAgentSessions
 {
     private readonly ObservableCollection<AgentSession> rows = [];
     private readonly Dictionary<(SessionAgent, Guid), AgentSession> byId = [];
-    public ReadOnlyObservableCollection<AgentSession> Rows { get; }
+    public ReadOnlyObservableCollection<AgentSession> Rows
+    {
+        get;
+    }
 
     public RecentAgentSessions() => Rows = new(rows);
 
@@ -21,7 +24,8 @@ public sealed class RecentAgentSessions
             var key = (session.Agent, session.Id);
             if (byId.TryGetValue(key, out var previous))
             {
-                if (previous == session || previous.Updated > session.Updated) continue;
+                if (previous == session || previous.Updated > session.Updated)
+                    continue;
                 rows.Remove(previous);
             }
             byId[key] = session;
@@ -59,10 +63,14 @@ public sealed class RecentAgentSessions
             var middle = low + (high - low) / 2;
             var row = rows[middle];
             var order = session.Updated.CompareTo(row.Updated);
-            if (order == 0) order = row.Id.CompareTo(session.Id);
-            if (order == 0) order = row.Agent.CompareTo(session.Agent);
-            if (order < 0) low = middle + 1;
-            else high = middle;
+            if (order == 0)
+                order = row.Id.CompareTo(session.Id);
+            if (order == 0)
+                order = row.Agent.CompareTo(session.Agent);
+            if (order < 0)
+                low = middle + 1;
+            else
+                high = middle;
         }
         return low;
     }

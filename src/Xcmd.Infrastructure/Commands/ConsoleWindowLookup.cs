@@ -18,16 +18,25 @@ public static class ConsoleWindowLookup
     {
         var report = Path.Combine(Path.GetTempPath(), "xcmd-console-" + Guid.NewGuid().ToString("N") + ".json");
         var start = new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory, "Xcmd.Desktop.exe"))
-        { UseShellExecute = false, CreateNoWindow = true, WindowStyle = ProcessWindowStyle.Hidden };
-        foreach (var value in new[] { "--console-window", processId.ToString(CultureInfo.InvariantCulture), report }) start.ArgumentList.Add(value);
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            WindowStyle = ProcessWindowStyle.Hidden
+        };
+        foreach (var value in new[] { "--console-window", processId.ToString(CultureInfo.InvariantCulture), report })
+            start.ArgumentList.Add(value);
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
         timeout.CancelAfter(TimeSpan.FromSeconds(2));
         try
         {
             using var helper = Process.Start(start) ?? throw new IOException("The console lookup could not start.");
-            try { await helper.WaitForExitAsync(timeout.Token).ConfigureAwait(false); }
+            try
+            {
+                await helper.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
+            }
             finally { if (!helper.HasExited) { helper.Kill(); await helper.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false); } }
-            if (helper.ExitCode != 0 || !File.Exists(report)) return null;
+            if (helper.ExitCode != 0 || !File.Exists(report))
+                return null;
             return JsonSerializer.Deserialize<ProcessWindow>(await File.ReadAllTextAsync(report, token).ConfigureAwait(false));
         }
         finally { File.Delete(report); }
@@ -35,21 +44,27 @@ public static class ConsoleWindowLookup
 
     public static int RunHelper(string processId, string report)
     {
-        if (!uint.TryParse(processId, out var id)) return 1;
+        if (!uint.TryParse(processId, out var id))
+            return 1;
         // Console attachment changes process-wide state, so only this short-lived
         // helper attaches. The file manager keeps its own console and standard handles.
-        if (!AttachConsole(id)) return 0;
+        if (!AttachConsole(id))
+            return 0;
         try
         {
             var console = GetConsoleWindow();
             var window = GetAncestor(console, 3);
-            if (window == 0) window = console;
-            if (window == 0) return 0;
+            if (window == 0)
+                window = console;
+            if (window == 0)
+                return 0;
             GetWindowThreadProcessId(window, out var owner);
             var title = new StringBuilder(1024);
             GetWindowText(window, title, title.Capacity);
             File.WriteAllText(report, JsonSerializer.Serialize(new ProcessWindow(window, (int)owner, title.ToString())
-            { IsApplicationWindow = window != console || IsWindowVisible(window) }));
+            {
+                IsApplicationWindow = window != console || IsWindowVisible(window)
+            }));
             return 0;
         }
         finally { FreeConsole(); }

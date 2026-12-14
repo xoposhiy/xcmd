@@ -30,8 +30,10 @@ public sealed class InputDriver(TopLevel window)
         try
         {
             KeyDown(key, RawInputModifiers.None, physical, text);
-            if (pressed == null) throw new InvalidOperationException("The key did not reach the window input route.");
-            if (!pressed.Handled) Text(text);
+            if (pressed == null)
+                throw new InvalidOperationException("The key did not reach the window input route.");
+            if (!pressed.Handled)
+                Text(text);
             return !pressed.Handled;
         }
         finally

@@ -17,13 +17,17 @@ public static class TextReport
                 .OrderByDescending(reading => reading.Level).ThenByDescending(reading => reading.Value)
                 .ThenBy(reading => reading.Module.Label, StringComparer.Ordinal).ToArray();
             var exceptions = category.Readings.Where(reading => reading.Exception is not null).ToArray();
-            if (!verbose && hot.Length == 0 && exceptions.Length == 0) continue;
+            if (!verbose && hot.Length == 0 && exceptions.Length == 0)
+                continue;
             output.WriteLine();
             output.WriteLine($"{LevelName(worst).ToUpperInvariant(),-9} {category.Metric.Name}");
             output.WriteLine($"  {category.Metric.Definition}");
-            foreach (var reading in hot.Take(verbose ? hot.Length : 5)) WriteReading(category.Metric, reading, output, verbose);
-            if (!verbose && hot.Length > 5) output.WriteLine($"  and {hot.Length - 5} more");
-            foreach (var reading in exceptions) WriteReading(category.Metric, reading, output, verbose);
+            foreach (var reading in hot.Take(verbose ? hot.Length : 5))
+                WriteReading(category.Metric, reading, output, verbose);
+            if (!verbose && hot.Length > 5)
+                output.WriteLine($"  and {hot.Length - 5} more");
+            foreach (var reading in exceptions)
+                WriteReading(category.Metric, reading, output, verbose);
         }
         WriteProblems(report, output);
     }
@@ -40,20 +44,24 @@ public static class TextReport
             reading.Detail is null ? "" : $" ({reading.Detail})";
         var level = reading.Exception is null ? LevelName(reading.Level) : "exception";
         output.WriteLine($"  {level,-9} {reading.Value}  {label}{suffix}");
-        if (!explain && (metric == Metrics.FileClusters || metric == Metrics.NamespaceClusters)) return;
+        if (!explain && (metric == Metrics.FileClusters || metric == Metrics.NamespaceClusters))
+            return;
         var evidence = reading.Evidence ?? [];
         var shown = verbose || explain ? evidence.Count : Math.Min(1, evidence.Count);
         foreach (var edge in evidence.Take(shown))
             output.WriteLine($"    {edge.From} -> {edge.To}  ({edge.Location})");
-        if (shown < evidence.Count) output.WriteLine($"    and {evidence.Count - shown} more examples");
+        if (shown < evidence.Count)
+            output.WriteLine($"    and {evidence.Count - shown} more examples");
     }
 
     public static void WriteProblems(Report report, TextWriter output)
     {
-        if (report.Problems.Count == 0) return;
+        if (report.Problems.Count == 0)
+            return;
         output.WriteLine();
         output.WriteLine("Configuration or source problems");
-        foreach (var problem in report.Problems) output.WriteLine($"  {problem}");
+        foreach (var problem in report.Problems)
+            output.WriteLine($"  {problem}");
     }
 
     public static void WriteComparison(Report report, string revision, IReadOnlyList<Change> changes, TextWriter output)

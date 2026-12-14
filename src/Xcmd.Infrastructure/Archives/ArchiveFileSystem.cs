@@ -15,7 +15,8 @@ public sealed class ArchiveFileSystem(IFileSystem fileSystem, IArchiveContents a
 
     public async Task<FileEntry?> InspectAsync(string path, CancellationToken cancellationToken)
     {
-        if (!ArchivePath.IsEntry(path)) return await operations.InspectAsync(path, cancellationToken);
+        if (!ArchivePath.IsEntry(path))
+            return await operations.InspectAsync(path, cancellationToken);
         if (ArchivePath.EntryName(path).Length == 0)
         {
             await ReadDirectoryAsync(path, cancellationToken);
@@ -26,16 +27,25 @@ public sealed class ArchiveFileSystem(IFileSystem fileSystem, IArchiveContents a
     }
 
     public Task RenameAsync(FileEntry entry, string newName)
-    { ArchivePath.RequireWritable(entry.FullPath); return fileSystem.RenameAsync(entry, newName); }
+    {
+        ArchivePath.RequireWritable(entry.FullPath);
+        return fileSystem.RenameAsync(entry, newName);
+    }
 
     public Task CreateDirectoryAsync(string parent, string name)
-    { ArchivePath.RequireWritable(parent); return fileSystem.CreateDirectoryAsync(parent, name); }
+    {
+        ArchivePath.RequireWritable(parent);
+        return fileSystem.CreateDirectoryAsync(parent, name);
+    }
 
     public Task<bool> AreIdenticalAsync(FileEntry source, FileEntry destination, CancellationToken cancellationToken) =>
         ArchivePath.IsEntry(source.FullPath) ? Task.FromResult(false) : operations.AreIdenticalAsync(source, destination, cancellationToken);
 
     public Task CreateFolderAsync(string path, CancellationToken cancellationToken)
-    { ArchivePath.RequireWritable(path); return operations.CreateFolderAsync(path, cancellationToken); }
+    {
+        ArchivePath.RequireWritable(path);
+        return operations.CreateFolderAsync(path, cancellationToken);
+    }
 
     public async Task ValidateDirectoryAsync(string path, CancellationToken cancellationToken)
     {
@@ -57,10 +67,17 @@ public sealed class ArchiveFileSystem(IFileSystem fileSystem, IArchiveContents a
     }
 
     public Task<bool> TryMoveAsync(FileEntry source, string destination, bool replace, CancellationToken cancellationToken)
-    { ArchivePath.RequireWritable(source.FullPath); ArchivePath.RequireWritable(destination); return operations.TryMoveAsync(source, destination, replace, cancellationToken); }
+    {
+        ArchivePath.RequireWritable(source.FullPath);
+        ArchivePath.RequireWritable(destination);
+        return operations.TryMoveAsync(source, destination, replace, cancellationToken);
+    }
 
     public Task RemoveAsync(FileEntry entry, bool recycle, CancellationToken cancellationToken)
-    { ArchivePath.RequireWritable(entry.FullPath); return operations.RemoveAsync(entry, recycle, cancellationToken); }
+    {
+        ArchivePath.RequireWritable(entry.FullPath);
+        return operations.RemoveAsync(entry, recycle, cancellationToken);
+    }
 
     public Task CopyMetadataAsync(string source, string destination, CancellationToken cancellationToken) =>
         ArchivePath.IsEntry(source) ? Task.CompletedTask : operations.CopyMetadataAsync(source, destination, cancellationToken);
@@ -68,7 +85,8 @@ public sealed class ArchiveFileSystem(IFileSystem fileSystem, IArchiveContents a
     public Task<long> CreateZipAsync(FileEntry[] sources, string destination, IProgress<long> progress, CancellationToken cancellationToken)
     {
         ArchivePath.RequireWritable(destination);
-        foreach (var source in sources) ArchivePath.RequireWritable(source.FullPath);
+        foreach (var source in sources)
+            ArchivePath.RequireWritable(source.FullPath);
         return operations.CreateZipAsync(sources, destination, progress, cancellationToken);
     }
 }

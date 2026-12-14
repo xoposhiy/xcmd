@@ -9,7 +9,10 @@ namespace Xcmd.Desktop.Workspace.Help;
 internal sealed class KeyboardHelpSection : StackPanel
 {
     private readonly List<(Border Row, string SearchText)> entries = [];
-    public string Title { get; }
+    public string Title
+    {
+        get;
+    }
 
     public KeyboardHelpSection(ShortcutTopic topic)
     {
@@ -75,7 +78,8 @@ internal sealed class KeyboardHelpSection : StackPanel
             Foreground = UiPalette.Text,
             VerticalAlignment = VerticalAlignment.Center
         }.WithFeedbackId("KeyboardHelp.action");
-        Grid.SetColumn(description, 1); line.Children.Add(description);
+        Grid.SetColumn(description, 1);
+        line.Children.Add(description);
         return new Border { BorderBrush = UiPalette.Divider, BorderThickness = new Thickness(0, 0, 0, 1), Child = line }.WithFeedbackId("KeyboardHelp.entry");
     }
 }

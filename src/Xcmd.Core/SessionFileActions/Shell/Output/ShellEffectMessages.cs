@@ -25,7 +25,8 @@ internal sealed class ShellEffectMessages
         if (sources is [var source])
         {
             buildScript = RunsScript(source) && BuildStart.IsMatch(output);
-            if (RunsBuild(source) || buildScript) build = source;
+            if (RunsBuild(source) || buildScript)
+                build = source;
         }
         if (sources.Length > 0 && sources.All(c => c.Is("playwright-cli", "playwright-cli.cmd")))
             browser = sources[^1];
@@ -41,10 +42,13 @@ internal sealed class ShellEffectMessages
 
         bool Match(ShellCommand? command, Regex pattern, FileAction? action)
         {
-            if (command == null || pattern.Match(line) is not { Success: true } match) return false;
+            if (command == null || pattern.Match(line) is not { Success: true } match)
+                return false;
             var path = match.Groups[1].Value.Trim();
-            if (!RecordedPaths.LooksLikeFile(path)) return false;
-            if (paths.ToRecognizedFile(path, action, command.Directory) is { } file) found.Add(file);
+            if (!RecordedPaths.LooksLikeFile(path))
+                return false;
+            if (paths.ToRecognizedFile(path, action, command.Directory) is { } file)
+                found.Add(file);
             return true;
         }
     }

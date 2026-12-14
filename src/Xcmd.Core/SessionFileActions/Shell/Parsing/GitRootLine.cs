@@ -11,9 +11,11 @@ internal static class GitRootLine
 
     public static string? Find(List<ShellCommand> commands, string output)
     {
-        if (!commands.Any(IsRootQuery)) return null;
+        if (!commands.Any(IsRootQuery))
+            return null;
         var lines = output.Split('\n').Select(line => line.Trim()).Where(line => line.Length > 0);
-        if (IsRootQuery(commands[0])) return lines.FirstOrDefault() is { } first && IsAbsolute(first) ? first : null;
+        if (IsRootQuery(commands[0]))
+            return lines.FirstOrDefault() is { } first && IsAbsolute(first) ? first : null;
         return lines.Where(IsAbsolute).Take(2).ToArray() is [var line] ? line : null;
 
         static bool IsAbsolute(string line) => RecordedPaths.IsAbsolute(line.Replace('\\', '/'));

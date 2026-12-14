@@ -58,19 +58,29 @@ internal sealed class FileViewingController
     {
         ThemeId = ReaderThemes.Find(id).Id;
         quickView.Reader?.ApplyTheme(ThemeId);
-        foreach (var viewer in viewers) viewer.Reader.ApplyTheme(ThemeId);
+        foreach (var viewer in viewers)
+            viewer.Reader.ApplyTheme(ThemeId);
     }
 
     public void CloseAll()
     {
         CloseQuickView();
-        foreach (var viewer in viewers.ToArray()) viewer.Close();
+        foreach (var viewer in viewers.ToArray())
+            viewer.Close();
     }
 
     public void ToggleQuickView(PanelView panel, PanelView opposite)
     {
-        if (IsQuickViewOpen) { quickView.CloseFromReader(); return; }
-        if (panel.HasHistory) { actions.SetError("Press F3 to view items in Git history."); return; }
+        if (IsQuickViewOpen)
+        {
+            quickView.CloseFromReader();
+            return;
+        }
+        if (panel.HasHistory)
+        {
+            actions.SetError("Press F3 to view items in Git history.");
+            return;
+        }
         var reader = new FileViewer([], 0, files, feedback, path => EditFileAsync(path, panel.OperationDirectory),
             path => openFile(path, panel.OperationDirectory), quickView.CloseFromReader).WithFeedbackId("FileViewingController.embeddedViewer");
         reader.FileListFocusRequested += quickView.FocusSource;
@@ -87,7 +97,11 @@ internal sealed class FileViewingController
 
     public void ViewCurrent(PanelView panel)
     {
-        if (panel.Current is not { Entry.IsDirectory: false } row) { actions.SetError("Select a file to view."); return; }
+        if (panel.Current is not { Entry.IsDirectory: false } row)
+        {
+            actions.SetError("Select a file to view.");
+            return;
+        }
         var paths = panel.Rows.Where(item => !item.Entry.IsDirectory).Select(item => item.Entry.FullPath).ToArray();
         var directory = panel.Session.DirectoryPath;
         OpenViewer(paths, Array.IndexOf(paths, row.Entry.FullPath), directory);
@@ -118,7 +132,9 @@ internal sealed class FileViewingController
     private FileViewerWindow CreateViewer(string[] paths, int index, string directory, ViewerDocument? document) =>
         new FileViewerWindow(paths, index, files, feedback, path => EditFileAsync(path, directory),
             path => openFile(path, directory), ThemeId, document)
-        { WorkingDirectory = directory }.WithFeedbackId("FileViewingController.viewer");
+        {
+            WorkingDirectory = directory
+        }.WithFeedbackId("FileViewingController.viewer");
 
     private void RegisterViewer(FileViewerWindow viewer)
     {
@@ -136,7 +152,8 @@ internal sealed class FileViewingController
         var prepared = await Task.WhenAll(snapshots.Select(PrepareViewerAsync));
         var missing = snapshots.Where((_, index) => prepared[index] == null)
             .Select(snapshot => snapshot.Document?.Caption ?? Path.GetFileName(ArchivePath.Display(snapshot.Paths[snapshot.Index]))).ToArray();
-        if (missing.Length > 0) MissingAfterRestore?.Invoke("Missing after update: " + string.Join(", ", missing));
+        if (missing.Length > 0)
+            MissingAfterRestore?.Invoke("Missing after update: " + string.Join(", ", missing));
         restoredViewers = prepared.Where(item => item.HasValue).Select(item => item.GetValueOrDefault()).ToArray();
     }
 
@@ -178,21 +195,28 @@ internal sealed class FileViewingController
         reader.SearchTextChanged += text =>
         {
             lastSearch = text;
-            if (quickView.Reader is { } embedded) embedded.RememberedSearch = text;
-            foreach (var viewer in viewers) viewer.Reader.RememberedSearch = text;
+            if (quickView.Reader is { } embedded)
+                embedded.RememberedSearch = text;
+            foreach (var viewer in viewers)
+                viewer.Reader.RememberedSearch = text;
         };
         reader.ThemeChanged += id => { RestoreTheme(id); ThemeChanged?.Invoke(); };
     }
 
     public async Task EditCurrentAsync(PanelView panel)
     {
-        if (panel.Current is not { Entry.IsDirectory: false } row) { actions.SetError("Select a file to edit."); return; }
+        if (panel.Current is not { Entry.IsDirectory: false } row)
+        {
+            actions.SetError("Select a file to edit.");
+            return;
+        }
         await EditFileAsync(row.Entry.FullPath, panel.OperationDirectory);
     }
 
     public async Task CompareCurrentFilesAsync(FileEntry? left, FileEntry? right)
     {
-        if (comparing) return;
+        if (comparing)
+            return;
         var pair = FileComparison.FromEntries(left, right);
         comparing = true;
         try

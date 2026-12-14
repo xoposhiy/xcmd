@@ -16,14 +16,22 @@ internal sealed class AgentSessionFixture : IAgentSessions
         "Review keyboard navigation", @"C:\work\keyboard", DateTimeOffset.UnixEpoch.AddDays(2));
     internal readonly AgentSession Codex = new(SessionAgent.Codex, Guid.Parse("11111111-1111-4111-8111-111111111111"),
         "Add session columns", @"C:\work\panel", DateTimeOffset.UtcNow.AddMinutes(-5))
-    { TranscriptBytes = 1536 };
+    {
+        TranscriptBytes = 1536
+    };
 
     private AgentSession[] older = [];
-    internal Func<AgentSession, CancellationToken, Task<SessionStatistics?>> Statistics { get; set; } =
+    internal Func<AgentSession, CancellationToken, Task<SessionStatistics?>> Statistics
+    {
+        get; set;
+    } =
         (_, _) => Task.FromResult<SessionStatistics?>(null);
     public Task<SessionStatistics?> ReadStatisticsAsync(AgentSession session, CancellationToken token) => Statistics(session, token);
     private TaskCompletionSource? historyReady;
-    internal Func<AgentSession, CancellationToken, Task<SessionActivityReport>>? ActivityReader { get; set; }
+    internal Func<AgentSession, CancellationToken, Task<SessionActivityReport>>? ActivityReader
+    {
+        get; set;
+    }
     public Task<SessionActivityReport> ReadActivityAsync(AgentSession session, CancellationToken token) =>
         ActivityReader?.Invoke(session, token) ?? Task.FromResult(new SessionActivityReport(
             new SessionTrace(session.Updated.ToUnixTimeMilliseconds(), session.Updated.ToUnixTimeMilliseconds(), []), token));
@@ -40,7 +48,11 @@ internal sealed class AgentSessionFixture : IAgentSessions
         SessionActivity activity = SessionActivity.Unknown, long? transcriptBytes = null)
     {
         var row = new AgentSession(SessionAgent.Codex, Guid.NewGuid(), topic, directory, updated)
-        { ProjectDirectory = project ?? directory, Activity = activity, TranscriptBytes = transcriptBytes };
+        {
+            ProjectDirectory = project ?? directory,
+            Activity = activity,
+            TranscriptBytes = transcriptBytes
+        };
         older = [.. older, row];
         return row;
     }
@@ -50,11 +62,17 @@ internal sealed class AgentSessionFixture : IAgentSessions
     public async Task ListAsync(SessionAgent agent, SessionListScope scope, Func<IReadOnlyList<AgentSession>, Task> showPage, CancellationToken token)
     {
         Reads.Add((agent, scope));
-        if (agent == SessionAgent.ClaudeCode) { await showPage([Claude]); return; }
+        if (agent == SessionAgent.ClaudeCode)
+        {
+            await showPage([Claude]);
+            return;
+        }
         var rows = older.Prepend(Codex).OrderByDescending(row => row.Updated).ToArray();
         await showPage(rows.Take(20).ToArray());
-        if (scope == SessionListScope.Recent || rows.Length <= 20) return;
-        if (historyReady != null) await historyReady.Task.WaitAsync(token);
+        if (scope == SessionListScope.Recent || rows.Length <= 20)
+            return;
+        if (historyReady != null)
+            await historyReady.Task.WaitAsync(token);
         await showPage(rows.Skip(19).ToArray());
     }
 

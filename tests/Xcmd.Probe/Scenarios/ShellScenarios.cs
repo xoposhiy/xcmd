@@ -9,7 +9,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class ShellScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("shell-keyboard-menu", "Shift+F10 and Ctrl+Down open the current item's native menu and preserve cursor, marks and focus", async c =>
         {

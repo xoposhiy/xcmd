@@ -19,7 +19,11 @@ internal sealed class PointTakenProbe(bool preview = false) : IDisposable
     private static object Center(Control control)
     {
         var point = control.PointToScreen(new(control.Bounds.Width / 2, control.Bounds.Height / 2));
-        return new { x = point.X, y = point.Y };
+        return new
+        {
+            x = point.X,
+            y = point.Y
+        };
     }
 
     public static void Wheel(Window window, Control control, int direction)
@@ -42,21 +46,40 @@ internal sealed class PointTakenProbe(bool preview = false) : IDisposable
     {
         using var client = new PointTakenProbe(true);
         await client.pipe.ConnectAsync(client.timeout.Token);
-        await client.SendAsync(new { type = "PreviewTarget", client.sessionId, version = 1, hwnd = (long)window.TryGetPlatformHandle()!.Handle, screenPoint = Center(control), includeAncestors });
+        await client.SendAsync(new
+        {
+            type = "PreviewTarget",
+            client.sessionId,
+            version = 1,
+            hwnd = (long)window.TryGetPlatformHandle()!.Handle,
+            screenPoint = Center(control),
+            includeAncestors
+        });
         return await client.ReadAsync("TargetBounds");
     }
 
     public async Task BeginAsync(Window window, Control? control = null, string? ancestorId = null, bool useRightButton = false)
     {
         await pipe.ConnectAsync(timeout.Token);
-        await SendAsync(new { type = "Hello", sessionId, version = 1 });
+        await SendAsync(new
+        {
+            type = "Hello",
+            sessionId,
+            version = 1
+        });
         var hello = await ReadAsync("HelloAck");
         Check(hello.GetProperty("pickAncestorAtPoint").GetBoolean() && hello.GetProperty("useRightButtonAtPoint").GetBoolean(),
             "The adapter advertises parent selection and right-click input");
         var request = new Dictionary<string, object> { ["type"] = "BeginPick", ["sessionId"] = sessionId, ["hwnd"] = (long)window.TryGetPlatformHandle()!.Handle };
-        if (control != null) request["screenPoint"] = Center(control);
-        if (ancestorId != null) request["ancestorSourceId"] = ancestorId;
-        if (useRightButton) { request["useControl"] = true; request["rightButton"] = true; }
+        if (control != null)
+            request["screenPoint"] = Center(control);
+        if (ancestorId != null)
+            request["ancestorSourceId"] = ancestorId;
+        if (useRightButton)
+        {
+            request["useControl"] = true;
+            request["rightButton"] = true;
+        }
         await SendAsync(request);
         await ReadAsync("Ready");
     }
@@ -64,7 +87,12 @@ internal sealed class PointTakenProbe(bool preview = false) : IDisposable
     public async Task<JsonElement> FinishAsync()
     {
         var response = await ReadAsync("TargetSelected");
-        await SendAsync(new { type = "DraftFinished", sessionId, saved = false });
+        await SendAsync(new
+        {
+            type = "DraftFinished",
+            sessionId,
+            saved = false
+        });
         return response.GetProperty("snapshot");
     }
 
@@ -87,5 +115,9 @@ internal sealed class PointTakenProbe(bool preview = false) : IDisposable
         return message.RootElement.Clone();
     }
 
-    public void Dispose() { pipe.Dispose(); timeout.Dispose(); }
+    public void Dispose()
+    {
+        pipe.Dispose();
+        timeout.Dispose();
+    }
 }

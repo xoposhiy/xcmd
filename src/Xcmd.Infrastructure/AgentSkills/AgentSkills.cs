@@ -14,7 +14,8 @@ public sealed class AgentSkills : IAgentSkills
         Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR"),
         Environment.GetEnvironmentVariable("XDG_CONFIG_HOME"),
         Environment.GetEnvironmentVariable("JUNIE_EXTENSIONS_DEFAULT_LOCATION"))
-    { }
+    {
+    }
 
     public AgentSkills(string home, string? codexHome = null, string? claudeHome = null, string? configHome = null,
         string? junieExtensions = null)

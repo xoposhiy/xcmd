@@ -54,8 +54,10 @@ public static class HookPipe
         try
         {
             using var stdin = new StreamReader(Console.OpenStandardInput(), new UTF8Encoding(false));
-            if (JsonNode.Parse(stdin.ReadToEnd()) is not JsonObject payload) return 0;
-            if (!CollectorRuns()) return 0;
+            if (JsonNode.Parse(stdin.ReadToEnd()) is not JsonObject payload)
+                return 0;
+            if (!CollectorRuns())
+                return 0;
 
             using var pipe = new NamedPipeClientStream(".", Name, PipeDirection.InOut);
             pipe.Connect(ConnectTimeoutMs);
@@ -105,7 +107,8 @@ public static class HookPipe
             {
                 using var reader = new StreamReader(server, new UTF8Encoding(false), leaveOpen: true);
                 line = await reader.ReadLineAsync();
-                if (line is null) return;
+                if (line is null)
+                    return;
                 await handle(HookMessage.Parse(line));
             }
             catch (Exception exception)

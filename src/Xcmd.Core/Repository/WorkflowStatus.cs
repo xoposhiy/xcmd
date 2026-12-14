@@ -13,7 +13,8 @@ public sealed record WorkflowStatus(string Label, string Details, TimeSpan Refre
     public static WorkflowStatus FromRuns(string commit, IEnumerable<WorkflowRun> runs)
     {
         var latest = runs.Where(run => run.Commit == commit).DistinctBy(run => run.Workflow).ToArray();
-        if (latest.Length == 0) return Empty(true);
+        if (latest.Length == 0)
+            return Empty(true);
         var failed = latest.FirstOrDefault(run => run.Conclusion is "failure" or "timed_out" or "action_required" or "startup_failure");
         var running = latest.FirstOrDefault(run => run.Status == "in_progress");
         var pending = latest.FirstOrDefault(run => run.Status != "completed");
@@ -64,7 +65,8 @@ public sealed class WorkflowStatusCache(Func<WorkflowTarget, Task<WorkflowStatus
     private async Task<WorkflowStatus> RefreshAsync(WorkflowTarget target, Entry entry)
     {
         var result = await read(target).ConfigureAwait(false);
-        lock (entries) entry.NextRead = clock.GetUtcNow() + result.RefreshAfter;
+        lock (entries)
+            entry.NextRead = clock.GetUtcNow() + result.RefreshAfter;
         return result;
     }
 }

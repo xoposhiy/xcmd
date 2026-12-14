@@ -23,15 +23,20 @@ internal static class Program
     {
         if (args.FirstOrDefault() == "--file-actions")
         {
-            try { return FileActionCommand.Run(args); }
+            try
+            {
+                return FileActionCommand.Run(args);
+            }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
             {
                 Console.Error.WriteLine(error.Message);
                 return 1;
             }
         }
-        if (args.FirstOrDefault() == "--startup-host") return StartupProcessHost.Run(args.Skip(1).ToArray());
-        if (args.FirstOrDefault() == "--lifecycle-host") return LifecycleProcessHost.Run(args.Skip(1).ToArray());
+        if (args.FirstOrDefault() == "--startup-host")
+            return StartupProcessHost.Run(args.Skip(1).ToArray());
+        if (args.FirstOrDefault() == "--lifecycle-host")
+            return LifecycleProcessHost.Run(args.Skip(1).ToArray());
         return RunScenarios(args);
     }
 
@@ -83,7 +88,11 @@ internal static class Program
         var filter = Option(args, "--filter");
         var filters = filter?.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         var selected = scenarios.Where(scenario => filters == null || filters.Any(value => scenario.Id.Contains(value, StringComparison.OrdinalIgnoreCase))).ToArray();
-        if (selected.Length == 0) { Console.Error.WriteLine("No matching scenarios."); return 2; }
+        if (selected.Length == 0)
+        {
+            Console.Error.WriteLine("No matching scenarios.");
+            return 2;
+        }
         var recent = Option(args, "--include-ids");
         if (!string.IsNullOrEmpty(recent))
         {
@@ -94,7 +103,8 @@ internal static class Program
         }
         if (args.Contains("--list"))
         {
-            foreach (var scenario in selected) Console.WriteLine($"{scenario.Id}: {scenario.Requirement}");
+            foreach (var scenario in selected)
+                Console.WriteLine($"{scenario.Id}: {scenario.Requirement}");
             return 0;
         }
         var output = Path.GetFullPath(Option(args, "--output") ?? Path.Combine("artifacts", "probe", DateTime.UtcNow.ToString("yyyyMMdd-HHmmss")));
@@ -118,15 +128,25 @@ internal static class Program
                 if (!args.Contains("--do-not-clean-up-test-data"))
                 {
                     var retries = FixtureCleanup.Remove(folder);
-                    if (retries > 0 && measurements != null) measurements["fixtureCleanupRetries"] = retries;
+                    if (retries > 0 && measurements != null)
+                        measurements["fixtureCleanupRetries"] = retries;
                 }
             }
             catch (Exception error)
             {
-                failure = error.ToString(); failures++;
+                failure = error.ToString();
+                failures++;
                 File.WriteAllText(Path.Combine(folder, "failure.txt"), failure);
             }
-            results.Add(new { scenario.Id, scenario.Requirement, passed = failure == null, elapsedMs = watch.Elapsed.TotalMilliseconds, measurements, failure });
+            results.Add(new
+            {
+                scenario.Id,
+                scenario.Requirement,
+                passed = failure == null,
+                elapsedMs = watch.Elapsed.TotalMilliseconds,
+                measurements,
+                failure
+            });
             Console.WriteLine($"{(failure == null ? "PASS" : "FAIL")} {scenario.Id} ({watch.ElapsedMilliseconds} ms){(failure == null ? "" : ": " + failure.Split('\n')[0])}");
             File.WriteAllText(Path.Combine(output, "results.json"), JsonSerializer.Serialize(new
             {

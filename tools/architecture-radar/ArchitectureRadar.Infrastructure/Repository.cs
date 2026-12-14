@@ -13,7 +13,10 @@ public static class Repository
 {
     private const string ConfigName = "architecture-radar.json";
 
-    public static JsonSerializerOptions Json { get; } = new()
+    public static JsonSerializerOptions Json
+    {
+        get;
+    } = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
@@ -27,7 +30,8 @@ public static class Repository
     {
         for (var candidate = new DirectoryInfo(directory); candidate is not null; candidate = candidate.Parent)
         {
-            if (File.Exists(Path.Combine(candidate.FullName, ConfigName))) return candidate.FullName;
+            if (File.Exists(Path.Combine(candidate.FullName, ConfigName)))
+                return candidate.FullName;
         }
         throw new InvalidDataException($"No {ConfigName} was found in '{directory}' or a parent directory.");
     }
@@ -49,8 +53,10 @@ public static class Repository
         Add(scope.RequireStories ?? scope.Measure, "requireStories", (false, false, true));
         foreach (var (path, selected) in paths)
         {
-            if (selected.Measure && selected.RulesOnly) problems.Add($"Project '{path}' is in both measure and rulesOnly.");
-            if (!selected.Measure && selected.NeedsStory) problems.Add($"Project '{path}' requires stories but is outside measure.");
+            if (selected.Measure && selected.RulesOnly)
+                problems.Add($"Project '{path}' is in both measure and rulesOnly.");
+            if (!selected.Measure && selected.NeedsStory)
+                problems.Add($"Project '{path}' requires stories but is outside measure.");
         }
         return (paths.Where(item => item.Value.Measure || item.Value.RulesOnly).OrderBy(item => item.Key, StringComparer.Ordinal)
             .Select(item => new ProjectSelection(item.Key, item.Value.Measure, item.Value.NeedsStory)).ToArray(), problems.ToArray());
@@ -67,7 +73,8 @@ public static class Repository
                 }
 
                 var matches = new Matcher(StringComparison.OrdinalIgnoreCase).AddInclude(pattern).Match(projects).Files.ToArray();
-                if (matches.Length == 0) problems.Add($"Project pattern '{pattern}' in code.{name} matches no projects.");
+                if (matches.Length == 0)
+                    problems.Add($"Project pattern '{pattern}' in code.{name} matches no projects.");
                 foreach (var match in matches)
                 {
                     var existing = paths.GetValueOrDefault(match.Path);
@@ -92,13 +99,18 @@ public static class Repository
 
     private static IEnumerable<string> FindProjects(string root)
     {
-        foreach (var project in Directory.EnumerateFiles(root, "*.csproj")) yield return project;
+        foreach (var project in Directory.EnumerateFiles(root, "*.csproj"))
+            yield return project;
         foreach (var directory in Directory.EnumerateDirectories(root, "*", new EnumerationOptions
-        { AttributesToSkip = FileAttributes.ReparsePoint | FileAttributes.Hidden }))
+        {
+            AttributesToSkip = FileAttributes.ReparsePoint | FileAttributes.Hidden
+        }))
         {
             var name = Path.GetFileName(directory);
-            if (name.StartsWith('.') || name is "artifacts" or "releases" or "node_modules" || Generated(name)) continue;
-            foreach (var project in FindProjects(directory)) yield return project;
+            if (name.StartsWith('.') || name is "artifacts" or "releases" or "node_modules" || Generated(name))
+                continue;
+            foreach (var project in FindProjects(directory))
+                yield return project;
         }
     }
 }

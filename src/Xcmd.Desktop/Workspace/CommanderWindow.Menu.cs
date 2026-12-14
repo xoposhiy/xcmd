@@ -48,7 +48,10 @@ public sealed partial class CommanderWindow
             {
                 window.ResetQuickJump();
                 if (window.ActivePanel.HasHistory && !window.ActivePanel.ShowsSpecialSource && !place.History)
-                { window.SetError("Git history is read-only. Close the log to use this command."); return; }
+                {
+                    window.SetError("Git history is read-only. Close the log to use this command.");
+                    return;
+                }
                 command.Execute();
             };
             window.GitHistory.RegisterMenuItem(item, place.History, place.Sessions);
@@ -68,7 +71,8 @@ public sealed partial class CommanderWindow
                 new("Help", 1, "Keyboard help", true, true), KeyScope.Help, once: true);
             commands.Help.Add(new(ShortcutCategory.Help, KeyboardHelpPane.Dismiss.Keys, "Close keyboard help"));
             var report = window.Feedback.ReportKey;
-            if (window.Feedback.Connected) commands.Help.Add(new(ShortcutCategory.Help, report.Keys, "Report a problem with a control"));
+            if (window.Feedback.Connected)
+                commands.Help.Add(new(ShortcutCategory.Help, report.Keys, "Report a problem with a control"));
             else
             {
                 commands.Bind(report, ShortcutCategory.Help, "Report a problem with a control", () => window.Feedback.Begin(),
@@ -86,11 +90,20 @@ public sealed partial class CommanderWindow
 
     private static async Task OpenParentAsync(PanelView panel)
     {
-        if (panel.HasHistory) { await panel.BackHistoryAsync(); return; }
-        if (panel.IsSearchResults) { await panel.ExitSearchResultsAsync(); return; }
+        if (panel.HasHistory)
+        {
+            await panel.BackHistoryAsync();
+            return;
+        }
+        if (panel.IsSearchResults)
+        {
+            await panel.ExitSearchResultsAsync();
+            return;
+        }
         var directory = panel.Session.DirectoryPath;
         var parent = PanelRules.ParentEntry(directory);
-        if (parent == null) return;
+        if (parent == null)
+            return;
         await panel.LoadAsync(parent.FullPath, selectName: PanelRules.ParentCursorName(directory));
         panel.FocusCurrent();
     }

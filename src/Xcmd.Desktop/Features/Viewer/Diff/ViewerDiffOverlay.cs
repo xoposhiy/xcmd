@@ -33,11 +33,18 @@ internal sealed class ViewerDiffOverlay : Control
     private IDisposable? hoverTimer;
     private ViewerDiffKind hoverKind;
 
-    public ViewerDiffOverlay() { IsHitTestVisible = false; ClipToBounds = true; }
+    public ViewerDiffOverlay()
+    {
+        IsHitTestVisible = false;
+        ClipToBounds = true;
+    }
 
     public void Update(ViewerDiffDisplay? document, TextPresenter? textPresenter, int start, int length)
     {
-        display = document; presenter = textPresenter as SyntaxTextPresenter; pageStart = start; pageLength = length;
+        display = document;
+        presenter = textPresenter as SyntaxTextPresenter;
+        pageStart = start;
+        pageLength = length;
         InvalidateVisual();
     }
 
@@ -76,7 +83,8 @@ internal sealed class ViewerDiffOverlay : Control
     public override void Render(DrawingContext context)
     {
         if (display == null || presenter == null || pageLength == 0 ||
-            presenter.TranslatePoint(default, this) is not { } origin) return;
+            presenter.TranslatePoint(default, this) is not { } origin)
+            return;
         var textLines = presenter.LinePositions;
         var lines = textLines.Use(presenter.TextLayout);
         PrepareSigns(presenter);
@@ -84,15 +92,18 @@ internal sealed class ViewerDiffOverlay : Control
         {
             var line = lines[index];
             var y = origin.Y + textLines.Top(index);
-            if (y >= Bounds.Height || line.FirstTextSourceIndex >= pageLength) break;
+            if (y >= Bounds.Height || line.FirstTextSourceIndex >= pageLength)
+                break;
             var position = pageStart + line.FirstTextSourceIndex;
             var rowIndex = display.RowAt(position);
             var row = display.Row(rowIndex);
-            if (row.Kind == ViewerDiffKind.Context) continue;
+            if (row.Kind == ViewerDiffKind.Context)
+                continue;
             var added = IsAddition(row.Kind);
             context.FillRectangle(ColorFor(row.Kind), new Rect(0, y, Bounds.Width, line.Height));
             DrawEdits(context, line, display.Edits(rowIndex), row.Start - pageStart, new Point(origin.X, y), added ? inlineAddition : inlineDeletion);
-            if (row.Start == position && y >= 0) context.DrawText(added ? plus! : minus!, new Point(9, y));
+            if (row.Start == position && y >= 0)
+                context.DrawText(added ? plus! : minus!, new Point(9, y));
         }
     }
 
@@ -104,7 +115,8 @@ internal sealed class ViewerDiffOverlay : Control
         {
             var start = Math.Max(lineStart, rowStart + edit.Start);
             var end = Math.Min(lineEnd, rowStart + edit.Start + edit.Length);
-            if (start >= end) continue;
+            if (start >= end)
+                continue;
             foreach (var bound in line.GetTextBounds(start, end - start))
             {
                 var rect = bound.Rectangle.Translate(new Vector(origin.X, origin.Y));
@@ -117,7 +129,8 @@ internal sealed class ViewerDiffOverlay : Control
     private void PrepareSigns(TextPresenter textPresenter)
     {
         var font = (textPresenter.FontFamily, textPresenter.FontSize);
-        if (plus != null && signFont == font) return;
+        if (plus != null && signFont == font)
+            return;
         signFont = font;
         var typeface = new Typeface(font.FontFamily);
         plus = new FormattedText("+", CultureInfo.InvariantCulture, FlowDirection.LeftToRight, typeface, font.FontSize, Foreground);
@@ -137,13 +150,15 @@ internal sealed class ViewerDiffOverlay : Control
 
     public void UpdateHint(Control target, PointerEventArgs e, bool commit)
     {
-        if (!IsVisible || display == null || presenter == null) return;
+        if (!IsVisible || display == null || presenter == null)
+            return;
         var point = e.GetPosition(presenter);
         var textLines = presenter.LinePositions;
         var lines = textLines.Use(presenter.TextLayout);
         var row = lines.Count == 0 ? -1 : display.RowAt(pageStart + lines[textLines.At(point.Y)].FirstTextSourceIndex);
         var kind = row < 0 || point.Y < 0 || point.Y >= presenter.TextLayout.Height ? ViewerDiffKind.Context : display.Row(row).Kind;
-        if (hoverKind == kind) return;
+        if (hoverKind == kind)
+            return;
         ClearHint(target);
         hoverKind = kind;
         var hint = kind switch
@@ -156,7 +171,8 @@ internal sealed class ViewerDiffOverlay : Control
             ViewerDiffKind.Deletion => commit ? "Deleted in commit" : "Working copy deletion",
             _ => null
         };
-        if (hint == null) return;
+        if (hint == null)
+            return;
         hoverTimer = DispatcherTimer.RunOnce(() =>
         {
             ToolTip.SetTip(target, hint);
@@ -168,7 +184,8 @@ internal sealed class ViewerDiffOverlay : Control
     {
         hoverTimer?.Dispose();
         hoverTimer = null;
-        if (hoverKind == ViewerDiffKind.Context) return;
+        if (hoverKind == ViewerDiffKind.Context)
+            return;
         hoverKind = ViewerDiffKind.Context;
         ToolTip.SetIsOpen(target, false);
         ToolTip.SetTip(target, null);

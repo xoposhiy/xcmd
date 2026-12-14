@@ -15,11 +15,15 @@ public static class FixtureCleanup
         var retries = 0;
         while (Directory.Exists(fixture))
         {
-            try { Directory.Delete(fixture, recursive: true); }
+            try
+            {
+                Directory.Delete(fixture, recursive: true);
+            }
             catch (Exception error) when ((error is IOException or UnauthorizedAccessException) && elapsed.Elapsed < TimeSpan.FromSeconds(5))
             {
                 // Windows can briefly retain assembly locks after a child process exits.
-                retries++; Thread.Sleep(100);
+                retries++;
+                Thread.Sleep(100);
             }
         }
         return retries;

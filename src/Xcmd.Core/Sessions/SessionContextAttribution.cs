@@ -14,7 +14,11 @@ public readonly record struct SessionContextByAction(decimal Read, decimal Write
         var read = actions.Reads > 0 ? 1 : 0;
         var write = actions.Writes > 0 ? 1 : 0;
         var kinds = read + write + (actions.Runs > 0 ? 1 : 0);
-        if (kinds == 0) return new() { Other = weight };
+        if (kinds == 0)
+            return new()
+            {
+                Other = weight
+            };
         var share = weight / kinds;
         return new(share * read, share * write, weight - share * (read + write));
     }
@@ -45,11 +49,18 @@ internal sealed class SessionContextAttribution(IEnumerable<TraceCall> calls, IE
         var reasoning = Math.Clamp((decimal)(response.Cost.Usage?.Reasoning ?? 0), 0, addition.Output);
         var allocations = new Dictionary<int, SessionContextAddition>();
         foreach (var (segment, tokens) in Allocate(input, addition.Input - startup, owner))
-            allocations[segment] = new(tokens.Total, 0, false) { ByAction = tokens };
+            allocations[segment] = new(tokens.Total, 0, false)
+            {
+                ByAction = tokens
+            };
         foreach (var (segment, tokens) in Allocate(output, addition.Output - reasoning, owner))
         {
             var current = allocations.GetValueOrDefault(segment);
-            allocations[segment] = current with { Output = tokens.Total, ByAction = current.ByAction + tokens };
+            allocations[segment] = current with
+            {
+                Output = tokens.Total,
+                ByAction = current.ByAction + tokens
+            };
         }
         var own = allocations.GetValueOrDefault(owner);
         allocations[owner] = own with
@@ -66,7 +77,8 @@ internal sealed class SessionContextAttribution(IEnumerable<TraceCall> calls, IE
     private List<Weight> InputWeights(SessionResponse response, SessionContextAddition addition)
     {
         var received = new List<TraceCall>();
-        while (results.TryPeek(out var call) && Before(Delivery(call), response)) received.Add(results.Dequeue());
+        while (results.TryPeek(out var call) && Before(Delivery(call), response))
+            received.Add(results.Dequeue());
 
         var input = PromptWeights(response);
         // A request with both prompt text and tool results does not report their separate token counts.
@@ -74,7 +86,8 @@ internal sealed class SessionContextAttribution(IEnumerable<TraceCall> calls, IE
         var share = linked ? new SessionToolResultContext(addition.Input / received.Count, received.Count) : default;
         foreach (var result in received)
         {
-            if (linked) toolResults.Add(result, share);
+            if (linked)
+                toolResults.Add(result, share);
             var weight = linked ? 1 : result.Output?.Length ?? 0;
             input.Add(ForCall(result, weight));
         }
@@ -93,10 +106,17 @@ internal sealed class SessionContextAttribution(IEnumerable<TraceCall> calls, IE
 
     private Dictionary<int, SessionContextByAction> Allocate(List<Weight> weights, decimal budget, int owner)
     {
-        if (budget == 0) return [];
+        if (budget == 0)
+            return [];
         var total = weights.Sum(weight => weight.Size);
         if (total == 0)
-            return new() { [owner] = new() { Other = budget } };
+            return new()
+            {
+                [owner] = new()
+                {
+                    Other = budget
+                }
+            };
 
         var bySegment = new Dictionary<int, SessionContextByAction>();
         var remaining = budget;
@@ -106,7 +126,8 @@ internal sealed class SessionContextAttribution(IEnumerable<TraceCall> calls, IE
             var (segment, size, call) = positive[index];
             var share = index + 1 == positive.Length ? remaining : Math.Min(remaining, budget * size / total);
             var actions = call == null ? new SessionContextByAction { Other = share } : SessionContextByAction.For(call, share);
-            if (call != null) callContext[call] = callContext.GetValueOrDefault(call) + actions;
+            if (call != null)
+                callContext[call] = callContext.GetValueOrDefault(call) + actions;
             bySegment[segment] = bySegment.GetValueOrDefault(segment) + actions;
             remaining -= share;
         }

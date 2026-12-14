@@ -20,7 +20,8 @@ internal static class StatusCommand
             StandardOutputEncoding = Encoding.UTF8
         };
         start.Environment["GH_PROMPT_DISABLED"] = "1";
-        foreach (var argument in arguments) start.ArgumentList.Add(argument);
+        foreach (var argument in arguments)
+            start.ArgumentList.Add(argument);
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(timeout);
         try

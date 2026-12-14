@@ -43,7 +43,8 @@ public sealed class AgentSessions : IAgentSessions, IAsyncDisposable
 
     public ExternalLaunch Resume(AgentSession session)
     {
-        if (!Directory.Exists(session.Directory)) throw new IOException("The session working folder is unavailable: " + session.Directory);
+        if (!Directory.Exists(session.Directory))
+            throw new IOException("The session working folder is unavailable: " + session.Directory);
         return new(ExternalLaunchKind.Command, FindCli(session.Agent), session.Directory, session.ResumeArguments);
     }
 
@@ -68,7 +69,11 @@ public sealed class AgentSessions : IAgentSessions, IAsyncDisposable
                     project = Path.IsPathFullyQualified(row.Directory) ? GitStatusReader.WorkTreeRoot(row.Directory, token) : null;
                     projects[row.Directory] = project ??= row.Directory;
                 }
-                return row with { ProjectDirectory = project, Activity = agent == SessionAgent.ClaudeCode && activity != null ? activity.For(row.Id) : row.Activity };
+                return row with
+                {
+                    ProjectDirectory = project,
+                    Activity = agent == SessionAgent.ClaudeCode && activity != null ? activity.For(row.Id) : row.Activity
+                };
             }
             await Task.Run(() => lease.UseAsync((process, firstRequest, transport) => agent == SessionAgent.Codex
                 ? new CodexSessionList(process, transport).ReadAsync(firstRequest, scope, Publish, token)
@@ -76,12 +81,15 @@ public sealed class AgentSessions : IAgentSessions, IAsyncDisposable
 
             async Task ReadClaudeAsync(Process process, CancellationToken transport)
             {
-                if (activity != null) await activity.RefreshAsync(transport).ConfigureAwait(false);
+                if (activity != null)
+                    await activity.RefreshAsync(transport).ConfigureAwait(false);
                 await ClaudeSessionReader.ReadAsync(process, scope, Publish, transport).ConfigureAwait(false);
             }
         }
         catch (Exception error) when (error is Win32Exception or JsonException or FormatException or InvalidOperationException or KeyNotFoundException)
-        { throw new IOException("Cannot read the session list: " + error.Message, error); }
+        {
+            throw new IOException("Cannot read the session list: " + error.Message, error);
+        }
     }
 
     private static ProcessStartInfo CodexStartInfo()
@@ -94,7 +102,11 @@ public sealed class AgentSessions : IAgentSessions, IAsyncDisposable
             start.Environment["XCMD_CODEX_CLI"] = cli;
             start.Arguments = "/d /v:off /s /c \"\"%XCMD_CODEX_CLI%\" app-server\"";
         }
-        else { start.FileName = cli; start.ArgumentList.Add("app-server"); }
+        else
+        {
+            start.FileName = cli;
+            start.ArgumentList.Add("app-server");
+        }
         return start;
     }
 

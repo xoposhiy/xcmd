@@ -51,43 +51,64 @@ internal sealed partial class AgentSessionView
 
     internal void SetRefreshFocus(bool active, bool windowReturned = false)
     {
-        if (source == null) return;
-        if (windowReturned) UpdateTimes?.Invoke();
+        if (source == null)
+            return;
+        if (windowReturned)
+            UpdateTimes?.Invoke();
         var gained = active && !focused;
-        if (active != focused) WatchFocus(active);
-        if (!active && !windowReturned) refreshQueued = false;
-        if (gained || windowReturned) _ = RefreshRecentAsync();
+        if (active != focused)
+            WatchFocus(active);
+        if (!active && !windowReturned)
+            refreshQueued = false;
+        if (gained || windowReturned)
+            _ = RefreshRecentAsync();
     }
 
     private void WatchFocus(bool active)
     {
         focused = active;
-        if (active) { focusTime.Restart(); poll.Start(); }
-        else poll.Stop();
+        if (active)
+        {
+            focusTime.Restart();
+            poll.Start();
+        }
+        else
+            poll.Stop();
     }
 
     private async void PollRecent(object? sender, EventArgs e)
     {
-        if (focusTime.Elapsed >= TimeSpan.FromMinutes(5)) { poll.Stop(); return; }
-        if (focused && loading == null) await RefreshRecentAsync();
+        if (focusTime.Elapsed >= TimeSpan.FromMinutes(5))
+        {
+            poll.Stop();
+            return;
+        }
+        if (focused && loading == null)
+            await RefreshRecentAsync();
     }
 
     private Task RefreshRecentAsync()
     {
-        if (loading == null) return ReadAsync(SessionListScope.Recent);
+        if (loading == null)
+            return ReadAsync(SessionListScope.Recent);
         refreshQueued = true;
         return Task.CompletedTask;
     }
 
     private async Task ReadAsync(SessionListScope scope)
     {
-        if (source is not { } reader) return;
+        if (source is not { } reader)
+            return;
         using var request = new CancellationTokenSource();
         loading = request;
         var pending = agents.Length;
-        try { await Task.WhenAll(agents.Select(ReadAgentAsync)); }
+        try
+        {
+            await Task.WhenAll(agents.Select(ReadAgentAsync));
+        }
         finally { if (loading == request) loading = null; }
-        if (request.IsCancellationRequested || !refreshQueued) return;
+        if (request.IsCancellationRequested || !refreshQueued)
+            return;
         refreshQueued = false;
         await ReadAsync(SessionListScope.Recent);
 
@@ -100,7 +121,8 @@ internal sealed partial class AgentSessionView
                 {
                     var recent = new List<AgentSession>();
                     await reader.ListAsync(agent, scope, rows => { recent.AddRange(rows); return Task.CompletedTask; }, request.Token);
-                    if (request.IsCancellationRequested) return;
+                    if (request.IsCancellationRequested)
+                        return;
                     needHistory = sessions.HasGapBefore(agent, recent);
                     UpdateRows(() =>
                     {
@@ -117,12 +139,14 @@ internal sealed partial class AgentSessionView
                         seen.AddRange(rows);
                         await Dispatcher.UIThread.InvokeAsync(() =>
                         {
-                            if (request.IsCancellationRequested) return;
+                            if (request.IsCancellationRequested)
+                                return;
                             UpdateRows(() => sessions.AddPage(rows), preserveSelection: scope == SessionListScope.Recent);
                             UpdateStatus();
                         });
                     }, request.Token);
-                    if (request.IsCancellationRequested) return;
+                    if (request.IsCancellationRequested)
+                        return;
                     UpdateRows(() => sessions.Reconcile(agent, seen, SessionListScope.History), preserveSelection: scope == SessionListScope.Recent);
                     historyLoaded.Add(agent);
                 }
@@ -131,7 +155,8 @@ internal sealed partial class AgentSessionView
             catch (OperationCanceledException) when (request.IsCancellationRequested) { return; }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
-                if (request.IsCancellationRequested) return;
+                if (request.IsCancellationRequested)
+                    return;
                 errors[agent] = AgentSession.AgentName(agent) + ": " + error.Message;
             }
             pending--;

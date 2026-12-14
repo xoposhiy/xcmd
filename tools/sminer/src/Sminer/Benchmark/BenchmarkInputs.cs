@@ -29,8 +29,10 @@ internal sealed class BenchmarkInputs(string root, IReadOnlyDictionary<string, I
             {
                 var key = CallKey.From(row) ?? throw new InvalidDataException($"Call has no identity in {file}.");
                 var transcript = JsonStrings.Value(row["transcript"]);
-                if (string.IsNullOrEmpty(transcript)) throw new InvalidDataException($"Call has no transcript path in {file}.");
-                if (calls.ContainsKey(key)) duplicates.Add(key);
+                if (string.IsNullOrEmpty(transcript))
+                    throw new InvalidDataException($"Call has no transcript path in {file}.");
+                if (calls.ContainsKey(key))
+                    duplicates.Add(key);
                 calls[key] = new(key, transcript, JsonStrings.Value(row["tool"]) ?? "", row);
             }
         return (calls, duplicates);
@@ -45,10 +47,12 @@ internal sealed class BenchmarkInputs(string root, IReadOnlyDictionary<string, I
         InputFile? expected = null;
         if (saved != null && !(transcript && refreshTranscripts) && !saved.TryGetValue(relative, out expected))
         {
-            if (transcript) return null;
+            if (transcript)
+                return null;
             throw new InvalidDataException($"Summary has no input for {relative}.");
         }
-        if (transcript && expected == null && !File.Exists(path)) return null;
+        if (transcript && expected == null && !File.Exists(path))
+            return null;
 
         for (var attempt = 0; attempt < 40; attempt++)
         {
@@ -70,7 +74,8 @@ internal sealed class BenchmarkInputs(string root, IReadOnlyDictionary<string, I
     public static IEnumerable<string> Lines(byte[] data)
     {
         using var reader = new StreamReader(new MemoryStream(data), Encoding.UTF8);
-        while (reader.ReadLine() is { } line) yield return line;
+        while (reader.ReadLine() is { } line)
+            yield return line;
     }
 
     public static IEnumerable<JsonObject> Rows(byte[] data) => Lines(data)

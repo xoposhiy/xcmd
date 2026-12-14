@@ -20,10 +20,12 @@ public sealed class FileTypes
 
     public FileTypeRule? Match(string name, bool directory = false)
     {
-        if (directory) return null;
+        if (directory)
+            return null;
         var extension = Path.GetExtension(name);
         foreach (var (rule, extensions, names) in rules)
-            if (names.Contains(name) || extensions.Contains(extension)) return rule;
+            if (names.Contains(name) || extensions.Contains(extension))
+                return rule;
         return null;
     }
 }

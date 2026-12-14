@@ -15,12 +15,16 @@ internal static class FileLockDiagnostics
     public static async Task<T> RunAsync<T>(Func<Task<T>> action, string[] paths, CancellationToken token = default,
         bool inspectUsersOnFailure = false, bool inspectAccessDenied = false)
     {
-        try { return await action().ConfigureAwait(false); }
+        try
+        {
+            return await action().ConfigureAwait(false);
+        }
         catch (Exception error) when (IsSharingError(error) || inspectAccessDenied && FileOperationError.IsAccessDenied(error) ||
             inspectUsersOnFailure && error is IOException or UnauthorizedAccessException)
         {
             var users = await WindowsFileUsers.FindAsync(paths, token).ConfigureAwait(false);
-            if (users.Length == 0 && !IsSharingError(error)) throw;
+            if (users.Length == 0 && !IsSharingError(error))
+                throw;
             var detail = users.Length == 0 ? "The process using this item could not be identified. " : "";
             throw new FileInUseException(detail + error.Message, users, error);
         }

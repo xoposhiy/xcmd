@@ -45,7 +45,8 @@ public sealed partial class CommanderWindow
         {
             var shortcut = new Shortcut(keys);
             commands.Bind(shortcut, ShortcutCategory.Transfers, title, () => window.TransferSelected(kind, samePanel), new("File", order, title, KeyPolicy: HistoryKey.ReadOnly), once: true);
-            if (kind == FileOperationKind.Copy && !samePanel) commands.Help.Add(new(ShortcutCategory.Archives, shortcut.Keys, "Extract the selected members to the other panel"));
+            if (kind == FileOperationKind.Copy && !samePanel)
+                commands.Help.Add(new(ShortcutCategory.Archives, shortcut.Keys, "Extract the selected members to the other panel"));
         }
 
         private bool FileListFocused() => window.ActivePanel.Table.IsKeyboardFocusWithin;

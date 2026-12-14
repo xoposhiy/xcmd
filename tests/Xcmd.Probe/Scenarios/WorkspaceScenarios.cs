@@ -21,7 +21,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class WorkspaceScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("workspace-session-roundtrip", "UC38; Session restore; UC15; UC20", async c =>
         {

@@ -15,7 +15,8 @@ public static class SearchFeedbackProbe
         var thumb = header.GetVisualDescendants().OfType<Thumb>().First();
         var origin = thumb.TranslatePoint(new Point(thumb.Bounds.Width / 2, thumb.Bounds.Height / 2), window)!.Value;
         var input = new InputDriver(window);
-        input.MovePointer(origin); input.PressPointer(origin, MouseButton.Left);
+        input.MovePointer(origin);
+        input.PressPointer(origin, MouseButton.Left);
         input.MovePointer(origin + new Vector(distance, 0), RawInputModifiers.LeftMouseButton);
         input.ReleasePointer(origin + new Vector(distance, 0), MouseButton.Left);
         await context.SettleAsync();

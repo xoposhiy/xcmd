@@ -13,7 +13,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class NavigationFeedbackScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("feedback-navigation-command-focus", "Ctrl+D opens favorites from the command editor and keeps the draft", async c =>
         {

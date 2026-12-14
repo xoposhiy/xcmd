@@ -14,7 +14,8 @@ public sealed partial class FileViewer
         TitleBar.Children.Add(titlePath);
         TitleBar.Children.Add(Progress);
         UpdateDocumentTitle();
-        if (IsEmbedded) ConfigureQuickViewHeader();
+        if (IsEmbedded)
+            ConfigureQuickViewHeader();
         else
         {
             TitleBar.Children.Add(Commands);
@@ -30,7 +31,8 @@ public sealed partial class FileViewer
         TitleBar.ColumnDefinitions = new ColumnDefinitions("*,Auto");
         TitleBar.RowDefinitions = new RowDefinitions("32,28");
         Grid.SetRow(titlePath, 1);
-        Grid.SetRow(Progress, 1); Grid.SetColumn(Progress, 1);
+        Grid.SetRow(Progress, 1);
+        Grid.SetColumn(Progress, 1);
         Progress.VerticalAlignment = VerticalAlignment.Center;
 
         var menuRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") }.WithFeedbackId("FileViewer.menuRow");

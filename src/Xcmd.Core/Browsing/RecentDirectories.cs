@@ -13,7 +13,8 @@ internal sealed class RecentDirectories
     {
         paths.RemoveAll(previous => previous.Equals(path, StringComparison.OrdinalIgnoreCase));
         paths.Insert(0, path);
-        if (paths.Count > Capacity) paths.RemoveAt(Capacity);
+        if (paths.Count > Capacity)
+            paths.RemoveAt(Capacity);
     }
 
     public void Restore(IEnumerable<string> newestFirst)

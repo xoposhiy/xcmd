@@ -44,7 +44,12 @@ internal sealed class SessionActivityFixture(ProbeContext context) : IDisposable
         {
             ["src/Main.cs"] = new { type = "update", unified_diff = "+class Main {}" }
         };
-        foreach (var file in editedFiles) changes.Add(file, new { type = "update", unified_diff = "+Edited" });
+        foreach (var file in editedFiles)
+            changes.Add(file, new
+            {
+                type = "update",
+                unified_diff = "+Edited"
+            });
         var child = Guid.NewGuid();
         var children = Path.Combine(context.FixturePath, "sessions");
         Directory.CreateDirectory(children);
@@ -80,7 +85,9 @@ internal sealed class SessionActivityFixture(ProbeContext context) : IDisposable
         ]);
         var session = context.AgentSessions.AddCodexSession("Review recorded activity", context.LeftPath, DateTimeOffset.UtcNow)
             with
-        { TranscriptPath = path };
+        {
+            TranscriptPath = path
+        };
         context.AgentSessions.ActivityReader = (_, token) => Reader().ReadActivityAsync(session, token);
         return session;
     }
@@ -88,7 +95,12 @@ internal sealed class SessionActivityFixture(ProbeContext context) : IDisposable
     internal AgentSession Claude()
     {
         var path = Path.Combine(context.FixturePath, "claude-activity.jsonl");
-        var session = context.AgentSessions.Claude with { Directory = context.LeftPath, ProjectDirectory = context.LeftPath, TranscriptPath = path };
+        var session = context.AgentSessions.Claude with
+        {
+            Directory = context.LeftPath,
+            ProjectDirectory = context.LeftPath,
+            TranscriptPath = path
+        };
         var children = Path.Combine(context.FixturePath, session.Id.ToString("D"), "subagents");
         Directory.CreateDirectory(children);
         File.WriteAllLines(Path.Combine(children, "agent-child.jsonl"), [
@@ -169,18 +181,32 @@ internal sealed class SessionActivityFixture(ProbeContext context) : IDisposable
     internal AgentSession ClaudeHistories()
     {
         var path = Path.Combine(context.FixturePath, "claude-histories.jsonl");
-        var session = context.AgentSessions.Claude with { Directory = context.LeftPath, ProjectDirectory = context.LeftPath, TranscriptPath = path };
+        var session = context.AgentSessions.Claude with
+        {
+            Directory = context.LeftPath,
+            ProjectDirectory = context.LeftPath,
+            TranscriptPath = path
+        };
         var children = Path.Combine(context.FixturePath, session.Id.ToString("D"), "subagents");
         Directory.CreateDirectory(children);
         var spawn = ClaudeRecord(2, "assistant", new
         {
             id = "spawn",
             model = "claude-opus-4-5",
-            usage = new { input_tokens = 100, output_tokens = 10 },
+            usage = new
+            {
+                input_tokens = 100,
+                output_tokens = 10
+            },
             content = new[] { new { type = "tool_use", id = "fork", name = "Agent", input = new { subagent_type = "fork" } } }
         });
         File.WriteAllText(Path.Combine(children, "agent-forked.meta.json"),
-            JsonSerializer.Serialize(new { agentType = "fork", isFork = true, toolUseId = "fork" }));
+            JsonSerializer.Serialize(new
+            {
+                agentType = "fork",
+                isFork = true,
+                toolUseId = "fork"
+            }));
         File.WriteAllLines(Path.Combine(children, "agent-forked.jsonl"), [
             spawn,
             ClaudeResult(3, "fork", "Fork started"),
@@ -250,10 +276,22 @@ internal sealed class SessionActivityFixture(ProbeContext context) : IDisposable
     }
 
     private static string ToolRequest(int at, string name, string call_id, bool custom = false) => Row(at, "response_item",
-        new { type = custom ? "custom_tool_call" : "function_call", name, call_id, arguments = custom ? "" : "{}", input = "" });
+        new
+        {
+            type = custom ? "custom_tool_call" : "function_call",
+            name,
+            call_id,
+            arguments = custom ? "" : "{}",
+            input = ""
+        });
 
     private static string ToolResult(int at, string call_id, object output, bool custom = false) => Row(at, "response_item",
-        new { type = custom ? "custom_tool_call_output" : "function_call_output", call_id, output });
+        new
+        {
+            type = custom ? "custom_tool_call_output" : "function_call_output",
+            call_id,
+            output
+        });
 
     internal AgentSession TraceChart()
     {
@@ -332,9 +370,11 @@ internal sealed class SessionActivityFixture(ProbeContext context) : IDisposable
     internal void AppendRead(AgentSession session, int at, string file, string? prompt = null)
     {
         var records = new List<string>();
-        if (prompt != null) records.Add(Message(at, "user", prompt));
+        if (prompt != null)
+            records.Add(Message(at, "user", prompt));
         records.Add(Command(at, $"Get-Content '{file}'", "Recorded file content", 0));
-        if (prompt != null) records.Add(Usage(at, $"refresh-{at}", 300));
+        if (prompt != null)
+            records.Add(Usage(at, $"refresh-{at}", 300));
         File.AppendAllLines(session.TranscriptPath!, records);
     }
 
@@ -352,7 +392,8 @@ internal sealed class SessionActivityFixture(ProbeContext context) : IDisposable
 
     public void Dispose()
     {
-        if (hasRepository) GitFixture.AllowCleanup(context.LeftPath);
+        if (hasRepository)
+            GitFixture.AllowCleanup(context.LeftPath);
     }
 
     private SessionTranscriptReader Reader() => new(context.FixturePath, context.FixturePath);
@@ -367,7 +408,13 @@ internal sealed class SessionActivityFixture(ProbeContext context) : IDisposable
         {
             response_id,
             model = "gpt-5.4",
-            usage = new { input_tokens, cached_input_tokens, output_tokens, reasoning_output_tokens }
+            usage = new
+            {
+                input_tokens,
+                cached_input_tokens,
+                output_tokens,
+                reasoning_output_tokens
+            }
         });
 
     private static string Command(int at, string command, string output, int exit, string? id = null) => Item(at, new
@@ -381,13 +428,23 @@ internal sealed class SessionActivityFixture(ProbeContext context) : IDisposable
     });
 
     private string ClaudeRecord(int at, string type, object message) =>
-        JsonSerializer.Serialize(new { timestamp = Time(at), type, cwd = context.LeftPath, message });
+        JsonSerializer.Serialize(new
+        {
+            timestamp = Time(at),
+            type,
+            cwd = context.LeftPath,
+            message
+        });
 
     private string ClaudeUsage(int at, string id, int input, int output) => ClaudeRecord(at, "assistant", new
     {
         id,
         model = "claude-opus-4-5",
-        usage = new { input_tokens = input, output_tokens = output },
+        usage = new
+        {
+            input_tokens = input,
+            output_tokens = output
+        },
         content = "Working on it."
     });
 
@@ -398,7 +455,10 @@ internal sealed class SessionActivityFixture(ProbeContext context) : IDisposable
             type = "user",
             cwd = context.LeftPath,
             toolUseResult,
-            message = new { content = new[] { new { type = "tool_result", tool_use_id, content } } }
+            message = new
+            {
+                content = new[] { new { type = "tool_result", tool_use_id, content } }
+            }
         });
 }
 

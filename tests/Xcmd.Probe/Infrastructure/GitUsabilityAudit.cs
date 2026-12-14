@@ -25,7 +25,11 @@ public static class GitUsabilityAudit
         await GitHistoryProbe.SelectCommitAsync(context, panel, "Update root files");
         await context.KeyAsync(Key.Enter);
         result["snapshotDates"] = panel.Rows.Where(row => !row.Entry.IsDirectory).Select(row => new
-        { row.Name, row.DisplayDate, row.Git.HasChanges }).ToArray();
+        {
+            row.Name,
+            row.DisplayDate,
+            row.Git.HasChanges
+        }).ToArray();
         result["gitColumnLegend"] = ToolTip.GetTip((Control)panel.Table.Columns[3].Header!);
         await context.SelectAsync("alpha.txt");
         await context.KeyAsync(Key.C, RawInputModifiers.Control);
@@ -46,14 +50,25 @@ public static class GitUsabilityAudit
             viewer.Reader.Error
         };
         await context.ScreenshotAsync("snapshot-viewer", viewer);
-        viewer.Close(); await context.SettleAsync(); panel.FocusCurrent();
-        await context.SelectAsync(".."); await context.KeyAsync(Key.F3);
+        viewer.Close();
+        await context.SettleAsync();
+        panel.FocusCurrent();
+        await context.SelectAsync("..");
+        await context.KeyAsync(Key.F3);
         result["actionableChangedFiles"] = panel.Rows.Where(row => !row.Entry.IsParent).Select(row => new { row.Name, row.Git.WorkingGlyph }).ToArray();
         await context.ScreenshotAsync("changed-files");
-        await context.SelectAsync("zeta.md"); await context.KeyAsync(Key.D, RawInputModifiers.Control | RawInputModifiers.Alt);
-        result["deletedCommitDiff"] = new { window.Viewer!.Title, text = window.Viewer.Reader.TextContent.Text };
+        await context.SelectAsync("zeta.md");
+        await context.KeyAsync(Key.D, RawInputModifiers.Control | RawInputModifiers.Alt);
+        result["deletedCommitDiff"] = new
+        {
+            window.Viewer!.Title,
+            text = window.Viewer.Reader.TextContent.Text
+        };
         await context.ScreenshotAsync("deleted-file-diff", window.Viewer);
-        window.Viewer.Close(); await context.SettleAsync(); panel.FocusCurrent(); await context.KeyAsync(Key.Back);
+        window.Viewer.Close();
+        await context.SettleAsync();
+        panel.FocusCurrent();
+        await context.KeyAsync(Key.Back);
         await context.SelectAsync("folder1");
         await context.KeyAsync(Key.Left, RawInputModifiers.Control);
         await context.KeyAsync(Key.Tab);
@@ -87,18 +102,22 @@ public static class GitUsabilityAudit
         await panel.ExitHistoryAsync();
         await window.Left.LoadAsync(context.LeftPath);
         File.AppendAllText(Path.Combine(context.LeftPath, "alpha.txt"), "Working change");
-        window.Activate(window.Left); window.GitHistory.Open(selectedItem: false);
-        await context.SettleAsync(); await context.KeyAsync(Key.Enter);
+        window.Activate(window.Left);
+        window.GitHistory.Open(selectedItem: false);
+        await context.SettleAsync();
+        await context.KeyAsync(Key.Enter);
         var capturedRows = panel.Rows.Select(row => row.Name).ToArray();
         File.WriteAllText(Path.Combine(context.LeftPath, "new-after-open.txt"), "New untracked file");
-        await context.SelectAsync(".."); await context.KeyAsync(Key.F3);
+        await context.SelectAsync("..");
+        await context.KeyAsync(Key.F3);
         result["workingTreeFreshness"] = new
         {
             capturedRows,
             currentRows = panel.Rows.Select(row => row.Name).ToArray(),
             refreshedReportIncludesNewFile = window.Viewer!.Reader.TextContent.Text!.Contains("new-after-open.txt", StringComparison.Ordinal)
         };
-        window.Viewer.Close(); await context.SettleAsync();
+        window.Viewer.Close();
+        await context.SettleAsync();
         await context.ScreenshotAsync("working-tree-refreshed");
         context.SaveSnapshot();
         return result;

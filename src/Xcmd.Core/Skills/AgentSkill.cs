@@ -1,7 +1,10 @@
 // @implements browse-agentic-skills
 namespace Xcmd.Core.Skills;
 
-public enum SkillSourceKind { BuiltIn, Plugin, Personal }
+public enum SkillSourceKind
+{
+    BuiltIn, Plugin, Personal
+}
 
 public sealed record SkillLocation(string FilePath, string Source, string Agent, SkillSourceKind Kind)
 {

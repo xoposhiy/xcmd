@@ -16,7 +16,10 @@ internal sealed class PanelLocationHeader
     private readonly TextBlock path = new TextBlock() { FontSize = UiPalette.BodySize, FontWeight = FontWeight.SemiBold, TextTrimming = TextTrimming.LeadingCharacterEllipsis }.WithFeedbackId("PanelView.path");
     private readonly GitStatusView git;
 
-    public Border Border { get; }
+    public Border Border
+    {
+        get;
+    }
     public event Action? HistoryRequested;
 
     public PanelLocationHeader(string id, GitStatusView git)

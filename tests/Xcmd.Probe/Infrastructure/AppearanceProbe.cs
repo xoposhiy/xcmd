@@ -84,10 +84,12 @@ public static class AppearanceProbe
         var window = new CommanderWindow(c.FileSystem, c.Launcher);
         try
         {
-            window.Show(); await window.RestoreWorkspaceAsync(state);
+            window.Show();
+            await window.RestoreWorkspaceAsync(state);
             ProbeContext.Equal(state.ViewerThemeId, window.ViewerThemeId, "A new application window restores the saved reader theme");
             var input = new InputDriver(window);
-            input.KeyDown(Key.F3, RawInputModifiers.None, PhysicalKey.F3, null); input.KeyUp(Key.F3, RawInputModifiers.None, PhysicalKey.F3, null);
+            input.KeyDown(Key.F3, RawInputModifiers.None, PhysicalKey.F3, null);
+            input.KeyUp(Key.F3, RawInputModifiers.None, PhysicalKey.F3, null);
             await WorkspaceProbe.WaitAsync(() => !window.IsBusy);
             ProbeContext.Equal(state.ViewerThemeId, window.Viewer?.Reader.ThemeId, "The restored preference reaches a new viewer");
             var handle = window.Viewer!.TryGetPlatformHandle();

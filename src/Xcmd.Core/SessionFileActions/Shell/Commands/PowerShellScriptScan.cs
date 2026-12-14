@@ -32,7 +32,8 @@ internal sealed class PowerShellScriptScan
     public static List<RecognizedFile> Recognize(ShellInput input, ShellResult result, RecordedPaths paths)
     {
         var files = new List<RecognizedFile>();
-        if (!Regex.IsMatch(input.Command, @"Join-Path|\[\s*(?:System\.)?IO\.File\]|\bStart-Process\b|\(Get-Content\b", RegexOptions.IgnoreCase)) return files;
+        if (!Regex.IsMatch(input.Command, @"Join-Path|\[\s*(?:System\.)?IO\.File\]|\bStart-Process\b|\(Get-Content\b", RegexOptions.IgnoreCase))
+            return files;
         var source = Regex.Replace(input.Command, """(?ms)@(['"])[ \t]*\r?\n.*?^[ \t]*\1@""", "");
         var lines = source.Replace("\r", "").Split('\n');
         new PowerShellScriptScan(new(), new(StringComparer.OrdinalIgnoreCase), result, paths, files).Scan(lines, allowCalls: true);
@@ -55,16 +56,24 @@ internal sealed class PowerShellScriptScan
                 {
                     var code = Regex.Replace(lines[i], """'[^']*'|"[^"]*"|#.*""", "");
                     depth += code.Count(c => c == '{') - code.Count(c => c == '}');
-                    if (depth <= 0) break;
+                    if (depth <= 0)
+                        break;
                 }
                 if (depth == 0 && !scope.Contains(true))
                     functions[declaration.Groups[1].Value] = new(Regex.Matches(declaration.Groups[2].Value, @"\$(\w+)").Select(m => m.Groups[1].Value).ToArray(), lines[start..i]);
                 continue;
             }
-            if (syntax.StartsWith('}') && scope.Count > 0) scope.Pop();
-            if (syntax.EndsWith('{')) { scope.Push(!Regex.IsMatch(syntax, @"^(try|}\s*finally)\s*{", RegexOptions.IgnoreCase)); continue; }
-            if (scope.Contains(true) || syntax.Length == 0 || syntax.StartsWith('}')) continue;
-            if (Regex.IsMatch(syntax, @"^(return|throw|exit)\b", RegexOptions.IgnoreCase)) break;
+            if (syntax.StartsWith('}') && scope.Count > 0)
+                scope.Pop();
+            if (syntax.EndsWith('{'))
+            {
+                scope.Push(!Regex.IsMatch(syntax, @"^(try|}\s*finally)\s*{", RegexOptions.IgnoreCase));
+                continue;
+            }
+            if (scope.Contains(true) || syntax.Length == 0 || syntax.StartsWith('}'))
+                continue;
+            if (Regex.IsMatch(syntax, @"^(return|throw|exit)\b", RegexOptions.IgnoreCase))
+                break;
             var assignment = Regex.Match(line, @"^\$(\w+)\s*=\s*(.+)");
             var expr = assignment.Success ? assignment.Groups[2].Value : line;
             RecognizeLine(line);
@@ -85,8 +94,10 @@ internal sealed class PowerShellScriptScan
         var read = Regex.Match(expression, @"^\[(?:System\.)?IO\.File\]::ReadAll(?:Text|Lines)\(\s*([^,)]+)|" +
             @"^Get-Content\s+(?:-Raw\s+)?(?:-(?:Literal)?Path\s+)?(" + PowerShellVariables.ArgumentPattern + @")(?:\s+-Raw)?\s*$", RegexOptions.IgnoreCase);
         var source = read.Success ? variables.Expand(read.Groups.Cast<Group>().Skip(1).First(group => group.Success).Value, Directory) : ContentIn(expression);
-        if (source == null) contents.Remove(name);
-        else contents[name] = source;
+        if (source == null)
+            contents.Remove(name);
+        else
+            contents[name] = source;
     }
 
     private string? ContentIn(string expression) => Regex.Matches(expression, @"\$(\w+)")
@@ -100,9 +111,11 @@ internal sealed class PowerShellScriptScan
     private void ScanCall(Function function, string arguments)
     {
         var args = Regex.Matches(arguments, PowerShellVariables.ArgumentPattern).Select(m => variables.Expand(m.Value, Directory)).ToArray();
-        if (args.Length != function.Parameters.Length) return;
+        if (args.Length != function.Parameters.Length)
+            return;
         var nested = new PowerShellScriptScan(variables.Copy(), functions, result, paths, files);
-        for (var p = 0; p < args.Length; p++) nested.variables.Set(function.Parameters[p], args[p]);
+        for (var p = 0; p < args.Length; p++)
+            nested.variables.Set(function.Parameters[p], args[p]);
         nested.Scan(function.Body, allowCalls: false);
     }
 

@@ -32,7 +32,8 @@ public static class CommandCompletions
         var path = Path.GetFullPath(Environment.ExpandEnvironmentVariables(parent.Length == 0 ? "." : parent), directory);
         var search = new FileSearch(token.Prefix[start..], cancellationToken);
         search.AddFiles(path, parent);
-        if (token.Program && parent.Length == 0) search.AddProgramsFromPath();
+        if (token.Program && parent.Length == 0)
+            search.AddProgramsFromPath();
         return search.Matches;
     }
 
@@ -48,8 +49,10 @@ public static class CommandCompletions
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 var path = folder.Trim('"');
-                if (Path.IsPathFullyQualified(path)) AddFiles(path, "", programsOnly: true);
-                if (Matches.Count >= CandidateLimit) break;
+                if (Path.IsPathFullyQualified(path))
+                    AddFiles(path, "", programsOnly: true);
+                if (Matches.Count >= CandidateLimit)
+                    break;
             }
         }
 
@@ -60,9 +63,11 @@ public static class CommandCompletions
                 foreach (var entry in new DirectoryInfo(path).EnumerateFileSystemInfos())
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    if (Match(entry, prefix, programsOnly) is not { } match) continue;
+                    if (Match(entry, prefix, programsOnly) is not { } match)
+                        continue;
                     Matches.Add(match);
-                    if (Matches.Count >= CandidateLimit) break;
+                    if (Matches.Count >= CandidateLimit)
+                        break;
                 }
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException) { }
@@ -70,9 +75,11 @@ public static class CommandCompletions
 
         private CommandSuggestion? Match(FileSystemInfo entry, string prefix, bool programsOnly)
         {
-            if (!entry.Name.StartsWith(leaf, StringComparison.OrdinalIgnoreCase)) return null;
+            if (!entry.Name.StartsWith(leaf, StringComparison.OrdinalIgnoreCase))
+                return null;
             var folder = entry.Attributes.HasFlag(FileAttributes.Directory);
-            if (programsOnly && (folder || !ProgramExtensions.Contains(entry.Extension, StringComparer.OrdinalIgnoreCase))) return null;
+            if (programsOnly && (folder || !ProgramExtensions.Contains(entry.Extension, StringComparer.OrdinalIgnoreCase)))
+                return null;
             return new(prefix + entry.Name + (folder ? "\\" : ""), folder);
         }
     }

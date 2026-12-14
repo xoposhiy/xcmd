@@ -14,7 +14,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class IssueStoreScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("issues-sqlite-compact-roundtrip", "UC39; compact independent SQLite and multiline Unicode", async c =>
         {

@@ -18,8 +18,13 @@ internal sealed partial class PanelSourceController
 
     internal void OpenSkillFilter(PanelView panel)
     {
-        if (host.HasOpenDialog() || !panel.ShowsAgentSkills) return;
-        if (filterOwner == panel) { CloseSkillFilter(restoreFocus: true); return; }
+        if (host.HasOpenDialog() || !panel.ShowsAgentSkills)
+            return;
+        if (filterOwner == panel)
+        {
+            CloseSkillFilter(restoreFocus: true);
+            return;
+        }
         CloseSkillFilter();
         actions.HideKeyboardHelp();
         host.NameSearch.Reset();
@@ -37,21 +42,24 @@ internal sealed partial class PanelSourceController
 
     internal void CloseSkillFilter(bool restoreFocus = false)
     {
-        if (filterOwner is not { } panel) return;
+        if (filterOwner is not { } panel)
+            return;
         filterOwner = null;
         panel.SkillInventoryChanged -= RefreshSkillFilter;
         panel.SkillsClosed -= CloseWhenSkillsLeave;
         filterHost.Child = null;
         filterHost.IsVisible = false;
         host.Panels.Other(panel).IsVisible = true;
-        if (restoreFocus) panel.FocusCurrent();
+        if (restoreFocus)
+            panel.FocusCurrent();
     }
 
     private void CloseWhenSkillsLeave() => CloseSkillFilter();
 
     private void RefreshSkillFilter()
     {
-        if (filterOwner is { } panel) BuildSkillFilter(panel, filterHost.IsKeyboardFocusWithin);
+        if (filterOwner is { } panel)
+            BuildSkillFilter(panel, filterHost.IsKeyboardFocusWithin);
     }
 
     private void BuildSkillFilter(PanelView panel, bool focus)
@@ -60,23 +68,28 @@ internal sealed partial class PanelSourceController
         filter.Changed += value => panel.ApplySkillFilter(value);
         filter.CloseRequested += () => CloseSkillFilter(restoreFocus: true);
         filterHost.Child = filter;
-        if (focus) filter.FocusName();
+        if (focus)
+            filter.FocusName();
     }
 
     internal bool FocusSkillFilter()
     {
-        if (filterHost.Child is not SkillFilterPane filter) return false;
+        if (filterHost.Child is not SkillFilterPane filter)
+            return false;
         filter.FocusName();
         return true;
     }
 
     internal bool RouteSkillFilterKey(KeyEventArgs e)
     {
-        if (filterOwner is not { } panel || filterHost.Child is not SkillFilterPane { IsKeyboardFocusWithin: true } filter) return false;
-        if (PanelShortcuts.EscapeKey.Matches(e)) EscapeSkills(panel, e);
+        if (filterOwner is not { } panel || filterHost.Child is not SkillFilterPane { IsKeyboardFocusWithin: true } filter)
+            return false;
+        if (PanelShortcuts.EscapeKey.Matches(e))
+            EscapeSkills(panel, e);
         else if (PanelShortcuts.FindKey.Matches(e))
         {
-            if (actions.BeginLaunchKey(e.Key)) CloseSkillFilter(restoreFocus: true);
+            if (actions.BeginLaunchKey(e.Key))
+                CloseSkillFilter(restoreFocus: true);
             e.Handled = true;
         }
         else if (PanelShortcuts.ViewKey.Matches(e) || PanelShortcuts.RefreshKey.Matches(e))
@@ -100,20 +113,31 @@ internal sealed partial class PanelSourceController
 
     private bool RouteSkillsKey(PanelView panel, KeyEventArgs e)
     {
-        if (actions.RouteLocationKey(e)) return true;
-        if (PanelShortcuts.EscapeKey.Matches(e)) { EscapeSkills(panel, e); return true; }
-        if (host.NameSearch.HandleKey(e)) return true;
+        if (actions.RouteLocationKey(e))
+            return true;
+        if (PanelShortcuts.EscapeKey.Matches(e))
+        {
+            EscapeSkills(panel, e);
+            return true;
+        }
+        if (host.NameSearch.HandleKey(e))
+            return true;
 
         if (PanelShortcuts.FindKey.Matches(e))
         {
-            if (actions.BeginLaunchKey(e.Key)) OpenSkillFilter(panel);
+            if (actions.BeginLaunchKey(e.Key))
+                OpenSkillFilter(panel);
         }
-        else if (PanelShortcuts.LocateLeft.Matches(e)) LocateSkill(panel, host.Panels.Left);
-        else if (PanelShortcuts.LocateRight.Matches(e)) LocateSkill(panel, host.Panels.Right);
-        else if (PanelShortcuts.RefreshKey.Matches(e)) ShowSkills(panel);
+        else if (PanelShortcuts.LocateLeft.Matches(e))
+            LocateSkill(panel, host.Panels.Left);
+        else if (PanelShortcuts.LocateRight.Matches(e))
+            LocateSkill(panel, host.Panels.Right);
+        else if (PanelShortcuts.RefreshKey.Matches(e))
+            ShowSkills(panel);
         else if (PanelShortcuts.ViewKey.Matches(e) || PanelShortcuts.OpenKey.Matches(e))
         {
-            if (actions.BeginLaunchKey(e.Key)) actions.ViewCurrent();
+            if (actions.BeginLaunchKey(e.Key))
+                actions.ViewCurrent();
         }
         else
         {
@@ -127,7 +151,8 @@ internal sealed partial class PanelSourceController
     private void EscapeSkills(PanelView panel, KeyEventArgs e)
     {
         e.Handled = true;
-        if (!actions.BeginLaunchKey(e.Key)) return;
+        if (!actions.BeginLaunchKey(e.Key))
+            return;
         var hadSearch = host.NameSearch.Active;
         host.NameSearch.Reset();
         if (panel.CurrentSkillFilter.IsActive)
@@ -136,7 +161,8 @@ internal sealed partial class PanelSourceController
             {
                 var restoreListFocus = !filter.IsKeyboardFocusWithin;
                 filter.Clear();
-                if (restoreListFocus) panel.FocusCurrent();
+                if (restoreListFocus)
+                    panel.FocusCurrent();
             }
             else
             {
@@ -154,7 +180,8 @@ internal sealed partial class PanelSourceController
 
     private void LocateSkill(PanelView panel, PanelView target)
     {
-        if (target == panel || panel.SelectedSkillPath is not { } path) return;
+        if (target == panel || panel.SelectedSkillPath is not { } path)
+            return;
         host.Ui.Execute(async () =>
         {
             if (!await target.LoadAsync(Path.GetDirectoryName(path)!, selectName: Path.GetFileName(path)))
@@ -162,13 +189,15 @@ internal sealed partial class PanelSourceController
                 host.Ui.SetError(target.Session.Error);
                 return;
             }
-            if (filterOwner == panel) CloseSkillFilter();
+            if (filterOwner == panel)
+                CloseSkillFilter();
             var restoreFocus = target.IsKeyboardFocusWithin;
             target.LeaveSpecialSource();
             if (host.Panels.Active == target)
             {
                 host.Panels.Activate(target);
-                if (restoreFocus) target.FocusCurrent();
+                if (restoreFocus)
+                    target.FocusCurrent();
             }
             if (!string.Equals(target.Current?.Entry.FullPath, path, StringComparison.OrdinalIgnoreCase))
                 host.Ui.SetError("The skill file is missing from its folder.");

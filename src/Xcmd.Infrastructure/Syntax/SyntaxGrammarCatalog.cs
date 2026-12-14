@@ -11,7 +11,10 @@ namespace Xcmd.Infrastructure.Syntax;
 internal sealed class SyntaxGrammarCatalog : IRegistryOptions
 {
     private readonly RegistryOptions bundled = new(ThemeName.DarkPlus);
-    public IReadOnlyList<SyntaxLanguage> Languages { get; }
+    public IReadOnlyList<SyntaxLanguage> Languages
+    {
+        get;
+    }
 
     public SyntaxGrammarCatalog()
     {
@@ -24,13 +27,16 @@ internal sealed class SyntaxGrammarCatalog : IRegistryOptions
     public SyntaxLanguage? Detect(string path, string text)
     {
         var name = Path.GetFileName(path);
-        if (name.EndsWith(".kt", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".kts", StringComparison.OrdinalIgnoreCase)) return Find("kotlin");
-        if (name.EndsWith(".toml", StringComparison.OrdinalIgnoreCase)) return Find("toml");
+        if (name.EndsWith(".kt", StringComparison.OrdinalIgnoreCase) || name.EndsWith(".kts", StringComparison.OrdinalIgnoreCase))
+            return Find("kotlin");
+        if (name.EndsWith(".toml", StringComparison.OrdinalIgnoreCase))
+            return Find("toml");
         var language = bundled.GetAvailableLanguages()
             .SelectMany(language => (language.Extensions ?? []).Select(extension => (Language: language, Extension: extension)))
             .Where(item => name.EndsWith(item.Extension, StringComparison.OrdinalIgnoreCase))
             .OrderByDescending(item => item.Extension.Length).Select(item => item.Language).FirstOrDefault();
-        if (language != null) return Find(language.Id);
+        if (language != null)
+            return Find(language.Id);
         var named = name.ToLowerInvariant() switch
         {
             "dockerfile" or "containerfile" => "dockerfile",
@@ -38,20 +44,31 @@ internal sealed class SyntaxGrammarCatalog : IRegistryOptions
             ".editorconfig" or ".gitconfig" or ".gitmodules" => "properties",
             _ => null
         };
-        if (named != null) return Find(named);
-        if (!text.StartsWith("#!", StringComparison.Ordinal)) return null;
+        if (named != null)
+            return Find(named);
+        if (!text.StartsWith("#!", StringComparison.Ordinal))
+            return null;
         var firstLine = text.Split('\n', 2)[0];
-        if (firstLine.Contains("python", StringComparison.Ordinal)) return Find("python");
-        if (firstLine.Contains("pwsh", StringComparison.Ordinal)) return Find("powershell");
-        if (firstLine.Contains("sh", StringComparison.Ordinal)) return Find("shellscript");
+        if (firstLine.Contains("python", StringComparison.Ordinal))
+            return Find("python");
+        if (firstLine.Contains("pwsh", StringComparison.Ordinal))
+            return Find("powershell");
+        if (firstLine.Contains("sh", StringComparison.Ordinal))
+            return Find("shellscript");
         return null;
     }
 
     public SyntaxLanguage? Find(string id) => Languages.FirstOrDefault(language => language.Id == id);
     public IRawGrammar GetGrammar(string scopeName)
     {
-        var resource = scopeName switch { "source.kotlin" => "kotlin", "source.toml" => "toml", _ => null };
-        if (resource == null) return bundled.GetGrammar(scopeName);
+        var resource = scopeName switch
+        {
+            "source.kotlin" => "kotlin",
+            "source.toml" => "toml",
+            _ => null
+        };
+        if (resource == null)
+            return bundled.GetGrammar(scopeName);
         using var stream = typeof(SyntaxGrammarCatalog).Assembly.GetManifestResourceStream("Xcmd.Syntax." + resource + ".json")
             ?? throw new InvalidDataException("Missing syntax grammar: " + resource);
         using var reader = new StreamReader(stream);

@@ -14,7 +14,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class FileOperationScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("operations-dialog-access-keys", "Copy, move and delete dialogs expose consistent keyboard actions", async c =>
         {

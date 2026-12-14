@@ -28,9 +28,11 @@ internal static class GitHistoryProcess
             RedirectStandardError = true,
             StandardErrorEncoding = Encoding.UTF8
         };
-        foreach (var key in start.Environment.Keys.Where(key => key.StartsWith("GIT_", StringComparison.Ordinal)).ToArray()) start.Environment.Remove(key);
+        foreach (var key in start.Environment.Keys.Where(key => key.StartsWith("GIT_", StringComparison.Ordinal)).ToArray())
+            start.Environment.Remove(key);
         start.Environment["GIT_TERMINAL_PROMPT"] = "0";
-        foreach (var argument in new[] { "--no-pager", "--no-optional-locks", "-c", "core.quotepath=false", "-c", "color.ui=false" }.Concat(arguments)) start.ArgumentList.Add(argument);
+        foreach (var argument in new[] { "--no-pager", "--no-optional-locks", "-c", "core.quotepath=false", "-c", "color.ui=false" }.Concat(arguments))
+            start.ArgumentList.Add(argument);
         try
         {
             using var process = Process.Start(start) ?? throw new IOException("Git could not be started.");
@@ -40,11 +42,16 @@ internal static class GitHistoryProcess
                 var read = process.StandardOutput.BaseStream.CopyToAsync(output, timeout.Token);
                 await Task.WhenAll(read, process.WaitForExitAsync(timeout.Token)).ConfigureAwait(false);
                 var message = await error.ConfigureAwait(false);
-                if (process.ExitCode != 0 && !(allowExitOne && process.ExitCode == 1)) throw new IOException("Git: " + message.Trim());
+                if (process.ExitCode != 0 && !(allowExitOne && process.ExitCode == 1))
+                    throw new IOException("Git: " + message.Trim());
             }
             finally
             {
-                if (!process.HasExited) { process.Kill(entireProcessTree: true); await process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false); }
+                if (!process.HasExited)
+                {
+                    process.Kill(entireProcessTree: true);
+                    await process.WaitForExitAsync(CancellationToken.None).ConfigureAwait(false);
+                }
             }
         }
         catch (Win32Exception error) { throw new IOException("Git could not be started: " + error.Message, error); }

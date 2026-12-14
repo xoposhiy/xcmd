@@ -34,9 +34,11 @@ internal static class DependencyRules
 
     private static bool Forbidden(AllowOnlyRule rule, string from, string to)
     {
-        if (rule.Within is not null && !MatchesAny(rule.Within, to)) return false;
+        if (rule.Within is not null && !MatchesAny(rule.Within, to))
+            return false;
         var sourceModule = ModuleName(from, rule.ModuleDepth);
-        if (sourceModule == ModuleName(to, rule.ModuleDepth) || MatchesAny(rule.Shared ?? [], to)) return false;
+        if (sourceModule == ModuleName(to, rule.ModuleDepth) || MatchesAny(rule.Shared ?? [], to))
+            return false;
         return rule.Allow is null || !rule.Allow.Any(entry => NamespacePattern.Matches(entry.Key, sourceModule) && MatchesAny(entry.Value, to));
     }
 

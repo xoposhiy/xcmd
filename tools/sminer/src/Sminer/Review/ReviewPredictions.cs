@@ -20,7 +20,10 @@ public sealed record FilePrediction(string Path, string? Action);
 /// The comparison is scored on three levels, as in the recognizer benchmark:
 /// <c>path</c> compares the paths, <c>family</c> compares Read and Write, and <c>action</c> compares full actions.
 /// </summary>
-public enum ScoreLevel { Path, Family, Action }
+public enum ScoreLevel
+{
+    Path, Family, Action
+}
 
 /// <summary>
 /// How one unit compares. <see cref="FullAsPart"/> and <see cref="EmptyRead"/> are not missed or extra:
@@ -83,8 +86,10 @@ public sealed record ComparedPath(string Path, string?[] Dataset, string?[] Reco
         {
             var reference = Actions(Dataset, name).ToArray();
             var predicted = Actions(Recognizer, name).ToArray();
-            if (IsEmptyRead(name)) return predicted.Select(value => new Outcome(ScoreLevel.Action, value, ScoreResult.EmptyRead));
-            if (IsFullAsPart(reference, predicted, name)) return [new Outcome(ScoreLevel.Action, reference[0], ScoreResult.FullAsPart)];
+            if (IsEmptyRead(name))
+                return predicted.Select(value => new Outcome(ScoreLevel.Action, value, ScoreResult.EmptyRead));
+            if (IsFullAsPart(reference, predicted, name))
+                return [new Outcome(ScoreLevel.Action, reference[0], ScoreResult.FullAsPart)];
             return Score(ScoreLevel.Action, reference, predicted);
         });
         return path.Concat(family).Concat(action);
@@ -105,7 +110,8 @@ public sealed record ComparedPath(string Path, string?[] Dataset, string?[] Reco
 
     private static string Category(string?[] actions, bool fine)
     {
-        if (actions.Length == 0) return Review.Confusion.None;
+        if (actions.Length == 0)
+            return Review.Confusion.None;
         var named = actions.OfType<string>().Select(action => fine ? action : action.Split('.')[0]).Distinct().Order().ToArray();
         return named.Length == 0 ? Review.Confusion.PathOnly : string.Join(" + ", named);
     }
@@ -138,7 +144,8 @@ public static class ReviewPredictions
         var predictions = new Dictionary<CallKey, FilePrediction[]>();
         foreach (var row in rows)
         {
-            if (CallKey.From(row) is not { } key || row["files"] is not JsonArray files) continue;
+            if (CallKey.From(row) is not { } key || row["files"] is not JsonArray files)
+                continue;
             var parsed = files.OfType<JsonObject>().Select(file => new FilePrediction(
                 JsonStrings.Value(file["path"]) ?? "", JsonStrings.Value(file["action"])))
                 .Where(file => file.Path.Length > 0).ToArray();

@@ -29,7 +29,8 @@ public sealed record LineClaim(FileLines File, IReadOnlyList<(int TextPosition, 
         var matched = new HashSet<string>(StringComparer.Ordinal);
         var samples = new List<string>();
         foreach (var (_, filePosition) in Pairs)
-            if (matched.Add(File[filePosition]) && samples.Count < maxSamples) samples.Add(File[filePosition]);
+            if (matched.Add(File[filePosition]) && samples.Count < maxSamples)
+                samples.Add(File[filePosition]);
         var textLines = Pairs.Select(pair => text.TextLine(pair.TextPosition)).Distinct().Order().ToList();
         return new Coverage(matched.Count, File.DistinctCount, samples, textLines);
     }
@@ -47,7 +48,8 @@ public sealed record LineClaim(FileLines File, IReadOnlyList<(int TextPosition, 
         foreach (var block in blocks.OrderByDescending(block => Free(block, taken)).ThenBy(block => block.TextStart))
         {
             var (start, length) = LongestFreeRun(block, taken, fileUsed);
-            if (length < minRun) continue;
+            if (length < minRun)
+                continue;
             for (var offset = start; offset < start + length; offset++)
             {
                 pairs.Add((block.TextStart + offset, block.FileStart + offset));
@@ -62,7 +64,8 @@ public sealed record LineClaim(FileLines File, IReadOnlyList<(int TextPosition, 
     {
         var free = 0;
         for (var offset = 0; offset < block.Length; offset++)
-            if (!taken[block.TextStart + offset]) free++;
+            if (!taken[block.TextStart + offset])
+                free++;
         return free;
     }
 
@@ -73,8 +76,10 @@ public sealed record LineClaim(FileLines File, IReadOnlyList<(int TextPosition, 
         for (var offset = 0; offset <= block.Length; offset++)
         {
             var free = offset < block.Length && !taken[block.TextStart + offset] && !fileUsed[block.FileStart + offset];
-            if (free) continue;
-            if (offset - runStart > best.Length) best = (runStart, offset - runStart);
+            if (free)
+                continue;
+            if (offset - runStart > best.Length)
+                best = (runStart, offset - runStart);
             runStart = offset + 1;
         }
         return best;

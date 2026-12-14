@@ -30,7 +30,8 @@ internal static class SyntaxPalette
 
     private static Color BaseColor(SyntaxKind kind, ReaderTheme theme)
     {
-        if (!TokenColors.TryGetValue(kind, out var pair)) return Color.Parse(theme.Foreground);
+        if (!TokenColors.TryGetValue(kind, out var pair))
+            return Color.Parse(theme.Foreground);
         return Color.Parse(theme.IsDark ? pair.Dark : pair.Light);
     }
 

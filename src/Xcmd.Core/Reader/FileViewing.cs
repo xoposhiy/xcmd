@@ -3,7 +3,10 @@ using Xcmd.Core.Repository;
 
 namespace Xcmd.Core.Reader;
 
-public enum FileViewMode { Text, Binary, Hex, Image, Structured }
+public enum FileViewMode
+{
+    Text, Binary, Hex, Image, Structured
+}
 
 public sealed record FileTextQuery(string Path, string Text, int CodePage, long Start, bool Backward);
 public sealed record FileTextMatch(long Offset, int Length, bool Wrapped = false);
@@ -11,9 +14,18 @@ public sealed record ViewerSource(string Path, bool IsArchiveReport = false);
 public sealed record ViewerCommitComparison(string Repository, string? ParentRevision, GitCommitChange Change);
 public sealed record ViewerDocument(string Path, string Caption, bool IsReadOnly = true, bool IsTemporary = false)
 {
-    public bool IsWorkingFile { get; init; }
-    public ViewerCommitComparison? CommitComparison { get; init; }
-    public bool OpenInDiff { get; init; }
+    public bool IsWorkingFile
+    {
+        get; init;
+    }
+    public ViewerCommitComparison? CommitComparison
+    {
+        get; init;
+    }
+    public bool OpenInDiff
+    {
+        get; init;
+    }
 }
 public sealed record ViewerFileVersion(long Length, DateTime LastWrite, DateTime Created);
 

@@ -12,7 +12,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class OpenFeedbackScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("open-feedback-resize-boundaries", "Continuous window resizing with fixed column widths remains responsive", async c =>
         {

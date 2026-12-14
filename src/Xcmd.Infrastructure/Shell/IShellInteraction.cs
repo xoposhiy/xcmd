@@ -1,7 +1,10 @@
 // @implements windows-file-actions
 namespace Xcmd.Infrastructure.Shell;
 
-public enum ShellMenuAction { None, AddToZip }
+public enum ShellMenuAction
+{
+    None, AddToZip
+}
 
 public interface IShellInteraction
 {

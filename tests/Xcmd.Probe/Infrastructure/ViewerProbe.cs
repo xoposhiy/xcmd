@@ -36,7 +36,8 @@ public static class ViewerProbe
         var hint = texts.Single(text => text.Name == "ViewerFeedbackStatus");
         ProbeContext.Equal(visible, hint.IsVisible, "Feedback guidance appears in the active viewer");
         ProbeContext.Equal(!visible, texts.Single(text => text.Name == "ViewerReadingStatus").IsVisible, "Reading status returns after feedback ends");
-        if (visible) ProbeContext.Check(hint.Text!.Contains("Ctrl+click", StringComparison.Ordinal), "Feedback guidance explains how to use controls");
+        if (visible)
+            ProbeContext.Check(hint.Text!.Contains("Ctrl+click", StringComparison.Ordinal), "Feedback guidance explains how to use controls");
     }
 
     public static double TextHeight(FileViewerWindow viewer) => viewer.Reader.TextContent.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.TextPresenter>().Single().TextLayout.Height;
@@ -55,14 +56,16 @@ public static class ViewerProbe
     public static async Task WheelAsync(ProbeContext c, FileViewerWindow viewer, double delta)
     {
         var point = viewer.Reader.TextContent.TranslatePoint(new Point(100, 100), viewer)!.Value;
-        viewer.MouseMove(point); viewer.MouseWheel(point, new Vector(0, delta));
+        viewer.MouseMove(point);
+        viewer.MouseWheel(point, new Vector(0, delta));
         await c.SettleAsync();
     }
 
     public static async Task ChooseEncodingAsync(ProbeContext c, FileViewerWindow viewer, int index)
     {
         await c.ClickAsync((MenuItem)viewer.Reader.Commands.Items[2]!, target: viewer);
-        for (var i = 0; i <= index; i++) await c.KeyAsync(Key.Down, target: viewer);
+        for (var i = 0; i <= index; i++)
+            await c.KeyAsync(Key.Down, target: viewer);
         await c.KeyAsync(Key.Enter, target: viewer);
     }
 
@@ -88,7 +91,8 @@ public static class ViewerProbe
     public static void WriteOversizedImage(string path)
     {
         using var stream = File.Create(path);
-        stream.Write(ImageSample()); stream.SetLength(ViewerFiles.MaximumImageBytes + 1L);
+        stream.Write(ImageSample());
+        stream.SetLength(ViewerFiles.MaximumImageBytes + 1L);
     }
 
     public static void PrepareSvgSamples(ProbeContext context)
@@ -124,14 +128,17 @@ public static class ViewerProbe
         surface.Canvas.Clear(new SKColor(22, 34, 54));
         using var paint = new SKPaint { Color = new SKColor(60, 140, 220), IsAntialias = true };
         surface.Canvas.DrawRect(60, 60, 240, 240, paint);
-        paint.Color = new SKColor(120, 220, 180); surface.Canvas.DrawCircle(430, 180, 100, paint);
-        using var image = surface.Snapshot(); using var data = image.Encode(SKEncodedImageFormat.Png, 100);
+        paint.Color = new SKColor(120, 220, 180);
+        surface.Canvas.DrawCircle(430, 180, 100, paint);
+        using var image = surface.Snapshot();
+        using var data = image.Encode(SKEncodedImageFormat.Png, 100);
         return data.ToArray();
     }
 
     public static void WriteLargeFile(string path, long length)
     {
-        using var stream = File.Create(path); stream.SetLength(length);
+        using var stream = File.Create(path);
+        stream.SetLength(length);
     }
 
     public static async Task MeasureOpenAsync(ProbeContext c, string name)

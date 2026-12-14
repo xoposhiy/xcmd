@@ -12,12 +12,15 @@ public static class PanelInputProbe
     public static async Task SelectAsync(this ProbeContext context, string name, PanelView? panel = null)
     {
         panel ??= context.Window.ActivePanel;
-        if (context.Window.ActivePanel != panel) await context.KeyAsync(Key.Tab);
+        if (context.Window.ActivePanel != panel)
+            await context.KeyAsync(Key.Tab);
         await context.KeyAsync(Key.Home, RawInputModifiers.Control);
         var index = panel.Rows.FindIndex(row => row.Name == name);
         Check(index >= 0, "Fixture item exists: " + name);
-        for (var i = 0; i < index; i++) context.PressKey(Key.Down);
-        if (index > 0) await context.SettleAsync();
+        for (var i = 0; i < index; i++)
+            context.PressKey(Key.Down);
+        if (index > 0)
+            await context.SettleAsync();
         Equal(name, panel.Current?.Name, "Keyboard cursor");
     }
 

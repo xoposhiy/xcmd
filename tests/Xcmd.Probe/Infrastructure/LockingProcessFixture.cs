@@ -32,7 +32,8 @@ public sealed class LockingProcessFixture : IAsyncDisposable
             RedirectStandardInput = true,
             WorkingDirectory = context.FixturePath
         };
-        foreach (var argument in new[] { directory ? "--hold-directory" : "--hold-file", path, ready }) start.ArgumentList.Add(argument);
+        foreach (var argument in new[] { directory ? "--hold-directory" : "--hold-file", path, ready })
+            start.ArgumentList.Add(argument);
         var fixture = new LockingProcessFixture(Process.Start(start)!);
         try
         {
@@ -45,7 +46,8 @@ public sealed class LockingProcessFixture : IAsyncDisposable
 
     public async Task ReleaseAsync()
     {
-        if (process.HasExited) return;
+        if (process.HasExited)
+            return;
         await process.StandardInput.WriteLineAsync("release");
         await process.StandardInput.FlushAsync();
         await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(5));
@@ -56,10 +58,17 @@ public sealed class LockingProcessFixture : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        try { await ReleaseAsync(); }
+        try
+        {
+            await ReleaseAsync();
+        }
         finally
         {
-            if (!process.HasExited) { process.Kill(); await process.WaitForExitAsync(); }
+            if (!process.HasExited)
+            {
+                process.Kill();
+                await process.WaitForExitAsync();
+            }
             process.Dispose();
         }
     }

@@ -45,10 +45,22 @@ public abstract partial class FileReaderControl : UserControl
     private protected bool imageCandidate;
     private protected bool binaryFile;
     private protected string? imageUnavailable;
-    public FileViewMode Mode { get; private set; }
-    public bool IsLoading { get; private set; }
-    public bool IsArchiveReport { get; private set; }
-    public bool IsSearching { get; private protected set; }
+    public FileViewMode Mode
+    {
+        get; private set;
+    }
+    public bool IsLoading
+    {
+        get; private set;
+    }
+    public bool IsArchiveReport
+    {
+        get; private set;
+    }
+    public bool IsSearching
+    {
+        get; private protected set;
+    }
     public string CurrentPath => IsEmbedded ? previewPath ?? "" : paths[index];
     public string? Error => error.IsVisible ? error.Text : null;
     public long ByteOffset => slice?.Offset ?? 0;
@@ -59,10 +71,16 @@ public abstract partial class FileReaderControl : UserControl
     public bool IsInformationVisible => information.IsVisible;
     public TextBlock Progress { get; } = new TextBlock() { Name = "ViewerProgress", MinWidth = 68, FontSize = UiPalette.MetaSize, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0) }.WithFeedbackId("FileViewerWindow.Progress");
     private protected readonly TextBlock titlePath = new TextBlock() { FontSize = UiPalette.MetaSize, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis, Margin = new Thickness(12, 0, 4, 0) }.WithFeedbackId("FileViewerWindow.titlePath");
-    public long VisibleEnd { get; private protected set; }
+    public long VisibleEnd
+    {
+        get; private protected set;
+    }
     public double ViewedPercent => FileLength == 0 ? 100 : 100d * VisibleEnd / FileLength;
     public ScrollBar FileScroll { get; } = new ScrollBar() { Name = "ViewerFileScroll", Orientation = Orientation.Vertical, Width = 16 }.WithFeedbackId("FileViewerWindow.FileScroll");
-    public SyntaxTextBox TextContent { get; } = new SyntaxTextBox()
+    public SyntaxTextBox TextContent
+    {
+        get;
+    } = new SyntaxTextBox()
     {
         Name = "ViewerContent",
         IsReadOnly = true,
@@ -78,18 +96,31 @@ public abstract partial class FileReaderControl : UserControl
     public TextBox Search { get; } = new TextBox() { Name = "ViewerSearch", PlaceholderText = "Find", MaxLength = 1024, Margin = new Thickness(0, 0, 12, 0) }.WithFeedbackId("FileViewerWindow.Search");
     private protected async void RunExternal(Func<Task> action)
     {
-        try { await action(); }
+        try
+        {
+            await action();
+        }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or ArgumentException)
-        { ShowError(failure.Message); }
+        {
+            ShowError(failure.Message);
+        }
     }
-    private protected void ShowError(string message) { error.Text = message; error.IsVisible = true; }
+    private protected void ShowError(string message)
+    {
+        error.Text = message;
+        error.IsVisible = true;
+    }
     internal void FocusReader()
     {
-        if (!TextContent.IsVisible || !TextContent.Focus()) Focus();
+        if (!TextContent.IsVisible || !TextContent.Focus())
+            Focus();
     }
     private protected sealed record EncodingChoice(string Label, int CodePage)
     {
-        public static EncodingChoice[] All { get; } = [new("Auto", 0), new("UTF-8", 65001), new("UTF-16 LE", 1200), new("UTF-16 BE", 1201),
+        public static EncodingChoice[] All
+        {
+            get;
+        } = [new("Auto", 0), new("UTF-8", 65001), new("UTF-16 LE", 1200), new("UTF-16 BE", 1201),
             new("UTF-32 LE", 12000), new("UTF-32 BE", 12001), new("Windows-1251", 1251), new("Windows-1252", 1252), new("DOS 866", 866), new("KOI8-R", 20866)];
     }
 
@@ -112,7 +143,10 @@ public abstract partial class FileReaderControl : UserControl
     private protected int? diffNavigationPosition, diffMatchPosition;
     private protected string? syntaxLanguage;
 
-    public abstract string SyntaxStatus { get; }
+    public abstract string SyntaxStatus
+    {
+        get;
+    }
     private protected abstract void UpdateControls();
     private protected abstract void ClearSearch(bool focus = true);
     private protected abstract Task HighlightPageAsync(CancellationToken token);
@@ -127,7 +161,10 @@ public abstract partial class FileReaderControl : UserControl
     private protected abstract void PlaceDiff(int position, int selection = 0, bool force = false, int? pageStart = null);
     private protected abstract void UpdateDiffReadingPosition();
     private protected abstract void MoveDiffViewport(double target);
-    private protected abstract int DiffTop { get; }
+    private protected abstract int DiffTop
+    {
+        get;
+    }
     public Menu Commands { get; } = new Menu() { Name = "ViewerMenu", MinHeight = 24 }.WithFeedbackId("FileViewerWindow.Commands");
     private protected readonly SyntaxHighlighter highlighter = new();
     private protected ReaderTheme activeTheme = ReaderThemes.Default;

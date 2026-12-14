@@ -26,7 +26,10 @@ internal sealed class FeedbackSurface
     private readonly FeedbackPickPath path;
     private Point? pointerPosition;
     private readonly Action<string> setHint;
-    public Action<Control?> RestoreFocus { get; }
+    public Action<Control?> RestoreFocus
+    {
+        get;
+    }
     private Control? hovered;
     private Control? pointed;
     private PointerEventArgs? lastPointerEvent;
@@ -34,7 +37,10 @@ internal sealed class FeedbackSurface
     private bool swallowRelease;
     private bool passingClick;
     private readonly List<FeedbackInteraction> interactions = [];
-    public bool IsPicking { get; private set; }
+    public bool IsPicking
+    {
+        get; private set;
+    }
 
     static FeedbackSurface()
     {
@@ -55,9 +61,12 @@ internal sealed class FeedbackSurface
 
     public FeedbackSurface(FeedbackController controller, Window window, Control root, Action<string> setHint, Action<Control?> restoreFocus)
     {
-        this.controller = controller; this.window = window; this.root = root;
+        this.controller = controller;
+        this.window = window;
+        this.root = root;
         path = new(window, root, overlay);
-        this.setHint = setHint; RestoreFocus = restoreFocus;
+        this.setHint = setHint;
+        RestoreFocus = restoreFocus;
         overlay.Children.Add(highlight);
         window.SetValue(SurfaceProperty, this);
         window.PointerExited += (_, _) => { pointerPosition = null; path.Clear(); Highlight(null); };
@@ -69,23 +78,29 @@ internal sealed class FeedbackSurface
 
     private void OnKeyDown(KeyEventArgs e)
     {
-        if (e.Handled || !window.IsEnabled) return;
+        if (e.Handled || !window.IsEnabled)
+            return;
         if (controller.Connected && controller.ShortcutMatches(e))
         {
             e.Handled = true;
-            if (IsPicking) Cancel();
-            else controller.RequestPick(window);
+            if (IsPicking)
+                Cancel();
+            else
+                controller.RequestPick(window);
         }
         else if (!controller.Connected && FeedbackController.LocalReportKey.Matches(e))
         {
             e.Handled = true;
-            if (IsPicking) Cancel();
-            else controller.Begin(window);
+            if (IsPicking)
+                Cancel();
+            else
+                controller.Begin(window);
         }
         else if (IsPicking)
         {
             e.Handled = true;
-            if (e.Key == Key.Escape) Cancel();
+            if (e.Key == Key.Escape)
+                Cancel();
             else if (e.Key is Key.Up or Key.Down && pointerPosition is { } point)
                 UpdateTarget(point, e.Key == Key.Up ? 1 : -1);
         }
@@ -99,19 +114,27 @@ internal sealed class FeedbackSurface
             swallowRelease = false;
             return;
         }
-        if (forwarding || lastPointerEvent == e) return;
+        if (forwarding || lastPointerEvent == e)
+            return;
         pointerPosition = e.GetPosition(window);
-        if (!IsPicking) return;
+        if (!IsPicking)
+            return;
         lastPointerEvent = e;
         switch (e)
         {
-            case PointerPressedEventArgs pressed: OnPointerPressed(pressed); break;
-            case PointerReleasedEventArgs released: OnPointerReleased(released); break;
+            case PointerPressedEventArgs pressed:
+                OnPointerPressed(pressed);
+                break;
+            case PointerReleasedEventArgs released:
+                OnPointerReleased(released);
+                break;
             case PointerWheelEventArgs wheel:
                 UpdateTarget(pointerPosition.Value, Math.Sign(wheel.Delta.Y));
                 e.Handled = true;
                 break;
-            default: UpdateTarget(pointerPosition.Value); break;
+            default:
+                UpdateTarget(pointerPosition.Value);
+                break;
         }
     }
 
@@ -128,7 +151,11 @@ internal sealed class FeedbackSurface
             passingClick = true;
             Forward(source, new PointerPressedEventArgs(source, e.Pointer, window, position, e.Timestamp, properties, e.KeyModifiers & ~PassModifiers, 1));
         }
-        else { pointed = path.At(position); swallowRelease = true; }
+        else
+        {
+            pointed = path.At(position);
+            swallowRelease = true;
+        }
         e.Handled = true;
     }
 
@@ -149,30 +176,39 @@ internal sealed class FeedbackSurface
         swallowRelease = false;
         var selected = pointed;
         pointed = null;
-        if (selected == null) return;
-        if (!window.IsVisible || path.At(e.GetPosition(window)) != selected) return;
+        if (selected == null)
+            return;
+        if (!window.IsVisible || path.At(e.GetPosition(window)) != selected)
+            return;
         StopPicking();
-        if (controller.Connected) controller.SelectTarget(window, selected, interactions);
-        else controller.OpenComment(window, selected, this, interactions.ToArray());
+        if (controller.Connected)
+            controller.SelectTarget(window, selected, interactions);
+        else
+            controller.OpenComment(window, selected, this, interactions.ToArray());
     }
 
     private void Forward(InputElement source, PointerEventArgs e)
     {
         forwarding = true;
-        try { source.RaiseEvent(e); }
+        try
+        {
+            source.RaiseEvent(e);
+        }
         finally { forwarding = false; }
     }
 
     private void UpdateTarget(Point point, int direction = 0)
     {
         var target = path.At(point, direction);
-        if (!controller.Connected) Highlight(target);
+        if (!controller.Connected)
+            Highlight(target);
     }
 
     public PointTakenTarget[] PreviewAt(PixelPoint point, bool includeAncestors)
     {
         var local = window.PointToClient(point);
-        if (IsPicking && !includeAncestors) pointerPosition ??= local;
+        if (IsPicking && !includeAncestors)
+            pointerPosition ??= local;
         return path.Preview(local, includeAncestors, IsPicking);
     }
 
@@ -180,7 +216,8 @@ internal sealed class FeedbackSurface
     {
         var local = window.PointToClient(point);
         if (!IsPicking || path.HitTest(local) is not { IsEffectivelyEnabled: true } target ||
-            window.InputHitTest(local) is not InputElement input) return;
+            window.InputHitTest(local) is not InputElement input)
+            return;
         interactions.Add(FeedbackController.DescribeInteraction(target, "Click"));
         using var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
         var time = (ulong)Environment.TickCount64;
@@ -195,7 +232,8 @@ internal sealed class FeedbackSurface
 
     public void SelectAtScreenPoint(PixelPoint point, string? ancestorId)
     {
-        if (path.RequestedAt(window.PointToClient(point), ancestorId) is not { } target) return;
+        if (path.RequestedAt(window.PointToClient(point), ancestorId) is not { } target)
+            return;
         StopPicking();
         controller.SelectTarget(window, target, interactions);
     }
@@ -212,16 +250,22 @@ internal sealed class FeedbackSurface
     {
         var wasPicking = IsPicking || interactions.Count > 0;
         StopPicking();
-        passingClick = false; pointed = null; interactions.Clear(); setHint("");
-        if (wasPicking) ClosePopups();
+        passingClick = false;
+        pointed = null;
+        interactions.Clear();
+        setHint("");
+        if (wasPicking)
+            ClosePopups();
         controller.EndSelection(window);
     }
 
     public void ClosePopups()
     {
         var popups = window.GetVisualDescendants().OfType<OverlayPopupHost>().Select(host => host.Parent).OfType<Popup>().ToArray();
-        foreach (var popup in popups.Reverse()) popup.IsOpen = false;
-        foreach (var menu in window.GetVisualDescendants().OfType<Menu>().ToArray()) menu.Close();
+        foreach (var popup in popups.Reverse())
+            popup.IsOpen = false;
+        foreach (var menu in window.GetVisualDescendants().OfType<Menu>().ToArray())
+            menu.Close();
     }
 
     private void StopPicking()
@@ -236,24 +280,29 @@ internal sealed class FeedbackSurface
     {
         if (hovered != control)
         {
-            if (hovered != null) hovered.DetachedFromVisualTree -= ClearDetachedHighlight;
+            if (hovered != null)
+                hovered.DetachedFromVisualTree -= ClearDetachedHighlight;
             hovered = control;
-            if (hovered != null) hovered.DetachedFromVisualTree += ClearDetachedHighlight;
+            if (hovered != null)
+                hovered.DetachedFromVisualTree += ClearDetachedHighlight;
         }
         if (control == null)
         {
             highlight.IsVisible = false;
-            if (overlay.Parent is Panel host) host.Children.Remove(overlay);
+            if (overlay.Parent is Panel host)
+                host.Children.Remove(overlay);
             return;
         }
 
         // Popup hosts share a layer above the window's regular overlays.
         var layer = control.FindAncestorOfType<OverlayPopupHost>()?.GetVisualParent() as Panel
             ?? (Panel?)OverlayLayer.GetOverlayLayer(root) ?? root as Panel;
-        if (layer == null) return;
+        if (layer == null)
+            return;
         if (overlay.Parent != layer)
         {
-            if (overlay.Parent is Panel previousLayer) previousLayer.Children.Remove(overlay);
+            if (overlay.Parent is Panel previousLayer)
+                previousLayer.Children.Remove(overlay);
             layer.Children.Add(overlay);
         }
         if (control.TranslatePoint(default, overlay) is not { } point)
@@ -261,8 +310,11 @@ internal sealed class FeedbackSurface
             highlight.IsVisible = false;
             return;
         }
-        Canvas.SetLeft(highlight, point.X); Canvas.SetTop(highlight, point.Y);
-        highlight.Width = control.Bounds.Width; highlight.Height = control.Bounds.Height; highlight.IsVisible = true;
+        Canvas.SetLeft(highlight, point.X);
+        Canvas.SetTop(highlight, point.Y);
+        highlight.Width = control.Bounds.Width;
+        highlight.Height = control.Bounds.Height;
+        highlight.IsVisible = true;
     }
 
     private void ClearDetachedHighlight(object? sender, VisualTreeAttachmentEventArgs e) => Highlight(null);

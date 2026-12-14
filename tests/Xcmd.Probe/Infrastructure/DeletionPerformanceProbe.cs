@@ -34,8 +34,10 @@ public static class DeletionPerformanceProbe
             context.Window.OperationsView.ToggleDetails();
             while (!job.IsFinished)
             {
-                if (watch.Elapsed > TimeSpan.FromSeconds(60)) throw new TimeoutException("Deletion did not finish.");
-                if (context.Window.OperationDialog != null) throw new InvalidOperationException("Deletion requested an unexpected error decision.");
+                if (watch.Elapsed > TimeSpan.FromSeconds(60))
+                    throw new TimeoutException("Deletion did not finish.");
+                if (context.Window.OperationDialog != null)
+                    throw new InvalidOperationException("Deletion requested an unexpected error decision.");
                 await Task.Delay(5);
                 context.Window.UpdateLayout();
                 AvaloniaHeadlessPlatform.ForceRenderTimerTick();

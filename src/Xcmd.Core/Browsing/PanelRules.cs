@@ -5,12 +5,18 @@ namespace Xcmd.Core.Browsing;
 
 public sealed record FileEntry(string FullPath, string Name, bool IsDirectory, long Size, DateTime ModifiedUtc, bool IsParent = false, bool IsLink = false)
 {
-    public GitEntryStatus? GitStatus { get; init; }
+    public GitEntryStatus? GitStatus
+    {
+        get; init;
+    }
     public string Extension => IsDirectory || (Name.StartsWith('.') && Name.IndexOf('.', 1) < 0)
         ? "" : Path.GetExtension(Name).TrimStart('.');
 }
 
-public enum SortField { Name, Extension, Size, Modified }
+public enum SortField
+{
+    Name, Extension, Size, Modified
+}
 
 public sealed record SortOrder(SortField Field = SortField.Name, bool Descending = false);
 
@@ -40,7 +46,8 @@ public static class PanelRules
 
     private static int Compare(FileEntry left, FileEntry right, SortOrder order)
     {
-        if (left.IsParent != right.IsParent) return left.IsParent ? -1 : 1;
+        if (left.IsParent != right.IsParent)
+            return left.IsParent ? -1 : 1;
         if (left.IsDirectory != right.IsDirectory)
             return left.IsDirectory ? -1 : 1;
         // Directory placement and directory name order do not change with the file sort direction.
@@ -66,12 +73,14 @@ public static class PanelRules
             if (char.IsAsciiDigit(left[a]) && char.IsAsciiDigit(right[b]))
             {
                 var result = CompareNumberParts(left, ref a, right, ref b);
-                if (result != 0) return result;
+                if (result != 0)
+                    return result;
             }
             else
             {
                 var result = char.ToUpperInvariant(left[a++]).CompareTo(char.ToUpperInvariant(right[b++]));
-                if (result != 0) return result;
+                if (result != 0)
+                    return result;
             }
         }
         var lengthResult = (left.Length - a).CompareTo(right.Length - b);
@@ -89,17 +98,21 @@ public static class PanelRules
     private static ReadOnlySpan<char> ReadNumberPart(string text, ref int index)
     {
         var start = index;
-        while (index < text.Length && char.IsAsciiDigit(text[index])) index++;
+        while (index < text.Length && char.IsAsciiDigit(text[index]))
+            index++;
         return text.AsSpan(start, index - start).TrimStart('0');
     }
 
     public static string? ValidateName(string name)
     {
-        if (string.IsNullOrWhiteSpace(name)) return "Enter a name.";
+        if (string.IsNullOrWhiteSpace(name))
+            return "Enter a name.";
         if (name is "." or ".." || name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
             return "Use a single valid file name.";
-        if (name.EndsWith(' ') || name.EndsWith('.')) return "A name cannot end with a space or a dot.";
-        if (name.Length > 255) return "A name cannot exceed 255 characters.";
+        if (name.EndsWith(' ') || name.EndsWith('.'))
+            return "A name cannot end with a space or a dot.";
+        if (name.Length > 255)
+            return "A name cannot exceed 255 characters.";
         if (IsReservedName(name))
             return "This name is reserved by Windows.";
         return null;
@@ -108,9 +121,12 @@ public static class PanelRules
     private static bool IsReservedName(string name)
     {
         var stem = name.Split('.')[0];
-        if (new[] { "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$" }.Contains(stem, StringComparer.OrdinalIgnoreCase)) return true;
-        if (stem.Length != 4) return false;
-        if (!stem.StartsWith("COM", StringComparison.OrdinalIgnoreCase) && !stem.StartsWith("LPT", StringComparison.OrdinalIgnoreCase)) return false;
+        if (new[] { "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$" }.Contains(stem, StringComparer.OrdinalIgnoreCase))
+            return true;
+        if (stem.Length != 4)
+            return false;
+        if (!stem.StartsWith("COM", StringComparison.OrdinalIgnoreCase) && !stem.StartsWith("LPT", StringComparison.OrdinalIgnoreCase))
+            return false;
         return "123456789¹²³".Contains(stem[3]);
     }
 }

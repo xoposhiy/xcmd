@@ -20,7 +20,10 @@ public sealed record ResponseCost(string? Model, string? Snapshot, ResponseUsage
 public sealed record ResponseRecord(ResponseKey Key, string Agent, long At, string? Message, ResponseCost Cost)
 {
     public bool IsRecorded { get; init; } = true;
-    public int EmissionOrder { get; init; }
+    public int EmissionOrder
+    {
+        get; init;
+    }
 }
 
 public sealed record SessionResponse(int Index, ResponseRecord Record, IReadOnlyList<TraceCall> Calls)

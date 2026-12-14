@@ -3,10 +3,22 @@ namespace Xcmd.Core.Transfers;
 
 public sealed record FileUser(int ProcessId, string Name, string Path, DateTime StartedAtUtc)
 {
-    public string? ExecutableName { get; init; }
-    public string? ApplicationName { get; init; }
-    public string? WindowTitle { get; init; }
-    public string? WindowKey { get; init; }
+    public string? ExecutableName
+    {
+        get; init;
+    }
+    public string? ApplicationName
+    {
+        get; init;
+    }
+    public string? WindowTitle
+    {
+        get; init;
+    }
+    public string? WindowKey
+    {
+        get; init;
+    }
 }
 
 public sealed class FileInUseException(string message, FileUser[] users, Exception inner) : IOException(message, inner)

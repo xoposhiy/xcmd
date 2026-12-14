@@ -8,15 +8,19 @@ internal static class TranscriptPath
 
     private static string Decode(string path)
     {
-        if (string.IsNullOrWhiteSpace(path) || path.Any(char.IsControl)) return "";
+        if (string.IsNullOrWhiteSpace(path) || path.Any(char.IsControl))
+            return "";
         if (path.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
         {
             path = FromFileUri(path);
         }
         path = path.Replace('\\', '/');
-        if (path.StartsWith("//?/UNC/", StringComparison.OrdinalIgnoreCase)) path = "//" + path[8..];
-        else if (path.StartsWith("//?/") && path.Length >= 7 && char.IsAsciiLetter(path[4]) && path[5..7] == ":/") path = path[4..];
-        if (path.StartsWith("//./") || path.StartsWith("//?/") || path.Contains(':') && !HasDrive(path)) return "";
+        if (path.StartsWith("//?/UNC/", StringComparison.OrdinalIgnoreCase))
+            path = "//" + path[8..];
+        else if (path.StartsWith("//?/") && path.Length >= 7 && char.IsAsciiLetter(path[4]) && path[5..7] == ":/")
+            path = path[4..];
+        if (path.StartsWith("//./") || path.StartsWith("//?/") || path.Contains(':') && !HasDrive(path))
+            return "";
         return path;
     }
 

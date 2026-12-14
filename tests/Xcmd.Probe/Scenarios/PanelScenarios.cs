@@ -14,7 +14,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class PanelScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("real-directory-and-render", "UC20; architecture gate", async c =>
         {

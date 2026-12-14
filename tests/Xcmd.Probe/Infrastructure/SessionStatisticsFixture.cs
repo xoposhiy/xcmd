@@ -52,6 +52,9 @@ internal static class SessionStatisticsFixture
     {
         var path = Path.Combine(root, session.Id + ".jsonl");
         File.WriteAllText(path, records);
-        return session with { TranscriptPath = path };
+        return session with
+        {
+            TranscriptPath = path
+        };
     }
 }

@@ -15,17 +15,23 @@ internal sealed class ArchiveController(string? cacheDirectory, IArchiveContents
 
     public bool CancelOpening()
     {
-        if (opening.Count == 0) return false;
-        foreach (var panel in opening) panel.Session.CancelLoad();
+        if (opening.Count == 0)
+            return false;
+        foreach (var panel in opening)
+            panel.Session.CancelLoad();
         return true;
     }
 
     public async Task OpenAsync(PanelView panel, FileEntry? entry = null)
     {
-        if (opening.Contains(panel)) return;
+        if (opening.Contains(panel))
+            return;
         entry ??= panel.Current?.Entry;
         if (entry is not { IsDirectory: false })
-        { ui.SetError("Select a file to open as an archive."); return; }
+        {
+            ui.SetError("Select a file to open as an archive.");
+            return;
+        }
         var hadFocus = panel.Table.IsKeyboardFocusWithin;
         opening.Add(panel);
         ui.SetStatus("Opening archive: " + entry.Name + " · Escape cancels");
@@ -33,8 +39,10 @@ internal sealed class ArchiveController(string? cacheDirectory, IArchiveContents
         {
             var loaded = await panel.LoadAsync(ArchivePath.Root(entry.FullPath), selectName: "..");
             ui.SetError(panel.Session.Error);
-            if (!loaded && panel.Session.Error == null) ui.SetStatus("Archive opening cancelled.");
-            if (hadFocus && canReturnFocus(panel)) panel.FocusCurrent();
+            if (!loaded && panel.Session.Error == null)
+                ui.SetStatus("Archive opening cancelled.");
+            if (hadFocus && canReturnFocus(panel))
+                panel.FocusCurrent();
         }
         finally { opening.Remove(panel); }
     }
@@ -43,7 +51,8 @@ internal sealed class ArchiveController(string? cacheDirectory, IArchiveContents
     {
         var physical = await Files.MaterializeAsync(path, CancellationToken.None);
         await launch(LaunchPlans.OpenFile(physical, ArchivePath.WorkingDirectory(directory)));
-        if (ArchivePath.IsEntry(path)) ui.SetError("Opened a temporary copy. Use F5 to extract a file before editing it.");
+        if (ArchivePath.IsEntry(path))
+            ui.SetError("Opened a temporary copy. Use F5 to extract a file before editing it.");
     }
 
     public void Dispose() => Files.Dispose();

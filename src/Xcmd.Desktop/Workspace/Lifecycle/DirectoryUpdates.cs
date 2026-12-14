@@ -30,13 +30,15 @@ public sealed class DirectoryUpdates : IDisposable
 
     public async Task PollAsync()
     {
-        if (checking || disposed) return;
+        if (checking || disposed)
+            return;
         checking = true;
         try
         {
             foreach (var panel in panels)
             {
-                if (disposed) return;
+                if (disposed)
+                    return;
                 await panel.PollAsync();
             }
         }
@@ -52,7 +54,8 @@ public sealed class DirectoryUpdates : IDisposable
     {
         disposed = true;
         timer.Stop();
-        foreach (var panel in panels) panel.Dispose();
+        foreach (var panel in panels)
+            panel.Dispose();
     }
 
     private sealed class PanelUpdates(DirectoryUpdates owner, PanelView panel) : IDisposable
@@ -68,27 +71,33 @@ public sealed class DirectoryUpdates : IDisposable
             if (liveGit || panel.IsSearchResults || ArchivePath.IsEntry(path))
             {
                 StopMonitoring();
-                if (liveGit) await RefreshGitAsync();
+                if (liveGit)
+                    await RefreshGitAsync();
                 return;
             }
 
-            if (path.Length > 0) await RefreshDirectoryAsync(path);
+            if (path.Length > 0)
+                await RefreshDirectoryAsync(path);
         }
 
         private async Task RefreshDirectoryAsync(string path)
         {
             var current = MonitorFor(path);
             await current.ProbeAsync();
-            if (!owner.CanApply || owner.window.IsBusy || !current.IsQuiet) return;
+            if (!owner.CanApply || owner.window.IsBusy || !current.IsQuiet)
+                return;
 
             var revision = current.Revision;
-            if (revision == appliedRevision) return;
-            if (await RefreshAsync(() => owner.CanApply)) appliedRevision = revision;
+            if (revision == appliedRevision)
+                return;
+            if (await RefreshAsync(() => owner.CanApply))
+                appliedRevision = revision;
         }
 
         private DirectoryMonitor MonitorFor(string path)
         {
-            if (monitor?.Path == path) return monitor;
+            if (monitor?.Path == path)
+                return monitor;
             StopMonitoring();
             appliedRevision = -1;
             monitor = new DirectoryMonitor(path);
@@ -97,8 +106,10 @@ public sealed class DirectoryUpdates : IDisposable
 
         private async Task RefreshGitAsync()
         {
-            if (owner.window.IsBusy || !CanRefreshGit()) return;
-            if (lastGitRefresh is long last && Stopwatch.GetElapsedTime(last) < TimeSpan.FromSeconds(3)) return;
+            if (owner.window.IsBusy || !CanRefreshGit())
+                return;
+            if (lastGitRefresh is long last && Stopwatch.GetElapsedTime(last) < TimeSpan.FromSeconds(3))
+                return;
             lastGitRefresh = Stopwatch.GetTimestamp();
             await RefreshAsync(CanRefreshGit);
         }

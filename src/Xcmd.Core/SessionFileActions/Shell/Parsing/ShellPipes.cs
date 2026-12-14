@@ -10,7 +10,8 @@ internal static class ShellPipes
     // The command output goes to a file or to a command that does not print it.
     public static bool HidesOutput(List<ShellCommand> commands, ShellCommand operation)
     {
-        if (RedirectsOutput(operation)) return true;
+        if (RedirectsOutput(operation))
+            return true;
         for (var index = commands.IndexOf(operation); index >= 0 && index + 1 < commands.Count && commands[index].Separator == "|"; index++)
             if (RedirectsOutput(commands[index + 1]) ||
                 commands[index + 1].Is("out-null", "measure-object", "convertfrom-json", "set-content", "add-content", "out-file", "wc"))
@@ -24,11 +25,16 @@ internal static class ShellPipes
 
     public static bool IsOutputFilter(ShellCommand c)
     {
-        if (c.Is("out-string")) return true;
-        if (c.Is("select-object")) return !c.Args.Contains("-InputObject", StringComparer.OrdinalIgnoreCase);
-        if (c.Is("foreach-object", "%")) return c.Args is [var value] && value.Equals("Line", StringComparison.OrdinalIgnoreCase);
-        if (c.Is("sed")) return c.Args is ["-n", var range] && Regex.IsMatch(range, @"^[\d,$]+p$");
-        if (c.Is("cut")) return c.Args is [var columns] && Regex.IsMatch(columns, @"^-c[\d,-]+$");
+        if (c.Is("out-string"))
+            return true;
+        if (c.Is("select-object"))
+            return !c.Args.Contains("-InputObject", StringComparer.OrdinalIgnoreCase);
+        if (c.Is("foreach-object", "%"))
+            return c.Args is [var value] && value.Equals("Line", StringComparison.OrdinalIgnoreCase);
+        if (c.Is("sed"))
+            return c.Args is ["-n", var range] && Regex.IsMatch(range, @"^[\d,$]+p$");
+        if (c.Is("cut"))
+            return c.Args is [var columns] && Regex.IsMatch(columns, @"^-c[\d,-]+$");
         return c.Is("head", "tail") && HasOnlyLineLimit(c.Args);
     }
 

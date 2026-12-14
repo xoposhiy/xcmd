@@ -19,18 +19,22 @@ internal sealed class StructuredJsonRows(StructuredJsonSource source, Structured
     public StructuredJsonRow? Next(StructuredJsonRow row)
     {
         var id = row.Element;
-        if (!row.Closing && Expanded(id)) return new(Tree[id].Children[0]);
+        if (!row.Closing && Expanded(id))
+            return new(Tree[id].Children[0]);
         var next = Tree.Sibling(id, 1);
-        if (next != id) return new(next);
+        if (next != id)
+            return new(next);
         return Tree[id].Parent >= 0 ? new(Tree[id].Parent, Closing: true) : null;
     }
 
     public StructuredJsonRow? Previous(StructuredJsonRow row)
     {
         var id = row.Element;
-        if (row.Closing) return LastRow(Tree[id].Children[^1]);
+        if (row.Closing)
+            return LastRow(Tree[id].Children[^1]);
         var previous = Tree.Sibling(id, -1);
-        if (previous != id) return LastRow(previous);
+        if (previous != id)
+            return LastRow(previous);
         return Tree[id].Parent >= 0 ? new(Tree[id].Parent) : null;
     }
 
@@ -40,18 +44,23 @@ internal sealed class StructuredJsonRows(StructuredJsonSource source, Structured
     {
         var id = Tree.ElementAt(position);
         foreach (var ancestor in Tree.Ancestors(id))
-            if (!Expanded(ancestor)) id = ancestor;
+            if (!Expanded(ancestor))
+                id = ancestor;
 
-        if (!Expanded(id)) return new(id);
-        if (position >= Tree[id].End - 1) return new(id, Closing: true);
+        if (!Expanded(id))
+            return new(id);
+        if (position >= Tree[id].End - 1)
+            return new(id, Closing: true);
         var children = Tree[id].Children;
         var low = 0;
         var high = children.Count;
         while (low < high)
         {
             var middle = low + (high - low) / 2;
-            if (Tree[children[middle]].Start <= position) low = middle + 1;
-            else high = middle;
+            if (Tree[children[middle]].Start <= position)
+                low = middle + 1;
+            else
+                high = middle;
         }
         return low == 0 ? new(id) : LastRow(children[low - 1]);
     }

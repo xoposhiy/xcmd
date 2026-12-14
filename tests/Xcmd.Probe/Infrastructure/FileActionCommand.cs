@@ -25,27 +25,34 @@ internal static class FileActionCommand
 
     internal static int Run(string[] args)
     {
-        if (args.Length < 2) return Usage();
+        if (args.Length < 2)
+            return Usage();
         int limit = int.MaxValue;
         HashSet<int>? selected = null;
         string? reference = null;
         for (int i = 2; i < args.Length; i += 2)
         {
-            if (i + 1 == args.Length) return Usage();
+            if (i + 1 == args.Length)
+                return Usage();
             var value = args[i + 1];
             switch (args[i])
             {
-                case "--through-line" when int.TryParse(value, out limit) && limit > 0: break;
+                case "--through-line" when int.TryParse(value, out limit) && limit > 0:
+                    break;
                 case "--calls":
                     selected = [];
                     foreach (var word in value.Split(','))
                     {
-                        if (!int.TryParse(word, out var line) || line <= 0) return Usage();
+                        if (!int.TryParse(word, out var line) || line <= 0)
+                            return Usage();
                         selected.Add(line);
                     }
                     break;
-                case "--reference": reference = value; break;
-                default: return Usage();
+                case "--reference":
+                    reference = value;
+                    break;
+                default:
+                    return Usage();
             }
         }
 
@@ -57,7 +64,8 @@ internal static class FileActionCommand
                 index == 0 ? $"{row.Line}" : $"{row.Line}.{index + 1}", FileActionRecognizer.Recognize(row.Call)))).ToArray();
         if (reference == null)
         {
-            foreach (var row in predictions) Console.WriteLine(JsonSerializer.Serialize(row, Json));
+            foreach (var row in predictions)
+                Console.WriteLine(JsonSerializer.Serialize(row, Json));
         }
         else
         {
@@ -96,7 +104,8 @@ internal static class FileActionCommand
 
     private static IEnumerable<string> Lines(StreamReader reader, int limit)
     {
-        for (var i = 0; i < limit && reader.ReadLine() is { } line; i++) yield return line;
+        for (var i = 0; i < limit && reader.ReadLine() is { } line; i++)
+            yield return line;
     }
 
     private static int Usage()

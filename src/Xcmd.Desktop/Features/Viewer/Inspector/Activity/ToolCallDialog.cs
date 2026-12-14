@@ -26,7 +26,8 @@ internal sealed class ToolCallDialog : Window
         MinWidth = 360;
         MinHeight = 280;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        if (details != null) PlaceBesideDetails(details);
+        if (details != null)
+            PlaceBesideDetails(details);
 
         var layout = Grid("SessionInspector.toolCallDialogContent", "*", "Auto,*");
         layout.Margin = UiPalette.FormMargin;
@@ -42,10 +43,12 @@ internal sealed class ToolCallDialog : Window
     {
         Width = 1100;
         Height = 720;
-        if (GetTopLevel(details) is not Window owner) return;
+        if (GetTopLevel(details) is not Window owner)
+            return;
         var anchor = details.PointToScreen(default);
         var screen = owner.Screens.ScreenFromPoint(anchor) ?? owner.Screens.ScreenFromWindow(owner);
-        if (screen == null) return;
+        if (screen == null)
+            return;
 
         var area = screen.WorkingArea;
         var scale = screen.Scaling;
@@ -115,7 +118,8 @@ internal sealed class ToolCallDialog : Window
 
     private static string UsageText(ResponseUsage? usage)
     {
-        if (usage == null) return "No token usage recorded.";
+        if (usage == null)
+            return "No token usage recorded.";
 
         var writes = usage.CacheWrites.Values.Sum(tokens => (decimal)tokens);
         var input = usage.Input + (decimal)usage.CacheRead + writes;
@@ -183,7 +187,8 @@ internal sealed class ToolCallDialog : Window
 
     private static string? FormatJson(string? text)
     {
-        if (text == null || text.AsSpan().TrimStart() is not ['{' or '[', ..]) return text;
+        if (text == null || text.AsSpan().TrimStart() is not ['{' or '[', ..])
+            return text;
         try
         {
             using var document = JsonDocument.Parse(text);

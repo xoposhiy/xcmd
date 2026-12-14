@@ -18,7 +18,8 @@ public static class CollectCommand
     public static int Run(string datasetDirectory)
     {
         var executable = Environment.ProcessPath ?? throw new InvalidOperationException("Unknown executable path.");
-        if (!IsElevated()) return RestartElevated(executable, datasetDirectory);
+        if (!IsElevated())
+            return RestartElevated(executable, datasetDirectory);
         try
         {
             return Collect(executable, datasetDirectory);
@@ -62,7 +63,8 @@ public static class CollectCommand
         var status = new Status(collector, monitor, store.CountCalls());
         Say(store, $"collecting into {store.Root}. Press Ctrl+C to stop.");
         Say(store, "Codex asks to trust new hooks once: run /hooks in Codex.");
-        foreach (var line in Legend) Console.WriteLine(line);
+        foreach (var line in Legend)
+            Console.WriteLine(line);
         Say(store, status.Line());
         try
         {
@@ -104,7 +106,8 @@ public static class CollectCommand
                 if (DateTime.Now - lastStatus > StatusInterval)
                 {
                     var line = status.Line();
-                    if (line != shown) Say(store, line);
+                    if (line != shown)
+                        Say(store, line);
                     shown = line;
                     lastStatus = DateTime.Now;
                 }
@@ -113,7 +116,10 @@ public static class CollectCommand
             {
                 Say(store, $"labeling error: {exception}");
             }
-            try { await Task.Delay(LabelingInterval, stop); }
+            try
+            {
+                await Task.Delay(LabelingInterval, stop);
+            }
             catch (OperationCanceledException) { return; }
         }
     }
@@ -144,9 +150,12 @@ public static class CollectCommand
             var line = string.Join(" | ", agents) + $" | {collector.InProgressCount} in progress";
 
             var warnings = new List<string>();
-            if (counters.LateFileEvents > 0) warnings.Add($"{counters.LateFileEvents} late file events");
-            if (counters.EventsAfterClose > 0) warnings.Add($"{counters.EventsAfterClose} file events after call end");
-            if (monitor.EventsLost > 0) warnings.Add($"{monitor.EventsLost} ETW events lost");
+            if (counters.LateFileEvents > 0)
+                warnings.Add($"{counters.LateFileEvents} late file events");
+            if (counters.EventsAfterClose > 0)
+                warnings.Add($"{counters.EventsAfterClose} file events after call end");
+            if (monitor.EventsLost > 0)
+                warnings.Add($"{monitor.EventsLost} ETW events lost");
             return warnings.Count == 0 ? line : line + " | warnings: " + string.Join(", ", warnings);
         }
     }

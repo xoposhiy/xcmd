@@ -17,7 +17,11 @@ public static class FileTypeSettings
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
             var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
-            try { File.Copy(BundledPath, temporary); File.Move(temporary, path, overwrite: false); }
+            try
+            {
+                File.Copy(BundledPath, temporary);
+                File.Move(temporary, path, overwrite: false);
+            }
             finally { if (File.Exists(temporary)) File.Delete(temporary); }
         }
         return Parse(await File.ReadAllTextAsync(path));

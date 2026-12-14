@@ -21,21 +21,29 @@ public sealed class FileConflictDialog : Window
 
     public FileConflictDialog(FileConflict conflict, Feedback.FeedbackController feedback)
     {
-        Title = "Name conflict"; Width = 620; MinWidth = 440; SizeToContent = SizeToContent.Height;
-        CanResize = false; WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        Title = "Name conflict";
+        Width = 620;
+        MinWidth = 440;
+        SizeToContent = SizeToContent.Height;
+        CanResize = false;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
         var replaceAllowed = !conflict.Source.IsDirectory && !conflict.Destination.IsDirectory && !conflict.Destination.IsLink;
         NewName.Text = FileOperationNames.CopyName(conflict.Source);
         AutomationProperties.SetAutomationId(NewName, "file-conflict.new-name");
         ToolTip.SetTip(ApplyToAll, "Apply Skip or Replace to matching conflicts in this operation.");
         var comparison = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*") }.WithFeedbackId("FileOperationDialogs.comparison");
         comparison.Children.Add(Describe("Source", conflict.Source));
-        var target = Describe("Destination", conflict.Destination); target.Margin = new Thickness(12, 0, 0, 0);
-        Grid.SetColumn(target, 1); comparison.Children.Add(target);
+        var target = Describe("Destination", conflict.Destination);
+        target.Margin = new Thickness(12, 0, 0, 0);
+        Grid.SetColumn(target, 1);
+        comparison.Children.Add(target);
         var nameRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*") }.WithFeedbackId("FileOperationDialogs.nameRow");
         nameRow.Children.Add(new TextBlock { Text = "New name", Margin = new Thickness(0, 0, 10, 0), VerticalAlignment = VerticalAlignment.Center }.WithFeedbackId("FileOperationDialogs.content"));
-        Grid.SetColumn(NewName, 1); nameRow.Children.Add(NewName);
+        Grid.SetColumn(NewName, 1);
+        nameRow.Children.Add(NewName);
         var skip = Choice(OperationShortcuts.Skip.AccessLabel("Skip"), "ConflictSkip", ConflictAction.Skip);
-        var replace = Choice(OperationShortcuts.Replace.AccessLabel("Replace"), "ConflictReplace", ConflictAction.Replace); replace.IsEnabled = replaceAllowed;
+        var replace = Choice(OperationShortcuts.Replace.AccessLabel("Replace"), "ConflictReplace", ConflictAction.Replace);
+        replace.IsEnabled = replaceAllowed;
         var rename = Choice(OperationShortcuts.Rename.AccessLabel("Rename"), "ConflictRename", ConflictAction.Rename);
         var cancel = Choice(OperationShortcuts.Cancel.AccessLabel("Cancel operation"), "ConflictCancel", ConflictAction.Cancel);
         ApplyToAll.IsCheckedChanged += (_, _) =>
@@ -55,17 +63,32 @@ public sealed class FileConflictDialog : Window
             }
         }.WithFeedbackId("FileOperationDialogs.content.3");
         var choices = new[] { skip, rename, replace, cancel };
-        void Default(Button selected) { foreach (var button in choices) button.IsDefault = button == selected; }
+        void Default(Button selected)
+        {
+            foreach (var button in choices)
+                button.IsDefault = button == selected;
+        }
         Default(skip);
         NewName.GotFocus += (_, _) => Default(rename);
-        foreach (var button in choices) button.GotFocus += (_, _) => Default(button);
+        foreach (var button in choices)
+            button.GotFocus += (_, _) => Default(button);
         Opened += (_, _) => skip.Focus();
         AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (feedback.IsPickingIn(this) || feedback.ActiveComment != null) return;
-            if (OperationShortcuts.Cancel.Matches(e)) { Decided?.Invoke(new(ConflictAction.Cancel)); e.Handled = true; }
-            else if (e.Key == Key.Enter && NewName.IsFocused) { Decide(ConflictAction.Rename); e.Handled = true; }
-            else e.Handled = HandleAccessKey(e, replaceAllowed);
+            if (feedback.IsPickingIn(this) || feedback.ActiveComment != null)
+                return;
+            if (OperationShortcuts.Cancel.Matches(e))
+            {
+                Decided?.Invoke(new(ConflictAction.Cancel));
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Enter && NewName.IsFocused)
+            {
+                Decide(ConflictAction.Rename);
+                e.Handled = true;
+            }
+            else
+                e.Handled = HandleAccessKey(e, replaceAllowed);
         }, RoutingStrategies.Tunnel);
 
         Button Choice(string label, string name, ConflictAction action)
@@ -79,7 +102,12 @@ public sealed class FileConflictDialog : Window
 
     private bool HandleAccessKey(KeyEventArgs e, bool replaceAllowed)
     {
-        if (OperationShortcuts.Apply.Matches(e)) { ApplyToAll.IsChecked = ApplyToAll.IsChecked != true; ApplyToAll.Focus(); return true; }
+        if (OperationShortcuts.Apply.Matches(e))
+        {
+            ApplyToAll.IsChecked = ApplyToAll.IsChecked != true;
+            ApplyToAll.Focus();
+            return true;
+        }
         ConflictAction? action = e switch
         {
             _ when replaceAllowed && OperationShortcuts.Replace.Matches(e) => ConflictAction.Replace,
@@ -87,8 +115,10 @@ public sealed class FileConflictDialog : Window
             _ when OperationShortcuts.Rename.Matches(e) => ConflictAction.Rename,
             _ => null
         };
-        if (action is not { } choice) return false;
-        Decide(choice); return true;
+        if (action is not { } choice)
+            return false;
+        Decide(choice);
+        return true;
     }
 
     private static StackPanel Describe(string label, FileEntry entry)
@@ -110,7 +140,11 @@ public sealed class FileConflictDialog : Window
     private void Decide(ConflictAction action)
     {
         if (action == ConflictAction.Rename && PanelRules.ValidateName(NewName.Text ?? "") is { } error)
-        { Error.Text = error; NewName.Focus(); return; }
+        {
+            Error.Text = error;
+            NewName.Focus();
+            return;
+        }
         Decided?.Invoke(new(action, NewName.Text, action != ConflictAction.Rename && ApplyToAll.IsChecked == true));
     }
 }
@@ -126,8 +160,11 @@ public sealed class FileDeleteDialog : Window
     public FileDeleteDialog(FileOperationRequest request, Feedback.FeedbackController feedback)
     {
         Title = "Delete";
-        Width = 460; MinWidth = 440; SizeToContent = SizeToContent.Height;
-        CanResize = false; WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        Width = 460;
+        MinWidth = 440;
+        SizeToContent = SizeToContent.Height;
+        CanResize = false;
+        WindowStartupLocation = WindowStartupLocation.CenterOwner;
         Permanently.IsChecked = request.Kind == FileOperationKind.Delete;
         Recycle.IsChecked = !Permanently.IsChecked;
         UpdateQuestion();
@@ -161,15 +198,30 @@ public sealed class FileDeleteDialog : Window
         Opened += (_, _) => confirm.Focus();
         AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (feedback.IsPickingIn(this) || feedback.ActiveComment != null) return;
+            if (feedback.IsPickingIn(this) || feedback.ActiveComment != null)
+                return;
             if (OperationShortcuts.Recycle.Matches(e) || OperationShortcuts.Permanent.Matches(e))
             {
                 var option = OperationShortcuts.Recycle.Matches(e) ? Recycle : Permanently;
-                option.IsChecked = true; option.Focus(); e.Handled = true;
+                option.IsChecked = true;
+                option.Focus();
+                e.Handled = true;
             }
-            else if (OperationShortcuts.ConfirmDelete.Matches(e)) { Confirmed?.Invoke(SelectedKind); e.Handled = true; }
-            else if (OperationShortcuts.Cancel.Matches(e)) { Close(); e.Handled = true; }
-            else if (e.Key == Key.Enter && FocusManager?.GetFocusedElement() is RadioButton) { Confirmed?.Invoke(SelectedKind); e.Handled = true; }
+            else if (OperationShortcuts.ConfirmDelete.Matches(e))
+            {
+                Confirmed?.Invoke(SelectedKind);
+                e.Handled = true;
+            }
+            else if (OperationShortcuts.Cancel.Matches(e))
+            {
+                Close();
+                e.Handled = true;
+            }
+            else if (e.Key == Key.Enter && FocusManager?.GetFocusedElement() is RadioButton)
+            {
+                Confirmed?.Invoke(SelectedKind);
+                e.Handled = true;
+            }
         }, RoutingStrategies.Tunnel);
     }
 

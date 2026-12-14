@@ -10,7 +10,8 @@ internal sealed class ViewerTextLines
 
     public IReadOnlyList<TextLine> Use(TextLayout value)
     {
-        if (ReferenceEquals(layout, value)) return value.TextLines;
+        if (ReferenceEquals(layout, value))
+            return value.TextLines;
         layout = value;
         var lines = value.TextLines;
         starts = new double[lines.Count + 1];

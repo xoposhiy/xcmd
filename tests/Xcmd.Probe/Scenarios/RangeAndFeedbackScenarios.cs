@@ -12,7 +12,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class RangeAndFeedbackScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("range-toggle-boundaries", "UC20; Repeat a Shift boundary range to remove marks", async c =>
         {

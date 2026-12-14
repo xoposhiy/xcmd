@@ -9,7 +9,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class MainKeyboardScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("main-keyboard-help-pane", "Keyboard help opens opposite the current panel and keeps both panels in place", async c =>
         {

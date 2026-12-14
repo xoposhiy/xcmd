@@ -14,7 +14,10 @@ namespace Xcmd.Probe.Scenarios;
 
 public static class AccumulatedFeedbackScenarios
 {
-    public static IReadOnlyList<Scenario> All { get; } =
+    public static IReadOnlyList<Scenario> All
+    {
+        get;
+    } =
     [
         new("accumulated-space-folder-size", "Space calculates only the current folder, without moving the cursor", async c =>
         {
