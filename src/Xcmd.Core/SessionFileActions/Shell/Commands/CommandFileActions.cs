@@ -39,6 +39,8 @@ internal sealed class CommandFileActions(List<ShellCommand> commands, ShellComma
             foreach (var path in operands.Where(CommandArguments.IsExplicitPath))
                 Record(path);
         }
+        if (BrowserFileRead.FindTarget(c, commands, result) is { } browserFile)
+            Record(browserFile, FileAction.ReadPart);
         RecognizeRedirections(c, variables);
         return files;
     }

@@ -172,6 +172,16 @@ internal static class FileActionScenarios
 
     private static void Output()
     {
+        const string browser = """chrome.exe --headless=new --dump-dom "file:///C:/repo/Local%20Page.html" 2>/dev/null""";
+        const string dom = "<html><head></head><body><pre>result</pre></body></html>";
+        Expect(Shell(browser + " | grep -A2 '<pre' | head -2", dom), ("Local Page.html", FileAction.ReadPart));
+        Expect(Shell("grep -c todo notes.txt; " + browser + " | grep -A2 '<pre'", "0\n" + dom),
+            ("notes.txt", null), ("Local Page.html", FileAction.ReadPart));
+        Expect(Shell("cat example.html; " + browser, dom), ("example.html", FileAction.ReadFull), ("Local Page.html", null));
+        Expect(Shell(browser, "Browser warning"), ("Local Page.html", null));
+        Expect(Shell(browser, "<html><body>ERR_FILE_NOT_FOUND</body></html>"), ("Local Page.html", null));
+        Expect(Shell(browser + " | Out-Null; cat example.html", dom), ("Local Page.html", null), ("example.html", FileAction.ReadFull));
+
         const string log = @"Example -> C:\repo\bin\Example.dll";
         Expect(Shell("cat build.log", log), ("build.log", FileAction.ReadFull), ("bin/Example.dll", null));
         Expect(Shell("dotnet build; Get-Content build.log", log), ("build.log", FileAction.ReadFull), ("bin/Example.dll", null));
