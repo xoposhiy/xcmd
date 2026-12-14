@@ -1,5 +1,6 @@
 // @implements browse-snapshot, inspect-commit-changes, inspect-working-changes, read-diff, read-working-file-diff
 using Xcmd.Core.Browsing;
+using Xcmd.Core.Reader;
 using Xcmd.Core.Repository;
 using Xcmd.Desktop.Features.Panels;
 
@@ -19,45 +20,63 @@ public sealed partial class GitHistoryController
     {
         var current = GitPath.Parse(directory);
         if (entry.IsParent && current.Kind == "tree") { await OpenChangesAsync(panel, directory, token); return; }
-        var target = GitPath.Parse(entry.IsParent ? directory : entry.FullPath);
-        string report, caption;
-        if (target.Kind == "working")
+        var path = entry.IsParent ? directory : entry.FullPath;
+        var target = GitPath.Parse(path);
+        var document = target switch
         {
-            if (entry.IsParent || entry.IsDirectory)
-            {
-                if (!await panel.LoadAsync(directory, preserveSelection: true, cancellationToken: token)) return;
-                var scope = files.Scope(directory).Label;
-                report = await documents.WorkingTreeAsync(scope, files.CapturedWorkingChanges(directory), token);
-                caption = "Working tree · " + scope + " · read-only";
-            }
-            else
-            {
-                report = await documents.WorkingFileAsync(target.Repository, target.RelativePath, token);
-                caption = target.RelativePath + " · Working tree view · read-only";
-            }
-        }
-        else if (target.Revision.Length > 0 && (entry.IsParent || current.Kind == "log"))
-        {
-            var path = entry.IsParent ? directory : entry.FullPath;
-            var changes = await files.ChangesAsync(path, token);
-            var scope = entry.IsParent ? current.RelativePath : "";
-            changes = changes.Where(change => GitHistoryRules.InScope(scope, change.Path, change.PreviousPath)).ToArray();
-            report = await documents.CommitAsync(target.Repository, files.Commit(path), changes, token, scope);
-            caption = "Commit details · " + ShortId(target.Revision) + " · Scope: /" + scope + " · read-only";
-        }
-        else if (!entry.IsDirectory && target.Revision.Length > 0)
-        {
-            if (entry.IsLink) { ui.SetError("Submodule contents belong to a separate repository."); return; }
-            var change = (await files.ChangesAsync(directory, token)).FirstOrDefault(change => change.Path == target.RelativePath);
-            var document = await documents.CommitFileAsync(target, change, token);
-            token.ThrowIfCancellationRequested();
-            viewFile(document with { OpenInDiff = openInDiff && change != null });
-            return;
-        }
-        else { ui.SetError("Select a commit, a file, or the parent row inside a commit."); return; }
+            { Kind: "working" } when entry.IsParent || entry.IsDirectory => await WorkingTreeDocumentAsync(panel, directory, token),
+            { Kind: "working" } => await WorkingFileDocumentAsync(target, token),
+            { Revision.Length: > 0 } when entry.IsParent || current.Kind == "log" =>
+                await CommitDocumentAsync(path, target, entry.IsParent ? current.RelativePath : "", token),
+            { Revision.Length: > 0 } when !entry.IsDirectory && entry.IsLink =>
+                InvalidSelection("Submodule contents belong to a separate repository."),
+            { Revision.Length: > 0 } when !entry.IsDirectory => await SnapshotDocumentAsync(directory, target, openInDiff, token),
+            _ => InvalidSelection("Select a commit, a file, or the parent row inside a commit.")
+        };
+        if (document == null) return;
         token.ThrowIfCancellationRequested();
-        var temporary = documents.Owns(report);
-        viewFile(new(report, caption, IsTemporary: temporary) { IsWorkingFile = !temporary });
+        viewFile(document);
+    }
+
+    private ViewerDocument? InvalidSelection(string message)
+    {
+        ui.SetError(message);
+        return null;
+    }
+
+    private async Task<ViewerDocument> WorkingFileDocumentAsync(GitLocation target, CancellationToken token)
+    {
+        var file = await documents.WorkingFileAsync(target.Repository, target.RelativePath, token);
+        return Report(file, target.RelativePath + " · Working tree view · read-only");
+    }
+
+    private async Task<ViewerDocument?> WorkingTreeDocumentAsync(PanelView panel, string directory, CancellationToken token)
+    {
+        if (!await panel.LoadAsync(directory, preserveSelection: true, cancellationToken: token)) return null;
+        var scope = files.Scope(directory).Label;
+        var report = await documents.WorkingTreeAsync(scope, files.CapturedWorkingChanges(directory), token);
+        return Report(report, "Working tree · " + scope + " · read-only");
+    }
+
+    private async Task<ViewerDocument> CommitDocumentAsync(string path, GitLocation target, string scope, CancellationToken token)
+    {
+        var changes = await files.ChangesAsync(path, token);
+        var scoped = changes.Where(change => GitHistoryRules.InScope(scope, change.Path, change.PreviousPath)).ToArray();
+        var report = await documents.CommitAsync(target.Repository, files.Commit(path), scoped, token, scope);
+        return Report(report, "Commit details · " + ShortId(target.Revision) + " · Scope: /" + scope + " · read-only");
+    }
+
+    private async Task<ViewerDocument> SnapshotDocumentAsync(string directory, GitLocation target, bool openInDiff, CancellationToken token)
+    {
+        var change = (await files.ChangesAsync(directory, token)).FirstOrDefault(change => change.Path == target.RelativePath);
+        var document = await documents.CommitFileAsync(target, change, token);
+        return document with { OpenInDiff = openInDiff && change != null };
+    }
+
+    private ViewerDocument Report(string path, string caption)
+    {
+        var temporary = documents.Owns(path);
+        return new(path, caption, IsTemporary: temporary) { IsWorkingFile = !temporary };
     }
 
     public void DiffCurrent()
