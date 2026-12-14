@@ -1,0 +1,15 @@
+<!-- @implements code-health, quality-checks -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>radar</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../ArchitectureRadar.Core/ArchitectureRadar.Core.csproj" />
+    <ProjectReference Include="../ArchitectureRadar.Infrastructure/ArchitectureRadar.Infrastructure.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Roslyn loads its language services and MEF assemblies by name. -->
+    <Reference Include="$(RadarRoslyn)/Microsoft.CodeAnalysis.CSharp.Workspaces.dll;$(RadarRoslyn)/System.Composition.*.dll;$(RadarRoslyn)/Microsoft.Extensions.*.dll;$(RadarRoslyn)/Microsoft.Bcl.AsyncInterfaces.dll" Private="true" />
+  </ItemGroup>
+</Project>

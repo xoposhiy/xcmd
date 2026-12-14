@@ -9,5 +9,5 @@
   <Project Path="tools/UiChecks/UiChecks.csproj" />
   <Project Path="tests/Xcmd.Probe/Xcmd.Probe.csproj" />
   <Project Path="tests/Xcmd.LaunchProbe/Xcmd.LaunchProbe.csproj" />
-  <Project Path="tests/Xcmd.Architecture/Xcmd.Architecture.csproj" />
+  <Project Path="tests/UiChecks.Tests/UiChecks.Tests.csproj" />
 </Solution>

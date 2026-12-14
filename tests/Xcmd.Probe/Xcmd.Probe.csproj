@@ -7,8 +7,8 @@
     <Content Include="Fixtures/Archives/*" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../../src/Xcmd.Desktop/Xcmd.Desktop.csproj" />
     <ProjectReference Include="../Xcmd.LaunchProbe/Xcmd.LaunchProbe.csproj" ReferenceOutputAssembly="false" />
-    <PackageReference Include="Avalonia.Headless" Version="$(AvaloniaVersion)" />
-    <PackageReference Include="Avalonia.Skia" Version="$(AvaloniaVersion)" />
+    <PackageReference Include="Avalonia.Headless" />
+    <PackageReference Include="Avalonia.Skia" />
   </ItemGroup>
   <Target Name="CopyLaunchProbe" AfterTargets="Build">
     <ItemGroup>

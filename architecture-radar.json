@@ -1,0 +1,274 @@
+{
+  "code": {
+    "measure": [
+      "src/**/*.csproj",
+      "tools/**/*.csproj"
+    ],
+    "rulesOnly": [
+      "tests/**/*.csproj"
+    ],
+    "requireStories": [
+      "src/**/*.csproj"
+    ]
+  },
+  "storyTag": "@implements",
+  "duplicates": {
+    "minimumTokens": 70
+  },
+  "levels": {
+    "sloc": {
+      "namespace": [
+        1000,
+        1500
+      ],
+      "file": [
+        500,
+        1000
+      ],
+      "function": [
+        30,
+        150
+      ]
+    },
+    "parameters": {
+      "function": [
+        4,
+        8
+      ]
+    },
+    "cognitive": {
+      "function": [
+        9,
+        25
+      ]
+    },
+    "moduleComplexity": {
+      "assembly": [
+        3500,
+        4000
+      ],
+      "namespace": [
+        250,
+        500
+      ],
+      "file": [
+        65,
+        286
+      ]
+    },
+    "duplicateBlocks": {
+      "file": [
+        0,
+        0
+      ]
+    },
+    "fileClusterSloc": {
+      "file": [
+        500,
+        1000
+      ]
+    },
+    "namespaceClusterSize": {
+      "namespace": [
+        1,
+        1
+      ]
+    },
+    "storyTangling": {
+      "file": [
+        180,
+        1650
+      ],
+      "namespace": [
+        650,
+        3750
+      ]
+    },
+    "storyScattering": {
+      "story": [
+        500,
+        1200
+      ]
+    }
+  },
+  "rules": [
+    {
+      "forbid": {
+        "from": "Xcmd.Core.**",
+        "to": [
+          "Xcmd.Desktop.**",
+          "Xcmd.Infrastructure.**",
+          "Xcmd.Probe.**",
+          "Avalonia.**"
+        ]
+      }
+    },
+    {
+      "forbid": {
+        "from": "Xcmd.Infrastructure.**",
+        "to": [
+          "Xcmd.Desktop.**",
+          "Xcmd.Probe.**",
+          "Avalonia.**"
+        ]
+      }
+    },
+    {
+      "forbid": {
+        "from": "Xcmd.Desktop.**",
+        "to": [
+          "Xcmd.Probe.**"
+        ]
+      }
+    },
+    {
+      "forbid": {
+        "from": "Xcmd.Probe.Infrastructure.**",
+        "to": [
+          "Xcmd.Probe.Scenarios.**"
+        ]
+      }
+    },
+    {
+      "forbid": {
+        "from": "Xcmd.Probe.Scenarios.**",
+        "to": [
+          "System.Diagnostics.**",
+          "System.Runtime.InteropServices.**",
+          "Avalonia.Headless.**"
+        ]
+      }
+    },
+    {
+      "allowOnly": {
+        "from": "Xcmd.Desktop.Features.*",
+        "moduleDepth": 4,
+        "within": [
+          "Xcmd.Desktop.**"
+        ],
+        "shared": [
+          "Xcmd.Desktop.Shared.**"
+        ],
+        "allow": {
+          "Xcmd.Desktop.Features.FileOperations": [
+            "Xcmd.Desktop.Features.Panels.**",
+            "Xcmd.Desktop.Features.Feedback.**"
+          ],
+          "Xcmd.Desktop.Features.Viewer": [
+            "Xcmd.Desktop.Features.Panels.**",
+            "Xcmd.Desktop.Features.Feedback.**"
+          ],
+          "Xcmd.Desktop.Features.Git": [
+            "Xcmd.Desktop.Features.Panels.**"
+          ],
+          "Xcmd.Desktop.Features.CommandLine": [
+            "Xcmd.Desktop.Features.Panels.**"
+          ],
+          "Xcmd.Desktop.Features.Navigation": [
+            "Xcmd.Desktop.Features.Feedback.**"
+          ],
+          "Xcmd.Desktop.Features.Search": [
+            "Xcmd.Desktop.Features.Feedback.**"
+          ]
+        }
+      }
+    },
+    {
+      "allowOnly": {
+        "from": "Xcmd.Desktop.Shared.**",
+        "within": [
+          "Xcmd.Desktop.**"
+        ],
+        "shared": [
+          "Xcmd.Desktop.Shared.**"
+        ]
+      }
+    }
+  ],
+  "exceptions": [
+    {
+      "module": "Xcmd.Desktop.Workspace",
+      "kind": "namespace",
+      "metric": "sloc",
+      "allowed": 2730,
+      "reason": "The main window connects all workflows until the namespace is split."
+    },
+    {
+      "module": "src/Xcmd.Infrastructure/LocalFiles/FileCopyMetadata.cs|M:Xcmd.Infrastructure.LocalFiles.FileCopyMetadata.Copy(System.String,System.String,System.IProgress{System.Int64},System.Threading.CancellationToken)/lambda",
+      "kind": "function",
+      "metric": "parameters",
+      "allowed": 9,
+      "reason": "The callback must match the nine parameters of the Windows CopyFileEx API."
+    },
+    {
+      "module": "src/Xcmd.Core/SessionFileActions/Shell/Commands/PowerShellScriptScan.cs|M:Xcmd.Core.SessionFileActions.Shell.Commands.PowerShellScriptScan.Scan(System.String[],System.Boolean)",
+      "kind": "function",
+      "metric": "cognitive",
+      "allowed": 36,
+      "reason": "Existing PowerShell grammar handling exceeds the limit under Roslyn."
+    },
+    {
+      "module": "src/Xcmd.Core/SessionFileActions/Shell/Scripts/PythonFileActions.cs|M:Xcmd.Core.SessionFileActions.Shell.Scripts.PythonFileActions.InspectBlock(System.Collections.Generic.List{Xcmd.Core.SessionFileActions.Shell.Scripts.PythonFileActions.Statement},System.Boolean)",
+      "kind": "function",
+      "metric": "cognitive",
+      "allowed": 31,
+      "reason": "Existing Python grammar handling exceeds the limit under Roslyn."
+    },
+    {
+      "module": "src/Xcmd.Core/SessionFileActions/Shell/Scripts/PythonFileActions.cs|M:Xcmd.Core.SessionFileActions.Shell.Scripts.PythonFileActions.PathMethod(System.String[],System.Int32,System.Boolean)",
+      "kind": "function",
+      "metric": "cognitive",
+      "allowed": 36,
+      "reason": "Existing Python grammar handling exceeds the limit under Roslyn."
+    },
+    {
+      "module": "src/Xcmd.Core/SessionFileActions/Shell/Scripts/ShellLoopReads.cs|M:Xcmd.Core.SessionFileActions.Shell.Scripts.ShellLoopReads.RecognizeNumbered(System.Collections.Generic.List{Xcmd.Core.SessionFileActions.Shell.Parsing.ShellCommand},Xcmd.Core.SessionFileActions.Shell.Parsing.ShellResult,Xcmd.Core.SessionFileActions.Model.RecordedPaths)",
+      "kind": "function",
+      "metric": "cognitive",
+      "allowed": 28,
+      "reason": "Existing shell loop recognition exceeds the limit under Roslyn."
+    },
+    {
+      "module": "src/Xcmd.Desktop/Workspace/Lifecycle/DirectoryUpdates.cs|M:Xcmd.Desktop.Workspace.Lifecycle.DirectoryUpdates.PollAsync",
+      "kind": "function",
+      "metric": "cognitive",
+      "allowed": 29,
+      "reason": "Existing directory polling control flow exceeds the limit under Roslyn."
+    },
+    {
+      "module": "src/Xcmd.Infrastructure/Commands/CommandCompletions.cs|M:Xcmd.Infrastructure.Commands.CommandCompletions.FindAsync(Xcmd.Core.Commands.CommandToken,System.String,System.Threading.CancellationToken)/lambda",
+      "kind": "function",
+      "metric": "cognitive",
+      "allowed": 27,
+      "reason": "Existing environment and PATH completion logic exceeds the limit under Roslyn."
+    },
+    {
+      "module": "tools/sminer/src/Sminer/Dataset/GitStatus.cs|M:Sminer.Dataset.GitStatus.Classify(System.Collections.Generic.IEnumerable{System.String})",
+      "kind": "function",
+      "metric": "cognitive",
+      "allowed": 27,
+      "reason": "Existing Git porcelain state handling exceeds the limit under Roslyn."
+    },
+    {
+      "module": "src/Xcmd.Infrastructure/Shell/FileDragNative.cs",
+      "kind": "file",
+      "metric": "duplicateBlocks",
+      "allowed": 1,
+      "reason": "The shell drag target and context menu use separate COM interop declarations for IShellFolder."
+    },
+    {
+      "module": "src/Xcmd.Infrastructure/Shell/ShellMenuNative.cs",
+      "kind": "file",
+      "metric": "duplicateBlocks",
+      "allowed": 1,
+      "reason": "The shell drag target and context menu use separate COM interop declarations for IShellFolder."
+    },
+    {
+      "module": "Sminer.Benchmark + Sminer.Review",
+      "kind": "namespace",
+      "metric": "namespaceClusterSize",
+      "allowed": 2,
+      "reason": "The benchmark uses review scoring and the review reads saved benchmark runs."
+    }
+  ]
+}

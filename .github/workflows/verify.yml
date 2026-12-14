@@ -25,6 +25,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           global-json-file: global.json
@@ -33,23 +34,39 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.11.9'
-          cache: pip
-          cache-dependency-path: scripts/requirements-lint.txt
-      - name: Run all tests and checks and generate the code health report
-        id: verify
+      - name: Verify C# whitespace
+        run: ./scripts/Format-CSharp.ps1 -Verify
+      - name: Run radar unit tests
+        if: ${{ !cancelled() }}
+        run: dotnet test tools/architecture-radar/ArchitectureRadar.slnx -c Release --no-restore -v minimal
+      - name: Run compiler policy and feedback analyzer tests when their inputs change
+        if: ${{ !cancelled() }}
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          $groupOpen = $false
-          pwsh -NoProfile -File ./scripts/Report-CodeHealth.ps1 -OutputPath artifacts/code-health/ci 2>&1 |
-            Tee-Object -FilePath "$env:RUNNER_TEMP/verification-console.log" | ForEach-Object {
-              if ("$_" -like 'CHECK *') {
-                if ($groupOpen) { Write-Output '::endgroup::' }
-                Write-Output ("::group::" + "$_".Substring(6))
-                $groupOpen = $true
-              } else { Write-Output $_ }
-            }
-          $status = $LASTEXITCODE
-          if ($groupOpen) { Write-Output '::endgroup::' }
-          exit $status
+          $changed = if ($env:BASE_SHA -and $env:BASE_SHA -notmatch '^0+$') { @(git diff --name-only $env:BASE_SHA HEAD) }
+          if (-not $env:BASE_SHA -or $env:BASE_SHA -match '^0+$' -or $LASTEXITCODE -ne 0 -or
+              $changed -match '^(\.editorconfig$|config/BannedSymbols\.|tools/UiChecks/|tests/UiChecks\.Tests/|Directory\.(Build|Packages)\.|global\.json$)') {
+            dotnet test tests/UiChecks.Tests/UiChecks.Tests.csproj -c Release --no-restore -v minimal
+            exit $LASTEXITCODE
+          }
+      - name: Check architecture and retain the full radar report
+        if: ${{ !cancelled() }}
+        run: |
+          $directory = 'artifacts/code-health/ci'
+          New-Item -ItemType Directory -Force $directory | Out-Null
+          pwsh -NoProfile -File ./radar.ps1 check --json --text > "$directory/radar.json" 2> "$directory/radar.txt"
+          $result = $LASTEXITCODE
+          Get-Content "$directory/radar.txt"
+          exit $result
+      - name: Run all behavioral scenarios
+        if: ${{ !cancelled() }}
+        run: |
+          $directory = 'artifacts/code-health/ci'
+          New-Item -ItemType Directory -Force $directory | Out-Null
+          pwsh -NoProfile -File ./scripts/Run-Tests.ps1 -Filter all -NoPublish -OutputPath "$directory/behavior" 2>&1 |
+            Tee-Object -FilePath "$directory/verification.log"
+          exit $LASTEXITCODE
       - name: Publish the application for startup checks
         run: dotnet publish src/Xcmd.Desktop/Xcmd.Desktop.csproj -c Release -r win-x64 --no-self-contained -p:PublishReadyToRun=true -p:RestoreLockedMode=true --output artifacts/ci-application -m:1 -p:UseSharedCompilation=false -v minimal
       - name: Check published startup with offscreen rendering
@@ -65,12 +82,29 @@ jobs:
           path: artifacts/code-health/ci
           retention-days: 14
       - name: Show verification results in the run summary
-        if: ${{ !cancelled() && steps.verify.outcome != 'skipped' }}
+        if: ${{ !cancelled() }}
         env:
-          VERIFY_OUTCOME: ${{ steps.verify.outcome }}
           DIAGNOSTICS_URL: ${{ steps.diagnostics.outputs.artifact-url }}
-          PYTHONUTF8: '1'
-        run: python scripts/code-health/ci_summary.py artifacts/code-health/ci "$env:RUNNER_TEMP/verification-console.log"
+        run: |
+          $directory = 'artifacts/code-health/ci'
+          '## Verification checks' >> $env:GITHUB_STEP_SUMMARY
+          if (Test-Path "$directory/radar.txt") {
+            '<pre>' >> $env:GITHUB_STEP_SUMMARY
+            [Net.WebUtility]::HtmlEncode((Get-Content -Raw "$directory/radar.txt")) >> $env:GITHUB_STEP_SUMMARY
+            '</pre>' >> $env:GITHUB_STEP_SUMMARY
+          }
+          if (Test-Path "$directory/behavior/results.json") {
+            $behavior = Get-Content -Raw "$directory/behavior/results.json" | ConvertFrom-Json
+            "Behavioral scenarios passed **$($behavior.total - $behavior.failures)/$($behavior.total)**." >> $env:GITHUB_STEP_SUMMARY
+            foreach ($scenario in $behavior.scenarios.Where({ -not $_.passed })) {
+              $id = [Net.WebUtility]::HtmlEncode($scenario.Id)
+              $failure = [Net.WebUtility]::HtmlEncode(($scenario.failure -split '\r?\n')[0])
+              "- **$id** $failure" >> $env:GITHUB_STEP_SUMMARY
+            }
+          }
+          if ($env:DIAGNOSTICS_URL) {
+            "[Download radar and scenario diagnostics]($env:DIAGNOSTICS_URL)" >> $env:GITHUB_STEP_SUMMARY
+          }
       - name: Upload startup results
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()

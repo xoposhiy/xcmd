@@ -13,7 +13,7 @@
 
   <ItemGroup>
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
-    <PackageReference Include="Microsoft.Diagnostics.Tracing.TraceEvent" Version="4.0.2" />
+    <PackageReference Include="Microsoft.Diagnostics.Tracing.TraceEvent" />
     <ProjectReference Include="../../../../src/Xcmd.Infrastructure/Xcmd.Infrastructure.csproj" />
   </ItemGroup>
 

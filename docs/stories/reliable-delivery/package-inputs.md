@@ -7,6 +7,10 @@ I can reproduce builds and manage dependencies explicitly.
 
 ### Implementation decisions
 
+- Put NuGet package versions in [Directory.Packages.props](../../../Directory.Packages.props)
+  and restore using the project lock files.
+  Codex session ID `01a27185-a0ab-7402-b12f-d42341bd353f`.
+
 - Audit packages for known vulnerabilities in CI only. A new advisory or an
   unavailable advisory service must not block a local build.
   Claude Code session ID `c7d35818-b6e8-46fe-85c3-924d4af231e2`.

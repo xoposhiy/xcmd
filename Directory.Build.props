@@ -8,7 +8,6 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <LangVersion>latest</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <AvaloniaVersion>12.1.6</AvaloniaVersion>
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
     <!-- A new advisory or an unavailable advisory service must not break local builds; CI audits every push. -->
     <NuGetAudit Condition="'$(CI)' != 'true'">false</NuGetAudit>
@@ -21,11 +20,8 @@
   <PropertyGroup Condition="'$(MSBuildProjectName)' == 'Xcmd.Core' Or '$(MSBuildProjectName)' == 'Xcmd.Infrastructure' Or '$(MSBuildProjectName)' == 'Xcmd.Desktop'">
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
   </PropertyGroup>
-  <ItemGroup>
-    <AdditionalFiles Include="$(MSBuildThisFileDirectory)CodeMetricsConfig.txt" />
-  </ItemGroup>
-  <ItemGroup Condition="$(MSBuildProjectName.StartsWith('Xcmd.')) And '$(MSBuildProjectName)' != 'Xcmd.Probe' And '$(MSBuildProjectName)' != 'Xcmd.LaunchProbe' And '$(MSBuildProjectName)' != 'Xcmd.Architecture'">
-    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" Version="5.6.0" PrivateAssets="all" />
+  <ItemGroup Condition="$(MSBuildProjectName.StartsWith('Xcmd.')) And '$(MSBuildProjectName)' != 'Xcmd.Probe' And '$(MSBuildProjectName)' != 'Xcmd.LaunchProbe'">
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" PrivateAssets="all" />
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)config/BannedSymbols.Blocking.txt" />
   </ItemGroup>
   <ItemGroup Condition="'$(MSBuildProjectName)' == 'Xcmd.Core' Or '$(MSBuildProjectName)' == 'Xcmd.Desktop'">

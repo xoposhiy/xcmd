@@ -19,16 +19,17 @@ can catch violations before delivering a change.
 
 - Organize Desktop into Workspace, feature modules, and Shared. Keep the main window
   responsible for connecting workflows. Allow direct feature dependencies only where
-  the module rules allow them, such as using a panel in Quick View. Check module
-  ownership and dependencies during compilation. Keep the module dependency graph
-  acyclic.
+  the module rules allow them, such as using a panel in Quick View. Keep the
+  module dependency graph acyclic.
   Codex session ID `01a1f5e2-3079-76e0-a7c6-63d59f6ad70e`.
 
-- Check production namespaces for dependency cycles, size, and folder matches.
-  Count nonblank C# lines by exact namespace. Warn above the warning limit and fail
-  above the error limit. Track existing violations individually so the checks can
-  run before the larger namespaces are split. Remove exceptions as violations are
-  fixed. Codex session ID `01a26c13-0bc7-73c3-a8f3-5a34f0cffe8a`.
+- Use `radar check` for module dependencies, cycles, and size. Apply SLOC limits
+  to exact namespaces, files, and functions. Track existing violations as
+  individual exceptions and remove each exception when the value fits the general limit.
+  Keep the compiler's namespace and folder check enabled.
+  Codex session IDs `01a26c13-0bc7-73c3-a8f3-5a34f0cffe8a` and
+  `01a27185-a0ab-7402-b12f-d42341bd353f`.
+  [Architecture radar specification](../../archive/architecture-radar.md).
 
 - Before committing code, run affected scenarios, recent CI failures and static checks.
   Keep static checks out of the feedback run. CI runs the full suite; run it locally
@@ -67,6 +68,10 @@ can catch violations before delivering a change.
   Source: Codex session ID 01a1ef26-c2a5-7c51-bcb2-a708c6a978a3.
 
 ### Rejected Decisions
+
+- Check Desktop module ownership and dependencies during compilation. The
+  architecture radar now checks dependencies, and IDE0130 checks namespace and
+  folder matches. Codex session ID `01a1f5e2-3079-76e0-a7c6-63d59f6ad70e`.
 
 - Run the full local test suite before every commit. The user later limited routine
   local checks to affected scenarios and static checks.

@@ -1,0 +1,14 @@
+<!-- @implements code-health, quality-checks -->
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../ArchitectureRadar.Core/ArchitectureRadar.Core.csproj" />
+    <ProjectReference Include="../ArchitectureRadar.Cli/ArchitectureRadar.Cli.csproj" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="xunit" />
+    <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="Microsoft.CodeAnalysis" HintPath="$(RadarRoslyn)/Microsoft.CodeAnalysis.dll" />
+    <Reference Include="Microsoft.CodeAnalysis.CSharp" HintPath="$(RadarRoslyn)/Microsoft.CodeAnalysis.CSharp.dll" />
+  </ItemGroup>
+</Project>

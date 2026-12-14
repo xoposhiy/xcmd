@@ -20,9 +20,8 @@ including failed attempts of successful retries. Uses cached CI history offline
 and reports gaps.
 
 .PARAMETER StaticChecks
-Also run the static checks of Test-Architecture.ps1: architecture rules,
-analyzers, formatting, code metrics and duplicate detection. They run in
-parallel with the scenarios, and both must pass.
+Apply C# whitespace formatting before the build. Run the architecture radar
+gate in parallel with the scenarios. Both must pass.
 
 .PARAMETER NoPublish
 Do not publish the tested build.
@@ -50,7 +49,7 @@ Run every scenario and all static checks without publishing.
 
 .NOTES
 Rerun the same command after a failure to reuse current build outputs.
-Run Test-Architecture.ps1 for static checks only.
+Run ./radar.ps1 check for the architecture gate only.
 Run python scripts/code-health/recent_failures.py to list recent CI scenario failures.
 To inspect an existing local build, run
 dotnet artifacts/feedback-build/bin/Xcmd.Probe/release_win-x64/Xcmd.Probe.dll --list --filter '<ids>'
@@ -86,14 +85,20 @@ $releaseId = (Get-Date -Format 'yyyyMMdd-HHmmss-fff') + '-' + [Guid]::NewGuid().
 $buildPath = if (-not ($allScenarios -and $NoPublish)) { Join-Path $projectRoot 'artifacts/feedback-build' }
 if (-not $OutputPath) { $OutputPath = 'artifacts/probe/' + $(if ($publish) { 'feedback-' + $releaseId } else { [DateTime]::UtcNow.ToString('yyyyMMdd-HHmmssfff') }) }
 $OutputPath = [IO.Path]::GetFullPath($OutputPath, $projectRoot)
-$architecture = Join-Path $PSScriptRoot 'Test-Architecture.ps1'
+$radar = Join-Path $projectRoot 'radar.ps1'
 $lock = & (Join-Path $PSScriptRoot 'Enter-XcmdLock.ps1') -Path (Join-Path $projectRoot 'artifacts/verification')
 Push-Location $projectRoot
 try {
     $timer = [System.Diagnostics.Stopwatch]::StartNew()
-    if ($StaticChecks) { Build-XcmdVerification $buildPath }
-    else { Build-XcmdScenarios $buildPath }
-    $probeArguments = @(Get-XcmdVerificationBinary Xcmd.Probe $buildPath)
+    if ($StaticChecks) {
+        Write-Output 'CHECK Apply C# whitespace formatting'
+        & pwsh -NoProfile -File (Join-Path $PSScriptRoot 'Format-CSharp.ps1')
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+    }
+    Build-XcmdScenarios $buildPath
+    $probe = if ($buildPath) { Join-Path $buildPath 'bin/Xcmd.Probe/release_win-x64/Xcmd.Probe.dll' }
+        else { Join-Path $projectRoot 'tests/Xcmd.Probe/bin/Release/net10.0/win-x64/Xcmd.Probe.dll' }
+    $probeArguments = @($probe)
     if ($scenarioFilter) {
         $probeArguments += @('--filter', $scenarioFilter)
         $selected = @(dotnet @probeArguments --list)
@@ -116,9 +121,8 @@ try {
         New-Item -ItemType Directory -Force -Path $OutputPath | Out-Null
         $staticLog = Join-Path $OutputPath 'static-checks.log'
         $staticErrors = Join-Path $OutputPath 'static-checks.err.log'
-        Write-Output 'CHECK Start static checks in parallel'
-        $staticArguments = @('-NoProfile', '-File', ('"' + $architecture + '"'), '-UseExistingBuild')
-        if ($buildPath) { $staticArguments += @('-BuildPath', ('"' + $buildPath + '"')) }
+        Write-Output 'CHECK Start the architecture radar in parallel'
+        $staticArguments = @('-NoProfile', '-File', ('"' + $radar + '"'), 'check')
         $staticRun = Start-Process -FilePath (Get-Command pwsh).Source -WindowStyle Hidden -PassThru -ArgumentList $staticArguments `
             -WorkingDirectory $projectRoot -RedirectStandardOutput $staticLog -RedirectStandardError $staticErrors
     }

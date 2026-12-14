@@ -1,4 +1,0 @@
-# @implements quality-checks
-CA1502: 25
-CA1505: 10
-CA1506: 150

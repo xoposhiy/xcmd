@@ -1,0 +1,7 @@
+<!-- @implements code-health, quality-checks -->
+<Project>
+  <Import Project="../../Directory.Build.props" />
+  <PropertyGroup>
+    <RadarRoslyn>$(MSBuildToolsPath)/DotnetTools/dotnet-format</RadarRoslyn>
+  </PropertyGroup>
+</Project>

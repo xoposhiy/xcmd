@@ -1,0 +1,10 @@
+<!-- @implements code-health, quality-checks -->
+<Solution>
+  <Configurations>
+    <BuildType Name="Release" />
+  </Configurations>
+  <Project Path="ArchitectureRadar.Core/ArchitectureRadar.Core.csproj" />
+  <Project Path="ArchitectureRadar.Infrastructure/ArchitectureRadar.Infrastructure.csproj" />
+  <Project Path="ArchitectureRadar.Cli/ArchitectureRadar.Cli.csproj" />
+  <Project Path="ArchitectureRadar.Tests/ArchitectureRadar.Tests.csproj" />
+</Solution>

@@ -60,23 +60,30 @@ fixtures and renders useful. Keep successful output concise.
 
 ## Static checks and reports
 
-The scripts enforce dependencies, API boundaries, feedback IDs, async rules,
-formatting and code metrics. Read the actual policies in
-[config](../../config), [CodeMetricsConfig.txt](../../CodeMetricsConfig.txt),
-[.editorconfig](../../.editorconfig), [architecture checks](../../tests/Xcmd.Architecture)
-and [UI analyzers](../../tools/UiChecks). Do not duplicate their numeric limits in
-prose or relax them to make a change pass.
+From the repository root, run `./radar.ps1` for the short architecture report or
+`./radar.ps1 check` to fail on critical findings and configuration problems.
+After checkout, run `./scripts/Format-CSharp.ps1 -Verify` to restore the
+solutions and check whitespace. The radar reads the design-time project model
+without a full application build.
 
-The Desktop compiler analyzer checks module ownership and allowed dependencies.
-Find the allowed directions in [DesktopModules.cs](../../tools/UiChecks/DesktopModules.cs).
-The architecture test checks project boundaries and cycles between assemblies
-and production namespaces. Static checks also enforce namespace size limits.
-The compiler runs IDE0130 to check that production namespaces match their folders.
+- Use `--verbose` to see all findings and `--json` to see all measured values.
+- Use `explain <module>` with a file path, namespace, assembly name or
+  `path:line` for a function to see its measurements.
+- Use `--baseline <git-ref>` to compare hot spots with a Git revision under the
+  current policy. The radar restores the revision in a temporary directory.
+- Use `calibrate` to see the current distribution and suggested limits. Review
+  the limits, rules and exceptions in [architecture-radar.json](../../architecture-radar.json).
 
-The code-health command prints the generated report path. Inspect measurements
-in context: partial classes span files, coupling is not additive, and static
-metrics do not establish usability or runtime correctness. CI retains reports
-and failure diagnostics in its artifacts.
+The compiler enforces folder and namespace matches (IDE0130), banned APIs,
+async rules and feedback IDs. Run `dotnet test tests/UiChecks.Tests/UiChecks.Tests.csproj -c Release`
+when an analyzer or its policy changes. Run
+`dotnet test tools/architecture-radar/ArchitectureRadar.slnx -c Release` after
+changing the radar.
+
+`Run-Tests.ps1 -StaticChecks` applies C# whitespace formatting before the
+build, lists changed files, and runs the radar gate alongside the scenarios.
+CI checks whitespace and keeps the full radar JSON and scenario diagnostics
+in the `code-health` artifact.
 
 Documentation-only changes need checks of their links, structure and consistency.
 They do not require application scenarios or a new release. Changes to a check or

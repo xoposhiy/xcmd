@@ -1,0 +1,104 @@
+// @implements code-health, quality-checks
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using System.Xml.Linq;
+using Microsoft.Extensions.FileSystemGlobbing;
+using ArchitectureRadar.Core;
+
+namespace ArchitectureRadar.Infrastructure;
+
+public sealed record ProjectSelection(string Path, bool Measure, bool NeedsStory);
+
+public static class Repository
+{
+    private const string ConfigName = "architecture-radar.json";
+
+    public static JsonSerializerOptions Json { get; } = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
+        RespectNullableAnnotations = true,
+        RespectRequiredConstructorParameters = true,
+        WriteIndented = true,
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase, allowIntegerValues: false) }
+    };
+
+    public static string FindRoot(string directory)
+    {
+        for (var candidate = new DirectoryInfo(directory); candidate is not null; candidate = candidate.Parent)
+        {
+            if (File.Exists(Path.Combine(candidate.FullName, ConfigName))) return candidate.FullName;
+        }
+        throw new InvalidDataException($"No {ConfigName} was found in '{directory}' or a parent directory.");
+    }
+
+    public static async Task<RadarConfiguration> ReadConfiguration(string root)
+    {
+        await using var stream = File.OpenRead(Path.Combine(root, ConfigName));
+        return await JsonSerializer.DeserializeAsync<RadarConfiguration>(stream, Json)
+            ?? throw new InvalidDataException($"{ConfigName} must contain a configuration object.");
+    }
+
+    public static (ProjectSelection[] Projects, string[] Problems) SelectProjects(string root, CodeScope scope)
+    {
+        var problems = new List<string>();
+        var paths = new Dictionary<string, (bool Measure, bool RulesOnly, bool NeedsStory)>(StringComparer.OrdinalIgnoreCase);
+        var projects = FindProjects(root).Select(path => Relative(root, path)).ToArray();
+        Add(scope.Measure, "measure", (true, false, false));
+        Add(scope.RulesOnly ?? [], "rulesOnly", (false, true, false));
+        Add(scope.RequireStories ?? scope.Measure, "requireStories", (false, false, true));
+        foreach (var (path, selected) in paths)
+        {
+            if (selected.Measure && selected.RulesOnly) problems.Add($"Project '{path}' is in both measure and rulesOnly.");
+            if (!selected.Measure && selected.NeedsStory) problems.Add($"Project '{path}' requires stories but is outside measure.");
+        }
+        return (paths.Where(item => item.Value.Measure || item.Value.RulesOnly).OrderBy(item => item.Key, StringComparer.Ordinal)
+            .Select(item => new ProjectSelection(item.Key, item.Value.Measure, item.Value.NeedsStory)).ToArray(), problems.ToArray());
+
+        void Add(string[] patterns, string name, (bool Measure, bool RulesOnly, bool NeedsStory) flags)
+        {
+            foreach (var pattern in patterns)
+            {
+                if (string.IsNullOrWhiteSpace(pattern) || pattern.Contains('\\') || pattern.StartsWith('/') ||
+                    pattern.Split('/').Any(part => part is "." or ".." or ""))
+                {
+                    problems.Add($"Invalid project pattern '{pattern}' in code.{name}.");
+                    continue;
+                }
+
+                var matches = new Matcher(StringComparison.OrdinalIgnoreCase).AddInclude(pattern).Match(projects).Files.ToArray();
+                if (matches.Length == 0) problems.Add($"Project pattern '{pattern}' in code.{name} matches no projects.");
+                foreach (var match in matches)
+                {
+                    var existing = paths.GetValueOrDefault(match.Path);
+                    paths[match.Path] = (existing.Measure || flags.Measure, existing.RulesOnly || flags.RulesOnly,
+                        existing.NeedsStory || flags.NeedsStory);
+                }
+            }
+        }
+    }
+
+    public static string Relative(string root, string path) => Path.GetRelativePath(root, path).Replace('\\', '/');
+
+    internal static void WriteSolution(string path, string root, IEnumerable<ProjectSelection> projects)
+    {
+        new XElement("Solution", projects.Select(project => new XElement("Project",
+            new XAttribute("Path", Path.GetFullPath(project.Path, root).Replace('\\', '/'))))).Save(path);
+    }
+
+    public static bool Generated(string path) => path.EndsWith(".g.cs", StringComparison.OrdinalIgnoreCase) ||
+        path.EndsWith(".g.i.cs", StringComparison.OrdinalIgnoreCase) || path.EndsWith(".Designer.cs", StringComparison.OrdinalIgnoreCase) ||
+        path.Split('/', '\\').Any(name => name.Equals("bin", StringComparison.OrdinalIgnoreCase) || name.Equals("obj", StringComparison.OrdinalIgnoreCase));
+
+    private static IEnumerable<string> FindProjects(string root)
+    {
+        foreach (var project in Directory.EnumerateFiles(root, "*.csproj")) yield return project;
+        foreach (var directory in Directory.EnumerateDirectories(root, "*", new EnumerationOptions
+        { AttributesToSkip = FileAttributes.ReparsePoint | FileAttributes.Hidden }))
+        {
+            var name = Path.GetFileName(directory);
+            if (name.StartsWith('.') || name is "artifacts" or "releases" or "node_modules" || Generated(name)) continue;
+            foreach (var project in FindProjects(directory)) yield return project;
+        }
+    }
+}
