@@ -60,24 +60,31 @@ internal sealed class PythonFileActions(string[] argv, ShellResult result, Shell
                 break;
             if (code[0] is "def" or "for" && code.Length > 4)
             {
-                var end = index + 1;
-                while (end < statements.Count && statements[end].Indent > indent)
-                    end++;
-                var body = statements.GetRange(index + 1, end - index - 1);
-                if (code[0] == "def" && allowCalls)
-                {
-                    var colon = TopLevelOperator(code, ":");
-                    if (colon >= 0 && colon < code.Length - 1)
-                        body.Insert(0, new(indent + 1, code[(colon + 1)..]));
-                    functions[code[1]] = new(Arguments(code, 2).Select(arg => arg[0]).ToArray(), body);
-                }
-                if (code[0] == "for")
-                    InspectLoop(code, body, allowCalls);
-                index = end - 1;
+                index = InspectCompoundStatement(statements, index, allowCalls) - 1;
+                continue;
             }
-            else if (code[0] is not ("if" or "while" or "try" or "class" or "global"))
+            if (code[0] is not ("if" or "while" or "try" or "class" or "global"))
                 Inspect(code, allowCalls);
         }
+    }
+
+    private int InspectCompoundStatement(List<Statement> statements, int index, bool allowCalls)
+    {
+        var (indent, code) = statements[index];
+        var end = index + 1;
+        while (end < statements.Count && statements[end].Indent > indent)
+            end++;
+        var body = statements.GetRange(index + 1, end - index - 1);
+        if (code[0] == "for")
+            InspectLoop(code, body, allowCalls);
+        else if (allowCalls)
+        {
+            var colon = TopLevelOperator(code, ":");
+            if (colon >= 0 && colon < code.Length - 1)
+                body.Insert(0, new(indent + 1, code[(colon + 1)..]));
+            functions[code[1]] = new(Arguments(code, 2).Select(arg => arg[0]).ToArray(), body);
+        }
+        return end;
     }
 
     private static List<Statement> ReadStatements(string source)
@@ -226,7 +233,8 @@ internal sealed class PythonFileActions(string[] argv, ShellResult result, Shell
             var first = args.FirstOrDefault();
             if (allowCall && i == 0 && functions.TryGetValue(t[i], out var function) && args.Count == function.Parameters.Length)
                 InspectFunction(function, args);
-            PathMethod(t, i, printed);
+            InspectPathMethod(t, i, printed);
+            InspectHandleRead(t, i, printed);
             OpenFile(t, i, args, first, printed);
         }
         if (t.Length >= 3 && t[1] == "=")
@@ -269,34 +277,42 @@ internal sealed class PythonFileActions(string[] argv, ShellResult result, Shell
 
     private void CopyBinding(string name, PythonFileActions target) => target.bindings[name] = Known(name);
 
-    private void PathMethod(string[] t, int i, bool printed)
+    private void InspectPathMethod(string[] tokens, int method, bool printed)
     {
-        if (i >= 2 && t[i - 1] == "." && Methods.Contains(t[i]))
+        if (method < 2 || tokens[method - 1] != "." || !Methods.Contains(tokens[method]))
+            return;
+        var start = PathReceiverStart(tokens, method - 2);
+        if (Value(tokens[start..(method - 1)]) is not { } path)
+            return;
+        Record(path, tokens[method] switch
         {
-            var start = i - 2;
-            if (t[start] == ")")
-            {
-                int level = 1;
-                while (start > 0 && level > 0)
-                {
-                    start--;
-                    level += t[start] == "(" ? -1 : t[start] == ")" ? 1 : 0;
-                }
-                if (start > 0 && t[start - 1] == "Path")
-                    start--;
-            }
-            if (Value(t[start..(i - 1)]) is { } path)
-                Record(path, t[i] switch
-                {
-                    "write_text" or "write_bytes" => result.ClassifyWrite(ChangesExistingContent(path, Arguments(t, i + 1).FirstOrDefault())
-                        ? FileAction.WritePart : FileAction.WriteFull),
-                    "read_text" or "read_bytes" when printed => result.ClassifyRead(operation, path, !IsTransformed(t)),
-                    _ => null
-                });
+            "write_text" or "write_bytes" => result.ClassifyWrite(ChangesExistingContent(path, Arguments(tokens, method + 1).FirstOrDefault())
+                ? FileAction.WritePart : FileAction.WriteFull),
+            "read_text" or "read_bytes" when printed => result.ClassifyRead(operation, path, !IsTransformed(tokens)),
+            _ => null
+        });
+    }
+
+    private static int PathReceiverStart(string[] tokens, int start)
+    {
+        if (tokens[start] != ")")
+            return start;
+        var level = 1;
+        while (start > 0 && level > 0)
+        {
+            start--;
+            level += tokens[start] == "(" ? -1 : tokens[start] == ")" ? 1 : 0;
         }
-        if (t[i] is "read" or "readline" or "readlines" && printed && i >= 2 &&
-            handles.TryGetValue(t[i - 2], out var handle))
-            Record(handle, result.ClassifyRead(operation, handle, t[i] != "readline" && t.ElementAtOrDefault(i + 2) == ")" && !IsTransformed(t)));
+        return start > 0 && tokens[start - 1] == "Path" ? start - 1 : start;
+    }
+
+    private void InspectHandleRead(string[] tokens, int method, bool printed)
+    {
+        if (tokens[method] is not ("read" or "readline" or "readlines") || !printed || method < 2 ||
+            !handles.TryGetValue(tokens[method - 2], out var path))
+            return;
+        var wholeFile = tokens[method] != "readline" && tokens.ElementAtOrDefault(method + 2) == ")" && !IsTransformed(tokens);
+        Record(path, result.ClassifyRead(operation, path, wholeFile));
     }
 
     private void OpenFile(string[] t, int i, List<string[]> args, string[]? first, bool printed)

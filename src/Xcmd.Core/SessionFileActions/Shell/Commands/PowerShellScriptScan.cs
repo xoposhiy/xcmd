@@ -46,23 +46,17 @@ internal sealed class PowerShellScriptScan
         for (var i = 0; i < lines.Length; i++)
         {
             var line = lines[i].Trim();
-            var syntax = Regex.Replace(line, """'[^']*'|"[^"]*"|#.*""", "");
             var declaration = Regex.Match(line, @"^function\s+([\w-]+)\s*\(([^()]*)\)\s*\{$", RegexOptions.IgnoreCase);
             if (declaration.Success)
             {
-                var start = ++i;
-                var depth = 1;
-                for (; i < lines.Length; i++)
-                {
-                    var code = Regex.Replace(lines[i], """'[^']*'|"[^"]*"|#.*""", "");
-                    depth += code.Count(c => c == '{') - code.Count(c => c == '}');
-                    if (depth <= 0)
-                        break;
-                }
-                if (depth == 0 && !scope.Contains(true))
-                    functions[declaration.Groups[1].Value] = new(Regex.Matches(declaration.Groups[2].Value, @"\$(\w+)").Select(m => m.Groups[1].Value).ToArray(), lines[start..i]);
+                var (end, balanced) = FindFunctionEnd(lines, i + 1);
+                if (balanced && !scope.Contains(true))
+                    RegisterFunction(declaration, lines[(i + 1)..end]);
+                i = end;
                 continue;
             }
+
+            var syntax = WithoutStringsOrComments(line);
             if (syntax.StartsWith('}') && scope.Count > 0)
                 scope.Pop();
             if (syntax.EndsWith('{'))
@@ -74,18 +68,44 @@ internal sealed class PowerShellScriptScan
                 continue;
             if (Regex.IsMatch(syntax, @"^(return|throw|exit)\b", RegexOptions.IgnoreCase))
                 break;
-            var assignment = Regex.Match(line, @"^\$(\w+)\s*=\s*(.+)");
-            var expr = assignment.Success ? assignment.Groups[2].Value : line;
-            RecognizeLine(line);
-            var invocation = Regex.Match(expr, @"^([\w-]+)((?:\s+" + PowerShellVariables.ArgumentPattern + ")+)$");
-            if (allowCalls && invocation.Success && functions.TryGetValue(invocation.Groups[1].Value, out var function))
-                ScanCall(function, invocation.Groups[2].Value);
-            if (assignment.Success)
-            {
-                variables.AssignExpression(assignment.Groups[1].Value, expr, Directory);
-                TrackContent(assignment.Groups[1].Value, expr);
-            }
+            InspectStatement(line, allowCalls);
         }
+    }
+
+    private static string WithoutStringsOrComments(string line) => Regex.Replace(line, """'[^']*'|"[^"]*"|#.*""", "");
+
+    private static (int End, bool Balanced) FindFunctionEnd(string[] lines, int start)
+    {
+        var depth = 1;
+        for (var i = start; i < lines.Length; i++)
+        {
+            var code = WithoutStringsOrComments(lines[i]);
+            depth += code.Count(c => c == '{') - code.Count(c => c == '}');
+            if (depth <= 0)
+                return (i, depth == 0);
+        }
+        return (lines.Length, false);
+    }
+
+    private void RegisterFunction(Match declaration, string[] body)
+    {
+        var parameters = Regex.Matches(declaration.Groups[2].Value, @"\$(\w+)").Select(match => match.Groups[1].Value).ToArray();
+        functions[declaration.Groups[1].Value] = new(parameters, body);
+    }
+
+    private void InspectStatement(string line, bool allowCalls)
+    {
+        var assignment = Regex.Match(line, @"^\$(\w+)\s*=\s*(.+)");
+        var expression = assignment.Success ? assignment.Groups[2].Value : line;
+        RecognizeLine(line);
+        var invocation = Regex.Match(expression, @"^([\w-]+)((?:\s+" + PowerShellVariables.ArgumentPattern + ")+)$");
+        if (allowCalls && invocation.Success && functions.TryGetValue(invocation.Groups[1].Value, out var function))
+            ScanCall(function, invocation.Groups[2].Value);
+        if (!assignment.Success)
+            return;
+        var name = assignment.Groups[1].Value;
+        variables.AssignExpression(name, expression, Directory);
+        TrackContent(name, expression);
     }
 
     // `$s = [IO.File]::ReadAllText($p)` puts the content of the file in $s, and `$s = $s.Replace(a, b)` keeps it there.
