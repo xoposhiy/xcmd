@@ -11,16 +11,16 @@ namespace Xcmd.Desktop.Workspace.Lifecycle;
 public sealed class DirectoryUpdates : IDisposable
 {
     private readonly CommanderWindow window;
-    private readonly Dictionary<PanelView, (DirectoryMonitor Monitor, long Applied)> monitors = [];
+    private readonly PanelUpdates[] panels;
     private readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private bool checking;
     private bool disposed;
-    private readonly Dictionary<PanelView, long> gitRefreshes = [];
     public Task PendingWork { get; private set; } = Task.CompletedTask;
 
     public DirectoryUpdates(CommanderWindow window)
     {
         this.window = window;
+        panels = [new(this, window.Left), new(this, window.Right)];
         timer.Tick += async (_, _) => { PendingWork = PollAsync(); await PendingWork; };
     }
 
@@ -34,51 +34,93 @@ public sealed class DirectoryUpdates : IDisposable
         checking = true;
         try
         {
-            foreach (var panel in new[] { window.Left, window.Right })
+            foreach (var panel in panels)
             {
-                var path = panel.Session.DirectoryPath;
-                var liveGit = GitPath.IsLive(path);
-                if (liveGit || panel.IsSearchResults || ArchivePath.IsEntry(path))
-                {
-                    if (monitors.Remove(panel, out var old)) old.Monitor.Dispose();
-                    if (liveGit) await RefreshGitAsync(panel);
-                    continue;
-                }
-                if (path.Length == 0) continue;
-                if (!monitors.TryGetValue(panel, out var state) || state.Monitor.Path != path)
-                {
-                    state.Monitor?.Dispose();
-                    state = (new DirectoryMonitor(path), -1);
-                    monitors[panel] = state;
-                }
-                await state.Monitor.ProbeAsync();
                 if (disposed) return;
-                if (window.IsBusy || !CanApply || !state.Monitor.IsQuiet || state.Applied == state.Monitor.Revision) continue;
-                var revision = state.Monitor.Revision;
-                var applied = false;
-                await window.RunActionAsync(async () => { applied = await panel.RefreshAsync(() => CanApply, () => window.ActivePanel == panel); });
-                if (applied) monitors[panel] = (state.Monitor, revision);
+                await panel.PollAsync();
             }
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-        { window.Trace.Add("Directory monitoring: " + error); window.SetUpdateMessage("A directory could not be updated. Retrying automatically."); }
-        finally { checking = false; }
-    }
-
-    private async Task RefreshGitAsync(PanelView panel)
-    {
-        if (window.IsBusy || !CanApply || panel.HasCommitMessageFocus) return;
-        if (gitRefreshes.TryGetValue(panel, out var refreshed) && Stopwatch.GetElapsedTime(refreshed) < TimeSpan.FromSeconds(3)) return;
-        gitRefreshes[panel] = Stopwatch.GetTimestamp();
-        await window.RunActionAsync(async () =>
         {
-            await panel.RefreshAsync(() => CanApply && !panel.HasCommitMessageFocus, () => window.ActivePanel == panel);
-        });
+            window.Trace.Add("Directory monitoring: " + error);
+            window.SetUpdateMessage("A directory could not be updated. Retrying automatically.");
+        }
+        finally { checking = false; }
     }
 
     public void Dispose()
     {
-        disposed = true; timer.Stop();
-        foreach (var state in monitors.Values) state.Monitor.Dispose();
+        disposed = true;
+        timer.Stop();
+        foreach (var panel in panels) panel.Dispose();
+    }
+
+    private sealed class PanelUpdates(DirectoryUpdates owner, PanelView panel) : IDisposable
+    {
+        private DirectoryMonitor? monitor;
+        private long appliedRevision;
+        private long? lastGitRefresh;
+
+        public async Task PollAsync()
+        {
+            var path = panel.Session.DirectoryPath;
+            var liveGit = GitPath.IsLive(path);
+            if (liveGit || panel.IsSearchResults || ArchivePath.IsEntry(path))
+            {
+                StopMonitoring();
+                if (liveGit) await RefreshGitAsync();
+                return;
+            }
+
+            if (path.Length > 0) await RefreshDirectoryAsync(path);
+        }
+
+        private async Task RefreshDirectoryAsync(string path)
+        {
+            var current = MonitorFor(path);
+            await current.ProbeAsync();
+            if (!owner.CanApply || owner.window.IsBusy || !current.IsQuiet) return;
+
+            var revision = current.Revision;
+            if (revision == appliedRevision) return;
+            if (await RefreshAsync(() => owner.CanApply)) appliedRevision = revision;
+        }
+
+        private DirectoryMonitor MonitorFor(string path)
+        {
+            if (monitor?.Path == path) return monitor;
+            StopMonitoring();
+            appliedRevision = -1;
+            monitor = new DirectoryMonitor(path);
+            return monitor;
+        }
+
+        private async Task RefreshGitAsync()
+        {
+            if (owner.window.IsBusy || !CanRefreshGit()) return;
+            if (lastGitRefresh is long last && Stopwatch.GetElapsedTime(last) < TimeSpan.FromSeconds(3)) return;
+            lastGitRefresh = Stopwatch.GetTimestamp();
+            await RefreshAsync(CanRefreshGit);
+        }
+
+        private bool CanRefreshGit() => owner.CanApply && !panel.HasCommitMessageFocus;
+
+        private async Task<bool> RefreshAsync(Func<bool> canApply)
+        {
+            var applied = false;
+            await owner.window.RunActionAsync(async () =>
+            {
+                applied = await panel.RefreshAsync(canApply, () => owner.window.ActivePanel == panel);
+            });
+            return applied;
+        }
+
+        private void StopMonitoring()
+        {
+            monitor?.Dispose();
+            monitor = null;
+        }
+
+        public void Dispose() => StopMonitoring();
     }
 }

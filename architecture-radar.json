@@ -229,13 +229,6 @@
       "reason": "Existing shell loop recognition exceeds the limit under Roslyn."
     },
     {
-      "module": "src/Xcmd.Desktop/Workspace/Lifecycle/DirectoryUpdates.cs|M:Xcmd.Desktop.Workspace.Lifecycle.DirectoryUpdates.PollAsync",
-      "kind": "function",
-      "metric": "cognitive",
-      "allowed": 29,
-      "reason": "Existing directory polling control flow exceeds the limit under Roslyn."
-    },
-    {
       "module": "tools/sminer/src/Sminer/Dataset/GitStatus.cs|M:Sminer.Dataset.GitStatus.Classify(System.Collections.Generic.IEnumerable{System.String})",
       "kind": "function",
       "metric": "cognitive",
