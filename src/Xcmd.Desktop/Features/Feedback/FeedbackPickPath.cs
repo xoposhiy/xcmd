@@ -17,7 +17,7 @@ internal sealed class FeedbackPickPath(Window window, Control root, Canvas overl
         var hit = window.GetVisualsAt(point, visual => visual.IsVisible && visual != overlay)
             .OfType<Control>().FirstOrDefault(control => control == root || root.IsVisualAncestorOf(control) ||
                 control.FindAncestorOfType<OverlayPopupHost>() != null);
-        return FeedbackController.Target(hit);
+        return FeedbackControl.FindTarget(hit);
     }
 
     private static IEnumerable<Control> Controls(Control target) =>

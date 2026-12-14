@@ -1,7 +1,6 @@
 // @implements report-control, keep-feedback, feedback-identity
 using System.Threading.Channels;
 using Avalonia.Controls;
-using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Xcmd.Core.Feedback;
@@ -49,12 +48,11 @@ public sealed partial class FeedbackController
     {
         if (surfaces.ContainsKey(window))
             return;
-        surfaces[window] = new FeedbackSurface(this, window, window.Content as Control ?? window, hint ?? actions.SetHint,
+        surfaces[window] = CreateSurface(window, window.Content as Control ?? window, hint ?? actions.SetHint,
             previous => { if (window.IsActive && previous?.Focus() != true) fallback?.Invoke(); });
         window.Closed += (_, _) => surfaces.Remove(window);
     }
-    internal bool ShortcutMatches(KeyEventArgs e) => shortcut.Matches(e);
-    internal void RequestPick(Window window)
+    private void RequestPick(Window window)
     {
         if (IsActive || window.TryGetPlatformHandle() is not { } handle)
             return;
@@ -86,7 +84,7 @@ public sealed partial class FeedbackController
         selection = Channel.CreateUnbounded<object?>();
         repeatTargets = pick.Repeat;
         hasTarget = false;
-        surfaces[source].Begin();
+        BeginPicking(surfaces[source]);
         if (pick.Point is { } location)
         {
             if (pick.UseControl)
@@ -96,13 +94,13 @@ public sealed partial class FeedbackController
         }
         return selection.Reader;
     }
-    internal void SelectTarget(Window window, Control control, IReadOnlyList<FeedbackInteraction> actionsTaken)
+    private void SelectTarget(Window window, Control control, IReadOnlyList<FeedbackInteraction> actionsTaken)
     {
         if (origin != window || selection == null)
             return;
         try
         {
-            var target = DescribeInteraction(control, "Comment");
+            var target = FeedbackControl.DescribeInteraction(control, "Comment");
             var snapshot = new
             {
                 projectId = "xcmd",
@@ -134,11 +132,11 @@ public sealed partial class FeedbackController
             selection.Writer.TryWrite(snapshot);
             surfaces[window].ClosePopups();
             if (repeatTargets)
-                surfaces[window].Begin();
+                BeginPicking(surfaces[window]);
         }
         catch (Exception error) { selection.Writer.TryComplete(error); }
     }
-    internal void EndSelection(Window window)
+    private void EndSelection(Window window)
     {
         if (origin != window || selection == null)
             return;
@@ -151,7 +149,7 @@ public sealed partial class FeedbackController
             adapter?.AllowTrackerFocus();
         selection.Writer.TryWrite(null);
         if (hasTarget && repeatTargets)
-            surfaces[window].Begin();
+            BeginPicking(surfaces[window]);
     }
     private void FinishSelection()
     {

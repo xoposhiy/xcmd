@@ -20,7 +20,8 @@ internal sealed class FeedbackSurface
         AvaloniaProperty.RegisterAttached<Window, FeedbackSurface?>("FeedbackSurface", typeof(FeedbackSurface));
     private readonly Canvas overlay = new Canvas { IsHitTestVisible = false, ZIndex = int.MaxValue }.WithFeedbackId("FeedbackSurface.overlay");
     private readonly Border highlight = new Border() { BorderBrush = Brushes.Gold, BorderThickness = new Thickness(2), IsVisible = false }.WithFeedbackId("FeedbackSurface.highlight");
-    private readonly FeedbackController controller;
+    private readonly Shortcut pickShortcut;
+    private readonly bool highlightTargets;
     private readonly Window window;
     private readonly Control root;
     private readonly FeedbackPickPath path;
@@ -37,6 +38,9 @@ internal sealed class FeedbackSurface
     private bool swallowRelease;
     private bool passingClick;
     private readonly List<FeedbackInteraction> interactions = [];
+    public event Action? PickRequested;
+    public event Action<Control, IReadOnlyList<FeedbackInteraction>>? TargetSelected;
+    public event Action? PickCancelled;
     public bool IsPicking
     {
         get; private set;
@@ -59,9 +63,11 @@ internal sealed class FeedbackSurface
         routedEvent.AddClassHandler<InputElement>((source, e) => ForSource(source, e)?.OnPointerEvent(e), RoutingStrategies.Tunnel);
     }
 
-    public FeedbackSurface(FeedbackController controller, Window window, Control root, Action<string> setHint, Action<Control?> restoreFocus)
+    public FeedbackSurface(Window window, Control root, Shortcut pickShortcut, Action<string> setHint,
+        Action<Control?> restoreFocus, bool highlightTargets)
     {
-        this.controller = controller;
+        this.pickShortcut = pickShortcut;
+        this.highlightTargets = highlightTargets;
         this.window = window;
         this.root = root;
         path = new(window, root, overlay);
@@ -80,21 +86,13 @@ internal sealed class FeedbackSurface
     {
         if (e.Handled || !window.IsEnabled)
             return;
-        if (controller.Connected && controller.ShortcutMatches(e))
+        if (pickShortcut.Matches(e))
         {
             e.Handled = true;
             if (IsPicking)
                 Cancel();
             else
-                controller.RequestPick(window);
-        }
-        else if (!controller.Connected && FeedbackController.LocalReportKey.Matches(e))
-        {
-            e.Handled = true;
-            if (IsPicking)
-                Cancel();
-            else
-                controller.Begin(window);
+                PickRequested?.Invoke();
         }
         else if (IsPicking)
         {
@@ -146,7 +144,7 @@ internal sealed class FeedbackSurface
         if ((e.KeyModifiers & PassModifiers) != 0 && target?.IsEffectivelyEnabled == true && e.Source is InputElement source &&
             properties.PointerUpdateKind is PointerUpdateKind.LeftButtonPressed or PointerUpdateKind.RightButtonPressed)
         {
-            interactions.Add(FeedbackController.DescribeInteraction(target, "Click"));
+            interactions.Add(FeedbackControl.DescribeInteraction(target, "Click"));
             Highlight(null);
             passingClick = true;
             Forward(source, new PointerPressedEventArgs(source, e.Pointer, window, position, e.Timestamp, properties, e.KeyModifiers & ~PassModifiers, 1));
@@ -180,11 +178,7 @@ internal sealed class FeedbackSurface
             return;
         if (!window.IsVisible || path.At(e.GetPosition(window)) != selected)
             return;
-        StopPicking();
-        if (controller.Connected)
-            controller.SelectTarget(window, selected, interactions);
-        else
-            controller.OpenComment(window, selected, this, interactions.ToArray());
+        SelectTarget(selected);
     }
 
     private void Forward(InputElement source, PointerEventArgs e)
@@ -200,7 +194,7 @@ internal sealed class FeedbackSurface
     private void UpdateTarget(Point point, int direction = 0)
     {
         var target = path.At(point, direction);
-        if (!controller.Connected)
+        if (highlightTargets)
             Highlight(target);
     }
 
@@ -218,7 +212,7 @@ internal sealed class FeedbackSurface
         if (!IsPicking || path.HitTest(local) is not { IsEffectivelyEnabled: true } target ||
             window.InputHitTest(local) is not InputElement input)
             return;
-        interactions.Add(FeedbackController.DescribeInteraction(target, "Click"));
+        interactions.Add(FeedbackControl.DescribeInteraction(target, "Click"));
         using var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
         var time = (ulong)Environment.TickCount64;
         Forward(input, new PointerPressedEventArgs(input, pointer, window, local, time,
@@ -234,13 +228,17 @@ internal sealed class FeedbackSurface
     {
         if (path.RequestedAt(window.PointToClient(point), ancestorId) is not { } target)
             return;
+        SelectTarget(target);
+    }
+
+    private void SelectTarget(Control target)
+    {
         StopPicking();
-        controller.SelectTarget(window, target, interactions);
+        TargetSelected?.Invoke(target, interactions);
     }
 
     public void Begin()
     {
-        controller.StopNameSearch();
         interactions.Clear();
         IsPicking = true;
         setHint("Click to comment · Wheel or ↑/↓ to choose a parent · Ctrl+click or Alt+click to use · Esc cancels");
@@ -256,7 +254,7 @@ internal sealed class FeedbackSurface
         setHint("");
         if (wasPicking)
             ClosePopups();
-        controller.EndSelection(window);
+        PickCancelled?.Invoke();
     }
 
     public void ClosePopups()

@@ -3,14 +3,11 @@ using System.Collections.ObjectModel;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.VisualTree;
-using Xcmd.Core.Browsing;
 using Xcmd.Core.Commands;
 using Xcmd.Core.Feedback;
 using Xcmd.Infrastructure.Feedback;
@@ -49,11 +46,27 @@ public sealed partial class FeedbackController
         this.actions = actions;
         if (PointTakenAdapter.Installed)
             ConnectTracker();
-        surfaces[owner] = new FeedbackSurface(this, owner, content, actions.SetHint, actions.RestoreFocus);
+        surfaces[owner] = CreateSurface(owner, content, actions.SetHint, actions.RestoreFocus);
     }
 
     public bool IsPickingIn(Window window) => surfaces.TryGetValue(window, out var surface) && surface.IsPicking;
-    internal void StopNameSearch() => actions.StopNameSearch();
+
+    private FeedbackSurface CreateSurface(Window window, Control root, Action<string> setHint, Action<Control?> restoreFocus)
+    {
+        var surface = new FeedbackSurface(window, root, ReportKey, setHint, restoreFocus, highlightTargets: !Connected);
+        if (Connected)
+        {
+            surface.PickRequested += () => RequestPick(window);
+            surface.TargetSelected += (control, interactions) => SelectTarget(window, control, interactions);
+            surface.PickCancelled += () => EndSelection(window);
+        }
+        else
+        {
+            surface.PickRequested += () => Begin(window);
+            surface.TargetSelected += (control, interactions) => OpenComment(window, control, surface, interactions.ToArray());
+        }
+        return surface;
+    }
 
     public void Attach(Window window, bool showButton = true, Action<string>? setHint = null, Action? focusFallback = null)
     {
@@ -95,7 +108,7 @@ public sealed partial class FeedbackController
         window.Content = root;
         if (showButton && double.IsFinite(window.Height))
             window.Height += 32;
-        surfaces[window] = new FeedbackSurface(this, window, root, setHint ?? actions.SetHint, previousFocus =>
+        surfaces[window] = CreateSurface(window, root, setHint ?? actions.SetHint, previousFocus =>
         {
             if (window.IsVisible && previousFocus?.Focus() != true)
                 focusFallback?.Invoke();
@@ -107,8 +120,15 @@ public sealed partial class FeedbackController
     {
         foreach (var surface in surfaces.Values)
             surface.Cancel();
-        surfaces[window ?? owner].Begin();
+        BeginPicking(surfaces[window ?? owner]);
     }
+
+    private void BeginPicking(FeedbackSurface surface)
+    {
+        actions.StopNameSearch();
+        surface.Begin();
+    }
+
     public void Cancel()
     {
         foreach (var surface in surfaces.Values)
@@ -130,35 +150,6 @@ public sealed partial class FeedbackController
             Restore(await Store.ReadAsync());
     }
 
-    internal static Control? Target(Control? source)
-    {
-        var ancestors = source?.GetSelfAndVisualAncestors().OfType<Control>().ToArray() ?? [];
-        var inPopup = ancestors.Any(control => control is OverlayPopupHost);
-        return ancestors.FirstOrDefault(control => control is MenuItem or Button or TextBox or ComboBox || inPopup && control is ListBoxItem) ??
-            ancestors.FirstOrDefault(control => control.GetValue(FeedbackTarget.IdProperty) != null || control is TableViewRow or TableViewColumnHeader) ??
-            ancestors.FirstOrDefault(control => control is TextBlock { Text.Length: > 0 } || !string.IsNullOrEmpty(AutomationProperties.GetAutomationId(control))) ?? source;
-    }
-
-    internal static FeedbackInteraction DescribeInteraction(Control control, string action)
-    {
-        var id = FeedbackTarget.Id(control);
-        var name = control switch
-        {
-            MenuItem menu => menu.Header?.ToString()?.Replace("_", "", StringComparison.Ordinal) ?? id,
-            ListBoxItem { Content: string text } => text,
-            Button { Content: AccessText text } => text.Text?.Replace("_", "", StringComparison.Ordinal) ?? id,
-            Button { Content: Control } button => AutomationProperties.GetName(button) ?? id,
-            Button button => button.Content?.ToString() ?? id,
-            TextBlock text => text.Text ?? id,
-            TableViewRow { DataContext: IFeedbackRow row } => "File row: " + row.Name,
-            TableViewRow { DataContext: FileSearchResult result } => "Search result: " + result.RelativePath,
-            TableViewRow { DataContext: DeferredSearchLocation location } => location.Reason + ": " + ArchivePath.Display(location.Path),
-            TableViewRow { DataContext: SearchFailure failure } => failure.Reason + ": " + ArchivePath.Display(failure.Path),
-            _ => AutomationProperties.GetName(control) ?? id
-        };
-        return new(action, id, name);
-    }
-
     public CommentDialog? Report(Window source, Control control, string context, Action? onSaved = null)
     {
         if (IsActive || !surfaces.TryGetValue(source, out var surface))
@@ -166,10 +157,10 @@ public sealed partial class FeedbackController
         return OpenComment(source, control, surface, [], context, onSaved);
     }
 
-    internal CommentDialog OpenComment(Window source, Control control, FeedbackSurface surface, FeedbackInteraction[] interactions, string? context = null, Action? onSaved = null)
+    private CommentDialog OpenComment(Window source, Control control, FeedbackSurface surface, FeedbackInteraction[] interactions, string? context = null, Action? onSaved = null)
     {
         var previousFocus = source.FocusManager?.GetFocusedElement() as Control;
-        var target = DescribeInteraction(control, "Comment");
+        var target = FeedbackControl.DescribeInteraction(control, "Comment");
         var id = target.ElementId;
         var name = target.ElementName;
         if (control.DataContext is IFeedbackRow row && !name.Contains(row.Name, StringComparison.Ordinal))
