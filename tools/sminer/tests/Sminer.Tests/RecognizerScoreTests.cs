@@ -1,5 +1,5 @@
 // @tests benchmark-file-action-recognition
-using Sminer.Review;
+using Sminer.Benchmark;
 
 namespace Sminer.Tests;
 
@@ -73,6 +73,6 @@ public class RecognizerScoreTests
 
     [Fact]
     public void A_full_action_absorbs_the_part_action_of_the_same_family() =>
-        Assert.Collection(ReviewPredictions.FullAbsorbsPart(["Read.Part", "Write.Part", "Read.Full"]),
+        Assert.Collection(RecognizerScoring.FullAbsorbsPart(["Read.Part", "Write.Part", "Read.Full"]),
             action => Assert.Equal("Read.Full", action), action => Assert.Equal("Write.Part", action));
 }

@@ -2,7 +2,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Sminer.Dataset;
-using Sminer.Review;
 using Sminer.Transcripts;
 using Xcmd.Core.SessionFileActions.Model;
 using Xcmd.Infrastructure.SessionInspection.ToolCalls;
@@ -50,11 +49,11 @@ public static class DifferencesCommand
     private static void Show(string runsRoot, Filters filters, TextWriter console)
     {
         var run = FindRun(runsRoot, filters.Run);
-        var summary = JsonNode.Parse(File.ReadAllText(Path.Combine(run, "summary.json")));
+        var summary = JsonNode.Parse(File.ReadAllText(Path.Combine(run, BenchmarkRunFiles.Summary)));
         var dataset = JsonStrings.Value(summary?["dataset"]) ?? throw new InvalidDataException("Summary has no dataset path.");
         var inputs = new BenchmarkInputs(Path.GetFullPath(dataset), BenchmarkInputs.SavedFiles(summary), refreshTranscripts: false);
         var (calls, _) = inputs.ReadCalls();
-        var predictions = ReviewPredictions.Read(File.ReadLines(Path.Combine(run, "predictions.jsonl"))
+        var predictions = RecognizerScoring.Read(File.ReadLines(Path.Combine(run, BenchmarkRunFiles.Predictions))
             .Select(line => JsonNode.Parse(line)).OfType<JsonObject>());
         var compared = calls.Values.Where(call => filters.Matches(call) && predictions.ContainsKey(call.Key)).ToArray();
         var results = compared.Select(call => Compare(call, predictions[call.Key], filters))
@@ -72,7 +71,7 @@ public static class DifferencesCommand
 
     private static CallDifferences Compare(BenchmarkCall call, FilePrediction[] predictions, Filters filters)
     {
-        var paths = ReviewPredictions.Compare(call.Source, predictions);
+        var paths = RecognizerScoring.Compare(call.Source, predictions);
         return new(call, paths.SelectMany(path => path.Outcomes().Where(filters.Matches)
             .Select(outcome => new Difference(path, outcome))).ToArray());
     }

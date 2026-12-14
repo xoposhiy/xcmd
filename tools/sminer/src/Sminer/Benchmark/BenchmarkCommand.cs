@@ -2,7 +2,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Sminer.Dataset;
-using Sminer.Review;
 using Xcmd.Core.SessionFileActions;
 using Xcmd.Core.SessionFileActions.Model;
 using Xcmd.Infrastructure.SessionInspection.ToolCalls;
@@ -70,16 +69,16 @@ public static class BenchmarkCommand
 
                 var files = FileActionRecognizer.Recognize(found.Call).Select(file => new FilePrediction(file.Path, Label(file.Action))).ToArray();
                 predictions.Add(new(call.Key.Agent, call.Key.Session, call.Key.Call, files));
-                scored.Add(new(call.Key.Agent, call.Tool, ReviewPredictions.Compare(call.Source, files)));
+                scored.Add(new(call.Key.Agent, call.Tool, RecognizerScoring.Compare(call.Source, files)));
             }
         }
 
         var output = Path.GetFullPath(Path.Combine(outputRoot, $"{started:yyyyMMdd-HHmmss-fffffff}-{Environment.ProcessId}"));
         Directory.CreateDirectory(output);
-        using (var writer = File.CreateText(Path.Combine(output, ReviewRun.PredictionsName)))
+        using (var writer = File.CreateText(Path.Combine(output, BenchmarkRunFiles.Predictions)))
             foreach (var prediction in predictions)
                 writer.WriteLine(JsonSerializer.Serialize(prediction, Json));
-        using (var writer = File.CreateText(Path.Combine(output, ReviewRun.CallsName)))
+        using (var writer = File.CreateText(Path.Combine(output, BenchmarkRunFiles.Calls)))
             foreach (var call in references.Values)
                 writer.WriteLine(call.Source.ToJsonString(DatasetStore.Json));
 
@@ -104,7 +103,7 @@ public static class BenchmarkCommand
             Duplicates = duplicates
         };
         var reportJson = new JsonSerializerOptions(Json) { WriteIndented = true };
-        var summaryFile = Path.Combine(output, ReviewRun.SummaryName);
+        var summaryFile = Path.Combine(output, BenchmarkRunFiles.Summary);
         File.WriteAllText(summaryFile + ".tmp", JsonSerializer.Serialize(report, reportJson) + Environment.NewLine);
         File.Move(summaryFile + ".tmp", summaryFile);
         console.WriteLine($"{scored.Count}/{references.Count} calls scored. {unmatched.Count} calls could not be matched.");

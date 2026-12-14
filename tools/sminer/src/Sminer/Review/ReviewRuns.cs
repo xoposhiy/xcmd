@@ -2,16 +2,12 @@
 using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Sminer.Benchmark;
 using Sminer.Transcripts;
 
 namespace Sminer.Review;
 
-internal sealed record ReviewRun(string Id, string Dataset, string PredictionsFile, DateTimeOffset? StartedUtc, JsonObject? Summary)
-{
-    public const string PredictionsName = "predictions.jsonl";
-    public const string CallsName = "calls.jsonl";
-    public const string SummaryName = "summary.json";
-}
+internal sealed record ReviewRun(string Id, string Dataset, string PredictionsFile, DateTimeOffset? StartedUtc, JsonObject? Summary);
 
 internal sealed class ReviewRuns(string root, string dataset, string? predictionsFile)
 {
@@ -27,7 +23,7 @@ internal sealed class ReviewRuns(string root, string dataset, string? prediction
             ? Directory.EnumerateDirectories(root).Select(ReadRun).OfType<ReviewRun>()
                 .OrderByDescending(run => run.StartedUtc).ThenByDescending(run => run.Id, StringComparer.Ordinal).ToList()
             : [];
-        var file = configuredFile ?? Path.Combine(datasetPath, ReviewRun.PredictionsName);
+        var file = configuredFile ?? Path.Combine(datasetPath, BenchmarkRunFiles.Predictions);
         if (!saved.Any(run => SameFile(run.PredictionsFile, file)) && (configuredFile != null || File.Exists(file) || saved.Count == 0))
             saved.Add(new(StandaloneId, datasetPath, file, null, null));
         return saved;
@@ -56,8 +52,8 @@ internal sealed class ReviewRuns(string root, string dataset, string? prediction
 
     private ReviewRun? ReadRun(string directory)
     {
-        var file = Path.GetFullPath(Path.Combine(directory, ReviewRun.PredictionsName));
-        var summaryFile = Path.Combine(directory, ReviewRun.SummaryName);
+        var file = Path.GetFullPath(Path.Combine(directory, BenchmarkRunFiles.Predictions));
+        var summaryFile = Path.Combine(directory, BenchmarkRunFiles.Summary);
         var id = Path.GetFileName(directory);
         if (id == StandaloneId || !File.Exists(file) || !File.Exists(summaryFile))
             return null;

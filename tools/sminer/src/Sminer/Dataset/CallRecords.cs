@@ -8,6 +8,9 @@ namespace Sminer.Dataset;
 /// <summary>The JSON fields of a labeled call that hold labels and candidates.</summary>
 public static class CallRecords
 {
+    public static IEnumerable<JsonObject> ReadLabels(JsonObject call) =>
+        (call["labels"] as JsonArray ?? []).OfType<JsonObject>();
+
     public static JsonArray Labels(IReadOnlyList<FileLabel> labels) => new([.. labels.Select(Label)]);
 
     /// <summary>

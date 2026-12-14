@@ -1,8 +1,9 @@
 // @implements benchmark-file-action-recognition
 using System.Text.Json.Nodes;
+using Sminer.Dataset;
 using Sminer.Transcripts;
 
-namespace Sminer.Review;
+namespace Sminer.Benchmark;
 
 public readonly record struct CallKey(string Agent, string Session, string Call)
 {
@@ -111,9 +112,9 @@ public sealed record ComparedPath(string Path, string?[] Dataset, string?[] Reco
     private static string Category(string?[] actions, bool fine)
     {
         if (actions.Length == 0)
-            return Review.Confusion.None;
+            return Benchmark.Confusion.None;
         var named = actions.OfType<string>().Select(action => fine ? action : action.Split('.')[0]).Distinct().Order().ToArray();
-        return named.Length == 0 ? Review.Confusion.PathOnly : string.Join(" + ", named);
+        return named.Length == 0 ? Benchmark.Confusion.PathOnly : string.Join(" + ", named);
     }
 
     /// <summary>The recognizer reads an empty file that the dataset has no read for.</summary>
@@ -137,7 +138,7 @@ public sealed record ComparedPath(string Path, string?[] Dataset, string?[] Reco
 
 }
 
-public static class ReviewPredictions
+public static class RecognizerScoring
 {
     public static Dictionary<CallKey, FilePrediction[]> Read(IEnumerable<JsonObject> rows)
     {
@@ -156,7 +157,7 @@ public static class ReviewPredictions
 
     public static ComparedPath[] Compare(JsonObject call, FilePrediction[] files)
     {
-        var labels = ReviewData.Labels(call).Select((label, index) => (
+        var labels = CallRecords.ReadLabels(call).Select((label, index) => (
             Path: JsonStrings.Value(label["path"]) ?? "",
             Action: JsonStrings.Value(label["action"]),
             Size: Size(label),
@@ -182,7 +183,7 @@ public static class ReviewPredictions
 
     /// <summary>The paths of a call without a prediction: only the dataset side.</summary>
     public static ComparedPath[] DatasetOnly(JsonObject call) =>
-        [.. ReviewData.Labels(call).Select((label, index) => (Path: JsonStrings.Value(label["path"]) ?? "", Action: JsonStrings.Value(label["action"]), Size: Size(label), Index: index))
+        [.. CallRecords.ReadLabels(call).Select((label, index) => (Path: JsonStrings.Value(label["path"]) ?? "", Action: JsonStrings.Value(label["action"]), Size: Size(label), Index: index))
             .GroupBy(label => PathKey(label.Path))
             .Select(group => new ComparedPath(group.First().Path,
                 group.Select(label => label.Action).Distinct().Order().ToArray(), [], group.Select(label => label.Index).ToArray(),

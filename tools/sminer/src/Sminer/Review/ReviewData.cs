@@ -25,10 +25,10 @@ internal sealed class ReviewData(ReviewRun run)
     {
         try
         {
-            var predictions = ReviewPredictions.Read(ReadLines(run.PredictionsFile).Select(Parse).OfType<JsonObject>());
+            var predictions = RecognizerScoring.Read(ReadLines(run.PredictionsFile).Select(Parse).OfType<JsonObject>());
             calls = ReadCalls().Select(call => CallKey.From(call) is { } key && predictions.TryGetValue(key, out var predicted)
-                    ? new ReviewCall(call, true, ReviewPredictions.Compare(call, predicted))
-                    : new ReviewCall(call, false, ReviewPredictions.DatasetOnly(call)))
+                    ? new ReviewCall(call, true, RecognizerScoring.Compare(call, predicted))
+                    : new ReviewCall(call, false, RecognizerScoring.DatasetOnly(call)))
                 .ToArray();
         }
         catch (Exception error) when (run.Summary != null && SavedInputUnavailable(error))
@@ -80,7 +80,7 @@ internal sealed class ReviewData(ReviewRun run)
     {
         if (run.Summary != null)
         {
-            var savedCalls = Path.Combine(Path.GetDirectoryName(run.PredictionsFile)!, ReviewRun.CallsName);
+            var savedCalls = Path.Combine(Path.GetDirectoryName(run.PredictionsFile)!, BenchmarkRunFiles.Calls);
             return File.Exists(savedCalls)
                 ? BenchmarkInputs.Rows(File.ReadAllBytes(savedCalls))
                 : SavedInputs().ReadCalls().Calls.Values.Select(call => call.Source);
@@ -115,7 +115,7 @@ internal sealed class ReviewData(ReviewRun run)
     private JsonObject Scored(ComparedPath path, ReviewCall call) => new()
     {
         ["path"] = path.Path,
-        ["extension"] = ReviewPredictions.Extension(path.Path),
+        ["extension"] = RecognizerScoring.Extension(path.Path),
         ["size"] = path.Size,
         ["git"] = StoredGitState(path, call) ?? (gitStates.TryGetValue(path.Path, out var state) ? state.Name() : null),
         ["dataset"] = Strings(path.Dataset),
@@ -141,7 +141,7 @@ internal sealed class ReviewData(ReviewRun run)
 
     private static string? StoredGitState(ComparedPath path, ReviewCall call)
     {
-        var labels = Labels(call.Source).ToList();
+        var labels = CallRecords.ReadLabels(call.Source).ToList();
         return path.LabelIndexes.Select(index => Text(labels[index]["git"])).FirstOrDefault(state => state != null);
     }
 
@@ -151,9 +151,6 @@ internal sealed class ReviewData(ReviewRun run)
         ScoreResult.EmptyRead => "empty-read",
         _ => result.ToString().ToLowerInvariant(),
     };
-
-    public static IEnumerable<JsonObject> Labels(JsonObject call) =>
-        (call["labels"] as JsonArray ?? []).OfType<JsonObject>();
 
     private static string? Text(JsonNode? node) => JsonStrings.Value(node);
 
