@@ -236,13 +236,6 @@
       "reason": "Existing directory polling control flow exceeds the limit under Roslyn."
     },
     {
-      "module": "src/Xcmd.Infrastructure/Commands/CommandCompletions.cs|M:Xcmd.Infrastructure.Commands.CommandCompletions.FindAsync(Xcmd.Core.Commands.CommandToken,System.String,System.Threading.CancellationToken)/lambda",
-      "kind": "function",
-      "metric": "cognitive",
-      "allowed": 27,
-      "reason": "Existing environment and PATH completion logic exceeds the limit under Roslyn."
-    },
-    {
       "module": "tools/sminer/src/Sminer/Dataset/GitStatus.cs|M:Sminer.Dataset.GitStatus.Classify(System.Collections.Generic.IEnumerable{System.String})",
       "kind": "function",
       "metric": "cognitive",

@@ -136,6 +136,20 @@ public static class PriorityBatchScenarios
             var variable = await CommandCompletions.FindAsync(CommandToken.At("%PA", 3), c.LeftPath, CancellationToken.None);
             Check(variable.Any(item => item.Value.Equals("%PATH%", StringComparison.OrdinalIgnoreCase)), "Environment names are completed");
         }),
+        new("priority-command-path", "Only bare command names include programs from PATH", async c =>
+        {
+            var tools = Directory.CreateDirectory(Path.Combine(c.FixturePath, "command tools")).FullName;
+            File.WriteAllText(Path.Combine(tools, "sample.CMD"), "");
+            File.WriteAllText(Path.Combine(tools, "sample.txt"), "");
+            Directory.CreateDirectory(Path.Combine(tools, "sample.exe"));
+            using var path = CommandProbe.UseSearchPath($"\"{tools}\";{tools}");
+            Task<CommandSuggestion[]> Complete(string text) =>
+                CommandCompletions.FindAsync(CommandToken.At(text, text.Length), c.LeftPath, CancellationToken.None);
+
+            Equal("sample.CMD", (await Complete("SAMP")).Single().Value, "Only the matching program appears once");
+            Equal(0, (await Complete("tool samp")).Length, "Arguments skip PATH");
+            Equal(0, (await Complete(@".\samp")).Length, "Explicit paths skip PATH");
+        }),
         new("priority-command-prefix-history", "CMD-02; history filters by the original prefix and restores the draft", async c =>
         {
             c.Window.CommandLine.AddHistory("git status"); c.Window.CommandLine.AddHistory("dotnet build"); c.Window.CommandLine.AddHistory("git diff");

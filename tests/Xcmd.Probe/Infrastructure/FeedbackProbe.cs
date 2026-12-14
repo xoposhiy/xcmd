@@ -84,13 +84,7 @@ public static class FeedbackProbe
         File.WriteAllText(Path.Combine(tools, "codex.cmd"), "@exit /b 0");
         File.WriteAllText(Path.Combine(tools, "claude.cmd"), "@exit /b 0");
         var previousPath = Environment.GetEnvironmentVariable("PATH");
-        Environment.SetEnvironmentVariable("PATH", tools + Path.PathSeparator + previousPath);
-        return new RestorePath(previousPath);
-    }
-
-    private sealed class RestorePath(string? path) : IDisposable
-    {
-        public void Dispose() => Environment.SetEnvironmentVariable("PATH", path);
+        return CommandProbe.UseSearchPath(tools + Path.PathSeparator + previousPath);
     }
 
     public static TextBlock Text(Window window, string value) => window.GetVisualDescendants().OfType<TextBlock>().Single(text => text.Text == value && !text.GetVisualAncestors().OfType<TextBox>().Any());

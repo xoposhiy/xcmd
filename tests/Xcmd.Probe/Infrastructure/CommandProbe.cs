@@ -11,6 +11,18 @@ public sealed record LaunchFixture(string Directory, string Executable, string R
 
 public static class CommandProbe
 {
+    public static IDisposable UseSearchPath(string path)
+    {
+        var previous = Environment.GetEnvironmentVariable("PATH");
+        Environment.SetEnvironmentVariable("PATH", path);
+        return new RestorePath(previous);
+    }
+
+    private sealed class RestorePath(string? path) : IDisposable
+    {
+        public void Dispose() => Environment.SetEnvironmentVariable("PATH", path);
+    }
+
     public static LaunchFixture Prepare(ProbeContext context)
     {
         var target = Path.Combine(context.FixturePath, "application & 日本語"); Directory.CreateDirectory(target);
