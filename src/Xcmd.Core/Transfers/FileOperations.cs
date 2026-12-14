@@ -1,4 +1,4 @@
-// @implements clipboard-transfer, queue-operations, recover-operations
+// @implements clipboard-transfer, queue-operations, recover-operations, resolve-conflicts, file-system-access
 using Xcmd.Core.Browsing;
 
 namespace Xcmd.Core.Transfers;
@@ -77,9 +77,12 @@ public interface IFileOperationStore
         throw new NotSupportedException("Creating ZIP archives is unavailable in this location.");
 }
 
+public sealed record OperationWork(long Files, long Bytes);
+
 public sealed class FileOperationJob(int id, FileOperationRequest request)
 {
     private readonly CancellationTokenSource cancellation = new();
+    private readonly Dictionary<string, OperationWork> countedWork = new(StringComparer.OrdinalIgnoreCase);
     public int Id { get; } = id;
     public FileOperationRequest Request { get; } = request;
     public FileOperationState State { get; internal set; } = FileOperationState.Queued;
@@ -124,7 +127,6 @@ public sealed class FileOperationJob(int id, FileOperationRequest request)
         get; internal set;
     }
     public bool TotalsComplete { get; internal set; } = true;
-    internal Dictionary<string, OperationWork> CountedWork { get; } = new(StringComparer.OrdinalIgnoreCase);
     public List<FileOutcome> Outcomes { get; } = [];
     public bool IsFinished => State is FileOperationState.Completed or FileOperationState.CompletedWithSkippedItems or FileOperationState.CompletedWithErrors or FileOperationState.Cancelled or FileOperationState.Failed;
     public CancellationToken Token => cancellation.Token;
@@ -138,6 +140,8 @@ public sealed class FileOperationJob(int id, FileOperationRequest request)
     }
     internal void DisposeCancellation() => cancellation.Dispose();
 
+    internal void RecordDirectoryWork(string path, OperationWork work) => countedWork[path] = work;
+
     internal void Record(FileEntry source, string? destination, FileOutcomeKind kind, string? message = null, bool wholeTree = false)
     {
         Outcomes.Add(new(source.FullPath, destination, kind, message, source.IsDirectory));
@@ -145,7 +149,7 @@ public sealed class FileOperationJob(int id, FileOperationRequest request)
             FailedEntries++;
         if (kind is not (FileOutcomeKind.Completed or FileOutcomeKind.Skipped or FileOutcomeKind.Failed))
             return;
-        var work = source.IsDirectory ? wholeTree ? CountedWork.GetValueOrDefault(source.FullPath, new(0, 0)) : new(0, 0)
+        var work = source.IsDirectory ? wholeTree ? countedWork.GetValueOrDefault(source.FullPath, new(0, 0)) : new(0, 0)
             : new OperationWork(1, source.IsLink ? 0 : source.Size);
         ProcessedFiles += work.Files;
         ProcessedBytes += work.Bytes;
@@ -156,75 +160,5 @@ public sealed class FileOperationJob(int id, FileOperationRequest request)
         if (kind == FileOutcomeKind.Skipped)
             SkippedFiles += work.Files;
         CurrentFileBytes = 0;
-    }
-}
-
-public sealed class FileOperationQueue(FileOperationRunner runner)
-{
-    private readonly List<FileOperationJob> jobs = [];
-    private bool draining;
-    public IReadOnlyList<FileOperationJob> Jobs => jobs;
-    public bool HasPendingWork => jobs.Any(job => !job.IsFinished);
-    public bool IsWaitingForDecision => jobs.Any(job => job.State is FileOperationState.WaitingForConflict or FileOperationState.WaitingForError);
-    public Task Completion { get; private set; } = Task.CompletedTask;
-    public event Action? Changed;
-    public event Action<FileOperationJob>? Finished;
-
-    public FileOperationJob Enqueue(FileOperationRequest request)
-    {
-        var job = new FileOperationJob(jobs.Count == 0 ? 1 : jobs[^1].Id + 1, request with
-        {
-            Sources = request.Sources.Where(entry => !entry.IsParent).ToArray()
-        });
-        jobs.Add(job);
-        Changed?.Invoke();
-        if (!draining)
-            Completion = DrainAsync();
-        return job;
-    }
-
-    public void Cancel(FileOperationJob job)
-    {
-        if (job.IsFinished)
-            return;
-        var queued = job.State == FileOperationState.Queued;
-        job.Cancel();
-        if (queued)
-        {
-            job.Outcomes.AddRange(job.Request.Sources.Select(entry => new FileOutcome(entry.FullPath, null, FileOutcomeKind.NotStarted)));
-            job.State = FileOperationState.Cancelled;
-            job.DisposeCancellation();
-        }
-        Changed?.Invoke();
-    }
-
-    public void CancelAll()
-    {
-        foreach (var job in jobs.ToArray())
-            Cancel(job);
-    }
-
-    private async Task DrainAsync()
-    {
-        draining = true;
-        try
-        {
-            while (jobs.FirstOrDefault(job => job.State == FileOperationState.Queued) is { } job)
-            {
-                try
-                {
-                    await runner.RunAsync(job, () => Changed?.Invoke());
-                }
-                catch (Exception error)
-                {
-                    job.Outcomes.Add(new(job.CurrentPath ?? "", null, FileOutcomeKind.Failed, error.Message));
-                    job.State = FileOperationState.Failed;
-                }
-                finally { job.DisposeCancellation(); }
-                Changed?.Invoke();
-                Finished?.Invoke(job);
-            }
-        }
-        finally { draining = false; Changed?.Invoke(); }
     }
 }
