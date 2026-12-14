@@ -134,6 +134,23 @@ public static class ViewerScenarios
             Check(viewer.Reader.Error == null && !Command(viewer, "viewer.mode.specialized").IsEnabled, "Unsupported text leaves the Specialized item disabled");
             Equal("abc", viewer.Reader.TextContent.Text, "An unavailable specialized view preserves the text");
         }),
+        new("viewer-byte-search-selection", "Hex and binary search select the match at the end of a row", async c =>
+        {
+            c.AddFile("bytes.txt", new string('x', 62) + "Needle");
+            await c.Window.Left.LoadAsync(c.LeftPath);
+            await c.SelectAsync("bytes.txt");
+            await c.KeyAsync(Key.F3);
+            var viewer = c.Window.Viewer!;
+
+            await c.KeyAsync(Key.D3, target: viewer);
+            await StartSearchAsync(c, viewer, "needle");
+            Equal("4E", viewer.Reader.TextContent.SelectedText, "Hex selects the first byte after the middle gap");
+            await c.KeyAsync(Key.Escape, target: viewer);
+
+            await c.KeyAsync(Key.D2, target: viewer);
+            await StartSearchAsync(c, viewer, "needle");
+            Equal("Ne", viewer.Reader.TextContent.SelectedText, "Binary selection stops before the next row label");
+        }),
         new("viewer-whole-file-incremental-search", "UC10; type-to-search, next and previous matches across pages", async c =>
         {
             var contents = new string('a', FileSlice.PageSize - 3) + "Needle" + new string('b', FileSlice.PageSize) + "NEEDLE\r\n12345";

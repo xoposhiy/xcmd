@@ -118,32 +118,25 @@ public sealed partial class FileViewer
         if (Mode == FileViewMode.Image || slice == null) return;
         if (string.IsNullOrEmpty(Search.Text)) { FocusSearch(); return; }
         if (diff != null) { SearchDiff(direction, Search.Text); return; }
+        await SearchReaderAsync(direction);
+    }
+
+    private async Task SearchReaderAsync(int direction)
+    {
         searching?.Cancel(); loading?.Cancel();
         using var request = new CancellationTokenSource();
         searching = request; IsSearching = true;
         searchStatus.Text = "Searching…";
-        var choice = selectedEncoding;
         var searchStructured = structuredReader.IsActive;
-        var codePage = Mode != FileViewMode.Text ? 28591 : choice is { CodePage: > 0 } ? choice.CodePage : detected.Encoding.CodePage;
-        var start = direction == 0 ? 0 : match == null ? ByteOffset : direction < 0 ? match.Offset : match.Offset + match.Length;
+        var codePage = SearchCodePage();
+        var start = SearchStart(direction);
         try
         {
             if (direction == 0) await Task.Delay(100, request.Token);
             if (searchStructured)
-            {
                 await structuredReader.FindAsync(Search.Text!, direction, request.Token);
-                return;
-            }
-            var found = await files.FindAsync(new(CurrentPath, Search.Text, codePage, start, direction < 0), request.Token);
-            request.Token.ThrowIfCancellationRequested();
-            match = found;
-            if (found == null) { searchStatus.Text = "No matches in this file"; return; }
-            var offset = found.Offset / FileSlice.PageSize * FileSlice.PageSize;
-            if (found.Offset + found.Length > offset + FileSlice.PageSize) offset = found.Offset;
-            await LoadPageAsync(offset, request.Token);
-            request.Token.ThrowIfCancellationRequested();
-            SelectMatch(found);
-            searchStatus.Text = $"Match at byte {found.Offset:N0}{(found.Wrapped ? " · Wrapped" : "")}";
+            else
+                await FindInFileAsync(new(CurrentPath, Search.Text!, codePage, start, direction < 0), request.Token);
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
@@ -151,33 +144,64 @@ public sealed partial class FileViewer
         finally { if (searching == request) { searching = null; IsSearching = false; } }
     }
 
+    private int SearchCodePage()
+    {
+        if (Mode != FileViewMode.Text) return 28591;
+        return selectedEncoding is { CodePage: > 0 } choice ? choice.CodePage : detected.Encoding.CodePage;
+    }
+
+    private long SearchStart(int direction)
+    {
+        if (direction == 0) return 0;
+        if (match == null) return ByteOffset;
+        return direction < 0 ? match.Offset : match.Offset + match.Length;
+    }
+
+    private async Task FindInFileAsync(FileTextQuery query, CancellationToken token)
+    {
+        var found = await files.FindAsync(query, token);
+        token.ThrowIfCancellationRequested();
+        match = found;
+        if (found == null) { searchStatus.Text = "No matches in this file"; return; }
+
+        var offset = found.Offset / FileSlice.PageSize * FileSlice.PageSize;
+        if (found.Offset + found.Length > offset + FileSlice.PageSize) offset = found.Offset;
+        await LoadPageAsync(offset, token);
+        token.ThrowIfCancellationRequested();
+        SelectMatch(found);
+        searchStatus.Text = $"Match at byte {found.Offset:N0}{(found.Wrapped ? " · Wrapped" : "")}";
+    }
+
     private void SelectMatch(FileTextMatch found)
     {
         if (slice == null) return;
         var start = (int)(found.Offset - slice.Offset);
-        int position;
-        int length;
-        if (Mode == FileViewMode.Text)
-        {
-            var choice = selectedEncoding;
-            var encoding = choice is { CodePage: > 0 } ? ViewerText.GetEncoding(choice.CodePage) : detected.Encoding;
-            var prefix = new FileSlice(slice.Offset, found.Offset, slice.Bytes[..start]);
-            position = ViewerText.Decode(prefix, encoding).Length;
-            length = encoding.GetCharCount(slice.Bytes, start, found.Length);
-        }
-        else
-        {
-            var width = Mode == FileViewMode.Hex ? 16 : 64;
-            var row = start / width * width;
-            var label = (slice.Offset + row).ToString("X8");
-            var line = (TextContent.Text ?? "").IndexOf(label + "  ", StringComparison.Ordinal);
-            var column = start % width;
-            position = line + label.Length + 2 + (Mode == FileViewMode.Hex ? column * 3 + (column >= 8 ? 1 : 0) : column);
-            length = Mode == FileViewMode.Hex ? 2 : Math.Min(found.Length, width - column);
-        }
+        var (position, length) = Mode == FileViewMode.Text
+            ? TextSelection(slice, start, found)
+            : ByteSelection(slice.Offset, start, found.Length);
         TextContent.CaretIndex = position + length;
         TextContent.SelectionStart = position; TextContent.SelectionEnd = position + length;
         TextContent.UpdateLayout();
         UpdateReadingPosition();
+    }
+
+    private (int Position, int Length) TextSelection(FileSlice page, int start, FileTextMatch found)
+    {
+        var encoding = selectedEncoding is { CodePage: > 0 } choice ? ViewerText.GetEncoding(choice.CodePage) : detected.Encoding;
+        var prefix = new FileSlice(page.Offset, found.Offset, page.Bytes[..start]);
+        return (ViewerText.Decode(prefix, encoding).Length, encoding.GetCharCount(page.Bytes, start, found.Length));
+    }
+
+    private (int Position, int Length) ByteSelection(long offset, int start, int length)
+    {
+        var hex = Mode == FileViewMode.Hex;
+        var width = hex ? 16 : 64;
+        var row = start / width * width;
+        var label = (offset + row).ToString("X8");
+        var line = (TextContent.Text ?? "").IndexOf(label + "  ", StringComparison.Ordinal);
+        var column = start % width;
+        var firstByte = line + label.Length + 2;
+        if (!hex) return (firstByte + column, Math.Min(length, width - column));
+        return (firstByte + column * 3 + (column >= 8 ? 1 : 0), 2);
     }
 }
