@@ -100,6 +100,9 @@ internal static class FileActionScenarios
             ("lib/build script.ps1", FileAction.ReadFull));
         Expect(Shell("$root = Join-Path (Get-Location) 'Local Files'; Get-Content -LiteralPath (Join-Path $root 'latest.txt')", "release"),
             ("Local Files/latest.txt", FileAction.ReadFull));
+        Expect(Shell("$root = Get-Item -LiteralPath 'Local Files'; Get-Content -LiteralPath (Join-Path $root 'latest.txt')", "release"),
+            ("Local Files/latest.txt", FileAction.ReadFull));
+        Expect(Shell("$root = Get-Item -LiteralPath 'Local Files' | Select-Object Name; Get-Content -LiteralPath (Join-Path $root 'latest.txt')", "other output"));
         Expect(Shell("$json = Get-Content settings.json -Raw | ConvertFrom-Json; $json.window.size", "800"),
             ("settings.json", FileAction.ReadPart));
         Expect(Shell("$json = Get-Content settings.json -Raw | ConvertFrom-Json; $json.window | Out-Null; Write-Output 'done'", "done"),

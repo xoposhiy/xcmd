@@ -24,7 +24,15 @@ internal sealed class PowerShellVariableReads(List<ShellCommand> commands, Shell
         }
         var args = c.Args.Skip(1).ToArray();
         var name = c.Name.TrimStart('$');
-        Variables.Assign(name, args, c.Directory);
+        if (c.Separator != "|" && args is [var command, var option, var item] &&
+            command.Equals("Get-Item", StringComparison.OrdinalIgnoreCase) &&
+            option.Equals("-LiteralPath", StringComparison.OrdinalIgnoreCase))
+        {
+            var path = Variables.Expand(item, c.Directory);
+            Variables.Set(name, path == null ? null : paths.Resolve(path, c.Directory));
+        }
+        else
+            Variables.Assign(name, args, c.Directory);
         reads.Remove(name);
         if (args.Length < 2 ||
             !args[0].TrimStart('(').Equals("Get-Content", StringComparison.OrdinalIgnoreCase))
