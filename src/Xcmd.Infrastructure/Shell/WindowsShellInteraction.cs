@@ -48,12 +48,12 @@ public sealed class WindowsShellInteraction : IShellInteraction
         return message != 0x120 && activeMenu is IContextMenu2 second && second.HandleMenuMsg(message, wParam, lParam) == 0;
     }
 
-    public static ShellMenuInspection InspectMenu(string path, bool asynchronousState = true)
-        => InspectMenu([path], asynchronousState);
+    public static ShellMenuInspection InspectMenu(string path)
+        => InspectMenu([path]);
 
-    public static ShellMenuInspection InspectMenu(string[] paths, bool asynchronousState = true)
+    public static ShellMenuInspection InspectMenu(string[] paths)
     {
-        using var context = new ShellContext(paths, 0, false, asynchronousState);
+        using var context = new ShellContext(paths, 0, false);
         var verbs = new List<string>();
         for (uint index = 0; index < context.Count; index++)
         {
@@ -103,7 +103,7 @@ public sealed class WindowsShellInteraction : IShellInteraction
             get;
         }
 
-        public ShellContext(string[] paths, nint owner, bool extended, bool asynchronousState = true)
+        public ShellContext(string[] paths, nint owner, bool extended)
         {
             if (paths.Length == 0 || paths.Select(Path.GetDirectoryName).Distinct(StringComparer.OrdinalIgnoreCase).Count() != 1)
                 throw new IOException("Windows group menus require items from the same folder.");
@@ -143,7 +143,7 @@ public sealed class WindowsShellInteraction : IShellInteraction
                 // CMF_ASYNCVERBSTATE lets Explorer handlers defer expensive command-state
                 // checks instead of blocking the UI before the menu can be displayed.
                 // CMF_ITEMMENU identifies the clicked item rather than a folder background.
-                var flags = (extended ? 0x100u : 0) | (asynchronousState ? 0x480u : 0);
+                var flags = (extended ? 0x100u : 0) | 0x480u;
                 var count = Menu.QueryContextMenu(Handle, 0, 1, 0x7FFF, flags);
                 Marshal.ThrowExceptionForHR(count);
                 PopulateMilliseconds = watch.Elapsed.TotalMilliseconds;

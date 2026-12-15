@@ -35,7 +35,7 @@ internal sealed class PanelRename(TableView table, IFileSystem fileSystem, Func<
         Dispatcher.UIThread.Post(FocusEditor, DispatcherPriority.Input);
     }
 
-    public void FocusEditor()
+    private void FocusEditor()
     {
         if (Editor is not { } editor)
             return;

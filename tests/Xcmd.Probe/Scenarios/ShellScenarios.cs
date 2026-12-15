@@ -82,15 +82,9 @@ public static class ShellScenarios
             foreach (var name in new[] { "отчёт 日本語.txt", "folder1" })
             {
                 var path = Path.Combine(c.LeftPath, name);
-                // Record cold and warm legacy calls separately so first-use loading does
-                // not get mistaken for the benefit of asynchronous command-state checks.
-                var cold = WindowsShellInteraction.InspectMenu(path, asynchronousState: false);
-                var warm = WindowsShellInteraction.InspectMenu(path, asynchronousState: false);
-                var optimized = WindowsShellInteraction.InspectMenu(path);
-                c.Measurements[name + ".legacyCold"] = cold;
-                c.Measurements[name + ".legacyWarm"] = warm;
-                c.Measurements[name + ".asyncState"] = optimized;
-                var verbs = optimized.Verbs;
+                var inspection = WindowsShellInteraction.InspectMenu(path);
+                c.Measurements[name + ".asyncState"] = inspection;
+                var verbs = inspection.Verbs;
                 Check(verbs.Contains("properties", StringComparer.OrdinalIgnoreCase), "Windows exposes properties for " + name);
                 Check(verbs.Contains("open", StringComparer.OrdinalIgnoreCase), "Windows exposes open for " + name);
             }

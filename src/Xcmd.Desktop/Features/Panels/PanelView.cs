@@ -303,7 +303,6 @@ public sealed partial class PanelView : Border
 
     public TextBox? RenameEditor => rename.Editor;
     public void BeginRename() => rename.Begin();
-    public void FocusRenameEditor() => rename.FocusEditor();
     public void CancelRename() => rename.Cancel();
     public Task<FileOperationError?> CommitRenameAsync() => rename.CommitAsync();
 
