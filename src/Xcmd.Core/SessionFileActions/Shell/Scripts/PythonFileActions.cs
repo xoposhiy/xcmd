@@ -127,13 +127,16 @@ internal sealed class PythonFileActions(string[] argv, ShellResult result, Shell
             return;
         if (values.Length * direct.Length > MaxLoopStatements)
             return;
+        InspectLoopValues(names, values, direct, allowCalls);
+    }
+
+    private void InspectLoopValues(string[] names, string?[][] values, string[][] statements, bool allowCalls)
+    {
         foreach (var row in values)
         {
             for (var index = 0; index < names.Length; index++)
-            {
                 bindings[names[index]] = new(row[index]);
-            }
-            foreach (var stmt in direct)
+            foreach (var stmt in statements)
                 if (stmt[0] is not ("def" or "if" or "while" or "for" or "try" or "class" or "return"))
                     Inspect(stmt, allowCalls);
         }
@@ -377,16 +380,7 @@ internal sealed class PythonFileActions(string[] argv, ShellResult result, Shell
             return null;
         var plus = TopLevelOperator(expression, "+");
         if (plus >= 0)
-        {
-            var left = Content(expression[..plus]);
-            var right = Content(expression[(plus + 1)..]);
-            if (left != null && right != null && left.Path != right.Path)
-                return null;
-            return (left ?? right) is { } source ? source with
-            {
-                Modified = true
-            } : null;
-        }
+            return CombinedContent(expression, plus);
         if (expression is [var sliced, "[", .. var range, "]"] &&
             TopLevelOperator(range, ":") >= 0 &&
             Known(sliced).Content is { } original)
@@ -408,6 +402,18 @@ internal sealed class PythonFileActions(string[] argv, ShellResult result, Shell
                 Modified = true
             };
         return ReadContent(expression, method);
+    }
+
+    private FileContent? CombinedContent(string[] expression, int plus)
+    {
+        var left = Content(expression[..plus]);
+        var right = Content(expression[(plus + 1)..]);
+        if (left != null && right != null && left.Path != right.Path)
+            return null;
+        return (left ?? right) is { } source ? source with
+        {
+            Modified = true
+        } : null;
     }
 
     private static int MethodAtEnd(string[] expression)

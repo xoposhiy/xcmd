@@ -68,24 +68,32 @@ public static class ViewerText
         var end = slice.Count;
         var bytes = slice.Bytes;
         if (encoding.CodePage == 65001)
-        {
-            if (slice.Offset > 0)
-                while (start < end && (bytes[start] & 0xc0) == 0x80)
-                    start++;
-            while (end < bytes.Length && (bytes[end] & 0xc0) == 0x80)
-                end++;
-        }
+            AdjustUtf8Bounds(slice, ref start, ref end);
         else if (encoding.CodePage is 1200 or 1201)
-        {
-            if (slice.Offset > 0 && end >= 2 && char.IsLowSurrogate(ReadChar(bytes, 0, encoding.CodePage)))
-                start = 2;
-            if (end >= 2 && end + 2 <= bytes.Length && char.IsHighSurrogate(ReadChar(bytes, end - 2, encoding.CodePage)))
-                end += 2;
-        }
+            AdjustUtf16Bounds(slice, encoding.CodePage, ref start, ref end);
         var text = encoding.GetString(bytes, start, end - start);
         if (slice.Offset == 0 && text.StartsWith('\uFEFF'))
             text = text[1..];
         return string.Concat(text.Select(c => char.IsControl(c) && c is not '\r' and not '\n' and not '\t' ? '·' : c));
+    }
+
+    private static void AdjustUtf8Bounds(FileSlice slice, ref int start, ref int end)
+    {
+        var bytes = slice.Bytes;
+        if (slice.Offset > 0)
+            while (start < end && (bytes[start] & 0xc0) == 0x80)
+                start++;
+        while (end < bytes.Length && (bytes[end] & 0xc0) == 0x80)
+            end++;
+    }
+
+    private static void AdjustUtf16Bounds(FileSlice slice, int codePage, ref int start, ref int end)
+    {
+        var bytes = slice.Bytes;
+        if (slice.Offset > 0 && end >= 2 && char.IsLowSurrogate(ReadChar(bytes, 0, codePage)))
+            start = 2;
+        if (end >= 2 && end + 2 <= bytes.Length && char.IsHighSurrogate(ReadChar(bytes, end - 2, codePage)))
+            end += 2;
     }
 
     private static char ReadChar(byte[] bytes, int offset, int codePage) => (char)(codePage == 1200

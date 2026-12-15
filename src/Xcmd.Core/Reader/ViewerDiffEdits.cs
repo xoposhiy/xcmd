@@ -43,24 +43,31 @@ public static class ViewerDiffEdits
             if (rows[row].Kind != deletion)
                 continue;
             token.ThrowIfCancellationRequested();
-            Match? best = null;
-            var chosen = next;
-            for (var candidate = next; candidate < Math.Min(next + 4, additions.Count); candidate++)
-            {
-                var match = Compare(rows[row].Text, rows[additions[candidate]].Text, ref budget);
-                if (match == null || match.Score <= (best?.Score ?? 0))
-                    continue;
-                best = match;
-                chosen = candidate;
-                if (match.Score == 1)
-                    break;
-            }
+            var (best, chosen) = FindBestMatch(rows, row, additions, next, ref budget);
             if (best == null)
                 continue;
             edits[row] = best.Before;
             edits[additions[chosen]] = best.After;
             next = chosen + 1;
         }
+    }
+
+    private static (Match? Match, int Index) FindBestMatch(IReadOnlyList<ViewerDiffRow> rows, int row,
+        List<int> additions, int next, ref int budget)
+    {
+        Match? best = null;
+        var chosen = next;
+        for (var candidate = next; candidate < Math.Min(next + 4, additions.Count); candidate++)
+        {
+            var match = Compare(rows[row].Text, rows[additions[candidate]].Text, ref budget);
+            if (match == null || match.Score <= (best?.Score ?? 0))
+                continue;
+            best = match;
+            chosen = candidate;
+            if (match.Score == 1)
+                break;
+        }
+        return (best, chosen);
     }
 
     private sealed record Match(double Score, ViewerDiffEdit[] Before, ViewerDiffEdit[] After);

@@ -46,30 +46,48 @@ internal sealed class PowerShellScriptScan
         for (var i = 0; i < lines.Length; i++)
         {
             var line = lines[i].Trim();
-            var declaration = Regex.Match(line, @"^function\s+([\w-]+)\s*\(([^()]*)\)\s*\{$", RegexOptions.IgnoreCase);
-            if (declaration.Success)
-            {
-                var (end, balanced) = FindFunctionEnd(lines, i + 1);
-                if (balanced && !scope.Contains(true))
-                    RegisterFunction(declaration, lines[(i + 1)..end]);
-                i = end;
+            if (TryReadFunction(line, lines, scope, ref i))
                 continue;
-            }
 
-            var syntax = WithoutStringsOrComments(line);
-            if (syntax.StartsWith('}') && scope.Count > 0)
-                scope.Pop();
-            if (syntax.EndsWith('{'))
-            {
-                scope.Push(!Regex.IsMatch(syntax, @"^(try|}\s*finally)\s*{", RegexOptions.IgnoreCase));
+            var statement = ClassifyStatement(line, scope);
+            if (statement == Statement.Skip)
                 continue;
-            }
-            if (scope.Contains(true) || syntax.Length == 0 || syntax.StartsWith('}'))
-                continue;
-            if (Regex.IsMatch(syntax, @"^(return|throw|exit)\b", RegexOptions.IgnoreCase))
+            if (statement == Statement.Stop)
                 break;
             InspectStatement(line, allowCalls);
         }
+    }
+
+    private bool TryReadFunction(string line, string[] lines, Stack<bool> scope, ref int index)
+    {
+        var declaration = Regex.Match(line, @"^function\s+([\w-]+)\s*\(([^()]*)\)\s*\{$", RegexOptions.IgnoreCase);
+        if (!declaration.Success)
+            return false;
+        var (end, balanced) = FindFunctionEnd(lines, index + 1);
+        if (balanced && !scope.Contains(true))
+            RegisterFunction(declaration, lines[(index + 1)..end]);
+        index = end;
+        return true;
+    }
+
+    private enum Statement
+    {
+        Skip, Stop, Inspect
+    }
+
+    private static Statement ClassifyStatement(string line, Stack<bool> scope)
+    {
+        var syntax = WithoutStringsOrComments(line);
+        if (syntax.StartsWith('}') && scope.Count > 0)
+            scope.Pop();
+        if (syntax.EndsWith('{'))
+        {
+            scope.Push(!Regex.IsMatch(syntax, @"^(try|}\s*finally)\s*{", RegexOptions.IgnoreCase));
+            return Statement.Skip;
+        }
+        if (scope.Contains(true) || syntax.Length == 0 || syntax.StartsWith('}'))
+            return Statement.Skip;
+        return Regex.IsMatch(syntax, @"^(return|throw|exit)\b", RegexOptions.IgnoreCase) ? Statement.Stop : Statement.Inspect;
     }
 
     private static string WithoutStringsOrComments(string line) => Regex.Replace(line, """'[^']*'|"[^"]*"|#.*""", "");

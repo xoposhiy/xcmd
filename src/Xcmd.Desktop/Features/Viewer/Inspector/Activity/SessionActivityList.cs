@@ -288,12 +288,7 @@ internal sealed class SessionActivityList : UserControl
         layout.MinHeight = 36;
         if (row.Waiting is { } gap)
         {
-            layout.Background = WaitingBands;
-            var wait = TimeSpan.FromMilliseconds(gap);
-            var label = wait.TotalHours >= 1 ? $"{(int)wait.TotalHours} h {wait.Minutes} m" : $"{wait.Minutes} m";
-            var waiting = Text("SessionActivity.waiting", row.Caption + " · " + label, 15, UiPalette.Secondary);
-            Avalonia.Controls.Grid.SetColumnSpan(waiting, 2);
-            Put(layout, waiting, 3);
+            AddWaitingLabel(layout, row, gap);
             return layout;
         }
 
@@ -331,15 +326,28 @@ internal sealed class SessionActivityList : UserControl
         Put(layout, caption, 3);
         Put(layout, RowCost(row), 4);
         if (row.Children.Count > 0)
-        {
-            var toggle = Action("SessionActivity.expandAgent", line.Expanded ? "▾" : "▸", () => Toggle(line));
-            toggle.Classes.Add("quiet");
-            toggle.Padding = new Thickness(4, 2);
-            AutomationProperties.SetName(toggle, line.Expanded ? "Collapse linked agents" : "Expand linked agents");
-            ToolTip.SetTip(toggle, string.Join(", ", row.Children.Select(child => child.Message?.Agent).Distinct()));
-            Put(layout, toggle, 1);
-        }
+            Put(layout, ExpandToggle(line), 1);
         return layout;
+    }
+
+    private static void AddWaitingLabel(Grid layout, SessionActivityRow row, double gap)
+    {
+        layout.Background = WaitingBands;
+        var wait = TimeSpan.FromMilliseconds(gap);
+        var label = wait.TotalHours >= 1 ? $"{(int)wait.TotalHours} h {wait.Minutes} m" : $"{wait.Minutes} m";
+        var waiting = Text("SessionActivity.waiting", row.Caption + " · " + label, 15, UiPalette.Secondary);
+        Avalonia.Controls.Grid.SetColumnSpan(waiting, 2);
+        Put(layout, waiting, 3);
+    }
+
+    private Control ExpandToggle(Line line)
+    {
+        var toggle = Action("SessionActivity.expandAgent", line.Expanded ? "▾" : "▸", () => Toggle(line));
+        toggle.Classes.Add("quiet");
+        toggle.Padding = new Thickness(4, 2);
+        AutomationProperties.SetName(toggle, line.Expanded ? "Collapse linked agents" : "Expand linked agents");
+        ToolTip.SetTip(toggle, string.Join(", ", line.Row.Children.Select(child => child.Message?.Agent).Distinct()));
+        return toggle;
     }
 
     private static PathIcon RowIcon([FeedbackId] string id, Geometry data, IBrush color, string label)

@@ -117,28 +117,34 @@ public sealed class FileSearchSession(FileSearchQuery query, IFileSearchSource s
                         Limited = true;
                         break;
                     }
-                    if (!includeDeferred && FileSearchScope.IsDeferred(candidate))
-                    {
-                        deferred.Enqueue(candidate);
-                        continue;
-                    }
-                    var entry = candidate.Entry;
-                    if (entry.IsLink)
-                    {
-                        Fail(entry.FullPath, "Links are not followed.", "Link", entry.IsDirectory);
-                        continue;
-                    }
-                    if (entry.IsDirectory)
-                    {
-                        EmitName(entry);
-                        directories.Enqueue(entry.FullPath);
-                    }
-                    else
-                        Schedule(candidate, small, large, archives);
+                    VisitCandidate(candidate, directories, small, large, archives, includeDeferred);
                 }
             }
             catch (Exception error) when (IsSearchError(error)) { Fail(directory, error.Message, FailureReason(directory, error), true); }
         }
+    }
+
+    private void VisitCandidate(SearchCandidate candidate, Queue<string> directories, ChannelWriter<FileEntry> small,
+        ChannelWriter<FileEntry> large, ChannelWriter<string>? archives, bool includeDeferred)
+    {
+        if (!includeDeferred && FileSearchScope.IsDeferred(candidate))
+        {
+            deferred.Enqueue(candidate);
+            return;
+        }
+        var entry = candidate.Entry;
+        if (entry.IsLink)
+        {
+            Fail(entry.FullPath, "Links are not followed.", "Link", entry.IsDirectory);
+            return;
+        }
+        if (entry.IsDirectory)
+        {
+            EmitName(entry);
+            directories.Enqueue(entry.FullPath);
+        }
+        else
+            Schedule(candidate, small, large, archives);
     }
 
     private void Schedule(SearchCandidate candidate, ChannelWriter<FileEntry> small, ChannelWriter<FileEntry> large, ChannelWriter<string>? archives)

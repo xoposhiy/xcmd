@@ -39,36 +39,44 @@ internal static class CommandArguments
 
     public static IEnumerable<string> PositionalValues(ShellCommand c)
     {
-        var skip = false;
-        var optionsEnded = false;
-        // An option value such as `-Value @('a', ('b' + $c))` spans words until its parentheses close.
-        var openValue = 0;
+        var state = new ArgumentState(c);
         foreach (var raw in c.Args)
+            if (state.IsPositional(raw))
+                yield return raw;
+    }
+
+    private sealed class ArgumentState(ShellCommand command)
+    {
+        private bool skip;
+        private bool optionsEnded;
+        // An option value such as `-Value @('a', ('b' + $c))` spans words until its parentheses close.
+        private int openValue;
+
+        public bool IsPositional(string raw)
         {
             if (openValue > 0)
             {
                 openValue += ParenthesisBalance(raw);
-                continue;
+                return false;
             }
             if (skip)
             {
                 skip = false;
                 if (raw.StartsWith('(') || raw.StartsWith("@("))
                     openValue = Math.Max(0, ParenthesisBalance(raw));
-                continue;
+                return false;
             }
             if (raw == "--" && !optionsEnded)
             {
                 optionsEnded = true;
-                continue;
+                return false;
             }
-            if (IsRedirect(raw) || !optionsEnded && TakesValue(c, raw))
+            if (IsRedirect(raw) || !optionsEnded && TakesValue(command, raw))
             {
                 skip = true;
-                continue;
+                return false;
             }
-            if (optionsEnded || !raw.StartsWith('-'))
-                yield return raw;
+            return optionsEnded || !raw.StartsWith('-');
         }
     }
 

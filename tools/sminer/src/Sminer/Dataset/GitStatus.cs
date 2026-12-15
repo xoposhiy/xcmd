@@ -40,23 +40,28 @@ public static class GitStatus
                     result[path] = GitState.Outside;
                 continue;
             }
-            var relative = group.ToLookup(path => Path.GetRelativePath(root, path).Replace('\\', '/'), StringComparer.OrdinalIgnoreCase);
-            var names = relative.Select(paths => paths.Key).ToArray();
-            if (Tracked(root, names) is not { } tracked)
-                continue;
-            var untracked = names.Except(tracked, StringComparer.OrdinalIgnoreCase).ToList();
-            var ignored = untracked.Count == 0 ? [] : Git(root, ["check-ignore", "-z", "--stdin"], untracked);
-            if (ignored is null)
-                continue;
-            foreach (var aliases in relative)
-            {
-                var name = aliases.Key;
-                var state = tracked.Contains(name) ? GitState.Tracked : ignored.Contains(name) ? GitState.Ignored : GitState.Untracked;
-                foreach (var path in aliases)
-                    result[path] = state;
-            }
+            ClassifyRepository(root, group, result);
         }
         return result;
+    }
+
+    private static void ClassifyRepository(string root, IEnumerable<string> paths, Dictionary<string, GitState> result)
+    {
+        var relative = paths.ToLookup(path => Path.GetRelativePath(root, path).Replace('\\', '/'), StringComparer.OrdinalIgnoreCase);
+        var names = relative.Select(paths => paths.Key).ToArray();
+        if (Tracked(root, names) is not { } tracked)
+            return;
+        var untracked = names.Except(tracked, StringComparer.OrdinalIgnoreCase).ToList();
+        var ignored = untracked.Count == 0 ? [] : Git(root, ["check-ignore", "-z", "--stdin"], untracked);
+        if (ignored is null)
+            return;
+        foreach (var aliases in relative)
+        {
+            var name = aliases.Key;
+            var state = tracked.Contains(name) ? GitState.Tracked : ignored.Contains(name) ? GitState.Ignored : GitState.Untracked;
+            foreach (var path in aliases)
+                result[path] = state;
+        }
     }
 
     /// <summary>The names that the index has. ls-files takes names only as arguments, so long lists go in parts.</summary>
