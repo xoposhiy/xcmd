@@ -1,16 +1,14 @@
 // @implements agent-session-file-actions
-using System.IO.Enumeration;
 using System.Text.RegularExpressions;
 using Xcmd.Core.SessionFileActions.Model;
 using Xcmd.Core.SessionFileActions.Shell.Parsing;
 
 namespace Xcmd.Core.SessionFileActions.Shell.Scripts;
 
-// Bash loops that print each matching file: with an excerpt (`echo "$name | $(head -n 3 $f)"`) or with numbered contents (`cat -n`).
-internal static class ShellLoopReads
+// Bash loops that print a file name and an excerpt, such as echo "$name | $(head -n 3 $f)".
+internal static class ShellExcerptLoopReads
 {
     private const int MaxFiles = 256;
-    private static readonly Regex FirstNumberedLine = new(@"^[ \t]*1\t");
     private const RegexOptions Options = RegexOptions.IgnorePatternWhitespace | RegexOptions.NonBacktracking;
     private static readonly Regex Loop = new("""
         \A\s*
@@ -105,75 +103,4 @@ internal static class ShellLoopReads
 
     private static string Variable(string word) => word.Trim('"').TrimStart('$').Trim('{', '}');
     private static string Value(Match match, string name) => match.Groups[name].Value;
-
-    // A Bash loop that prints each file name followed by its numbered contents: `for f in a.txt; do echo "=== $f"; cat -n "$f"; done`.
-    public static IEnumerable<RecognizedFile> RecognizeNumbered(List<ShellCommand> commands, ShellResult result, RecordedPaths paths)
-    {
-        if (result.DiagnosticOnly)
-            yield break;
-        var lines = result.Output.Replace("\r", "").Split('\n');
-        for (var index = 0; index + 3 < commands.Count; index++)
-        {
-            var loop = commands[index];
-            var body = index + 1;
-            var start = commands[body];
-            if (!start.Is("do"))
-                continue;
-            if (start.Args.Length == 0 && start.Separator == "\n")
-                body++;
-            if (body + 2 >= commands.Count)
-                continue;
-            var header = commands[body];
-            var read = commands[body + 1];
-            var end = commands[body + 2];
-            if (!TryMatch(loop, header, read, end, out var prefix))
-                continue;
-            for (var line = 0; line + 1 < lines.Length; line++)
-            {
-                if (!lines[line].StartsWith(prefix, StringComparison.Ordinal) || !FirstNumberedLine.IsMatch(lines[line + 1]))
-                    continue;
-                var file = lines[line][prefix.Length..];
-                if (!loop.Args.Skip(2).Any(pattern => MatchesPattern(pattern, file)))
-                    continue;
-                if (paths.ToRecognizedFile(file, result.ClassifyRead(read, file, wholeFile: true), read.Directory) is { } found)
-                    yield return found;
-            }
-        }
-    }
-
-    private static bool TryMatch(ShellCommand loop, ShellCommand header, ShellCommand read, ShellCommand end, out string prefix)
-    {
-        prefix = "";
-        if (!loop.Is("for") || loop.Separator is not (";" or "\n") || loop.Args is not [var item, "in", _, ..] ||
-            !Regex.IsMatch(item, @"^[A-Za-z_]\w*$") || header.Separator is not (";" or "\n") ||
-            !read.Is("cat") || read.Separator is not (";" or "\n") ||
-            read.Args is not ["-n" or "--number", var operand] || !end.Is("done") || end.Args.Length != 0 ||
-            end.Separator is "|" or "&")
-            return false;
-        if (operand != "$" + item && operand != "$" + "{" + item + "}")
-            return false;
-        var format = header switch
-        {
-            { Name: "do", Args: ["echo", var argument] } => argument,
-            { Name: "echo", Args: [var argument] } => argument,
-            _ => ""
-        };
-        if (!format.EndsWith(operand, StringComparison.Ordinal))
-            return false;
-        prefix = format[..^operand.Length];
-        return prefix.Length > 0 && prefix.EndsWith(' ') && !prefix.Contains('$') && !prefix.Contains('\\') && !prefix.Contains('\u0060');
-    }
-
-    private static bool MatchesPattern(string pattern, string file)
-    {
-        var slash = pattern.LastIndexOf('/');
-        var directory = pattern[..(slash + 1)];
-        if (directory.IndexOfAny(['*', '?', '[', '$']) >= 0 ||
-            !file.StartsWith(directory, StringComparison.Ordinal) || file.Length <= directory.Length)
-            return false;
-        var name = file[directory.Length..];
-        var leaf = pattern[(slash + 1)..];
-        return !name.Contains('/') && !name.Contains('\\') && (!name.StartsWith('.') || leaf.StartsWith('.')) &&
-            leaf.IndexOfAny(['[', '$', '\\', '~']) < 0 && FileSystemName.MatchesSimpleExpression(leaf, name, ignoreCase: false);
-    }
 }

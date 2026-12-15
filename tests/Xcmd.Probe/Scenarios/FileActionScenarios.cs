@@ -244,6 +244,9 @@ internal static class FileActionScenarios
             ("reports/logs/build.txt", FileAction.ReadFull));
         Expect(Shell(Numbered, NumberedOutput, truncated: true), ("reports/summary.txt", FileAction.ReadPart),
             ("reports/logs/build.txt", FileAction.ReadPart));
+        const string InlineNumbered = """for file in *.txt; do echo "=== ${file}"; cat --number "${file}"; done""";
+        Expect(Shell(InlineNumbered, "=== summary.txt\r\n     1\tSummary\r\n=== other.txt\r\n     2\tOther"),
+            ("summary.txt", FileAction.ReadFull));
 
         const string Excerpts = """
             cd reports
