@@ -3,5 +3,20 @@
   <Import Project="../../Directory.Build.props" />
   <PropertyGroup>
     <RadarRoslyn>$(MSBuildToolsPath)/DotnetTools/dotnet-format</RadarRoslyn>
+    <!-- The SDK compiler folder has the same compiler assemblies with precompiled ReadyToRun code.
+         The dotnet-format copies are IL only, so each radar run had to JIT-compile the compiler. -->
+    <RadarCompiler>$(MSBuildToolsPath)/Roslyn/bincore</RadarCompiler>
   </PropertyGroup>
+
+  <!-- Both folders have assembly version 5.0.0.0, so the runtime would load a mismatched pair without an error.
+       The deps files of csc and dotnet-format name the Roslyn package release that each folder contains. -->
+  <Target Name="CheckRadarCompilerVersion" BeforeTargets="ResolveAssemblyReferences">
+    <PropertyGroup>
+      <_RadarRoslynPackage>Microsoft\.CodeAnalysis\.Common/[^"]+</_RadarRoslynPackage>
+      <_RadarCompilerVersion>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(RadarCompiler)/csc.deps.json')), '$(_RadarRoslynPackage)').Value)</_RadarCompilerVersion>
+      <_RadarWorkspacesVersion>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(RadarRoslyn)/dotnet-format.deps.json')), '$(_RadarRoslynPackage)').Value)</_RadarWorkspacesVersion>
+    </PropertyGroup>
+    <Error Condition="'$(_RadarCompilerVersion)' == '' or '$(_RadarCompilerVersion)' != '$(_RadarWorkspacesVersion)'"
+           Text="The SDK compiler in '$(RadarCompiler)' comes from '$(_RadarCompilerVersion)', but the Roslyn workspaces in '$(RadarRoslyn)' come from '$(_RadarWorkspacesVersion)'. Use one Roslyn release for both folders." />
+  </Target>
 </Project>

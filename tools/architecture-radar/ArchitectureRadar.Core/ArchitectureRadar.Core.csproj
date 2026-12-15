@@ -1,7 +1,7 @@
 <!-- @implements code-health, quality-checks -->
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
-    <Reference Include="Microsoft.CodeAnalysis" HintPath="$(RadarRoslyn)/Microsoft.CodeAnalysis.dll" />
-    <Reference Include="Microsoft.CodeAnalysis.CSharp" HintPath="$(RadarRoslyn)/Microsoft.CodeAnalysis.CSharp.dll" />
+    <Reference Include="Microsoft.CodeAnalysis" HintPath="$(RadarCompiler)/Microsoft.CodeAnalysis.dll" />
+    <Reference Include="Microsoft.CodeAnalysis.CSharp" HintPath="$(RadarCompiler)/Microsoft.CodeAnalysis.CSharp.dll" />
   </ItemGroup>
 </Project>
