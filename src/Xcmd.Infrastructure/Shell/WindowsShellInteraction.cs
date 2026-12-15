@@ -105,51 +105,21 @@ public sealed class WindowsShellInteraction : IShellInteraction
 
         public ShellContext(string[] paths, nint owner, bool extended)
         {
-            if (paths.Length == 0 || paths.Select(Path.GetDirectoryName).Distinct(StringComparer.OrdinalIgnoreCase).Count() != 1)
-                throw new IOException("Windows group menus require items from the same folder.");
+            RequireOneFolder(paths);
             var pidls = new List<nint>();
             IShellFolder? parent = null;
             try
             {
                 var watch = Stopwatch.StartNew();
-                foreach (var path in paths)
-                {
-                    Marshal.ThrowExceptionForHR(SHParseDisplayName(path, 0, out var pidl, 0, out _));
-                    pidls.Add(pidl);
-                }
-                ParseMilliseconds = watch.Elapsed.TotalMilliseconds;
-                watch.Restart();
-                var folderId = typeof(IShellFolder).GUID;
-                var children = new List<nint>();
-                foreach (var pidl in pidls)
-                {
-                    Marshal.ThrowExceptionForHR(SHBindToParent(pidl, in folderId, out var folder, out var child));
-                    if (parent == null)
-                        parent = folder;
-                    else if (OperatingSystem.IsWindows())
-                        Marshal.ReleaseComObject(folder);
-                    children.Add(child);
-                }
-                BindMilliseconds = watch.Elapsed.TotalMilliseconds;
-                watch.Restart();
-                var menuId = typeof(IContextMenu).GUID;
-                Marshal.ThrowExceptionForHR(parent!.GetUIObjectOf(owner, (uint)children.Count, children.ToArray(), in menuId, 0, out var menu));
-                Menu = menu;
-                ObjectMilliseconds = watch.Elapsed.TotalMilliseconds;
-                watch.Restart();
-                Handle = CreatePopupMenu();
-                if (Handle == 0)
-                    throw new IOException("Windows could not create the context menu.");
-                // CMF_ASYNCVERBSTATE lets Explorer handlers defer expensive command-state
-                // checks instead of blocking the UI before the menu can be displayed.
-                // CMF_ITEMMENU identifies the clicked item rather than a folder background.
-                var flags = (extended ? 0x100u : 0) | 0x480u;
-                var count = Menu.QueryContextMenu(Handle, 0, 1, 0x7FFF, flags);
-                Marshal.ThrowExceptionForHR(count);
-                PopulateMilliseconds = watch.Elapsed.TotalMilliseconds;
-                Count = (uint)(count & 0xFFFF);
-                if (!AppendMenuW(Handle, 0x800, 0, null) || !AppendMenuW(Handle, 0, AddToZipCommand, "Add to &ZIP…"))
-                    throw new IOException("Windows could not add the ZIP command to the context menu.");
+                ParseItems(paths, pidls);
+                ParseMilliseconds = Lap(watch);
+                var children = BindToParent(pidls, out parent);
+                BindMilliseconds = Lap(watch);
+                Menu = CreateMenu(parent!, children, owner);
+                ObjectMilliseconds = Lap(watch);
+                Populate(extended);
+                PopulateMilliseconds = Lap(watch);
+                AddZipCommand();
             }
             catch (Exception error) when (error is COMException or IOException)
             {
@@ -158,11 +128,83 @@ public sealed class WindowsShellInteraction : IShellInteraction
             }
             finally
             {
-                if (parent != null && OperatingSystem.IsWindows())
-                    Marshal.FinalReleaseComObject(parent);
-                foreach (var pidl in pidls)
-                    Marshal.FreeCoTaskMem(pidl);
+                Release(parent, pidls);
             }
+        }
+
+        private static void Release(IShellFolder? parent, List<nint> pidls)
+        {
+            if (parent != null && OperatingSystem.IsWindows())
+                Marshal.FinalReleaseComObject(parent);
+            foreach (var pidl in pidls)
+                Marshal.FreeCoTaskMem(pidl);
+        }
+
+        private static void RequireOneFolder(string[] paths)
+        {
+            if (paths.Length == 0 || paths.Select(Path.GetDirectoryName).Distinct(StringComparer.OrdinalIgnoreCase).Count() != 1)
+                throw new IOException("Windows group menus require items from the same folder.");
+        }
+
+        private static double Lap(Stopwatch watch)
+        {
+            var elapsed = watch.Elapsed.TotalMilliseconds;
+            watch.Restart();
+            return elapsed;
+        }
+
+        private static IContextMenu CreateMenu(IShellFolder parent, nint[] children, nint owner)
+        {
+            var menuId = typeof(IContextMenu).GUID;
+            Marshal.ThrowExceptionForHR(parent.GetUIObjectOf(owner, (uint)children.Length, children, in menuId, 0, out var menu));
+            return menu;
+        }
+
+        private static void ParseItems(string[] paths, List<nint> pidls)
+        {
+            foreach (var path in paths)
+            {
+                Marshal.ThrowExceptionForHR(SHParseDisplayName(path, 0, out var pidl, 0, out _));
+                pidls.Add(pidl);
+            }
+        }
+
+        // The items share one parent folder. The first bound folder is kept and the other copies are released.
+        private static nint[] BindToParent(List<nint> pidls, out IShellFolder? parent)
+        {
+            parent = null;
+            var folderId = typeof(IShellFolder).GUID;
+            var children = new List<nint>();
+            foreach (var pidl in pidls)
+            {
+                Marshal.ThrowExceptionForHR(SHBindToParent(pidl, in folderId, out var folder, out var child));
+                if (parent == null)
+                    parent = folder;
+                else if (OperatingSystem.IsWindows())
+                    Marshal.ReleaseComObject(folder);
+                children.Add(child);
+            }
+            return children.ToArray();
+        }
+
+        private void Populate(bool extended)
+        {
+            Handle = CreatePopupMenu();
+            if (Handle == 0)
+                throw new IOException("Windows could not create the context menu.");
+            // CMF_ASYNCVERBSTATE lets Explorer handlers defer expensive command-state
+            // checks instead of blocking the UI before the menu can be displayed.
+            // CMF_ITEMMENU identifies the clicked item rather than a folder background.
+            var flags = (extended ? 0x100u : 0) | 0x480u;
+            var count = Menu.QueryContextMenu(Handle, 0, 1, 0x7FFF, flags);
+            Marshal.ThrowExceptionForHR(count);
+            Count = (uint)(count & 0xFFFF);
+        }
+
+        private void AddZipCommand()
+        {
+            if (!AppendMenuW(Handle, 0x800, 0, null) || !AppendMenuW(Handle, 0, AddToZipCommand, "Add to &ZIP…"))
+                throw new IOException("Windows could not add the ZIP command to the context menu.");
         }
 
         public void Invoke(uint command, nint owner)

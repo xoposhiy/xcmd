@@ -12,6 +12,8 @@ public sealed class SyntaxHighlighter
 {
     public const int MaximumContextBytes = 1024 * 1024;
     public const int MaximumLineLength = 8192;
+    private static readonly TimeSpan DocumentTimeLimit = TimeSpan.FromMilliseconds(1500);
+    private static readonly TimeSpan LineTimeLimit = TimeSpan.FromMilliseconds(250);
     private static readonly Lazy<SyntaxGrammarCatalog> Catalog = new(() => new());
     private readonly object grammarLock = new();
     private Registry? registry;
@@ -22,37 +24,43 @@ public sealed class SyntaxHighlighter
     public async Task<SyntaxDocument> ReadAsync(IViewerFiles files, string path, FileSlice page, Encoding encoding,
         string? languageId, CancellationToken cancellationToken)
     {
+        var source = new ViewedPage(files, path, page, encoding);
         var text = ViewerText.Decode(page, encoding);
         if (languageId == "plain")
             return new(text, null, []);
-        var first = page.Offset == 0 ? page : await files.ReadAsync(path, 0, cancellationToken);
+        var first = await source.ReadFirstPageAsync(cancellationToken);
         var language = languageId == null ? Detect(path, ViewerText.Decode(first, encoding)) : Catalog.Value.Find(languageId);
         if (language == null)
             return new(text, null, []);
         if (page.Offset + page.Count > MaximumContextBytes)
             return new(text, language, [], "Plain text: syntax context exceeds 1 MiB");
-        var prefix = await ReadPrefixAsync(files, path, page, encoding, first, cancellationToken);
+        var prefix = await source.ReadPrefixAsync(first, cancellationToken);
         return await Task.Run(() => Highlight(prefix + text, language, cancellationToken).Select(prefix.Length, text.Length), cancellationToken);
     }
 
-    private static async Task<string> ReadPrefixAsync(IViewerFiles files, string path, FileSlice page, Encoding encoding,
-        FileSlice first, CancellationToken cancellationToken)
+    private sealed record ViewedPage(IViewerFiles Files, string Path, FileSlice Page, Encoding Encoding)
     {
-        if (page.Offset == 0)
-            return "";
-        var start = ViewerText.ByteOffset(page, encoding, 0);
-        var bytes = new byte[(int)start];
-        var offset = 0;
-        while (offset < bytes.Length)
+        public async Task<FileSlice> ReadFirstPageAsync(CancellationToken cancellationToken) =>
+            Page.Offset == 0 ? Page : await Files.ReadAsync(Path, 0, cancellationToken);
+
+        // The text before the page gives the grammar the state in which the page starts.
+        public async Task<string> ReadPrefixAsync(FileSlice first, CancellationToken cancellationToken)
         {
-            var part = offset == 0 ? first : await files.ReadAsync(path, offset, cancellationToken);
-            if (part.Length != page.Length || part.Offset != offset || part.Count == 0)
-                throw new IOException("The file changed while reading syntax context. Reload the file.");
-            var count = Math.Min(part.Count, bytes.Length - offset);
-            part.Bytes.AsSpan(0, count).CopyTo(bytes.AsSpan(offset));
-            offset += count;
+            if (Page.Offset == 0)
+                return "";
+            var bytes = new byte[(int)ViewerText.ByteOffset(Page, Encoding, 0)];
+            var offset = 0;
+            while (offset < bytes.Length)
+            {
+                var part = offset == 0 ? first : await Files.ReadAsync(Path, offset, cancellationToken);
+                if (part.Length != Page.Length || part.Offset != offset || part.Count == 0)
+                    throw new IOException("The file changed while reading syntax context. Reload the file.");
+                var count = Math.Min(part.Count, bytes.Length - offset);
+                part.Bytes.AsSpan(0, count).CopyTo(bytes.AsSpan(offset));
+                offset += count;
+            }
+            return ViewerText.Decode(new(0, bytes.Length, bytes), Encoding);
         }
-        return ViewerText.Decode(new(0, bytes.Length, bytes), encoding);
     }
 
     public SyntaxDocument Highlight(string text, SyntaxLanguage language, CancellationToken cancellationToken)
@@ -89,22 +97,27 @@ public sealed class SyntaxHighlighter
             cancellationToken.ThrowIfCancellationRequested();
             if (line.Length > MaximumLineLength)
                 return new(text, language, [], "Plain text: syntax line exceeds 8,192 characters");
-            if (timer.ElapsedMilliseconds > 1500)
+            if (timer.Elapsed > DocumentTimeLimit)
                 return new(text, language, [], "Plain text: syntax time limit reached");
             var lineStart = timer.Elapsed;
-            var result = grammar.TokenizeLine(line, state, TimeSpan.FromMilliseconds(250));
-            if (timer.Elapsed - lineStart >= TimeSpan.FromMilliseconds(250))
+            var result = grammar.TokenizeLine(line, state, LineTimeLimit);
+            if (timer.Elapsed - lineStart >= LineTimeLimit)
                 return new(text, language, [], "Plain text: syntax line time limit reached");
             state = result.RuleStack;
-            foreach (var token in result.Tokens)
-            {
-                var start = Math.Clamp(token.StartIndex, 0, line.Length);
-                var end = Math.Clamp(token.EndIndex, start, line.Length);
-                if (end > start)
-                    spans.Add(new(offset + start, end - start, SyntaxScopes.Classify(token.Scopes), string.Join(' ', token.Scopes)));
-            }
+            AddLineSpans(spans, result.Tokens, line, offset);
             offset += line.Length + 1;
         }
         return new(text, language, spans.ToArray());
+    }
+
+    private static void AddLineSpans(List<SyntaxSpan> spans, IEnumerable<IToken> tokens, string line, int lineOffset)
+    {
+        foreach (var token in tokens)
+        {
+            var start = Math.Clamp(token.StartIndex, 0, line.Length);
+            var end = Math.Clamp(token.EndIndex, start, line.Length);
+            if (end > start)
+                spans.Add(new(lineOffset + start, end - start, SyntaxScopes.Classify(token.Scopes), string.Join(' ', token.Scopes)));
+        }
     }
 }

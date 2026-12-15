@@ -166,10 +166,10 @@ public sealed class ViewerGitDiff
         public async Task<ViewerDiffRange[]> CompareAsync(string before, string after, CancellationToken token)
         {
             using var output = new DiffRangeStream();
-            await GitHistoryProcess.RunAsync(directory.FullName,
+            await GitHistoryProcess.RunAsync(new(directory.FullName,
                 ["diff", "--no-index", "--no-ext-diff", "--no-textconv", "--no-color", "--text", "--unified=0",
-                    "--inter-hunk-context=0", "--diff-algorithm=myers", "--", before, after],
-                output, token, allowExitOne: true).ConfigureAwait(false);
+                    "--inter-hunk-context=0", "--diff-algorithm=myers", "--", before, after], AllowExitOne: true),
+                output, token).ConfigureAwait(false);
             return output.Ranges.ToArray();
         }
 

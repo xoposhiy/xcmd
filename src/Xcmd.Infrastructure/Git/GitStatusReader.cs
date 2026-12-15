@@ -66,40 +66,43 @@ public sealed class GitStatusReader : IGitStatusReader
     public Task<GitStatus?> ReadAsync(string directory, CancellationToken cancellationToken) =>
         Task.Run(() => ReadBackgroundAsync(directory, cancellationToken, includeBranches: true), cancellationToken);
 
-    private async Task<GitStatus?> ReadBackgroundAsync(string directory, CancellationToken cancellationToken, bool includeBranches = false)
+    private static async Task<GitStatus?> ReadBackgroundAsync(string directory, CancellationToken cancellationToken, bool includeBranches = false)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(5));
         try
         {
             var root = WorkTreeRoot(directory, timeout.Token);
-            if (root == null)
-                return null;
-            var output = await RunAsync(root, ["status", "--porcelain=v2", "--branch", "-z", "--untracked-files=normal", "--ignored=matching"], timeout.Token).ConfigureAwait(false);
-            if (output == null)
-                return null;
-            var remotes = await RunAsync(root, ["remote", "-v"], timeout.Token).ConfigureAwait(false);
-            var records = output.Split('\0');
-            var status = Parse(records, out var detached);
-            var workflow = await GitHubWorkflows.TargetAsync(remotes ?? "", status.Branch, status.Upstream, detached,
-                trackingRef => RunAsync(root, ["rev-parse", "--verify", "--quiet", trackingRef], timeout.Token)).ConfigureAwait(false);
-            var paths = GitStatusPaths.Parse(records);
-            var trackedIgnored = await RunAsync(root, ["ls-files", "--cached", "--ignored", "--exclude-standard", "-z"], timeout.Token).ConfigureAwait(false);
-            return status with
-            {
-                HasRemote = !string.IsNullOrWhiteSpace(remotes),
-                Root = root,
-                RecentBranches = includeBranches ? await GitBranches.RecentAsync(root, timeout.Token).ConfigureAwait(false) : [],
-                WorkflowTarget = workflow,
-                Paths = paths.Changes,
-                IgnoredPaths = paths.Ignored,
-                TrackedIgnoredPaths = trackedIgnored?.Split('\0', StringSplitOptions.RemoveEmptyEntries) ?? []
-            };
+            return root == null ? null : await ReadRepositoryAsync(root, includeBranches, timeout.Token).ConfigureAwait(false);
         }
         catch (Exception error) when (error is Win32Exception or IOException or InvalidOperationException or OperationCanceledException)
         {
             return null;
         }
+    }
+
+    private static async Task<GitStatus?> ReadRepositoryAsync(string root, bool includeBranches, CancellationToken token)
+    {
+        var output = await RunAsync(root, ["status", "--porcelain=v2", "--branch", "-z", "--untracked-files=normal", "--ignored=matching"], token).ConfigureAwait(false);
+        if (output == null)
+            return null;
+        var remotes = await RunAsync(root, ["remote", "-v"], token).ConfigureAwait(false);
+        var records = output.Split('\0');
+        var status = new StatusParser().Parse(records, out var detached);
+        var workflow = await GitHubWorkflows.TargetAsync(remotes ?? "", status.Branch, status.Upstream, detached,
+            trackingRef => RunAsync(root, ["rev-parse", "--verify", "--quiet", trackingRef], token)).ConfigureAwait(false);
+        var paths = GitStatusPaths.Parse(records);
+        var trackedIgnored = await RunAsync(root, ["ls-files", "--cached", "--ignored", "--exclude-standard", "-z"], token).ConfigureAwait(false);
+        return status with
+        {
+            HasRemote = !string.IsNullOrWhiteSpace(remotes),
+            Root = root,
+            RecentBranches = includeBranches ? await GitBranches.RecentAsync(root, token).ConfigureAwait(false) : [],
+            WorkflowTarget = workflow,
+            Paths = paths.Changes,
+            IgnoredPaths = paths.Ignored,
+            TrackedIgnoredPaths = trackedIgnored?.Split('\0', StringSplitOptions.RemoveEmptyEntries) ?? []
+        };
     }
 
     // A process's working directory cannot be deleted on Windows. Running Git in the work tree root
@@ -119,22 +122,7 @@ public sealed class GitStatusReader : IGitStatusReader
 
     private static async Task<string?> RunAsync(string directory, string[] arguments, CancellationToken cancellationToken)
     {
-        var start = new ProcessStartInfo("git")
-        {
-            WorkingDirectory = directory,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true
-        };
-        start.ArgumentList.Add("--no-optional-locks");
-        foreach (var argument in arguments)
-            start.ArgumentList.Add(argument);
-        // The panel location, not an inherited shell environment, selects the repository.
-        foreach (var key in start.Environment.Keys.Where(key => key.StartsWith("GIT_", StringComparison.Ordinal)).ToArray())
-            start.Environment.Remove(key);
-        start.Environment["GIT_TERMINAL_PROMPT"] = "0";
-        using var process = Process.Start(start);
+        using var process = Process.Start(StartInfo(directory, arguments));
         if (process == null)
             return null;
         try
@@ -155,31 +143,73 @@ public sealed class GitStatusReader : IGitStatusReader
         }
     }
 
-    private static GitStatus Parse(string[] records, out string? detached)
+    private static ProcessStartInfo StartInfo(string directory, string[] arguments)
     {
-        var branch = "";
-        var oid = "";
-        string? upstream = null;
-        int staged = 0, changed = 0, untracked = 0, conflicts = 0, ahead = 0, behind = 0, deleted = 0;
-        for (var i = 0; i < records.Length; i++)
+        var start = new ProcessStartInfo("git")
         {
-            var line = records[i];
+            WorkingDirectory = directory,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true
+        };
+        start.ArgumentList.Add("--no-optional-locks");
+        foreach (var argument in arguments)
+            start.ArgumentList.Add(argument);
+        // The panel location, not an inherited shell environment, selects the repository.
+        foreach (var key in start.Environment.Keys.Where(key => key.StartsWith("GIT_", StringComparison.Ordinal)).ToArray())
+            start.Environment.Remove(key);
+        start.Environment["GIT_TERMINAL_PROMPT"] = "0";
+        return start;
+    }
+
+    // Reads the branch headers and counts the entries of "git status --porcelain=v2 --branch -z".
+    private sealed class StatusParser
+    {
+        private string branch = "";
+        private string oid = "";
+        private string? upstream;
+        private int staged, changed, untracked, conflicts, ahead, behind, deleted;
+
+        public GitStatus Parse(string[] records, out string? detached)
+        {
+            for (var i = 0; i < records.Length; i++)
+            {
+                var line = records[i];
+                if (line.StartsWith("# branch.", StringComparison.Ordinal))
+                    ReadHeader(line);
+                else if (ReadEntry(line))
+                    i++; // Rename source is a separate NUL-delimited path.
+            }
+            detached = branch == "(detached)" ? oid : null;
+            if (detached != null)
+                branch = "detached " + oid[..Math.Min(8, oid.Length)];
+            return new(branch, staged, changed, untracked, conflicts, ahead, behind)
+            {
+                Deleted = deleted,
+                Upstream = upstream
+            };
+        }
+
+        private void ReadHeader(string line)
+        {
             if (line.StartsWith("# branch.head ", StringComparison.Ordinal))
                 branch = line[14..];
             else if (line.StartsWith("# branch.oid ", StringComparison.Ordinal))
                 oid = line[13..];
             else if (line.StartsWith("# branch.upstream ", StringComparison.Ordinal))
                 upstream = line[18..];
-            else if (line.StartsWith("# branch.ab ", StringComparison.Ordinal))
+            else if (line.StartsWith("# branch.ab ", StringComparison.Ordinal) && line[12..].Split(' ') is [var aheadText, var behindText])
             {
-                var parts = line[12..].Split(' ');
-                if (parts.Length == 2)
-                {
-                    int.TryParse(parts[0].TrimStart('+'), out ahead);
-                    int.TryParse(parts[1].TrimStart('-'), out behind);
-                }
+                int.TryParse(aheadText.TrimStart('+'), out ahead);
+                int.TryParse(behindText.TrimStart('-'), out behind);
             }
-            else if (line.StartsWith("? ", StringComparison.Ordinal))
+        }
+
+        // Returns true when the next record is the rename source of this entry.
+        private bool ReadEntry(string line)
+        {
+            if (line.StartsWith("? ", StringComparison.Ordinal))
                 untracked++;
             else if (line.StartsWith("u ", StringComparison.Ordinal))
                 conflicts++;
@@ -189,18 +219,10 @@ public sealed class GitStatusReader : IGitStatusReader
                 deleted += counts.Deleted;
                 staged += counts.Staged;
                 changed += counts.Changed;
-                if (line[0] == '2')
-                    i++; // Rename source is a separate NUL-delimited path.
+                return line[0] == '2';
             }
+            return false;
         }
-        detached = branch == "(detached)" ? oid : null;
-        if (detached != null)
-            branch = "detached " + oid[..Math.Min(8, oid.Length)];
-        return new(branch, staged, changed, untracked, conflicts, ahead, behind)
-        {
-            Deleted = deleted,
-            Upstream = upstream
-        };
     }
 
     private static (int Deleted, int Staged, int Changed) ChangeCounts(string line) =>

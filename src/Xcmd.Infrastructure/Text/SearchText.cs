@@ -8,38 +8,28 @@ namespace Xcmd.Infrastructure.Text;
 
 internal static class SearchText
 {
+    private const int SampleLength = 64 * 1024;
+    private const int MaximumLineLength = 256 * 1024;
+
     public static async Task<SearchTextMatch?> FindAsync(string path, FileSearchQuery query, CancellationToken token)
     {
         await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete,
             64 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
-        var sample = new byte[Math.Min(stream.Length, 64 * 1024)];
+        var sample = new byte[Math.Min(stream.Length, SampleLength)];
         await stream.ReadExactlyAsync(sample, token).ConfigureAwait(false);
         var detected = ViewerText.Detect(sample).Encoding;
         if (ViewerText.IsBinary(sample, detected))
             return null;
+        return await new TextScan(query, token).FindAsync(stream, CandidateCodePages(sample, detected)).ConfigureAwait(false);
+    }
+
+    private static List<int> CandidateCodePages(byte[] sample, Encoding detected)
+    {
         var candidates = new List<int> { detected.CodePage };
         var confidence = CharsetDetector.DetectFromBytes(sample).Detected?.Confidence ?? 0;
         if (detected.CodePage is not (65001 or 1200 or 1201 or 12000 or 12001) && confidence < 0.8)
             AddFallbacks(candidates);
-        var regex = query.Regex ? query.CreateTextRegex() : null;
-        var decoded = false;
-        for (var index = 0; index < candidates.Count; index++)
-        {
-            token.ThrowIfCancellationRequested();
-            stream.Position = 0;
-            var encoding = Encoding.GetEncoding(candidates[index], EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback);
-            try
-            {
-                var match = await ScanAsync(stream, encoding, query, regex, token).ConfigureAwait(false);
-                decoded = true;
-                if (match != null)
-                    return match;
-            }
-            catch (DecoderFallbackException) { AddFallbacks(candidates); }
-        }
-        if (!decoded)
-            throw new IOException("The text encoding could not be decoded.");
-        return null;
+        return candidates;
     }
 
     private static void AddFallbacks(List<int> candidates)
@@ -49,35 +39,69 @@ internal static class SearchText
                 candidates.Add(codePage);
     }
 
-    private static async Task<SearchTextMatch?> ScanAsync(Stream stream, Encoding encoding, FileSearchQuery query, Regex? regex, CancellationToken token)
+    private sealed class TextScan(FileSearchQuery query, CancellationToken token)
     {
-        using var reader = new StreamReader(stream, encoding, detectEncodingFromByteOrderMarks: false, bufferSize: 64 * 1024, leaveOpen: true);
-        if (regex == null)
-            return await ScanLiteralAsync(reader, encoding.CodePage, query, token).ConfigureAwait(false);
-        var chars = new char[32 * 1024];
-        var line = new StringBuilder();
-        long number = 1;
-        while (true)
+        private readonly Regex? regex = query.Regex ? query.CreateTextRegex() : null;
+
+        // A code page that fails to decode the file adds the fallback code pages to the candidates.
+        public async Task<SearchTextMatch?> FindAsync(Stream stream, List<int> candidates)
         {
-            var count = await reader.ReadAsync(chars, token).ConfigureAwait(false);
-            for (var offset = 0; offset < count;)
+            var decoded = false;
+            for (var index = 0; index < candidates.Count; index++)
             {
                 token.ThrowIfCancellationRequested();
-                var end = Array.IndexOf(chars, '\n', offset, count - offset);
-                var length = (end < 0 ? count : end) - offset;
-                line.Append(chars, offset, length);
-                if (line.Length > 256 * 1024)
-                    throw new IOException("This file contains a very long line. Use plain text search to include it.");
-                offset += length + 1;
-                if (end < 0)
-                    break;
-                var match = MatchLine(line.ToString(), number++, encoding.CodePage, regex);
-                if (match != null)
-                    return match;
-                line.Clear();
+                stream.Position = 0;
+                var encoding = Encoding.GetEncoding(candidates[index], EncoderFallback.ExceptionFallback, DecoderFallback.ExceptionFallback);
+                try
+                {
+                    var match = await ScanAsync(stream, encoding).ConfigureAwait(false);
+                    decoded = true;
+                    if (match != null)
+                        return match;
+                }
+                catch (DecoderFallbackException) { AddFallbacks(candidates); }
             }
-            if (count == 0)
-                return MatchLine(line.ToString(), number, encoding.CodePage, regex);
+            if (!decoded)
+                throw new IOException("The text encoding could not be decoded.");
+            return null;
+        }
+
+        private async Task<SearchTextMatch?> ScanAsync(Stream stream, Encoding encoding)
+        {
+            using var reader = new StreamReader(stream, encoding, detectEncodingFromByteOrderMarks: false, bufferSize: 64 * 1024, leaveOpen: true);
+            if (regex == null)
+                return await ScanLiteralAsync(reader, encoding.CodePage, query, token).ConfigureAwait(false);
+            long number = 1;
+            await foreach (var line in LinesAsync(reader).ConfigureAwait(false))
+                if (MatchLine(line, number++, encoding.CodePage, regex) is { } match)
+                    return match;
+            return null;
+        }
+
+        // The last line is returned also when it is empty.
+        private async IAsyncEnumerable<string> LinesAsync(StreamReader reader)
+        {
+            var chars = new char[32 * 1024];
+            var line = new StringBuilder();
+            int count;
+            while ((count = await reader.ReadAsync(chars, token).ConfigureAwait(false)) != 0)
+            {
+                for (var offset = 0; offset < count;)
+                {
+                    token.ThrowIfCancellationRequested();
+                    var end = Array.IndexOf(chars, '\n', offset, count - offset);
+                    var length = (end < 0 ? count : end) - offset;
+                    line.Append(chars, offset, length);
+                    if (line.Length > MaximumLineLength)
+                        throw new IOException("This file contains a very long line. Use plain text search to include it.");
+                    offset += length + 1;
+                    if (end < 0)
+                        break;
+                    yield return line.ToString();
+                    line.Clear();
+                }
+            }
+            yield return line.ToString();
         }
     }
 

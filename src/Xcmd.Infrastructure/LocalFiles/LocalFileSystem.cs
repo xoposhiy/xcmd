@@ -31,7 +31,7 @@ public sealed class LocalFileSystem : IFileSystem
             Directory.Move(entry.FullPath, target);
         else
             File.Move(entry.FullPath, target, overwrite: false);
-    }), [entry.FullPath, Path.Combine(Path.GetDirectoryName(entry.FullPath)!, newName)], inspectAccessDenied: true);
+    }), [entry.FullPath, Path.Combine(Path.GetDirectoryName(entry.FullPath)!, newName)], inspection: FileUserInspection.AccessDenied);
 
     public Task CreateDirectoryAsync(string parent, string name) => Task.Run(() =>
     {

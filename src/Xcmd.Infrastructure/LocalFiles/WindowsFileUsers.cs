@@ -35,25 +35,32 @@ public static class WindowsFileUsers
             token.ThrowIfCancellationRequested();
             if (!visited.Add(path))
                 continue;
-            foreach (var pid in ReadProcessIds(path))
-            {
-                if (pid == Environment.ProcessId || found.ContainsKey(pid))
-                    continue;
-                try
-                {
-                    using var process = Process.GetProcessById(pid);
-                    found[pid] = new(pid, DisplayName(process), path, process.StartTime.ToUniversalTime())
-                    {
-                        ExecutableName = process.ProcessName + ".exe"
-                    };
-                }
-                catch (Exception error) when (error is ArgumentException or InvalidOperationException or Win32Exception) { }
-            }
+            AddUsers(found, path);
             if (found.Count > 0)
                 continue;
             AddChildren(path, pending, 2048 - visited.Count);
         }
         return found.Values.OrderBy(value => value.Name, StringComparer.OrdinalIgnoreCase).ThenBy(value => value.ProcessId).ToArray();
+    }
+
+    private static void AddUsers(Dictionary<int, FileUser> found, string path)
+    {
+        foreach (var pid in ReadProcessIds(path))
+            if (pid != Environment.ProcessId && !found.ContainsKey(pid) && TryDescribeProcess(pid, path) is { } user)
+                found[pid] = user;
+    }
+
+    private static FileUser? TryDescribeProcess(int pid, string path)
+    {
+        try
+        {
+            using var process = Process.GetProcessById(pid);
+            return new(pid, DisplayName(process), path, process.StartTime.ToUniversalTime())
+            {
+                ExecutableName = process.ProcessName + ".exe"
+            };
+        }
+        catch (Exception error) when (error is ArgumentException or InvalidOperationException or Win32Exception) { return null; }
     }
 
     private static async Task<FileUser> DescribeWindowAsync(FileUser user)

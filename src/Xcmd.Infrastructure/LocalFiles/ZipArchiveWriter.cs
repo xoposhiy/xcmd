@@ -30,7 +30,7 @@ public static class ZipArchiveWriter
             await using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 131072, FileOptions.Asynchronous))
             {
                 using var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true, Encoding.UTF8);
-                bytes = await WriteAsync(archive, sources, progress, cancellationToken);
+                bytes = await new ZipEntryWriter(archive, progress, cancellationToken).WriteAsync(sources);
             }
             cancellationToken.ThrowIfCancellationRequested();
             File.Move(temporary, destination, overwrite: false);
@@ -46,46 +46,65 @@ public static class ZipArchiveWriter
                 throw new IOException("Creating a ZIP through links or junctions is unavailable: " + current);
     }
 
-    private static async Task<long> WriteAsync(ZipArchive archive, FileEntry[] sources, IProgress<long> progress, CancellationToken token)
+    private sealed class ZipEntryWriter(ZipArchive archive, IProgress<long> progress, CancellationToken token)
     {
-        var pending = new Stack<(string Path, string Name)>(sources.Reverse().Select(source => (source.FullPath, source.Name)));
-        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var buffer = new byte[131072];
-        long transferred = 0, reported = 0;
-        while (pending.TryPop(out var item))
+        private static readonly DateTime EarliestZipTime = new(1980, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        private readonly HashSet<string> names = new(StringComparer.OrdinalIgnoreCase);
+        private readonly byte[] buffer = new byte[131072];
+        private long transferred, reported;
+
+        public async Task<long> WriteAsync(FileEntry[] sources)
         {
-            token.ThrowIfCancellationRequested();
-            var attributes = File.GetAttributes(item.Path);
-            if (attributes.HasFlag(FileAttributes.ReparsePoint))
-                throw new IOException("Links and junctions cannot be added to ZIP archives: " + item.Path);
-            var directory = attributes.HasFlag(FileAttributes.Directory);
-            var name = item.Name.Replace('\\', '/') + (directory ? "/" : "");
+            var pending = new Stack<(string Path, string Name)>(sources.Reverse().Select(source => (source.FullPath, source.Name)));
+            while (pending.TryPop(out var item))
+            {
+                token.ThrowIfCancellationRequested();
+                var attributes = File.GetAttributes(item.Path);
+                if (attributes.HasFlag(FileAttributes.ReparsePoint))
+                    throw new IOException("Links and junctions cannot be added to ZIP archives: " + item.Path);
+                var directory = attributes.HasFlag(FileAttributes.Directory);
+                var entry = CreateEntry(item.Path, item.Name.Replace('\\', '/') + (directory ? "/" : ""));
+                if (directory)
+                {
+                    foreach (var child in Directory.EnumerateFileSystemEntries(item.Path))
+                        pending.Push((child, item.Name + "/" + Path.GetFileName(child)));
+                    continue;
+                }
+                await CopyFileAsync(item.Path, entry);
+            }
+            progress.Report(transferred);
+            return transferred;
+        }
+
+        private ZipArchiveEntry CreateEntry(string path, string name)
+        {
             if (!names.Add(name))
                 throw new IOException("Several selected items have the same ZIP entry name: " + name);
             var entry = archive.CreateEntry(name, CompressionLevel.Optimal);
-            var modified = File.GetLastWriteTimeUtc(item.Path);
-            entry.LastWriteTime = new DateTimeOffset(modified.Year is >= 1980 and <= 2107 ? modified : new DateTime(1980, 1, 1, 0, 0, 0, DateTimeKind.Utc));
-            if (directory)
-            {
-                foreach (var child in Directory.EnumerateFileSystemEntries(item.Path))
-                    pending.Push((child, item.Name + "/" + Path.GetFileName(child)));
-                continue;
-            }
-            await using var input = new FileStream(item.Path, FileMode.Open, FileAccess.Read, FileShare.Read, buffer.Length, FileOptions.Asynchronous | FileOptions.SequentialScan);
+            var modified = File.GetLastWriteTimeUtc(path);
+            entry.LastWriteTime = new DateTimeOffset(modified.Year is >= 1980 and <= 2107 ? modified : EarliestZipTime);
+            return entry;
+        }
+
+        private async Task CopyFileAsync(string path, ZipArchiveEntry entry)
+        {
+            await using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, buffer.Length, FileOptions.Asynchronous | FileOptions.SequentialScan);
             await using var output = entry.Open();
             int count;
             while ((count = await input.ReadAsync(buffer, token)) > 0)
             {
                 await output.WriteAsync(buffer.AsMemory(0, count), token);
                 transferred += count;
-                if (reported == 0 || Stopwatch.GetElapsedTime(reported).TotalMilliseconds >= 80)
-                {
-                    progress.Report(transferred);
-                    reported = Stopwatch.GetTimestamp();
-                }
+                ReportThrottled();
             }
         }
-        progress.Report(transferred);
-        return transferred;
+
+        private void ReportThrottled()
+        {
+            if (reported != 0 && Stopwatch.GetElapsedTime(reported).TotalMilliseconds < 80)
+                return;
+            progress.Report(transferred);
+            reported = Stopwatch.GetTimestamp();
+        }
     }
 }

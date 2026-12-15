@@ -9,7 +9,7 @@ public enum GitRemoteCommand
 public static class GitRemoteCommands
 {
     public static Task RunAsync(string repository, GitRemoteCommand command) =>
-        GitHistoryProcess.RunAsync(repository, Arguments(command), Stream.Null, CancellationToken.None, timeoutSeconds: 120);
+        GitHistoryProcess.RunAsync(new(repository, Arguments(command), TimeoutSeconds: 120), Stream.Null, CancellationToken.None);
 
     private static string[] Arguments(GitRemoteCommand command) => command switch
     {

@@ -120,7 +120,7 @@ public sealed class LocalFileOperations(IFileSystem fileSystem) : IFileOperation
     public Task RemoveAsync(FileEntry entry, bool recycle, CancellationToken cancellationToken)
     {
         if (recycle)
-            return FileLockDiagnostics.RunAsync(() => WindowsRecycleBin.SendAsync(entry.FullPath, cancellationToken), [entry.FullPath], cancellationToken, inspectUsersOnFailure: true);
+            return FileLockDiagnostics.RunAsync(() => WindowsRecycleBin.SendAsync(entry.FullPath, cancellationToken), [entry.FullPath], cancellationToken, inspection: FileUserInspection.AnyFileFailure);
         return FileLockDiagnostics.RunAsync(() => Task.Run(() =>
         {
             cancellationToken.ThrowIfCancellationRequested();

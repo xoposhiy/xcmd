@@ -4,23 +4,31 @@ using Xcmd.Core.Transfers;
 
 namespace Xcmd.Infrastructure.LocalFiles;
 
+/// <summary>Failures that make the diagnostics look for processes that use the paths. Sharing violations always do.</summary>
+[Flags]
+internal enum FileUserInspection
+{
+    SharingViolation = 0,
+    AccessDenied = 1,
+    AnyFileFailure = 2,
+}
+
 internal static class FileLockDiagnostics
 {
     public static async Task RunAsync(Func<Task> action, string[] paths, CancellationToken token = default,
-        bool inspectUsersOnFailure = false, bool inspectAccessDenied = false)
+        FileUserInspection inspection = FileUserInspection.SharingViolation)
     {
-        await RunAsync(async () => { await action().ConfigureAwait(false); return true; }, paths, token, inspectUsersOnFailure, inspectAccessDenied).ConfigureAwait(false);
+        await RunAsync(async () => { await action().ConfigureAwait(false); return true; }, paths, token, inspection).ConfigureAwait(false);
     }
 
     public static async Task<T> RunAsync<T>(Func<Task<T>> action, string[] paths, CancellationToken token = default,
-        bool inspectUsersOnFailure = false, bool inspectAccessDenied = false)
+        FileUserInspection inspection = FileUserInspection.SharingViolation)
     {
         try
         {
             return await action().ConfigureAwait(false);
         }
-        catch (Exception error) when (IsSharingError(error) || inspectAccessDenied && FileOperationError.IsAccessDenied(error) ||
-            inspectUsersOnFailure && error is IOException or UnauthorizedAccessException)
+        catch (Exception error) when (ShouldInspect(error, inspection))
         {
             var users = await WindowsFileUsers.FindAsync(paths, token).ConfigureAwait(false);
             if (users.Length == 0 && !IsSharingError(error))
@@ -29,6 +37,11 @@ internal static class FileLockDiagnostics
             throw new FileInUseException(detail + error.Message, users, error);
         }
     }
+
+    private static bool ShouldInspect(Exception error, FileUserInspection inspection) =>
+        IsSharingError(error) ||
+        inspection.HasFlag(FileUserInspection.AccessDenied) && FileOperationError.IsAccessDenied(error) ||
+        inspection.HasFlag(FileUserInspection.AnyFileFailure) && error is IOException or UnauthorizedAccessException;
 
     private static bool IsSharingError(Exception error) =>
         (error is Win32Exception native ? native.NativeErrorCode : error.HResult & 0xFFFF) is 32 or 33 ||

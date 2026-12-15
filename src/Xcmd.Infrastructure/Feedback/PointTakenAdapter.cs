@@ -122,7 +122,28 @@ public sealed class PointTakenAdapter : IDisposable
     {
         using var handshake = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         handshake.CancelAfter(TimeSpan.FromSeconds(3));
-        var (hello, session) = await ReadFirstMessage(pipe, "Hello", handshake.Token);
+        var (session, repeat) = await HandshakeAsync(pipe, handshake.Token);
+        var request = await Read(pipe, handshake.Token);
+        Expect(request, "BeginPick", session);
+        if (!GetNamedPipeClientProcessId(pipe.SafePipeHandle, out tracker))
+            throw new IOException("Could not identify Point Taken.");
+        try
+        {
+            var selection = await begin(ReadPick(request, repeat))
+                ?? throw new InvalidOperationException("The selected Xcmd window is no longer active.");
+            await Send(pipe, new
+            {
+                type = "Ready",
+                sessionId = session
+            }, handshake.Token);
+            await RelaySelectionAsync(pipe, session, repeat, selection);
+        }
+        finally { tracker = 0; await finish(); }
+    }
+
+    private async Task<(string Session, bool Repeat)> HandshakeAsync(Stream pipe, CancellationToken token)
+    {
+        var (hello, session) = await ReadFirstMessage(pipe, "Hello", token);
         if (hello.GetProperty("version").GetInt32() != 1)
             throw new InvalidDataException("Unsupported Point Taken version.");
         var repeat = Flag(hello, "repeatTargets");
@@ -139,71 +160,68 @@ public sealed class PointTakenAdapter : IDisposable
             pickAncestorAtPoint = true,
             useAtPoint = true,
             useRightButtonAtPoint = true
-        }, handshake.Token);
-        var request = await Read(pipe, handshake.Token);
-        Expect(request, "BeginPick", session);
-        if (!GetNamedPipeClientProcessId(pipe.SafePipeHandle, out tracker))
-            throw new IOException("Could not identify Point Taken.");
+        }, token);
+        return (session, repeat);
+    }
+
+    private static PointTakenPick ReadPick(JsonElement request, bool repeat)
+    {
+        (int X, int Y)? point = request.TryGetProperty("screenPoint", out var p)
+            ? (p.GetProperty("x").GetInt32(), p.GetProperty("y").GetInt32()) : null;
+        var ancestor = request.TryGetProperty("ancestorSourceId", out var value) ? value.GetString() : null;
+        return new(request.GetProperty("hwnd").GetInt64(), repeat, point, Flag(request, "useControl"), Flag(request, "rightButton"), ancestor);
+    }
+
+    // Sends selected targets until the pick ends or Point Taken disconnects, then waits for the finished draft.
+    private async Task RelaySelectionAsync(Stream pipe, string session, bool repeat, ChannelReader<object?> selection)
+    {
+        using var watch = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        var disconnected = Read(pipe, watch.Token);
         try
         {
-            (int X, int Y)? point = request.TryGetProperty("screenPoint", out var p)
-                ? (p.GetProperty("x").GetInt32(), p.GetProperty("y").GetInt32()) : null;
-            var selection = await begin(new(request.GetProperty("hwnd").GetInt64(), repeat, point,
-                Flag(request, "useControl"), Flag(request, "rightButton"), request.TryGetProperty("ancestorSourceId", out var ancestor) ? ancestor.GetString() : null));
-            if (selection == null)
-                throw new InvalidOperationException("The selected Xcmd window is no longer active.");
-            await Send(pipe, new
+            var hasTarget = false;
+            do
             {
-                type = "Ready",
-                sessionId = session
-            }, handshake.Token);
-            using var watch = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
-            var disconnected = Read(pipe, watch.Token);
-            try
-            {
-                var hasTarget = false;
-                do
-                {
-                    var next = selection.ReadAsync(watch.Token).AsTask();
-                    if (await Task.WhenAny(next, disconnected) == disconnected)
-                        break;
-                    var snapshot = await next;
-                    if (snapshot == null)
-                    {
-                        await Send(pipe, new
-                        {
-                            type = "PickEnded",
-                            sessionId = session
-                        }, lifetime.Token);
-                        if (!hasTarget)
-                            return;
-                    }
-                    else
-                    {
-                        hasTarget = true;
-                        await Send(pipe, new
-                        {
-                            type = "TargetSelected",
-                            sessionId = session,
-                            snapshot
-                        }, lifetime.Token);
-                    }
-                }
-                while (repeat);
-                Expect(await disconnected, "DraftFinished", session);
+                var next = selection.ReadAsync(watch.Token).AsTask();
+                if (await Task.WhenAny(next, disconnected) == disconnected)
+                    break;
+                var snapshot = await next;
+                await SendSnapshotAsync(pipe, session, snapshot);
+                if (snapshot == null && !hasTarget)
+                    return;
+                hasTarget |= snapshot != null;
             }
-            finally
-            {
-                await watch.CancelAsync();
-                try
-                {
-                    await disconnected;
-                }
-                catch (Exception e) when (e is IOException or OperationCanceledException) { }
-            }
+            while (repeat);
+            Expect(await disconnected, "DraftFinished", session);
         }
-        finally { tracker = 0; await finish(); }
+        finally
+        {
+            await StopWatchingAsync(watch, disconnected);
+        }
     }
+
+    private static async Task StopWatchingAsync(CancellationTokenSource watch, Task disconnected)
+    {
+        await watch.CancelAsync();
+        try
+        {
+            await disconnected;
+        }
+        catch (Exception e) when (e is IOException or OperationCanceledException) { }
+    }
+
+    private Task SendSnapshotAsync(Stream pipe, string session, object? snapshot) => snapshot == null
+        ? Send(pipe, new
+        {
+            type = "PickEnded",
+            sessionId = session
+        }, lifetime.Token)
+        : Send(pipe, new
+        {
+            type = "TargetSelected",
+            sessionId = session,
+            snapshot
+        }, lifetime.Token);
 
     private static async Task<(JsonElement Message, string Session)> ReadFirstMessage(Stream pipe, string type, CancellationToken token)
     {

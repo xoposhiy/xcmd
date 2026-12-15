@@ -34,6 +34,9 @@ internal sealed record PendingTool(string Name, string Input, long Start, string
     }
 }
 
+// How a tool call ended: the time, the output that the agent received and whether the call failed.
+internal sealed record ToolOutcome(long End, string Output, bool Failed);
+
 internal sealed class TranscriptStream(string name)
 {
     internal string Name { get; } = name;
@@ -103,15 +106,15 @@ internal sealed class TraceRecords(string project)
         };
     }
 
-    internal static TraceCall Call(string agent, PendingTool tool, long end, string command, string output, bool failed)
+    internal static TraceCall Call(string agent, PendingTool tool, string command, ToolOutcome outcome)
     {
         var title = tool.JavaScript is { } script ? "JavaScript · " + TraceJson.Caption(script)
             : TraceJson.Caption(command.Length == 0 ? tool.Summary ?? tool.Name : command);
-        return new(agent, title, Math.Min(tool.Start, end), end, [], failed,
+        return new(agent, title, Math.Min(tool.Start, outcome.End), outcome.End, [], outcome.Failed,
             FileEvidence(tool, command))
         {
             Input = tool.Input,
-            Output = output,
+            Output = outcome.Output,
             WorkingDirectory = tool.Directory,
             Response = tool.Response,
             EmissionOrder = tool.Order,
@@ -134,7 +137,7 @@ internal sealed class TraceRecords(string project)
         PendingCalls.Add(Call(agent, tool with
         {
             Directory = RecordedToolCall.Directory(TraceJson.Object(tool.Input), tool.Directory)
-        }, tool.Start, command, "", false) with
+        }, command, new(tool.Start, "", false)) with
         {
             Completed = false,
             Id = tool.Order

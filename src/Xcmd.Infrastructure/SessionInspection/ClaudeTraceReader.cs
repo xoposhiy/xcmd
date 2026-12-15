@@ -127,7 +127,7 @@ internal sealed class ClaudeTraceReader(TraceRecords trace, string agent, string
         var content = part.Field("content");
         var fileResult = ClaudeToolCall.ReadResult(part, result);
         var command = input.Str("command");
-        var call = TraceRecords.Call(agent, tool, at, command, fileResult.Output ?? "", fileResult.Status == ToolStatus.Failed) with
+        var call = TraceRecords.Call(agent, tool, command, new(at, fileResult.Output ?? "", fileResult.Status == ToolStatus.Failed)) with
         {
             Id = stream.Line,
             FileResult = fileResult
