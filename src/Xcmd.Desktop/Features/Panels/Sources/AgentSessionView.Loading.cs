@@ -101,79 +101,102 @@ internal sealed partial class AgentSessionView
             return;
         using var request = new CancellationTokenSource();
         loading = request;
-        var pending = agents.Length;
+        var progress = new AgentReadProgress(reader, scope, request) { Pending = agents.Length };
         try
         {
-            await Task.WhenAll(agents.Select(ReadAgentAsync));
+            await Task.WhenAll(agents.Select(agent => ReadAgentAsync(agent, progress)));
         }
         finally { if (loading == request) loading = null; }
         if (request.IsCancellationRequested || !refreshQueued)
             return;
         refreshQueued = false;
         await ReadAsync(SessionListScope.Recent);
+    }
 
-        async Task ReadAgentAsync(SessionAgent agent)
+    private async Task ReadAgentAsync(SessionAgent agent, AgentReadProgress progress)
+    {
+        try
         {
-            try
+            var needHistory = !historyLoaded.Contains(agent);
+            if (progress.Scope == SessionListScope.Recent && !needHistory)
             {
-                bool needHistory = !historyLoaded.Contains(agent);
-                if (scope == SessionListScope.Recent && !needHistory)
-                {
-                    var recent = new List<AgentSession>();
-                    await reader.ListAsync(agent, scope, rows => { recent.AddRange(rows); return Task.CompletedTask; }, request.Token);
-                    if (request.IsCancellationRequested)
-                        return;
-                    needHistory = sessions.HasGapBefore(agent, recent);
-                    UpdateRows(() =>
-                    {
-                        sessions.AddPage(recent);
-                        sessions.Reconcile(agent, recent, SessionListScope.Recent);
-                    }, preserveSelection: true);
-                }
-                if (needHistory)
-                {
-                    historyLoaded.Remove(agent);
-                    var seen = new List<AgentSession>();
-                    await reader.ListAsync(agent, SessionListScope.History, async rows =>
-                    {
-                        seen.AddRange(rows);
-                        await Dispatcher.UIThread.InvokeAsync(() =>
-                        {
-                            if (request.IsCancellationRequested)
-                                return;
-                            UpdateRows(() => sessions.AddPage(rows), preserveSelection: scope == SessionListScope.Recent);
-                            UpdateStatus();
-                        });
-                    }, request.Token);
-                    if (request.IsCancellationRequested)
-                        return;
-                    UpdateRows(() => sessions.Reconcile(agent, seen, SessionListScope.History), preserveSelection: scope == SessionListScope.Recent);
-                    historyLoaded.Add(agent);
-                }
-                errors.Remove(agent);
-            }
-            catch (OperationCanceledException) when (request.IsCancellationRequested) { return; }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-            {
-                if (request.IsCancellationRequested)
+                needHistory = await ReadRecentAgentAsync(agent, progress);
+                if (progress.Request.IsCancellationRequested)
                     return;
-                errors[agent] = AgentSession.AgentName(agent) + ": " + error.Message;
             }
-            pending--;
-            UpdateStatus();
+            if (needHistory)
+                await ReadAgentHistoryAsync(agent, progress);
+            errors.Remove(agent);
         }
-
-        void UpdateStatus()
+        catch (OperationCanceledException) when (progress.Request.IsCancellationRequested) { return; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
         {
-            var count = sessions.Rows.Count switch
+            if (progress.Request.IsCancellationRequested)
+                return;
+            errors[agent] = AgentSession.AgentName(agent) + ": " + error.Message;
+        }
+        progress.Pending--;
+        UpdateReadStatus(progress);
+    }
+
+    private async Task<bool> ReadRecentAgentAsync(SessionAgent agent, AgentReadProgress progress)
+    {
+        var recent = new List<AgentSession>();
+        await progress.Reader.ListAsync(agent, progress.Scope, rows =>
+        {
+            recent.AddRange(rows);
+            return Task.CompletedTask;
+        }, progress.Request.Token);
+        if (progress.Request.IsCancellationRequested)
+            return false;
+        var needHistory = sessions.HasGapBefore(agent, recent);
+        UpdateRows(() =>
+        {
+            sessions.AddPage(recent);
+            sessions.Reconcile(agent, recent, SessionListScope.Recent);
+        }, preserveSelection: true);
+        return needHistory;
+    }
+
+    private async Task ReadAgentHistoryAsync(SessionAgent agent, AgentReadProgress progress)
+    {
+        historyLoaded.Remove(agent);
+        var seen = new List<AgentSession>();
+        await progress.Reader.ListAsync(agent, SessionListScope.History, async rows =>
+        {
+            seen.AddRange(rows);
+            await Dispatcher.UIThread.InvokeAsync(() =>
             {
-                0 when pending == 0 && errors.Count == 0 => "No sessions found",
-                1 => "1 session",
-                var total => $"{total:N0} sessions"
-            };
-            var text = scope == SessionListScope.History && pending > 0 ? count + " · Loading…" : count;
-            status.Text = string.Join(" · ", errors.Values.Prepend(text));
-            ToolTip.SetTip(status, status.Text);
+                if (progress.Request.IsCancellationRequested)
+                    return;
+                UpdateRows(() => sessions.AddPage(rows), preserveSelection: progress.Scope == SessionListScope.Recent);
+                UpdateReadStatus(progress);
+            });
+        }, progress.Request.Token);
+        if (progress.Request.IsCancellationRequested)
+            return;
+        UpdateRows(() => sessions.Reconcile(agent, seen, SessionListScope.History), preserveSelection: progress.Scope == SessionListScope.Recent);
+        historyLoaded.Add(agent);
+    }
+
+    private void UpdateReadStatus(AgentReadProgress progress)
+    {
+        var count = sessions.Rows.Count switch
+        {
+            0 when progress.Pending == 0 && errors.Count == 0 => "No sessions found",
+            1 => "1 session",
+            var total => $"{total:N0} sessions"
+        };
+        var text = progress.Scope == SessionListScope.History && progress.Pending > 0 ? count + " · Loading…" : count;
+        status.Text = string.Join(" · ", errors.Values.Prepend(text));
+        ToolTip.SetTip(status, status.Text);
+    }
+
+    private sealed record AgentReadProgress(IAgentSessions Reader, SessionListScope Scope, CancellationTokenSource Request)
+    {
+        internal int Pending
+        {
+            get; set;
         }
     }
 }

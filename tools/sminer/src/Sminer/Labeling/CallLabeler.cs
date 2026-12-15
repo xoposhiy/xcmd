@@ -33,6 +33,26 @@ public static class CallLabeler
         var input = new CallLines(call.Input);
         var output = new CallLines(call.Output);
         var available = candidates.ToList();
+        MarkSuffixMentions(call, available);
+        var imageRead = ToolResultLabel(available, call.DeliveredImagePath, FileAction.ReadFull);
+        var confirmedWrite = call.ConfirmedWrite is { } write ? ToolResultLabel(available, write.Path, write.Action) : null;
+        var files = available
+            .Select(candidate => (Candidate: candidate, Lines: candidate.Content is { } content ? new FileLines(content) : null))
+            .ToList();
+        var context = new LabelingContext
+        {
+            Input = input,
+            Output = output,
+            Files = files,
+            ImageRead = imageRead,
+            ConfirmedWrite = confirmedWrite,
+            OutputReads = ExplainOutput(output, files)
+        };
+        return (Label(context), Relevant(context));
+    }
+
+    private static void MarkSuffixMentions(CallText call, List<Candidate> available)
+    {
         var suffixMentions = PathMentions.FindAccessed(call.Input + "\n" + call.Output, available
             .Where(candidate => candidate.Accesses != AccessKind.None)
             .Select(candidate => (candidate.Path, candidate.Accesses))).ToHashSet(StringComparer.OrdinalIgnoreCase);
@@ -45,20 +65,17 @@ public static class CallLabeler
                     Mentioned = true
                 };
         }
-        var imageRead = ToolResultLabel(available, call.DeliveredImagePath, FileAction.ReadFull);
-        var confirmedWrite = call.ConfirmedWrite is { } write ? ToolResultLabel(available, write.Path, write.Action) : null;
-        var files = available
-            .Select(candidate => (Candidate: candidate, Lines: candidate.Content is { } content ? new FileLines(content) : null))
-            .ToList();
-        var labels = Label(input, output, files, imageRead, confirmedWrite);
-        var written = files.Where(file => file.Candidate is { Written: true, Mentioned: true } && file.Lines is { Count: > 0 }).ToList();
-        var relevant = files
-            .Where(file => file.Candidate.Mentioned || MatchesPath(imageRead, file.Candidate) || MatchesPath(confirmedWrite, file.Candidate)
-                || file.Lines is { } lines && (lines.SharesAnyLine(input) || lines.SharesAnyLine(output)
+    }
+
+    private static IReadOnlyList<Candidate> Relevant(LabelingContext context)
+    {
+        var written = context.Files.Where(file => file.Candidate is { Written: true, Mentioned: true } && file.Lines is { Count: > 0 }).ToList();
+        return context.Files
+            .Where(file => file.Candidate.Mentioned || MatchesPath(context.ImageRead, file.Candidate) || MatchesPath(context.ConfirmedWrite, file.Candidate)
+                || file.Lines is { } lines && (lines.SharesAnyLine(context.Input) || lines.SharesAnyLine(context.Output)
                     || file.Candidate.Read && written.Any(copy => copy.Lines!.SameLines(lines))))
             .Select(file => file.Candidate)
             .ToList();
-        return (labels, relevant);
     }
 
     private static FileLabel? ToolResultLabel(List<Candidate> candidates, string? path, FileAction action)
@@ -83,35 +100,75 @@ public static class CallLabeler
     private static bool SamePath(string first, string second) =>
         string.Equals(first.Replace('\\', '/'), second.Replace('\\', '/'), StringComparison.OrdinalIgnoreCase);
 
-    private static IReadOnlyList<FileLabel> Label(CallLines input, CallLines output, List<(Candidate Candidate, FileLines? Lines)> files,
-        FileLabel? imageRead, FileLabel? confirmedWrite)
+    private sealed class LabelingContext
     {
-        var reads = ExplainOutput(output, files);
-
-        var labels = new List<FileLabel>();
-        if (imageRead != null)
-            labels.Add(imageRead);
-        foreach (var (candidate, lines) in files)
+        internal required CallLines Input
         {
-            var found = MatchesPath(imageRead, candidate);
-            if (!found && reads.TryGetValue(candidate, out var read))
-            {
-                var coverage = read.Coverage(output, MaxSamples);
-                var action = coverage.Share >= FullShare ? FileAction.ReadFull : FileAction.ReadPart;
-                labels.Add(Labeled(candidate, action, coverage, LabelBasis.Content));
-                found = true;
-            }
-            var observedWrite = candidate is { Written: true, Mentioned: true } ? WriteLabel(candidate, lines, input, files) : null;
-            var write = MatchesPath(confirmedWrite, candidate) && observedWrite?.Action != confirmedWrite?.Action ? confirmedWrite : observedWrite;
-            if (write != null)
-            {
-                labels.Add(write);
-                found = true;
-            }
-            if (!found && candidate.Mentioned)
-                labels.Add(Labeled(candidate, null, Coverage.Empty, LabelBasis.Mention));
+            get; init;
         }
-        return labels;
+        internal required CallLines Output
+        {
+            get; init;
+        }
+        internal required List<(Candidate Candidate, FileLines? Lines)> Files
+        {
+            get; init;
+        }
+        internal required FileLabel? ImageRead
+        {
+            get; init;
+        }
+        internal required FileLabel? ConfirmedWrite
+        {
+            get; init;
+        }
+        internal required Dictionary<Candidate, LineClaim> OutputReads
+        {
+            get; init;
+        }
+        internal List<FileLabel> Labels { get; } = [];
+    }
+
+    private sealed record OutputSource(Candidate Candidate, FileLines Lines, IReadOnlyList<LineBlock> Blocks);
+
+    private static IReadOnlyList<FileLabel> Label(LabelingContext context)
+    {
+        if (context.ImageRead != null)
+            context.Labels.Add(context.ImageRead);
+        foreach (var (candidate, lines) in context.Files)
+            AddCandidateLabels(context, candidate, lines);
+        return context.Labels;
+    }
+
+    private static void AddCandidateLabels(LabelingContext context, Candidate candidate, FileLines? lines)
+    {
+        var found = MatchesPath(context.ImageRead, candidate);
+        if (!found)
+            found = AddReadLabel(context, candidate);
+        found = AddWriteLabel(context, candidate, lines) || found;
+        if (!found && candidate.Mentioned)
+            context.Labels.Add(Labeled(candidate, null, Coverage.Empty, LabelBasis.Mention));
+    }
+
+    private static bool AddReadLabel(LabelingContext context, Candidate candidate)
+    {
+        if (!context.OutputReads.TryGetValue(candidate, out var read))
+            return false;
+        var coverage = read.Coverage(context.Output, MaxSamples);
+        var action = coverage.Share >= FullShare ? FileAction.ReadFull : FileAction.ReadPart;
+        context.Labels.Add(Labeled(candidate, action, coverage, LabelBasis.Content));
+        return true;
+    }
+
+    private static bool AddWriteLabel(LabelingContext context, Candidate candidate, FileLines? lines)
+    {
+        var observedWrite = candidate is { Written: true, Mentioned: true } ? WriteLabel(context, candidate, lines) : null;
+        var write = MatchesPath(context.ConfirmedWrite, candidate) && observedWrite?.Action != context.ConfirmedWrite?.Action
+            ? context.ConfirmedWrite : observedWrite;
+        if (write == null)
+            return false;
+        context.Labels.Add(write);
+        return true;
     }
 
     /// <summary>
@@ -123,44 +180,58 @@ public static class CallLabeler
     /// </summary>
     private static Dictionary<Candidate, LineClaim> ExplainOutput(CallLines output, List<(Candidate Candidate, FileLines? Lines)> files)
     {
-        var sources = files
-            .Where(file => file.Lines is not null && (file.Candidate.Mentioned || file.Candidate.Read))
-            .Select(file => (file.Candidate, Lines: file.Lines!, Blocks: LineMatching.Blocks(file.Lines!, output)))
-            .Where(source => source.Blocks.Count > 0)
-            .ToList();
-
-        var taken = new bool[output.Count];
-        var claims = new Dictionary<Candidate, List<(int, int)>>();
-        foreach (var phase in new[] { MinUnnamedRun, 1 })
-        {
-            var open = sources
-                .Where(source => phase >= MinRun(source.Candidate) && source.Blocks.Any(block => block.Length >= phase))
-                .ToList();
-            while (open.Count > 0)
-            {
-                var best = open
-                    .Select(source => (Source: source, Claim: LineClaim.Make(source.Lines, source.Blocks, taken, phase, Used(claims, source.Candidate, source.Lines))))
-                    .Where(option => !option.Claim.IsEmpty)
-                    .OrderByDescending(option => option.Claim.Pairs.Count)
-                    .ThenByDescending(option => option.Source.Candidate.Mentioned)
-                    .ThenByDescending(option => option.Source.Candidate.Read)
-                    .ThenBy(option => option.Source.Candidate.Path, StringComparer.OrdinalIgnoreCase)
-                    .FirstOrDefault();
-                if (best.Claim is null)
-                    break;
-
-                if (!claims.TryGetValue(best.Source.Candidate, out var pairs))
-                    claims[best.Source.Candidate] = pairs = [];
-                pairs.AddRange(best.Claim.Pairs);
-                foreach (var (textPosition, _) in best.Claim.Pairs)
-                    taken[textPosition] = true;
-                open.Remove(best.Source);
-            }
-        }
+        var sources = OutputSources(output, files);
+        var claims = ClaimOutputLines(sources, output.Count);
         return sources
             .Where(source => claims.ContainsKey(source.Candidate))
             .ToDictionary(source => source.Candidate, source => new LineClaim(source.Lines, [.. claims[source.Candidate].Order()]));
     }
+
+    private static List<OutputSource> OutputSources(CallLines output, List<(Candidate Candidate, FileLines? Lines)> files) =>
+        files
+            .Where(file => file.Lines is not null && (file.Candidate.Mentioned || file.Candidate.Read))
+            .Select(file => new OutputSource(file.Candidate, file.Lines!, LineMatching.Blocks(file.Lines!, output)))
+            .Where(source => source.Blocks.Count > 0)
+            .ToList();
+
+    private static Dictionary<Candidate, List<(int, int)>> ClaimOutputLines(List<OutputSource> sources, int outputCount)
+    {
+        var taken = new bool[outputCount];
+        var claims = new Dictionary<Candidate, List<(int, int)>>();
+        ClaimPhase(sources, MinUnnamedRun, taken, claims);
+        ClaimPhase(sources, 1, taken, claims);
+        return claims;
+    }
+
+    private static void ClaimPhase(List<OutputSource> sources, int phase, bool[] taken, Dictionary<Candidate, List<(int, int)>> claims)
+    {
+        var open = sources
+            .Where(source => phase >= MinRun(source.Candidate) && source.Blocks.Any(block => block.Length >= phase))
+            .ToList();
+        while (open.Count > 0)
+        {
+            var best = FindBestClaim(open, phase, taken, claims);
+            if (best.Claim is null)
+                return;
+            if (!claims.TryGetValue(best.Source.Candidate, out var pairs))
+                claims[best.Source.Candidate] = pairs = [];
+            pairs.AddRange(best.Claim.Pairs);
+            foreach (var (textPosition, _) in best.Claim.Pairs)
+                taken[textPosition] = true;
+            open.Remove(best.Source);
+        }
+    }
+
+    private static (OutputSource Source, LineClaim Claim) FindBestClaim(List<OutputSource> open, int phase, bool[] taken,
+        Dictionary<Candidate, List<(int, int)>> claims) =>
+        open
+            .Select(source => (Source: source, Claim: LineClaim.Make(source.Lines, source.Blocks, taken, phase, Used(claims, source.Candidate, source.Lines))))
+            .Where(option => !option.Claim.IsEmpty)
+            .OrderByDescending(option => option.Claim.Pairs.Count)
+            .ThenByDescending(option => option.Source.Candidate.Mentioned)
+            .ThenByDescending(option => option.Source.Candidate.Read)
+            .ThenBy(option => option.Source.Candidate.Path, StringComparer.OrdinalIgnoreCase)
+            .FirstOrDefault();
 
     private static bool[] Used(Dictionary<Candidate, List<(int, int)>> claims, Candidate candidate, FileLines lines)
     {
@@ -178,18 +249,18 @@ public static class CallLabeler
     /// When the input does not show them, for example after a <c>&gt;</c>
     /// redirect, the file accesses decide.
     /// </summary>
-    private static FileLabel? WriteLabel(Candidate candidate, FileLines? lines, CallLines input, List<(Candidate Candidate, FileLines? Lines)> files)
+    private static FileLabel? WriteLabel(LabelingContext context, Candidate candidate, FileLines? lines)
     {
         if (lines is not null)
         {
-            var claim = LineClaim.Make(lines, LineMatching.Blocks(lines, input), new bool[input.Count], minRun: 1, new bool[lines.Count]);
+            var claim = LineClaim.Make(lines, LineMatching.Blocks(lines, context.Input), new bool[context.Input.Count], minRun: 1, new bool[lines.Count]);
             if (!claim.IsEmpty)
             {
-                var coverage = claim.Coverage(input, MaxSamples);
+                var coverage = claim.Coverage(context.Input, MaxSamples);
                 var whole = lines.DistinctCount > 0 && (double)claim.LongestRun / lines.DistinctCount >= FullShare;
                 return Labeled(candidate, whole ? FileAction.WriteFull : FileAction.WritePart, coverage, LabelBasis.Content);
             }
-            if (IsCopy(candidate, lines, files))
+            if (IsCopy(candidate, lines, context.Files))
                 return null;
         }
 

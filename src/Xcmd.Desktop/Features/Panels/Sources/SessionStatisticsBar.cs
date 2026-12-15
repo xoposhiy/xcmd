@@ -21,22 +21,29 @@ internal sealed class SessionStatisticsBar : TextBlock
         TextTrimming = TextTrimming.CharacterEllipsis;
     }
 
-    internal async Task ShowAsync(AgentSession? session, IAgentSessions? source)
+    internal Task ShowAsync(AgentSession? session, IAgentSessions? source)
     {
         if (source == null)
             session = null;
         if (selected == session)
-            return;
+            return Task.CompletedTask;
         selected = session;
         reading?.Cancel();
+        ShowSelection(session);
+        if (session == null || source == null)
+            return Task.CompletedTask;
+        return ReadStatisticsAsync(session, source);
+    }
+
+    private void ShowSelection(AgentSession? session)
+    {
         IsVisible = session != null;
         ToolTip.SetTip(this, null);
-        if (session == null || source == null)
-        {
-            Text = "";
-            return;
-        }
-        Text = "Loading session statistics…";
+        Text = session == null ? "" : "Loading session statistics…";
+    }
+
+    private async Task ReadStatisticsAsync(AgentSession session, IAgentSessions source)
+    {
         using var request = new CancellationTokenSource();
         reading = request;
         try

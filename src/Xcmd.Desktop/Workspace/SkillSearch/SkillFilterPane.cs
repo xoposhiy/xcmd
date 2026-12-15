@@ -45,6 +45,13 @@ internal sealed class SkillFilterPane : Border
         sources = new SkillSourceTree(locations, current.Sources ?? []);
         copyFilter = current.Copies;
         name.Text = current.Name;
+        BuildContent(current, locations);
+        ObserveFilterChanges();
+        UpdateFilter();
+    }
+
+    private void BuildContent(SkillFilter current, SkillLocation[] locations)
+    {
         var nameLabel = new TextBlock { Text = "Name contains", FontWeight = FontWeight.SemiBold }.WithFeedbackId("SkillFilterDialog.nameLabel");
         AutomationProperties.SetLabeledBy(name, nameLabel);
         var query = new StackPanel
@@ -68,11 +75,14 @@ internal sealed class SkillFilterPane : Border
         AddAt(root, sections, 2);
         AddAt(root, BuildActions(), 3);
         Child = root;
+    }
+
+    private void ObserveFilterChanges()
+    {
         name.TextChanged += (_, _) => UpdateFilter();
         sources.Changed += UpdateFilter;
         foreach (var agent in agents)
             agent.IsCheckedChanged += (_, _) => UpdateFilter();
-        UpdateFilter();
     }
 
     private Grid BuildHeading()
@@ -105,6 +115,19 @@ internal sealed class SkillFilterPane : Border
 
     private Control AgentAndCopyChoices(SkillFilter current, IEnumerable<SkillLocation> locations)
     {
+        var agentList = CreateAgentChoices(current, locations);
+        var copyChoices = CreateCopyChoices(current);
+        var stack = new StackPanel
+        {
+            Spacing = 8,
+            Children = { SectionTitle("Agents and shared folders"), Hint("Check any to include. Leave empty to include all."), agentList,
+                SectionTitle("Copies"), copyChoices }
+        }.WithFeedbackId("SkillFilterDialog.agentSection");
+        return new ScrollViewer { Content = stack }.WithFeedbackId("SkillFilterDialog.agentScroll");
+    }
+
+    private WrapPanel CreateAgentChoices(SkillFilter current, IEnumerable<SkillLocation> locations)
+    {
         var agentList = new WrapPanel().WithFeedbackId("SkillFilterDialog.agents");
         foreach (var agent in SkillLocation.OrderAgents(locations.Select(location => location.Agent).Concat(current.Agents ?? [])))
         {
@@ -114,6 +137,11 @@ internal sealed class SkillFilterPane : Border
             agents.Add(check);
             agentList.Children.Add(check);
         }
+        return agentList;
+    }
+
+    private StackPanel CreateCopyChoices(SkillFilter current)
+    {
         var copyChoices = new StackPanel { Spacing = 2 }.WithFeedbackId("SkillFilterDialog.copies");
         foreach (var (value, label) in new[] { (SkillLocationFilter.Any, "Any number"),
                      (SkillLocationFilter.Single, "One location"), (SkillLocationFilter.Multiple, "Multiple locations") })
@@ -135,13 +163,7 @@ internal sealed class SkillFilterPane : Border
             copies.Add(radio);
             copyChoices.Children.Add(radio);
         }
-        var stack = new StackPanel
-        {
-            Spacing = 8,
-            Children = { SectionTitle("Agents and shared folders"), Hint("Check any to include. Leave empty to include all."), agentList,
-                SectionTitle("Copies"), copyChoices }
-        }.WithFeedbackId("SkillFilterDialog.agentSection");
-        return new ScrollViewer { Content = stack }.WithFeedbackId("SkillFilterDialog.agentScroll");
+        return copyChoices;
     }
 
     internal void FocusName()

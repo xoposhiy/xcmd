@@ -36,56 +36,93 @@ public static class CollectCommand
 
     private static int Collect(string executable, string datasetDirectory)
     {
-
         var homes = AgentHomes.Current();
         var store = new DatasetStore(datasetDirectory, homes);
+        using var session = CreateSession(store, homes);
+        var hooks = new HookSettingsFiles(homes.UserHome, executable);
+        using var stop = new CancellationTokenSource();
+        RegisterShutdown(hooks, stop);
+        hooks.InstallAll();
+        var status = new Status(session.Collector, session.Monitor, store.CountCalls());
+        ShowCollectionStatus(store, status);
+        RunCollection(session, store, status, hooks, stop.Token);
+        return 0;
+    }
+
+    private static CollectionSession CreateSession(DatasetStore store, AgentHomes homes)
+    {
         var barrierDirectory = Path.Combine(store.Root, ".barrier");
         var processes = new ProcessTree();
         NativeProcesses.AddAll(processes);
+        var monitor = new FileAccessMonitor(barrierDirectory);
+        try
+        {
+            var collector = new Collector(
+                processes,
+                () => monitor.WaitForDelivery(DeliveryTimeout),
+                () => NativeProcesses.AddAll(processes),
+                store,
+                homes,
+                [barrierDirectory + Path.DirectorySeparatorChar]);
+            monitor.ProcessStarted += processes.Add;
+            monitor.FileAccessed += collector.OnFileAccess;
+            return new CollectionSession(monitor, collector);
+        }
+        catch
+        {
+            monitor.Dispose();
+            throw;
+        }
+    }
 
-        using var monitor = new FileAccessMonitor(barrierDirectory);
-        var collector = new Collector(
-            processes,
-            () => monitor.WaitForDelivery(DeliveryTimeout),
-            () => NativeProcesses.AddAll(processes),
-            store,
-            homes,
-            [barrierDirectory + Path.DirectorySeparatorChar]);
-        monitor.ProcessStarted += processes.Add;
-        monitor.FileAccessed += collector.OnFileAccess;
-
-        var hooks = new HookSettingsFiles(homes.UserHome, executable);
-        using var stop = new CancellationTokenSource();
+    private static void RegisterShutdown(HookSettingsFiles hooks, CancellationTokenSource stop)
+    {
         Console.CancelKeyPress += (_, args) => { args.Cancel = true; stop.Cancel(); };
         AppDomain.CurrentDomain.ProcessExit += (_, _) => hooks.UninstallAll();
+    }
 
-        hooks.InstallAll();
-        var status = new Status(collector, monitor, store.CountCalls());
+    private static void ShowCollectionStatus(DatasetStore store, Status status)
+    {
         Say(store, $"collecting into {store.Root}. Press Ctrl+C to stop.");
         Say(store, "Codex asks to trust new hooks once: run /hooks in Codex.");
         foreach (var line in Legend)
             Console.WriteLine(line);
         Say(store, status.Line());
+    }
+
+    private static void RunCollection(CollectionSession session, DatasetStore store, Status status, HookSettingsFiles hooks, CancellationToken stop)
+    {
         try
         {
-            var server = HookPipe.Serve(collector.OnHook, error => Say(store, $"hook error: {error.Message}"), stop.Token);
-            var loop = Loop(collector, store, status, stop.Token);
+            var server = HookPipe.Serve(session.Collector.OnHook, error => Say(store, $"hook error: {error.Message}"), stop);
+            var loop = Loop(session.Collector, store, status, stop);
             Task.WaitAll(server, loop);
         }
         finally
         {
-            hooks.UninstallAll();
-            Say(store, "hooks removed, finishing pending calls");
-            var deadline = DateTime.Now + ShutdownWait;
-            while (collector.PendingCount > 0 && DateTime.Now < deadline)
-            {
-                collector.LabelReadyCalls();
-                Thread.Sleep(LabelingInterval);
-            }
-            store.CopySessions();
-            Say(store, $"stopped. {status.Line()}, average ETW wait in PostToolUse {monitor.AverageDeliveryMs:F0} ms");
+            FinishCollection(session, store, status, hooks);
         }
-        return 0;
+    }
+
+    private static void FinishCollection(CollectionSession session, DatasetStore store, Status status, HookSettingsFiles hooks)
+    {
+        hooks.UninstallAll();
+        Say(store, "hooks removed, finishing pending calls");
+        var deadline = DateTime.Now + ShutdownWait;
+        while (session.Collector.PendingCount > 0 && DateTime.Now < deadline)
+        {
+            session.Collector.LabelReadyCalls();
+            Thread.Sleep(LabelingInterval);
+        }
+        store.CopySessions();
+        Say(store, $"stopped. {status.Line()}, average ETW wait in PostToolUse {session.Monitor.AverageDeliveryMs:F0} ms");
+    }
+
+    private sealed class CollectionSession(FileAccessMonitor monitor, Collector collector) : IDisposable
+    {
+        internal FileAccessMonitor Monitor { get; } = monitor;
+        internal Collector Collector { get; } = collector;
+        public void Dispose() => Monitor.Dispose();
     }
 
     private static async Task Loop(Collector collector, DatasetStore store, Status status, CancellationToken stop)

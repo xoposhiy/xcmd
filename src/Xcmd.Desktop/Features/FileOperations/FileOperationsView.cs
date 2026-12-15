@@ -47,6 +47,12 @@ public sealed class FileOperationsView : Border
         Margin = new Thickness(0, 4, 0, 2);
         Background = UiPalette.Raised;
         KeyboardNavigation.SetTabNavigation(this, KeyboardNavigationMode.Cycle);
+        BuildLayout();
+        AttachEvents();
+    }
+
+    private void BuildLayout()
+    {
         var header = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto,Auto") }.WithFeedbackId("FileOperationsView.header");
         header.Children.Add(new StackPanel { Height = 40, Spacing = 1, Children = { summary, currentPath } }.WithFeedbackId("FileOperationsView.content"));
         Grid.SetColumn(cancelCurrent, 1);
@@ -61,6 +67,10 @@ public sealed class FileOperationsView : Border
         Child = new StackPanel { Spacing = 6, Children = { header, Progress, details } }.WithFeedbackId("FileOperationsView.content.2");
         AutomationProperties.SetAutomationId(this, "file-operations");
         AutomationProperties.SetAutomationId(Progress, "file-operations.progress");
+    }
+
+    private void AttachEvents()
+    {
         cancelCurrent.Click += (_, _) => { if (Current() is { } job) queue.Cancel(job); };
         cancelSelected.Click += (_, _) => { if (Selected() is { } job) queue.Cancel(job); };
         toggle.Click += (_, _) => ToggleDetails();
@@ -112,9 +122,7 @@ public sealed class FileOperationsView : Border
 
     private void Refresh()
     {
-        var focusedJobs = jobs.IsKeyboardFocusWithin;
-        var focusedCurrent = cancelCurrent.IsFocused;
-        var focusedSelected = cancelSelected.IsFocused;
+        var focus = (Jobs: jobs.IsKeyboardFocusWithin, Current: cancelCurrent.IsFocused, Selected: cancelSelected.IsFocused);
         UpdateVisibility();
         if (queue.Jobs.Count == 0)
             return;
@@ -125,6 +133,14 @@ public sealed class FileOperationsView : Border
         TrackRunningTime(current);
         if (!IsVisible)
             return;
+        UpdateSummary(current);
+        UpdateProgress(current);
+        if (details.IsVisible)
+            RefreshJobs(focus);
+    }
+
+    private void UpdateSummary(FileOperationJob current)
+    {
         var waiting = queue.Jobs.Count(job => job.State == FileOperationState.Queued);
         var counts = current.State == FileOperationState.Counting ? $"Counting files · {current.TotalFiles:N0} found"
             : $"{current.ProcessedFiles:N0}/{current.TotalFiles:N0} files";
@@ -142,13 +158,15 @@ public sealed class FileOperationsView : Border
         summary.Text = $"{action} · {counts}{extra}{estimate}{attention}";
         currentPath.Text = current.CurrentPath;
         ToolTip.SetTip(currentPath, current.CurrentPath);
+        ToolTip.SetTip(summary, summary.Text);
+    }
+
+    private void UpdateProgress(FileOperationJob current)
+    {
         Progress.IsIndeterminate = current.State == FileOperationState.Counting;
         Progress.Value = FileOperationProgress.Fraction(current) * 100;
-        ToolTip.SetTip(summary, summary.Text);
         cancelCurrent.IsEnabled = Current() is { State: not FileOperationState.Cancelling };
         cancelSelected.IsVisible = details.IsVisible;
-        if (details.IsVisible)
-            RefreshJobs(focusedJobs, focusedCurrent, focusedSelected);
     }
 
     private void OnQueueChanged()
@@ -158,7 +176,7 @@ public sealed class FileOperationsView : Border
             Refresh();
     }
 
-    private void RefreshJobs(bool focusedJobs, bool focusedCurrent, bool focusedSelected)
+    private void RefreshJobs((bool Jobs, bool Current, bool Selected) focus)
     {
         var selected = jobs.SelectedIndex;
         var labels = queue.Jobs.Select(Label).ToArray();
@@ -167,7 +185,7 @@ public sealed class FileOperationsView : Border
             jobs.ItemsSource = labels;
         jobs.SelectedIndex = selected >= 0 ? Math.Min(selected, queue.Jobs.Count - 1) : queue.Jobs.Count - 1;
         ShowReport();
-        if (changed && focusedJobs || focusedCurrent && !cancelCurrent.IsEnabled || focusedSelected && !cancelSelected.IsEnabled)
+        if (changed && focus.Jobs || focus.Current && !cancelCurrent.IsEnabled || focus.Selected && !cancelSelected.IsEnabled)
             FocusJobs();
     }
 

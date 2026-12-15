@@ -18,18 +18,9 @@ public sealed class RelabelTests
         var path = InRepo("notes.txt");
         directory.File("sessions/call.jsonl", Lines(ClaudeNativeWrite(
             "Edit", """{"filePath":"C:/repo/notes.txt","oldString":"previous","newString":"updated"}""")));
-        var snapshot = store.SaveSnapshot("updated");
-        var savedCall = $$$"""
-            {"callId":"toolu_1","cwd":"C:/repo","transcript":"sessions/call.jsonl",
-             "labels":[{"path":"C:\\repo\\notes.txt","action":null}],
-             "candidates":[{"path":"C:\\repo\\notes.txt","accesses":[],"mentioned":true,"snapshot":"{{{snapshot}}}"}]}
-            """;
-        var file = directory.File("calls/saved.jsonl", savedCall.ReplaceLineEndings(""));
-
-        Assert.Equal(0, RelabelCommand.Run(directory.Root));
-
-        var row = JsonNode.Parse(File.ReadAllText(file))!.AsObject();
-        var label = Assert.Single(CallRecords.ReadLabels(row));
+        var row = RelabelCall(store, new("toolu_1", Repo,
+            CallRecords.Labels(CallLabeler.Label(Call(), [Mentioned(path, "updated")])), [Mentioned(path, "updated")]));
+        var label = Assert.Single(row["labels"]!.AsArray())!;
         Assert.Equal(path, label["path"]!.GetValue<string>());
         Assert.Equal("Write.Part", label["action"]!.GetValue<string>());
         Assert.Equal("toolresult", label["basis"]!.GetValue<string>());
@@ -47,18 +38,7 @@ public sealed class RelabelTests
         directory.File("sessions/call.jsonl", Lines(
             ClaudeToolUse("call", "cat race-game/.vscode/settings.json"),
             ClaudeToolResult("call", content)));
-        store.AppendCall(new JsonObject
-        {
-            ["callId"] = "call",
-            ["cwd"] = @"C:\games\race-game",
-            ["transcript"] = "sessions/call.jsonl",
-            ["labels"] = new JsonArray(),
-            ["candidates"] = CallRecords.Candidates([new(path, AccessKind.Open, false, content)], store.SaveSnapshot),
-        });
-
-        Assert.Equal(0, RelabelCommand.Run(directory.Root));
-
-        var row = JsonNode.Parse(File.ReadAllText(Assert.Single(Directory.GetFiles(store.CallsDirectory))))!;
+        var row = RelabelCall(store, new("call", @"C:\games\race-game", new JsonArray(), [new(path, AccessKind.Open, false, content)]));
         var label = Assert.Single(row["labels"]!.AsArray())!;
         Assert.Equal(path, label["path"]!.GetValue<string>());
         Assert.Equal("Read.Full", label["action"]!.GetValue<string>());
@@ -75,19 +55,8 @@ public sealed class RelabelTests
         directory.File("sessions/call.jsonl", Lines(
             ClaudeToolUse("call", "node check.js"),
             ClaudeToolResult("call", "see README.md")));
-        store.AppendCall(new JsonObject
-        {
-            ["callId"] = "call",
-            ["cwd"] = @"C:\work",
-            ["transcript"] = "sessions/call.jsonl",
-            ["labels"] = new JsonArray(),
-            ["candidates"] = CallRecords.Candidates(
-                [new(sharp, AccessKind.Open, true, "# sharp"), new(semver, AccessKind.Open, true, "# semver")], store.SaveSnapshot),
-        });
-
-        Assert.Equal(0, RelabelCommand.Run(directory.Root));
-
-        var row = JsonNode.Parse(File.ReadAllText(Assert.Single(Directory.GetFiles(store.CallsDirectory))))!;
+        var row = RelabelCall(store, new("call", @"C:\work", new JsonArray(),
+            [new(sharp, AccessKind.Open, true, "# sharp"), new(semver, AccessKind.Open, true, "# semver")]));
         Assert.Empty(row["labels"]!.AsArray());
     }
 
@@ -100,19 +69,24 @@ public sealed class RelabelTests
         directory.File("sessions/call.jsonl", Lines(
             ClaudeToolUse("call", "dotnet run"),
             ClaudeToolResult("call", $"Command running in background with ID: b1. Output is being written to: {output}")));
-        store.AppendCall(new JsonObject
-        {
-            ["callId"] = "call",
-            ["cwd"] = @"C:\work",
-            ["transcript"] = "sessions/call.jsonl",
-            ["labels"] = new JsonArray(),
-            ["candidates"] = CallRecords.Candidates(
-                [new(output, AccessKind.Open | AccessKind.Read | AccessKind.Replace, true, "")], store.SaveSnapshot),
-        });
-
-        Assert.Equal(0, RelabelCommand.Run(directory.Root));
-
-        var row = JsonNode.Parse(File.ReadAllText(Assert.Single(Directory.GetFiles(store.CallsDirectory))))!;
+        var row = RelabelCall(store, new("call", @"C:\work", new JsonArray(),
+            [new(output, AccessKind.Open | AccessKind.Read | AccessKind.Replace, true, "")]));
         Assert.All(row["labels"]!.AsArray(), label => Assert.Null(label!["action"]?.GetValue<string>()));
     }
+
+    private static JsonObject RelabelCall(DatasetStore store, RelabelInput input)
+    {
+        store.AppendCall(new JsonObject
+        {
+            ["callId"] = input.CallId,
+            ["cwd"] = input.Cwd,
+            ["transcript"] = "sessions/call.jsonl",
+            ["labels"] = input.Labels,
+            ["candidates"] = CallRecords.Candidates(input.Candidates, store.SaveSnapshot),
+        });
+        Assert.Equal(0, RelabelCommand.Run(store.Root));
+        return JsonNode.Parse(File.ReadAllText(Assert.Single(Directory.GetFiles(store.CallsDirectory))))!.AsObject();
+    }
+
+    private sealed record RelabelInput(string CallId, string Cwd, JsonArray Labels, Candidate[] Candidates);
 }

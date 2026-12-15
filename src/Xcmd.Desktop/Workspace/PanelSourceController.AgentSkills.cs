@@ -123,6 +123,12 @@ internal sealed partial class PanelSourceController
         if (host.NameSearch.HandleKey(e))
             return true;
 
+        RouteSkillCommand(panel, e);
+        return true;
+    }
+
+    private void RouteSkillCommand(PanelView panel, KeyEventArgs e)
+    {
         if (PanelShortcuts.FindKey.Matches(e))
         {
             if (actions.BeginLaunchKey(e.Key))
@@ -142,10 +148,9 @@ internal sealed partial class PanelSourceController
         else
         {
             e.Handled = panel.HandleCursorKey(e);
-            return true;
+            return;
         }
         e.Handled = true;
-        return true;
     }
 
     private void EscapeSkills(PanelView panel, KeyEventArgs e)

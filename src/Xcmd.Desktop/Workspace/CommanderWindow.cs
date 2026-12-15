@@ -1,4 +1,4 @@
-// @implements navigate-panels, jump-to-name, recent-locations, favorite-locations, recognize-file-types, create-folder, create-file, queue-operations, find-files, quick-view-file, browse-archives, open-external-tool, run-command, try-local-release, view-recent-agent-sessions, resume-agent-session, inspect-ci-status
+// @implements navigate-panels, recent-locations, favorite-locations, recognize-file-types, try-local-release
 using System.Diagnostics;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -8,14 +8,10 @@ using Xcmd.Core.Commands;
 using Xcmd.Core.Lifecycle;
 using Xcmd.Core.Sessions;
 using Xcmd.Core.Skills;
-using Xcmd.Core.Transfers;
 using Xcmd.Desktop.Features.CommandLine;
 using Xcmd.Desktop.Features.Feedback;
-using Xcmd.Desktop.Features.FileOperations;
-using Xcmd.Desktop.Features.FileOperations.Dialogs;
 using Xcmd.Desktop.Features.FileOperations.Shell;
 using Xcmd.Desktop.Features.Git;
-using Xcmd.Desktop.Features.Navigation;
 using Xcmd.Desktop.Features.Panels;
 using Xcmd.Desktop.Features.Search;
 using Xcmd.Desktop.Features.Viewer.Hosting;
@@ -23,13 +19,10 @@ using Xcmd.Desktop.Features.Viewer.Reading;
 using Xcmd.Desktop.Workspace.Shortcuts;
 using Xcmd.Infrastructure.Archives;
 using Xcmd.Infrastructure.ExternalTools;
-using Xcmd.Infrastructure.LocalFiles;
 
 namespace Xcmd.Desktop.Workspace;
 
 using Xcmd.Desktop.Workspace.Frame;
-
-public sealed record ExternalToolPaths(string? Editor, string? Claude, string? Comparison);
 
 public sealed partial class CommanderWindow : Window
 {
@@ -56,7 +49,7 @@ public sealed partial class CommanderWindow : Window
     {
         get;
     }
-    private readonly ArchiveController archives;
+    private readonly Xcmd.Desktop.Features.FileOperations.ArchiveController archives;
     public FileViewerWindow? Viewer => viewing.Viewer;
     public IReadOnlyList<FileViewerWindow> Viewers => viewing.Viewers;
     public string ViewerThemeId => viewing.ThemeId;
@@ -83,14 +76,6 @@ public sealed partial class CommanderWindow : Window
         get; private set;
     }
     public PanelView OppositePanel => ActivePanel == Left ? Right : Left;
-    public NameDialog? ActiveDialog
-    {
-        get; private set;
-    }
-    public DirectoryNavigationDialog? ActiveNavigationDialog
-    {
-        get; private set;
-    }
     public IReadOnlyList<Window> SessionInspectors => panelSources?.Inspectors ?? [];
     public Window? SessionInspector => SessionInspectors.LastOrDefault();
     public Control? ActiveSkillFilter => panelSources.ActiveSkillFilter;
@@ -164,71 +149,6 @@ public sealed partial class CommanderWindow : Window
             viewer.IsEnabled = !value;
     }
 
-    public CommanderWindow(IFileSystem? fileSystem = null, IExternalLauncher? externalLauncher = null, string? editorPath = null, string? archiveCacheRoot = null, IArchiveContents? archiveContents = null, ShellInteractionController? shellInteraction = null, string? claudeExecutable = null, string? comparisonExecutable = null)
-        : this(fileSystem, externalLauncher, new ExternalToolPaths(editorPath, claudeExecutable, comparisonExecutable), archiveCacheRoot, archiveContents, shellInteraction, null) { }
-
-    public CommanderWindow(IFileSystem? fileSystem, IExternalLauncher? externalLauncher, ExternalToolPaths tools, string? archiveCacheRoot,
-        IArchiveContents? archiveContents, ShellInteractionController? shellInteraction, IAgentSessions? agentSessions, IAgentSkills? agentSkills = null)
-    {
-        var ui = new UiActions(Execute, SetStatusMessage, SetError, Trace.Add);
-        shell = shellInteraction ?? new ShellInteractionController();
-        archives = new ArchiveController(archiveCacheRoot, archiveContents, ui, LaunchExternalAsync,
-            panel => ActivePanel == panel && !CommandLine.HasKeyboardFocus && !HasOpenDialog);
-        commandLineController = new CommandLineController(CommandLine, archives.Files, ui, GetActivePanel, FocusAfterCommandEditor,
-            panel => ActivePanel == panel && !HasOpenDialog && !IsMenuOpen, ResetQuickJump, LaunchExternalAsync,
-            () => launchKeysHeld.Add(Key.Enter), EscapeCommandLine);
-        this.externalLauncher = externalLauncher ?? new WindowsExternalLauncher();
-        fileSystem ??= new LocalFileSystem();
-        fileSystem = archives.Wrap(fileSystem);
-        var root = new Grid().WithFeedbackId("CommanderWindow.root");
-        Feedback = new FeedbackController(this, root, new FeedbackActions(Execute, SetUpdateMessage, ResetQuickJump,
-            RecordActivity, RestoreFeedbackFocus, Trace.Add));
-        viewing = new FileViewingController(this, new ViewerServices(new ArchiveViewerFiles(archives.Files), Feedback), ui,
-            new ViewerExternalPrograms(tools.Editor, tools.Comparison, LaunchExternalAsync, OpenFileExternallyAsync));
-        viewing.ViewerClosed += OnViewerClosed;
-        viewing.ThemeChanged += () => Execute(NotifyViewerThemeChangedAsync);
-        viewing.MissingAfterRestore += SetUpdateMessage;
-        GitHistory = new GitHistoryController(new GitHistoryHost(this, ui, () => LastError != null, CancelPanelLoads),
-            new GitPanels(GetActivePanel, () => OppositePanel, Activate), viewing.ViewDocument);
-        FileSearch = new FileSearchController(this, Feedback, Trace.Add, archiveCacheRoot);
-        FileSearch.OpenRequested += ShowFileSearch;
-        operationStore = fileSystem as IFileOperationStore ?? new LocalFileOperations(fileSystem);
-        fileSystem = GitHistory.Wrap(fileSystem);
-        var operationDialogs = new OperationDialogHost(this, Feedback, TrackOperationDialog, RecordActivity);
-        decisions = new FileOperationDecisions(operationDialogs, operationStore, ui, CanShowOperationDecision, FocusAfterOperationDialog);
-        Operations = new FileOperationQueue(new FileOperationRunner(operationStore, decisions.ResolveConflictAsync, decisions.ResolveErrorAsync));
-        decisions.Confirmed += request => Operations.Enqueue(request);
-        OperationsView = new FileOperationsView(Operations).WithFeedbackId("CommanderWindow.content");
-        AttachOperationEvents();
-        Title = "Xcmd";
-        var fileTypes = FileTypeSettings.Bundled();
-        Left = new PanelView("left", fileSystem, fileTypes).WithFeedbackId("CommanderWindow.content.2");
-        Right = new PanelView("right", fileSystem, fileTypes).WithFeedbackId("CommanderWindow.content.3");
-        ActivePanel = Left;
-        var panels = new WorkspacePanels(Left, Right, GetActivePanel, Activate);
-        nameSearch = new PanelNameSearch(panels, SetStatusMessage, () => LastError, RememberDirectory);
-        var host = new WorkspaceHost(this, panels, ui, Feedback, () => HasOpenDialog, RecordActivity, nameSearch);
-        var sourceActions = new PanelSourceActions(PreparePanelSource, BeginLaunchKey, RouteLocationKey,
-            ViewCurrent, ViewLocalFile, LaunchExternalAsync, HideKeyboardHelp);
-        panelSources = new PanelSourceController(host, sourceActions, agentSessions, agentSkills);
-        var shellContext = new ShellInteractionContext(this, [Left, Right], Activate, ui, RecordActivity);
-        panelClipboard = new PanelClipboardController(shellContext, operationStore, Operations);
-        directorySizes = new(SetStatusMessage);
-        AttachPanelEvents();
-        frame = new CommanderFrame(this, mainMenu = BuildMenu(), status, updateMessage, () => ReleaseCaption, () => UptimeText);
-        keyboardHelp = new KeyboardHelpPane(panels,
-            ShortcutTopics.Create(ShortcutHelp, Feedback.Connected)).WithFeedbackId("CommanderFrame.help");
-        CommandLine.Focused += () => { Left.SetActive(false); Right.SetActive(false); };
-        root.Children.Add(frame.BuildLayout(Left, Right, OperationsView, CommandLine, viewing.QuickViewControl, keyboardHelp, panelSources.FilterHost));
-        Content = root;
-        WorkspaceGitActions.Attach(host, operationDialogs, () => GitHistory.Open(selectedItem: false), RestoreFocusAfterGitAction, LaunchExternalAsync, tools.Claude);
-        var packing = new ZipPackingController(operationDialogs, operationStore, Operations, Execute, () => HasOpenDialog);
-        shell.Attach(shellContext, packing, new ShellInputPolicy(() => !Feedback.IsActive && !HasOpenDialog,
-            () => !Feedback.IsActive && !HasOpenDialog && !IsMenuOpen, EndPointerDrag));
-        AttachWindowEvents();
-        Left.SetActive(true);
-        RefreshUptime();
-    }
 
     private void AttachPanelEvents()
     {
@@ -238,7 +158,7 @@ public sealed partial class CommanderWindow : Window
             panel.Activated += Activate;
             panel.SkillsFilterRequested += panelSources.OpenSkillFilter;
             panel.OpenRequested += source => Execute(() => OpenCurrentAsync(source));
-            panel.HistoryRequested += panel => OpenNavigation(panel, DirectoryList.History);
+            panel.HistoryRequested += panel => OpenNavigation(panel, Xcmd.Desktop.Features.Navigation.DirectoryList.History);
             panel.WorkedInDirectory += RememberDirectory;
             panel.LocationVisited += (_, current) =>
             {
@@ -331,91 +251,6 @@ public sealed partial class CommanderWindow : Window
 
     internal void SetStatusMessage(string message) => status.Text = message;
 
-    private void OnKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (LocationShortcuts.Favorites.IsKey(e))
-            favoritesKeyHeld = true;
-        if (restarting)
-        {
-            e.Handled = true;
-            return;
-        }
-        if (Feedback.IsPicking)
-        {
-            if (e.Key == Key.Escape)
-                Feedback.Cancel();
-            e.Handled = true;
-            return;
-        }
-        if (RouteWorkspaceInput(e))
-            return;
-        if (HandleFavoritesShortcut(e))
-        {
-            e.Handled = true;
-            return;
-        }
-        if (HasGitActionsFocus)
-        {
-            if (e.Key == Key.Enter && !BeginLaunchKey(e.Key))
-                e.Handled = true;
-            return;
-        }
-        if (GitHistory.CancelPending(e))
-        {
-            e.Handled = true;
-            return;
-        }
-        if (Route(KeyScope.Find, e))
-        {
-            ResetQuickJump();
-            e.Handled = true;
-            return;
-        }
-        if (HandleFocusedInput(e))
-            return;
-        if (HandleGitKey(e))
-        {
-            ResetQuickJump();
-            e.Handled = true;
-            return;
-        }
-        if (ActivePanel.EditingRow != null)
-        {
-            HandleRenameKey(e);
-            return;
-        }
-        if (HandleQuickViewKey(e))
-        {
-            e.Handled = true;
-            return;
-        }
-        if (HandlePanelShortcut(e))
-        {
-            e.Handled = true;
-            return;
-        }
-        if (nameSearch.HandleKey(e))
-            return;
-        if (!HandlePanelKey(e))
-            return;
-        Trace.Add($"key: {e.KeyModifiers}+{e.Key}; panel: {ActivePanel.Id}");
-        e.Handled = true;
-    }
-
-    private bool RouteWorkspaceInput(KeyEventArgs e) =>
-        IsMenuOpen || HasOpenDialog || HandleWorkspaceShortcut(KeyScope.Help, e) || keyboardHelp.RouteKey(e, SwitchPanel) || HandleWorkspaceShortcut(KeyScope.Source, e) ||
-        panelSources.RouteSkillFilterKey(e) || panelSources.RouteKey(e) || RouteQuickViewInput(e) || HandleWorkspaceShortcut(KeyScope.PanelSwitch, e);
-
-    internal bool HandleWorkspaceShortcut(KeyScope scope, KeyEventArgs e)
-    {
-        if (!Route(scope, e))
-            return false;
-        e.Handled = true;
-        return true;
-    }
-
-    internal bool BeginLaunchKey(Key key) => launchKeysHeld.Add(key);
-
     internal void PreparePanelSource(PanelView panel)
     {
         panelSources.CloseSkillFilter();
@@ -470,159 +305,5 @@ public sealed partial class CommanderWindow : Window
         return false;
     }
 
-    private async Task OpenCurrentAsync(PanelView panel)
-    {
-        if (panel.ShowsAgentSessions)
-        {
-            await panelSources.ResumeAsync(panel);
-            return;
-        }
-        if (panel.ShowsAgentSkills)
-        {
-            ViewSkill(panel);
-            return;
-        }
-        if (panel.HasHistory)
-        {
-            await GitHistory.OpenCurrentAsync(panel);
-            return;
-        }
-        if (panel.Current is not { } row)
-            return;
-        if (row.Entry.IsParent)
-        {
-            await OpenParentAsync(panel);
-            return;
-        }
-        if (!row.Entry.IsDirectory)
-            RememberDirectory(panel);
-        if (!row.Entry.IsDirectory && ArchivePath.OpensOnEnter(row.Entry.FullPath))
-        {
-            await OpenArchiveAsync(panel);
-            return;
-        }
-        if (!row.Entry.IsDirectory)
-        {
-            await OpenFileExternallyAsync(row.Entry.FullPath, panel.OperationDirectory);
-            return;
-        }
-        await panel.LoadAsync(row.Entry.FullPath, selectName: "..");
-        panel.FocusCurrent();
-    }
 
-    private void OnTextInput(object? sender, TextInputEventArgs e)
-    {
-        if (restarting || Feedback.IsActive || keyboardHelp.IsKeyboardFocusWithin || ActiveSkillFilter?.IsKeyboardFocusWithin == true)
-            return;
-        if (ActivePanel.EditingRow != null || HasOpenDialog || IsMenuOpen || viewing.IsQuickViewFocused || CommandLine.HasKeyboardFocus || string.IsNullOrEmpty(e.Text))
-            return;
-        if (ActivePanel.ShowsSpecialSource && (!ActivePanel.ShowsAgentSkills || !nameSearch.Active || !ActivePanel.IsKeyboardFocusWithin))
-            return;
-        if (!nameSearch.Active)
-        {
-            CommandLine.InsertText(e.Text);
-            e.Handled = true;
-            return;
-        }
-        nameSearch.JumpText(e.Text);
-        e.Handled = true;
-    }
-
-    private void OpenCreateDirectoryDialog()
-    {
-        var panel = ActivePanel;
-        if (panel.IsSearchResults)
-        {
-            SetError("Open a folder before creating a directory (Escape leaves search results).");
-            return;
-        }
-        if (ArchivePath.IsEntry(panel.Session.DirectoryPath))
-        {
-            SetError(ArchivePath.ReadOnlyMessage(panel.Session.DirectoryPath, "Archives are read-only. Choose a regular folder."));
-            return;
-        }
-        var dialog = new NameDialog(Feedback) { Background = Background }.WithFeedbackId("CommanderWindow.dialog");
-        Feedback.Attach(dialog);
-        ActiveDialog = dialog;
-        dialog.Submitted += name => Execute(async () =>
-        {
-            var error = PanelRules.ValidateName(name);
-            if (error != null)
-            {
-                dialog.Error.Text = error;
-                return;
-            }
-            try
-            {
-                await panel.Session.FileSystem.CreateDirectoryAsync(panel.Session.DirectoryPath, name);
-                dialog.Close();
-                await panel.LoadAsync(panel.Session.DirectoryPath, selectName: name);
-                panel.FocusCurrent();
-            }
-            catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
-            {
-                dialog.Error.Text = failure.Message;
-            }
-        });
-        dialog.Closed += (_, _) => { ActiveDialog = null; RecordActivity(); panel.FocusCurrent(); };
-        _ = dialog.ShowDialog(this);
-        dialog.Editor.Focus();
-    }
-
-    private void OpenNavigation(PanelView panel, DirectoryList initial)
-    {
-        if (HasOpenDialog)
-            return;
-        panel.CancelRename();
-        ResetQuickJump();
-        var current = panel.Session.DirectoryPath;
-        var history = DirectoryUsage.HistoryFor(current, panel.ShowsSpecialSource);
-        var suggestions = DirectoryUsage.Suggest(current, DateTimeOffset.UtcNow);
-        var dialog = new DirectoryNavigationDialog(history, suggestions, Favorites, current, initial, Feedback) { Background = Background }.WithFeedbackId("CommanderWindow.dialog.2");
-        Feedback.Attach(dialog);
-        ActiveNavigationDialog = dialog;
-        dialog.Changed += () => Execute(async () => { if (FavoritesChanged != null) await FavoritesChanged(); });
-        dialog.OpenAgentSessionsRequested += () =>
-        {
-            dialog.Close();
-            if (panel.ShowsAgentSessions && panel.AgentFilter == null)
-                return;
-            PreparePanelSource(panel);
-            panelSources.ShowSessions(panel, null);
-        };
-        dialog.OpenRequested += directory => Execute(async () =>
-        {
-            if (dialog.IsOpening)
-                return;
-            dialog.SetOpening(true);
-            var loaded = await panel.LoadNearestExistingAsync(directory);
-            dialog.SetOpening(false);
-            if (!dialog.IsVisible)
-                return;
-            if (loaded)
-            {
-                if (panel.ShowsSpecialSource)
-                {
-                    panel.LeaveSpecialSource();
-                    Activate(panel);
-                }
-                SetError(null);
-                dialog.Close();
-                SetStatusMessage(DirectoryNavigationDialog.OpenedMessage(directory, panel.Session.DirectoryPath));
-            }
-            else
-                dialog.ShowError(panel.Session.Error ?? "The directory could not be opened.");
-        });
-        dialog.Closed += (_, _) =>
-        {
-            if (dialog.IsOpening)
-                panel.Session.CancelLoad();
-            ActiveNavigationDialog = null;
-            RecordActivity();
-            panel.FocusCurrent();
-        };
-        _ = dialog.ShowDialog(this);
-        dialog.FocusSelection();
-        Execute(dialog.RefreshAvailabilityAsync);
-    }
 }

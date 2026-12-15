@@ -20,6 +20,34 @@ public enum DirectoryList
     History, Favorites
 }
 
+public sealed class DirectoryNavigationOptions
+{
+    public required IReadOnlyList<string> History
+    {
+        get; init;
+    }
+    public required IReadOnlyList<DirectorySuggestion> Suggestions
+    {
+        get; init;
+    }
+    public required FavoriteDirectories Favorites
+    {
+        get; init;
+    }
+    public required string CurrentDirectory
+    {
+        get; init;
+    }
+    public required DirectoryList Initial
+    {
+        get; init;
+    }
+    public required FeedbackController Feedback
+    {
+        get; init;
+    }
+}
+
 public sealed partial class DirectoryNavigationDialog : Window
 {
     private enum PanelLocation
@@ -55,19 +83,18 @@ public sealed partial class DirectoryNavigationDialog : Window
     internal event Action? OpenAgentSessionsRequested;
     public event Action? Changed;
 
-    public DirectoryNavigationDialog(IReadOnlyList<string> history, IReadOnlyList<DirectorySuggestion> suggestions,
-        FavoriteDirectories favorites, string currentDirectory, DirectoryList initial, FeedbackController comments)
+    public DirectoryNavigationDialog(DirectoryNavigationOptions options)
     {
-        this.favorites = favorites;
-        this.currentDirectory = currentDirectory;
-        this.suggestions = suggestions.Select(item => item.Path).ToArray();
-        activeList = initial == DirectoryList.Favorites ? Favorites : Directories;
-        ConfigureWindow(Math.Max(history.Count + 1, favorites.Items.Count + suggestions.Count));
+        favorites = options.Favorites;
+        currentDirectory = options.CurrentDirectory;
+        suggestions = options.Suggestions.Select(item => item.Path).ToArray();
+        activeList = options.Initial == DirectoryList.Favorites ? Favorites : Directories;
+        ConfigureWindow(Math.Max(options.History.Count + 1, options.Favorites.Items.Count + options.Suggestions.Count));
         var lists = new[] { Directories, Favorites };
         var columns = BuildColumns(lists);
         Directories.ItemTemplate = new FuncDataTemplate<object>((item, _) => LocationLabel(item));
         Favorites.ItemTemplate = new FuncDataTemplate<object>((item, _) => FavoriteLabel(item));
-        Directories.ItemsSource = history.Cast<object>().Append(PanelLocation.AllAgentSessions).ToArray();
+        Directories.ItemsSource = options.History.Cast<object>().Append(PanelLocation.AllAgentSessions).ToArray();
         Favorites.ItemsSource = FavoriteLocations();
         editorRow = BuildEditorRow();
         open.Click += (_, _) => OpenSelection();
@@ -75,8 +102,8 @@ public sealed partial class DirectoryNavigationDialog : Window
         Content = BuildLayout(columns);
         ActivateList(activeList);
         AddHandler(GotFocusEvent, (_, _) => UpdateActions(), RoutingStrategies.Bubble);
-        AddHandler(KeyDownEvent, (_, e) => HandleKey(e, comments, lists), RoutingStrategies.Tunnel);
-        AddHandler(TextInputEvent, (_, e) => HandleSearchText(e, comments), RoutingStrategies.Tunnel);
+        AddHandler(KeyDownEvent, (_, e) => HandleKey(e, options.Feedback, lists), RoutingStrategies.Tunnel);
+        AddHandler(TextInputEvent, (_, e) => HandleSearchText(e, options.Feedback), RoutingStrategies.Tunnel);
     }
 
     private void ConfigureWindow(int rowCount)

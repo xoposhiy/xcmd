@@ -39,9 +39,17 @@ public sealed partial class ProbeContext
         Archives = new ControlledArchiveContents(Path.Combine(outputPath, "archive-cache"));
         DragDrop = new FileDragDropController(FileDrag);
         var probe = Path.Combine(AppContext.BaseDirectory, "launch-probe", "Xcmd.LaunchProbe.exe");
-        Window = new CommanderWindow(FileSystem, Launcher, new ExternalToolPaths(probe, probe, probe),
-            Path.Combine(outputPath, "archive-cache"), Archives, new ShellInteractionController(Shell, DragDrop), AgentSessions,
-            new Xcmd.Infrastructure.AgentSkills.AgentSkills(AgentSkillsFixture.Home(outputPath)));
+        Window = new CommanderWindow(new CommanderWindowOptions
+        {
+            FileSystem = FileSystem,
+            ExternalLauncher = Launcher,
+            ExternalTools = new ExternalToolPaths(probe, probe, probe),
+            ArchiveCacheRoot = Path.Combine(outputPath, "archive-cache"),
+            ArchiveContents = Archives,
+            ShellInteraction = new ShellInteractionController(Shell, DragDrop),
+            AgentSessions = AgentSessions,
+            AgentSkills = new Xcmd.Infrastructure.AgentSkills.AgentSkills(AgentSkillsFixture.Home(outputPath))
+        });
         OutputPath = outputPath;
         FixturePath = Path.Combine(outputPath, "fixture");
         Directory.CreateDirectory(LeftPath);

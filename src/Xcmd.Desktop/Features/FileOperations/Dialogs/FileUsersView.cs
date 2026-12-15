@@ -69,19 +69,35 @@ public sealed class FileUsersView : StackPanel
 
     private Control Row(FileUser[] group)
     {
-        var user = group[0];
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") }.WithFeedbackId("FileUsersView.row");
+        var application = ApplicationControl(group[0]);
+        var end = EndButton(group);
+        Grid.SetColumn(end, 1);
+        row.Children.Add(application);
+        row.Children.Add(end);
+        var result = new StackPanel { Spacing = 0 }.WithFeedbackId("FileUsersView.group");
+        result.Children.Add(row);
+        result.Children.Add(ProcessNames(group));
+        return result;
+    }
+
+    private Control ApplicationControl(FileUser user)
+    {
         var name = user.ApplicationName ?? user.Name;
-        Control application;
         if (user.WindowKey != null)
         {
             var link = Link(name, "FileUserWindow", "Switch to: " + (user.WindowTitle ?? name));
             link.Click += async (_, _) => await RunAsync(() => Actions.ShowWindowAsync(user));
-            application = link;
+            return link;
         }
-        else
-            application = new TextBlock { Text = name, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center }.WithFeedbackId("FileUsersView.application");
-        if (user.WindowKey == null)
-            ToolTip.SetTip(application, name);
+        var application = new TextBlock { Text = name, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center }
+            .WithFeedbackId("FileUsersView.application");
+        ToolTip.SetTip(application, name);
+        return application;
+    }
+
+    private Button EndButton(FileUser[] group)
+    {
         var end = new Button
         {
             Name = "FileUserEnd",
@@ -96,10 +112,11 @@ public sealed class FileUsersView : StackPanel
                 await Actions.EndProcessAsync(process, lifetime.Token);
         });
         actions.Add(end);
-        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") }.WithFeedbackId("FileUsersView.row");
-        Grid.SetColumn(end, 1);
-        row.Children.Add(application);
-        row.Children.Add(end);
+        return end;
+    }
+
+    private static TextBlock ProcessNames(FileUser[] group)
+    {
         var processes = new TextBlock
         {
             Name = "FileUserProcesses",
@@ -108,10 +125,7 @@ public sealed class FileUsersView : StackPanel
             TextTrimming = TextTrimming.CharacterEllipsis
         }.WithFeedbackId("FileUsersView.processes");
         ToolTip.SetTip(processes, processes.Text);
-        var result = new StackPanel { Spacing = 0 }.WithFeedbackId("FileUsersView.group");
-        result.Children.Add(row);
-        result.Children.Add(processes);
-        return result;
+        return processes;
     }
 
     private Button Link(string label, string name, string hint)

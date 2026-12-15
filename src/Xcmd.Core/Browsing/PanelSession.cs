@@ -59,15 +59,19 @@ public sealed class PanelSession(IFileSystem fileSystem)
         Error = null;
         try
         {
+            return await TryLoadAsync(path, nearestExistingParent, request);
+        }
+        finally { FinishLoad(request); }
+    }
+
+    private async Task<bool> TryLoadAsync(string path, bool nearestExistingParent, CancellationTokenSource request)
+    {
+        try
+        {
             var (fullPath, entries) = await ReadDirectoryAsync(path, nearestExistingParent, request.Token);
             if (request.IsCancellationRequested)
                 return false;
-            DirectoryPath = fullPath;
-            var parent = PanelRules.ParentEntry(DirectoryPath);
-            var navigationEntries = parent == null ? entries : entries.Prepend(parent);
-            Entries = GitPath.IsLog(fullPath) ? navigationEntries.ToArray() : PanelRules.Sort(navigationEntries, SortOrder);
-            drives.Remember(DirectoryPath);
-            Revision++;
+            SetLoadedDirectory(fullPath, entries);
             return true;
         }
         catch (OperationCanceledException) when (request.IsCancellationRequested) { return false; }
@@ -77,14 +81,25 @@ public sealed class PanelSession(IFileSystem fileSystem)
                 Error = error.Message;
             return false;
         }
-        finally
-        {
-            if (ReferenceEquals(loading, request))
-                IsLoading = false;
-            request.Dispose();
-            if (ReferenceEquals(loading, request))
-                loading = null;
-        }
+    }
+
+    private void SetLoadedDirectory(string fullPath, IReadOnlyList<FileEntry> entries)
+    {
+        DirectoryPath = fullPath;
+        var parent = PanelRules.ParentEntry(DirectoryPath);
+        var navigationEntries = parent == null ? entries : entries.Prepend(parent);
+        Entries = GitPath.IsLog(fullPath) ? navigationEntries.ToArray() : PanelRules.Sort(navigationEntries, SortOrder);
+        drives.Remember(DirectoryPath);
+        Revision++;
+    }
+
+    private void FinishLoad(CancellationTokenSource request)
+    {
+        if (ReferenceEquals(loading, request))
+            IsLoading = false;
+        request.Dispose();
+        if (ReferenceEquals(loading, request))
+            loading = null;
     }
 
     private async Task<(string Path, IReadOnlyList<FileEntry> Entries)> ReadDirectoryAsync(string path, bool nearestExistingParent, CancellationToken token)

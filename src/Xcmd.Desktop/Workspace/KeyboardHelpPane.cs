@@ -38,7 +38,27 @@ internal sealed class KeyboardHelpPane : Border
         BorderBrush = UiPalette.Divider;
         BorderThickness = new Thickness(1);
         Padding = new Thickness(14, 10);
+        Child = BuildLayout();
+        search.TextChanged += (_, _) => FilterEntries();
+    }
+
+    private Grid BuildLayout()
+    {
         var layout = new Grid { RowDefinitions = new("Auto,Auto,*"), RowSpacing = 8 }.WithFeedbackId("KeyboardHelp.layout");
+        layout.Children.Add(BuildHeader());
+        AutomationProperties.SetName(search, "Search keyboard shortcuts");
+        Grid.SetRow(search, 1);
+        layout.Children.Add(search);
+        scroll.Content = rows;
+        Grid.SetRow(scroll, 2);
+        layout.Children.Add(scroll);
+        Grid.SetRow(empty, 2);
+        layout.Children.Add(empty);
+        return layout;
+    }
+
+    private Grid BuildHeader()
+    {
         var header = new Grid { ColumnDefinitions = new("*,Auto") }.WithFeedbackId("KeyboardHelp.header");
         header.Children.Add(new TextBlock
         {
@@ -51,17 +71,7 @@ internal sealed class KeyboardHelpPane : Border
         dismiss.Click += (_, _) => Close();
         Grid.SetColumn(dismiss, 1);
         header.Children.Add(dismiss);
-        layout.Children.Add(header);
-        AutomationProperties.SetName(search, "Search keyboard shortcuts");
-        Grid.SetRow(search, 1);
-        layout.Children.Add(search);
-        scroll.Content = rows;
-        Grid.SetRow(scroll, 2);
-        layout.Children.Add(scroll);
-        Grid.SetRow(empty, 2);
-        layout.Children.Add(empty);
-        Child = layout;
-        search.TextChanged += (_, _) => FilterEntries();
+        return header;
     }
 
     internal void Toggle(CommandLineView commandLine, Control quickView, Action stopSearch)

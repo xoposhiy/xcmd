@@ -39,31 +39,45 @@ public sealed partial class CommanderWindow
         var selected = SelectedOperationEntries();
         if (selected.Length == 0)
             return;
-        if (kind != FileOperationKind.Copy && selected.FirstOrDefault(entry => ArchivePath.IsEntry(entry.FullPath)) is { } virtualSource)
-        {
-            SetError(ArchivePath.ReadOnlyMessage(virtualSource.FullPath, "Archives are read-only. Use F5 to copy files out."));
+        if (!CanTransferSource(kind, selected))
             return;
-        }
         ResetQuickJump();
         SetError(null);
         var sourceDirectory = ActivePanel.OperationDirectory;
+        if (!TryGetTransferTarget(samePanel, sourceDirectory, out var targetDirectory))
+            return;
+        decisions.ShowTransfer(new(kind, selected, sourceDirectory, targetDirectory, samePanel));
+    }
+
+    private bool CanTransferSource(FileOperationKind kind, FileEntry[] selected)
+    {
+        if (kind == FileOperationKind.Copy || selected.FirstOrDefault(entry => ArchivePath.IsEntry(entry.FullPath)) is not { } virtualSource)
+            return true;
+        SetError(ArchivePath.ReadOnlyMessage(virtualSource.FullPath, "Archives are read-only. Use F5 to copy files out."));
+        return false;
+    }
+
+    private bool TryGetTransferTarget(bool samePanel, string sourceDirectory, out string targetDirectory)
+    {
         if (!samePanel && OppositePanel.ShowsSpecialSource)
         {
             SetError("Choose a destination folder in the other panel first.");
-            return;
+            targetDirectory = "";
+            return false;
         }
         if (!samePanel && (OppositePanel.IsSearchResults || OppositePanel.HasHistory))
         {
             SetError("Open a destination folder in the other panel first (Escape leaves search results or Git history).");
-            return;
+            targetDirectory = "";
+            return false;
         }
-        var targetDirectory = samePanel ? sourceDirectory : OppositePanel.Session.DirectoryPath;
+        targetDirectory = samePanel ? sourceDirectory : OppositePanel.Session.DirectoryPath;
         if (ArchivePath.IsEntry(targetDirectory))
         {
             SetError(ArchivePath.ReadOnlyMessage(targetDirectory, "Archives are read-only. Choose a regular destination folder."));
-            return;
+            return false;
         }
-        decisions.ShowTransfer(new(kind, selected, sourceDirectory, targetDirectory, samePanel));
+        return true;
     }
 
     private void DeleteSelected(bool permanently)

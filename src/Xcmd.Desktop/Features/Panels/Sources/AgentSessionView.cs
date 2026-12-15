@@ -28,6 +28,13 @@ internal sealed partial class AgentSessionView : Grid
         Background = UiPalette.AgentSessions;
         RowDefinitions = new RowDefinitions("34,*,29");
         Table.Background = Background;
+        ObserveSelection();
+        AddColumns();
+        AddFooter();
+    }
+
+    private void ObserveSelection()
+    {
         Table.SelectionChanged += (_, _) =>
         {
             if (updatingRows)
@@ -35,6 +42,10 @@ internal sealed partial class AgentSessionView : Grid
             userSelected = true;
             ShowStatistics();
         };
+    }
+
+    private void AddColumns()
+    {
         AddColumn("Project", new GridLength(1, GridUnitType.Star), row => Cell(row.ProjectName, tip: row.Directory)).MinWidth = 66;
         AddColumn("Topic", new GridLength(2, GridUnitType.Star), TopicCell);
         AddColumn("Agent", new GridLength(74), AgentCell);
@@ -45,6 +56,10 @@ internal sealed partial class AgentSessionView : Grid
         Children.Add(Heading);
         SetRow(Table, 1);
         Children.Add(Table);
+    }
+
+    private void AddFooter()
+    {
         var line = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), ColumnSpacing = 12 }.WithFeedbackId("AgentSessionView.footerLine");
         line.Children.Add(statistics);
         SetColumn(status, 1);

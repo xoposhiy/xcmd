@@ -12,14 +12,22 @@ public sealed partial class CommanderWindow
     private void RegisterGitCommands()
     {
         commands.Bind(new("Ctrl+Alt+L"), ShortcutCategory.Git, "Open the Git log for the selected file or folder", () => GitHistory.Open(true),
-            new("Git", 1, "Log of selected file or folder", true), KeyScope.Git);
+            new()
+            {
+                Menu = new("Git", 1, "Log of selected file or folder", true),
+                Scope = KeyScope.Git
+            });
         commands.MenuOnly(new("Git", 2, "Log of current folder", true), () => GitHistory.Open(false));
         commands.MenuOnly(new("Git", 3, "Full snapshot of current commit", true), GitHistory.ShowSnapshot,
             item => GitHistory.RequireGitView(item, "commit", "Open a commit first."));
         commands.MenuOnly(new("Git", 4, "Changed files in current commit", true), GitHistory.ShowChanges,
             item => GitHistory.RequireGitView(item, "tree", "Open a commit snapshot first."));
         commands.Bind(new("Ctrl+Alt+D"), ShortcutCategory.Git, "Show the diff for the selected file", GitHistory.DiffCurrent,
-            new("Git", 5, "Diff selected file", true), KeyScope.Git);
+            new()
+            {
+                Menu = new("Git", 5, "Diff selected file", true),
+                Scope = KeyScope.Git
+            });
     }
 
     private bool HandleGitKey(KeyEventArgs e) =>

@@ -10,27 +10,126 @@ namespace Xcmd.Desktop.Workspace;
 
 public sealed partial class CommanderWindow
 {
+    public DirectoryNavigationDialog? ActiveNavigationDialog
+    {
+        get; private set;
+    }
+
     private static readonly Shortcut ParentKey = new("Ctrl+PageUp / Back");
 
     private void RegisterNavigationCommands()
     {
+        RegisterLocationCommands();
+        RegisterPanelCommands();
+        RegisterNavigationHelp();
+        RegisterPanelRefreshCommand();
+    }
+
+    private void RegisterLocationCommands()
+    {
+        RegisterSourceCommands();
+        RegisterDirectoryCommands();
+    }
+
+    private void RegisterSourceCommands()
+    {
         const string chooseSource = "Choose a drive, agent sessions, or Agentic Skills for a panel";
-        commands.Bind(new("Alt+F1"), ShortcutCategory.Panels, chooseSource, () => panelSources.ChoosePanelSource(Left), new("Navigate", 1, "Choose left panel source", true, true), KeyScope.Source);
-        commands.Bind(new("Alt+F2"), ShortcutCategory.Panels, chooseSource, () => panelSources.ChoosePanelSource(Right), new("Navigate", 2, "Choose right panel source", true, true), KeyScope.Source);
-        commands.Bind(ParentKey, ShortcutCategory.Panels, "Open the parent folder", OpenParent, new("Navigate", 3, "Parent directory", true), KeyScope.PanelWithModifiers);
-        commands.Bind(HomeKey, ShortcutCategory.Panels, "Go to the home folder", () => OpenDirectoryDestination(PanelView.HomeDirectory), new("Navigate", 4, "Home folder", Sessions: true), KeyScope.Directory);
+        commands.Bind(new("Alt+F1"), ShortcutCategory.Panels, chooseSource, () => panelSources.ChoosePanelSource(Left),
+            new()
+            {
+                Menu = new("Navigate", 1, "Choose left panel source", true, true),
+                Scope = KeyScope.Source
+            });
+        commands.Bind(new("Alt+F2"), ShortcutCategory.Panels, chooseSource, () => panelSources.ChoosePanelSource(Right),
+            new()
+            {
+                Menu = new("Navigate", 2, "Choose right panel source", true, true),
+                Scope = KeyScope.Source
+            });
+    }
+
+    private void RegisterDirectoryCommands()
+    {
+        RegisterParentAndHomeCommands();
+        RegisterArchiveAndHistoryCommands();
+    }
+
+    private void RegisterParentAndHomeCommands()
+    {
+        commands.Bind(ParentKey, ShortcutCategory.Panels, "Open the parent folder", OpenParent,
+            new()
+            {
+                Menu = new("Navigate", 3, "Parent directory", true),
+                Scope = KeyScope.PanelWithModifiers
+            });
+        commands.Bind(HomeKey, ShortcutCategory.Panels, "Go to the home folder", () => OpenDirectoryDestination(PanelView.HomeDirectory),
+            new()
+            {
+                Menu = new("Navigate", 4, "Home folder", Sessions: true),
+                Scope = KeyScope.Directory
+            });
         commands.Bind(new("Ctrl+OemBackslash", matchPhysical: true), ShortcutCategory.Panels, "Go to the drive root",
-            () => OpenDirectoryDestination(Path.GetPathRoot(ArchivePath.PhysicalFile(ActivePanel.Session.DirectoryPath))), new("Navigate", 5, "Drive root", Sessions: true), KeyScope.Directory);
+            () => OpenDirectoryDestination(Path.GetPathRoot(ArchivePath.PhysicalFile(ActivePanel.Session.DirectoryPath))),
+            new()
+            {
+                Menu = new("Navigate", 5, "Drive root", Sessions: true),
+                Scope = KeyScope.Directory
+            });
+    }
+
+    private void RegisterArchiveAndHistoryCommands()
+    {
         commands.Bind(new("Ctrl+PageDown"), ShortcutCategory.Archives, "Try opening a file as an archive, including installers and Office files",
-            () => Execute(() => OpenArchiveAsync(ActivePanel)), new("Navigate", 6, "Open as archive"), KeyScope.PanelWithModifiers);
-        commands.Bind(LocationShortcuts.History, ShortcutCategory.History, "Open recent folders", () => OpenNavigation(ActivePanel, DirectoryList.History), new("Navigate", 7, "Go to directory"), KeyScope.History);
-        commands.Bind(LocationShortcuts.Favorites, ShortcutCategory.History, "Open favorite directories", () => OpenNavigation(ActivePanel, DirectoryList.Favorites), new("Navigate", 8, "Favorite directories"), KeyScope.Favorites);
+            () => Execute(() => OpenArchiveAsync(ActivePanel)),
+            new()
+            {
+                Menu = new("Navigate", 6, "Open as archive"),
+                Scope = KeyScope.PanelWithModifiers
+            });
+        commands.Bind(LocationShortcuts.History, ShortcutCategory.History, "Open recent folders", () => OpenNavigation(ActivePanel, DirectoryList.History),
+            new()
+            {
+                Menu = new("Navigate", 7, "Go to directory"),
+                Scope = KeyScope.History
+            });
+        commands.Bind(LocationShortcuts.Favorites, ShortcutCategory.History, "Open favorite directories", () => OpenNavigation(ActivePanel, DirectoryList.Favorites),
+            new()
+            {
+                Menu = new("Navigate", 8, "Favorite directories"),
+                Scope = KeyScope.Favorites
+            });
+    }
+
+    private void RegisterPanelCommands()
+    {
         commands.Bind(PanelShortcuts.SwitchKey, ShortcutCategory.Panels, "Switch panels. If keyboard help is open, close it and focus the panel it covered",
-            SwitchPanel, new("Navigate", 9, "Switch panel", true, true), KeyScope.PanelSwitch, when: () => ActivePanel.EditingRow == null);
+            SwitchPanel,
+            new()
+            {
+                Menu = new("Navigate", 9, "Switch panel", true, true),
+                Scope = KeyScope.PanelSwitch,
+                When = () => ActivePanel.EditingRow == null
+            });
         commands.Bind(CommandLineController.FocusKey, ShortcutCategory.Command, "Focus the command line from the file list. Typing starts a command",
-            CommandLine.FocusCommand, new("Navigate", 10, "Focus command line", true), KeyScope.CommandFocus);
-        commands.Bind(PanelShortcuts.LocateLeft, ShortcutCategory.Panels, "Open the selected location in the left panel", () => OpenInPanel(Left), scope: KeyScope.PanelWithModifiers);
-        commands.Bind(PanelShortcuts.LocateRight, ShortcutCategory.Panels, "Open the selected location in the right panel", () => OpenInPanel(Right), scope: KeyScope.PanelWithModifiers);
+            CommandLine.FocusCommand, new()
+            {
+                Menu = new("Navigate", 10, "Focus command line", true),
+                Scope = KeyScope.CommandFocus
+            });
+        commands.Bind(PanelShortcuts.LocateLeft, ShortcutCategory.Panels, "Open the selected location in the left panel", () => OpenInPanel(Left),
+            new()
+            {
+                Scope = KeyScope.PanelWithModifiers
+            });
+        commands.Bind(PanelShortcuts.LocateRight, ShortcutCategory.Panels, "Open the selected location in the right panel", () => OpenInPanel(Right),
+            new()
+            {
+                Scope = KeyScope.PanelWithModifiers
+            });
+    }
+
+    private void RegisterNavigationHelp()
+    {
         var locateKeys = PanelShortcuts.LocateLeft.Keys + " / " + PanelShortcuts.LocateRight.Keys;
         commands.Help.Add(new(ShortcutCategory.Search, locateKeys, "Locate a panel result in the other panel"));
         commands.Help.Add(new(ShortcutCategory.Git, locateKeys, "Locate the entry on disk in the other panel"));
@@ -51,7 +150,15 @@ public sealed partial class CommanderWindow
         commands.Help.Add(new(ShortcutCategory.Git, ParentKey.Keys + " / " + PanelShortcuts.EscapeKey.Keys, "Go back one level or return to the original folder"));
         commands.Help.Add(new(ShortcutCategory.Selection, PanelShortcuts.EscapeKey.Keys, "Clear file marks and the command draft"));
         commands.Help.Add(new(ShortcutCategory.Search, PanelShortcuts.EscapeKey.Keys, "Leave the results panel"));
-        commands.Bind(PanelShortcuts.RefreshKey, ShortcutCategory.Panels, "Refresh the active panel", ReloadActivePanel, scope: KeyScope.PanelWithModifiers);
+    }
+
+    private void RegisterPanelRefreshCommand()
+    {
+        commands.Bind(PanelShortcuts.RefreshKey, ShortcutCategory.Panels, "Refresh the active panel", ReloadActivePanel,
+            new()
+            {
+                Scope = KeyScope.PanelWithModifiers
+            });
     }
 
     private void RegisterViewCommands()
@@ -72,10 +179,99 @@ public sealed partial class CommanderWindow
         {
             CommandLine.Completions.Close();
             viewing.SwitchQuickViewFocus();
-        }, scope: KeyScope.QuickViewFocus, once: true, when: () => viewing.IsQuickViewOpen && ActivePanel.EditingRow == null);
+        }, new()
+        {
+            Scope = KeyScope.QuickViewFocus,
+            Once = true,
+            When = () => viewing.IsQuickViewOpen && ActivePanel.EditingRow == null
+        });
     }
 
     private void Sort(string keys, string title, SortField field, int order) =>
         commands.Bind(new(keys), ShortcutCategory.Selection, "Sort by " + field.ToString().ToLowerInvariant(),
-            () => { ActivePanel.SortBy(field); ActivePanel.FocusCurrent(); }, new("Sort", order, title, true, KeyPolicy: HistoryKey.Sort, Configure: GitHistory.MarkSort), KeyScope.PanelWithModifiers);
+            () => { ActivePanel.SortBy(field); ActivePanel.FocusCurrent(); },
+            new()
+            {
+                Menu = new("Sort", order, title, true, KeyPolicy: HistoryKey.Sort, Configure: GitHistory.MarkSort),
+                Scope = KeyScope.PanelWithModifiers
+            });
+
+    private void OpenNavigation(PanelView panel, DirectoryList initial)
+    {
+        if (HasOpenDialog)
+            return;
+        panel.CancelRename();
+        ResetQuickJump();
+        var current = panel.Session.DirectoryPath;
+        var history = DirectoryUsage.HistoryFor(current, panel.ShowsSpecialSource);
+        var suggestions = DirectoryUsage.Suggest(current, DateTimeOffset.UtcNow);
+        var dialog = new DirectoryNavigationDialog(new DirectoryNavigationOptions
+        {
+            History = history,
+            Suggestions = suggestions,
+            Favorites = Favorites,
+            CurrentDirectory = current,
+            Initial = initial,
+            Feedback = Feedback
+        })
+        {
+            Background = Background
+        }.WithFeedbackId("CommanderWindow.dialog.2");
+        Feedback.Attach(dialog);
+        ActiveNavigationDialog = dialog;
+        AttachNavigationEvents(panel, dialog);
+        _ = dialog.ShowDialog(this);
+        dialog.FocusSelection();
+        Execute(dialog.RefreshAvailabilityAsync);
+    }
+
+    private void AttachNavigationEvents(PanelView panel, DirectoryNavigationDialog dialog)
+    {
+        dialog.Changed += () => Execute(async () => { if (FavoritesChanged != null) await FavoritesChanged(); });
+        dialog.OpenAgentSessionsRequested += () => OpenAgentSessions(panel, dialog);
+        dialog.OpenRequested += directory => Execute(() => OpenNavigationDirectoryAsync(panel, dialog, directory));
+        dialog.Closed += (_, _) => CloseNavigation(panel, dialog);
+    }
+
+    private void OpenAgentSessions(PanelView panel, DirectoryNavigationDialog dialog)
+    {
+        dialog.Close();
+        if (panel.ShowsAgentSessions && panel.AgentFilter == null)
+            return;
+        PreparePanelSource(panel);
+        panelSources.ShowSessions(panel, null);
+    }
+
+    private async Task OpenNavigationDirectoryAsync(PanelView panel, DirectoryNavigationDialog dialog, string directory)
+    {
+        if (dialog.IsOpening)
+            return;
+        dialog.SetOpening(true);
+        var loaded = await panel.LoadNearestExistingAsync(directory);
+        dialog.SetOpening(false);
+        if (!dialog.IsVisible)
+            return;
+        if (!loaded)
+        {
+            dialog.ShowError(panel.Session.Error ?? "The directory could not be opened.");
+            return;
+        }
+        if (panel.ShowsSpecialSource)
+        {
+            panel.LeaveSpecialSource();
+            Activate(panel);
+        }
+        SetError(null);
+        dialog.Close();
+        SetStatusMessage(DirectoryNavigationDialog.OpenedMessage(directory, panel.Session.DirectoryPath));
+    }
+
+    private void CloseNavigation(PanelView panel, DirectoryNavigationDialog dialog)
+    {
+        if (dialog.IsOpening)
+            panel.Session.CancelLoad();
+        ActiveNavigationDialog = null;
+        RecordActivity();
+        panel.FocusCurrent();
+    }
 }

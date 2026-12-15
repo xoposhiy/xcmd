@@ -15,6 +15,23 @@ internal enum KeyScope
 internal sealed record MenuPlace(string Group, int Order, string Title, bool History = false, bool Sessions = false,
     HistoryKey KeyPolicy = HistoryKey.Allow, Action<MenuItem>? Configure = null);
 
+internal sealed class ShortcutOptions
+{
+    internal MenuPlace? Menu
+    {
+        get; init;
+    }
+    internal KeyScope Scope { get; init; } = KeyScope.Panel;
+    internal bool Once
+    {
+        get; init;
+    }
+    internal Func<bool>? When
+    {
+        get; init;
+    }
+}
+
 internal sealed class WorkspaceCommands
 {
     internal sealed record Command(Shortcut? Shortcut, Action Execute, MenuPlace? Menu, KeyScope Scope,
@@ -23,11 +40,11 @@ internal sealed class WorkspaceCommands
     private readonly List<Command> commands = [];
     internal List<ShortcutHelp> Help { get; } = [];
 
-    public void Bind(Shortcut shortcut, string topic, string description, Action execute, MenuPlace? menu = null,
-        KeyScope scope = KeyScope.Panel, bool once = false, Func<bool>? when = null)
+    public void Bind(Shortcut shortcut, string topic, string description, Action execute, ShortcutOptions? options = null)
     {
         Help.Add(new(topic, shortcut.Keys, description));
-        commands.Add(new(shortcut, execute, menu, scope, once, when));
+        var binding = options ?? new ShortcutOptions();
+        commands.Add(new(shortcut, execute, binding.Menu, binding.Scope, binding.Once, binding.When));
     }
 
     public void MenuOnly(MenuPlace menu, Action execute, Action<MenuItem>? configure = null) =>
