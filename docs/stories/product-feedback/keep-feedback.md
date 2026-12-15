@@ -7,6 +7,12 @@ notes so that I can track refinement work without depending on the workspace sav
 
 ### Implementation decisions
 
+- Use Point Taken to save, inspect, and remove feedback.
+
+### Rejected Decisions
+
+Point Taken replaced the standalone refinement list and its agent launcher.
+
 - In the standalone refinement list, show open feedback separately from closed
   feedback. Put closed items in their own tab.
   Source: [2026-11-11T15-25-18-01a1caff-b568-7bf3-b0e2-452cad10d2ec.md → Turn 3](../../codex-sessions/2026-11-11T15-25-18-01a1caff-b568-7bf3-b0e2-452cad10d2ec.md#turn-3).

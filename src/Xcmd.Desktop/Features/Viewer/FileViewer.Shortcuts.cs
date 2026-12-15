@@ -1,8 +1,7 @@
-// @implements register-shortcuts, choose-view-mode, find-viewer-text, open-viewers, open-viewed-file, follow-log, read-large-files, read-working-file-diff, report-highlighting, quick-view-file
+// @implements register-shortcuts, choose-view-mode, find-viewer-text, open-viewers, open-viewed-file, follow-log, read-large-files, read-working-file-diff, quick-view-file
 using Avalonia.Controls;
 using Avalonia.Input;
 using Xcmd.Core.Reader;
-using Xcmd.Desktop.Features.Feedback;
 using Xcmd.Desktop.Features.Viewer.Reading;
 using Xcmd.Desktop.Features.Viewer.Structured;
 
@@ -45,10 +44,6 @@ public sealed partial class FileViewer
             Action<FileViewer, MenuItem>? Attach = null, bool TextOnly = false, Action<FileViewer>? OnKey = null);
         internal static readonly Shortcut EditKey = new("F4");
 
-
-
-        internal static readonly Shortcut ReportKey = new("Ctrl+Shift+F12");
-
         internal static readonly ViewerCommand[] Shortcuts =
         [
             new(EditKey, "Edit in Notepad++", "edit", "File", ViewerScope.File, v => v.RunExternal(() => v.edit(v.CurrentPath)),
@@ -83,17 +78,11 @@ public sealed partial class FileViewer
             new(ReaderKeys.NextChangeKey, "Next Change", "next-change", "Navigate", ViewerScope.External, v => v.MoveToChange(false), ShortcutCategory.Git, Attach: (v, i) => v.nextChange = i),
             new(new("Alt+PageUp"), "Read the previous block of file data", "previous-block", null, ViewerScope.Reading, v => v.MoveBlock(-1)),
             new(new("Alt+PageDown"), "Read the next block of file data", "next-block", null, ViewerScope.Reading, v => v.MoveBlock(1)),
-            new(ReportKey, "Report highlighting problem…", "syntax-report", "Help", ViewerScope.Early, v => v.ReportSyntaxProblem(v.menuSelection),
-                ShortcutCategory.Help, When: v => !v.feedback.Connected, Attach: (v, i) => v.reportSyntax = i, OnKey: v => v.ReportSyntaxProblem()),
-            new(FeedbackController.LocalReportKey, "Comment on an element", "feedback", "Help", ViewerScope.External, v => v.BeginFeedback(), ShortcutCategory.Help)
         ];
 
-        internal static IEnumerable<ShortcutHelp> ShortcutHelp(bool connected) =>
-            Entries(connected).Append(new(ShortcutCategory.FindText, "Alt+letter", "Find text in the file"));
-
-        private static IEnumerable<ShortcutHelp> Entries(bool connected) =>
-            Shortcuts.Where(c => c.Topic != ShortcutCategory.Help || (!connected && c.Key == ReportKey))
-                .Select(c => new ShortcutHelp(c.Topic, c.Key.Keys, c.Description ?? c.Title));
+        internal static IEnumerable<ShortcutHelp> ShortcutHelp() =>
+            Shortcuts.Select(c => new ShortcutHelp(c.Topic, c.Key.Keys, c.Description ?? c.Title))
+                .Append(new(ShortcutCategory.FindText, "Alt+letter", "Find text in the file"));
 
         internal static bool Route(FileViewer reader, ViewerScope scope, KeyEventArgs e)
         {

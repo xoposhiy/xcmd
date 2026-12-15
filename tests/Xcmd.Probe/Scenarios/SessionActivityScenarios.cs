@@ -252,8 +252,7 @@ internal static class SessionActivityScenarios
             Equal("Failed", AutomationProperties.GetItemStatus(call), "The failure status is still available to assistive technology");
             Equal("Execute", AutomationProperties.GetHelpText(call), "A failed shell run is still marked Execute");
             var window = probe.Window;
-            var note = await FeedbackProbe.CommentAsync(c, window, call, window.Title + ": 2.0.1 dotnet test");
-            Equal("SessionActivity.call", note.Target.Id, "A failed run can receive feedback");
+            Equal("SessionActivity.call", Xcmd.Desktop.Shared.Ui.FeedbackTarget.Id(call), "A failed run can receive feedback");
             await c.ScreenshotAsync("session-activity-selected", window);
             window.WindowState = WindowState.Normal;
             window.Width = 560;
@@ -302,8 +301,7 @@ internal static class SessionActivityScenarios
             dialog.Width = dialog.MinWidth;
             await c.ScreenshotAsync("session-activity-tool-files-narrow-150", dialog);
             var filePath = FeedbackProbe.Text(dialog, "docs/Guide.md");
-            var note = await FeedbackProbe.CommentAsync(c, dialog, filePath, "Tool call: docs/Guide.md", new(0.05, 0.5));
-            Equal("SessionInspector.toolCallFilePath", note.Target.Id, "A file path in the Files tab can receive feedback");
+            Equal("SessionInspector.toolCallFilePath", Xcmd.Desktop.Shared.Ui.FeedbackTarget.Id(filePath), "A file path in the Files tab can receive feedback");
             await c.KeyAsync(Key.Escape, target: dialog);
             await WorkspaceProbe.WaitAsync(() => !dialog.IsVisible);
             probe.Window.WindowState = WindowState.Normal;
@@ -467,8 +465,7 @@ internal static class SessionActivityScenarios
             await probe.Ready("src/Main.cs");
             Equal(Color.Parse("#91E0A1"), probe.FileColor("src/Main.cs"), "Reloading panel colors recolors the open Read order view");
             var icon = await probe.CheckFileAppearance("src/Main.cs");
-            var note = await FeedbackProbe.CommentAsync(c, probe.Window, icon, probe.Window.Title + ": src/Main.cs");
-            Equal("SessionActivity.fileIcon", note.Target.Id, "The file icon in Read order can receive feedback");
+            Equal("SessionActivity.fileIcon", Xcmd.Desktop.Shared.Ui.FeedbackTarget.Id(icon), "The file icon in Read order can receive feedback");
             await probe.Click(hideIgnored);
             Check(!probe.HasText(SessionActivityFixture.LongFileName), "The ignore filter hides a path even if the file no longer exists");
             await probe.Mode("File tree");

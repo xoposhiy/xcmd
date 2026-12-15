@@ -124,7 +124,7 @@ public sealed class FileErrorDialog : Window
     private void AttachKeyboard(FeedbackController feedback, bool canSkip, bool canSkipAll) =>
         AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (feedback.IsPickingIn(this) || feedback.ActiveComment != null)
+            if (feedback.IsPickingIn(this))
                 return;
             FileErrorAction? action = e switch
             {

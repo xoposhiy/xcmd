@@ -1,15 +1,13 @@
-// @tests navigate-panels, sort-entries, jump-to-name, recent-locations, readable-panels, refresh-entries, discover-shortcuts, create-folder, restore-workspace, report-control, keep-feedback, try-local-release, shared-controls, file-icons, keyboard-layouts, feedback-queue, headless-verification
+// @tests navigate-panels, sort-entries, jump-to-name, recent-locations, readable-panels, refresh-entries, discover-shortcuts, create-folder, restore-workspace, report-control, try-local-release, shared-controls, file-icons, keyboard-layouts, headless-verification
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
-using Xcmd.Core.Feedback;
 using Xcmd.Core.Lifecycle;
 using Xcmd.Desktop.Features.Panels.Table;
 using Xcmd.Desktop.Workspace.Lifecycle;
 using Xcmd.Infrastructure.Commands;
-using Xcmd.Infrastructure.Feedback;
 using Xcmd.Infrastructure.Lifecycle;
 using Xcmd.Infrastructure.SessionCatalog;
 using Xcmd.Infrastructure.Shell;
@@ -79,59 +77,11 @@ public static class RefinementScenarios
             Check(c.Window.ActiveDialog != null, "The File menu opens the actual new-folder dialog.");
             await c.KeyAsync(Key.Escape, target: c.Window.ActiveDialog);
         }),
-        new("refinement-feedback-history-modal", "UC39", async c =>
-        {
-            await c.SelectAsync("folder1"); await c.KeyAsync(Key.Enter); await c.KeyAsync(Key.Down, RawInputModifiers.Alt);
-            var history = c.Window.ActiveNavigationDialog!;
-            var selected = history.Directories.SelectedItem;
-            await c.KeyAsync(Key.F12, target: history);
-            Check(c.Window.Feedback.IsPickingIn(history), "F12 starts feedback in a modal history window.");
-            await c.ClickAsync(history.Directories, target: history);
-            var comment = c.Window.Feedback.ActiveComment!;
-            Check(comment != null && history.IsVisible, "The comment is owned by the existing modal workflow.");
-            await c.TextAsync("Keep this history readable.", target: comment);
-            await c.KeyAsync(Key.Enter, RawInputModifiers.Control, comment);
-            Equal(selected, history.Directories.SelectedItem, "Commenting does not change the modal selection");
-            Check(c.Window.Feedback.Notes.Single().Target.Name.StartsWith("Go to directory:"), "The comment records its window context.");
-            await c.KeyAsync(Key.Enter, target: history);
-            Equal(c.LeftPath, c.Window.Left.Session.DirectoryPath, "The original modal action still works after a comment");
-        }),
         new("refinement-release-after-dialog-close", "A pending dialog close sends the key release to the main window", async c =>
         {
             await c.KeyAsync(Key.F7);
             Check(FeedbackProbe.ReleaseKeyWhileDialogCloses(c, c.Window.ActiveDialog!),
                 "The main window receives the release after the dialog closes during input dispatch");
-        }),
-        new("refinement-feedback-folder-draft", "UC39", async c =>
-        {
-            await c.KeyAsync(Key.F7); var folder = c.Window.ActiveDialog!;
-            await c.TextAsync("unfinished folder", target: folder);
-            var feedback = folder.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "DialogFeedback");
-            await c.ClickAsync(feedback, target: folder);
-            await c.ClickAsync(folder.Editor, target: folder);
-            var comment = c.Window.Feedback.ActiveComment!;
-            await c.TextAsync("Explain folder naming rules here.", target: comment);
-            await c.KeyAsync(Key.Enter, RawInputModifiers.Control, comment);
-            Equal("unfinished folder", folder.Editor.Text, "Feedback preserves the unfinished folder name");
-            Check(folder.IsVisible && !Directory.Exists(Path.Combine(c.LeftPath, "unfinished folder")), "Selecting an element does not submit the dialog.");
-            await c.KeyAsync(Key.F12, target: folder); await c.KeyAsync(Key.Escape, target: folder);
-            Check(folder.IsVisible && !c.Window.Feedback.IsPicking, "Escape cancels feedback without closing its modal window.");
-            await c.KeyAsync(Key.Escape, target: folder);
-        }),
-        new("refinement-feedback-nested-comment-draft", "UC39", async c =>
-        {
-            await c.KeyAsync(Key.F12); await c.ClickAsync(c.Row("alpha.txt"));
-            var draft = c.Window.Feedback.ActiveComment!;
-            await c.TextAsync("Original comment draft", target: draft);
-            await c.KeyAsync(Key.F12, target: draft); await c.ClickAsync(draft.Editor, target: draft);
-            var nested = c.Window.Feedback.ActiveComment!;
-            Check(nested != draft, "The feedback editor can itself receive a comment.");
-            await c.TextAsync("Make the comment input taller.", target: nested);
-            await c.KeyAsync(Key.Enter, RawInputModifiers.Control, nested);
-            Equal(draft, c.Window.Feedback.ActiveComment, "Closing nested feedback returns to the original editor");
-            Equal("Original comment draft", draft.Editor.Text, "The original draft is preserved");
-            await c.KeyAsync(Key.Escape, target: draft);
-            Equal(1, c.Window.Feedback.Notes.Count, "Only the submitted nested comment is saved");
         }),
         new("refinement-directory-ranking", "UC15", () =>
         {
@@ -348,9 +298,6 @@ public static class RefinementScenarios
             await c.ClickAsync(c.Row("file2.log")); Check(!c.Window.IsNameSearchActive, "Pointer navigation clears the prefix.");
             await c.KeyAsync(Key.LeftAlt); await c.TextAsync("a");
             await c.KeyAsync(Key.Tab); Check(!c.Window.IsNameSearchActive, "Switching panels clears the prefix.");
-            await c.KeyAsync(Key.LeftAlt); await c.TextAsync("d");
-            await c.KeyAsync(Key.F12); Check(!c.Window.IsNameSearchActive && c.Window.Feedback.IsPicking, "Starting feedback ends the search.");
-            await c.KeyAsync(Key.Escape);
         }),
         new("refinement-history-single-selection", "UC15", async c =>
         {
@@ -380,30 +327,6 @@ public static class RefinementScenarios
             await c.KeyAsync(Key.Enter, target: folder); await c.ScreenshotAsync("new-folder-error", folder);
             Check(folder.Bounds.Height < 260, "The folder form fits its content without a large blank area.");
             await c.KeyAsync(Key.Escape, target: folder);
-            await c.KeyAsync(Key.F12); await c.ClickAsync(c.Row("alpha.txt")); var comment = c.Window.Feedback.ActiveComment!;
-            await c.TextAsync("Keep this window compact and align its controls.", comment);
-            await c.ScreenshotAsync("comment", comment);
-            Check(comment.Bounds.Height < 340, "The comment form fits its input and actions.");
-            await c.KeyAsync(Key.Enter, RawInputModifiers.Control, comment);
-            await c.ClickAsync(Button(c.Window, "ShowNotes"));
-            await c.ScreenshotAsync("notes", c.Window.Feedback.ActiveNotes!);
-            await c.KeyAsync(Key.Escape, target: c.Window.Feedback.ActiveNotes);
         }),
-        new("refinement-resolution-keeps-original-comment", "UC39; feedback resolution", async c =>
-        {
-            var root = Path.Combine(c.FixturePath, "releases"); AddRelease(root, NewId, false);
-            var issues = new IssueStore(Path.Combine(c.FixturePath, "issues"));
-            issues.Add(new("known", FeedbackIssue.New, "Original feedback text", new("left.sort.name", "Name"), OldId));
-            issues.Add(new("unrelated", FeedbackIssue.New, "Keep this open", new("left.files", "Files"), OldId));
-            issues.Change("start", ["known"]); issues.Change("close", ["known"]);
-            var store = new SessionStore(Path.Combine(c.FixturePath, "session.json")); await store.SaveAsync(c.Window.CaptureWorkspace());
-            using var lifecycle = new WorkspaceLifecycle(c.Window, store, new ReleaseCatalog(root, NewId, "Xcmd.Probe.exe"));
-            await lifecycle.InitializeAsync([]);
-            var notes = await issues.ReadAsync();
-            Equal("Original feedback text", notes.Single(item => item.Id == "known").Text, "Resolution keeps the original comment text");
-            Equal(FeedbackIssue.Closed, notes.Single(item => item.Id == "known").Status, "Closing does not depend on launching a new release");
-            Equal(FeedbackIssue.New, notes.Single(item => item.Id == "unrelated").Status, "Other comments remain new");
-            Equal("Original feedback text", issues.Read().Single(item => item.Id == "known").Text, "Closed issues keep original feedback.");
-        })
     ];
 }

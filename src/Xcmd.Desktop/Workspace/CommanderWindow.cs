@@ -181,7 +181,7 @@ public sealed partial class CommanderWindow : Window
         fileSystem = archives.Wrap(fileSystem);
         var root = new Grid().WithFeedbackId("CommanderWindow.root");
         Feedback = new FeedbackController(this, root, new FeedbackActions(Execute, SetUpdateMessage, ResetQuickJump,
-            RecordActivity, () => !HasOpenDialog && !IsBusy, RestoreFeedbackFocus, LaunchExternalAsync, Trace.Add));
+            RecordActivity, RestoreFeedbackFocus, Trace.Add));
         viewing = new FileViewingController(this, Feedback, archives.Files, tools.Editor, tools.Comparison, ui,
             LaunchExternalAsync, OpenFileExternallyAsync);
         viewing.ViewerClosed += OnViewerClosed;
@@ -224,7 +224,6 @@ public sealed partial class CommanderWindow : Window
         var packing = new ZipPackingController(operationDialogs, operationStore, Operations, Execute, () => HasOpenDialog);
         shell.Attach(shellContext, packing, () => !Feedback.IsActive && !HasOpenDialog,
             () => !Feedback.IsActive && !HasOpenDialog && !IsMenuOpen, EndPointerDrag);
-        frame.AttachFeedback(Feedback);
         AttachWindowEvents();
         Left.SetActive(true);
         RefreshUptime();
@@ -347,8 +346,6 @@ public sealed partial class CommanderWindow : Window
             e.Handled = true;
             return;
         }
-        if (Feedback.ActiveComment != null || Feedback.ActiveNotes != null)
-            return;
         if (RouteWorkspaceInput(e))
             return;
         if (HandleFavoritesShortcut(e))

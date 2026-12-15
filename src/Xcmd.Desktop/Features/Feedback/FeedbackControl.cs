@@ -4,7 +4,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.VisualTree;
 using Xcmd.Core.Browsing;
-using Xcmd.Core.Feedback;
 
 namespace Xcmd.Desktop.Features.Feedback;
 
@@ -19,7 +18,7 @@ internal static class FeedbackControl
             ancestors.FirstOrDefault(control => control is TextBlock { Text.Length: > 0 } || !string.IsNullOrEmpty(AutomationProperties.GetAutomationId(control))) ?? source;
     }
 
-    public static FeedbackInteraction DescribeInteraction(Control control, string action)
+    public static FeedbackInteraction Describe(Control control)
     {
         var id = FeedbackTarget.Id(control);
         var name = control switch
@@ -36,6 +35,8 @@ internal static class FeedbackControl
             TableViewRow { DataContext: SearchFailure failure } => failure.Reason + ": " + ArchivePath.Display(failure.Path),
             _ => AutomationProperties.GetName(control) ?? id
         };
-        return new(action, id, name);
+        return new(id, name);
     }
 }
+
+internal sealed record FeedbackInteraction(string ElementId, string ElementName);

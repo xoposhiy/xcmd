@@ -82,7 +82,6 @@ internal static class Program
         scenarios = scenarios.Concat(FileDragScenarios.All).ToArray();
         scenarios = scenarios.Concat(PriorityBatchScenarios.All).ToArray();
         scenarios = scenarios.Concat(ZipPackingScenarios.All).ToArray();
-        scenarios = scenarios.Concat(IssueStoreScenarios.All).ToArray();
         scenarios = scenarios.Concat(AccumulatedFeedbackScenarios.All).ToArray();
         scenarios = scenarios.Concat(NavigationFeedbackScenarios.All).ToArray();
         var filter = Option(args, "--filter");

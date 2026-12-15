@@ -224,20 +224,6 @@ public static class FileLockScenarios
             await c.SettleAsync();
             Check(c.Window.OperationDialog == null, "Natural process exit retries exactly once");
         }),
-        new("file-lock-feedback-monitor", "Process exit preserves active feedback before retrying the operation", async c =>
-        {
-            await using var holder = await LockingProcessFixture.StartAsync(c, Path.Combine(c.LeftPath, "alpha.txt"));
-            await c.BeginRenameAsync("alpha.txt"); await c.TextAsync("released.txt"); await c.KeyAsync(Key.Enter);
-            var dialog = (FileErrorDialog)c.Window.OperationDialog!;
-            await c.KeyAsync(Key.F12, target: dialog);
-            await holder.ReleaseAsync();
-            await dialog.Users!.Monitoring;
-            await c.SettleAsync();
-            Check(dialog.IsVisible && c.Window.Feedback.IsPickingIn(dialog), "An automatic retry cannot dismiss active feedback");
-            await c.KeyAsync(Key.Escape, target: dialog);
-            await FileOperationProbe.WaitUntilAsync(() => File.Exists(Path.Combine(c.LeftPath, "released.txt")));
-            await c.SettleAsync();
-        }),
         new("file-lock-skip-monitor", "Skipping a locked copy cancels its automatic retry", async c =>
         {
             await using var holder = await LockingProcessFixture.StartAsync(c, Path.Combine(c.LeftPath, "alpha.txt"));

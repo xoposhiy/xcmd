@@ -49,7 +49,7 @@ public sealed class FileSearchController
     {
         var dialog = new FileSearchWindow(directory, feedback, state, cacheRoot) { Background = owner.Background }.WithFeedbackId("FileSearchController.dialog");
         Window = dialog;
-        feedback.Attach(dialog, showButton: false);
+        feedback.Attach(dialog);
         connect(dialog);
         dialog.Opened += (_, _) => TaskbarIdentity.Configure(dialog, trace);
         dialog.Closed += (_, _) =>

@@ -43,8 +43,6 @@ public sealed partial class ProbeContext
             Path.Combine(outputPath, "archive-cache"), Archives, new ShellInteractionController(Shell, DragDrop), AgentSessions,
             new Xcmd.Infrastructure.AgentSkills.AgentSkills(AgentSkillsFixture.Home(outputPath)));
         OutputPath = outputPath;
-        Window.Feedback.Store = new Xcmd.Infrastructure.Feedback.IssueStore(Path.Combine(outputPath, "issues"));
-        Window.Feedback.ListPath = Window.Feedback.Store.DatabasePath;
         FixturePath = Path.Combine(outputPath, "fixture");
         Directory.CreateDirectory(LeftPath);
         Directory.CreateDirectory(RightPath);
@@ -86,8 +84,7 @@ public sealed partial class ProbeContext
         (Window.IsBusy && !Window.Operations.IsWaitingForDecision) ||
         Window.Left.IsCommitting || Window.Right.IsCommitting ||
         Window.OperationDialog is FileErrorDialog { Users.IsBusy: true } ||
-        Window.FileSearch.Window?.IsSearching == true ||
-        Window.Feedback.IsSaving;
+        Window.FileSearch.Window?.IsSearching == true;
 
     private IEnumerable<Window> OpenWindows()
     {
@@ -104,10 +101,6 @@ public sealed partial class ProbeContext
             yield return inspector;
         foreach (var viewer in Window.Viewers)
             yield return viewer;
-        if (Window.Feedback.ActiveComment is { } comment)
-            yield return comment;
-        if (Window.Feedback.ActiveNotes is { } notes)
-            yield return notes;
     }
 
     public void CaptureFailure()
@@ -185,8 +178,6 @@ public sealed partial class ProbeContext
         Window.FileSearch.Window?.Close();
         foreach (var viewer in Window.Viewers.ToArray())
             viewer.Close();
-        Window.Feedback.ActiveComment?.Close();
-        Window.Feedback.ActiveNotes?.Close();
         Window.Close();
     }
 }

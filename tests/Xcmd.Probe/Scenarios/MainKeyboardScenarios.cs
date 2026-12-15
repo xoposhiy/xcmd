@@ -190,14 +190,14 @@ public static class MainKeyboardScenarios
         }),
         new("main-keyboard-other-controls", "Main-window buttons do not trap typing or panel switching", async c =>
         {
-            var button = c.Window.GetVisualDescendants().OfType<Button>().Single(control => control.Name == "StartFeedback");
-            button.Focus();
+            var button = c.Window.GetVisualDescendants().OfType<Button>().Single(control => control.Name == "leftHistory");
+            Check(button.Focus(), "The History button accepts focus");
             await c.TextAsync("echo 日本語");
-            Equal("echo 日本語", c.Window.CommandLine.Editor.Text, "Text from a footer button reaches the command line");
+            Equal("echo 日本語", c.Window.CommandLine.Editor.Text, "Text from the History button reaches the command line");
             await c.KeyAsync(Key.Escape);
             button.Focus();
             await c.KeyAsync(Key.Tab);
-            Check(c.Window.ActivePanel == c.Window.Right && c.Window.Right.Table.IsKeyboardFocusWithin, "Tab from a footer button switches panels");
+            Check(c.Window.ActivePanel == c.Window.Right && c.Window.Right.Table.IsKeyboardFocusWithin, "Tab from the History button switches panels");
             await PriorityBatchProbe.CopyAsync(c, "alpha.txt");
             c.Window.OperationsView.ToggleDetails();
             await c.SettleAsync();

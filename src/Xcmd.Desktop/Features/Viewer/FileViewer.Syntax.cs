@@ -1,4 +1,4 @@
-// @implements highlight-source, report-highlighting, read-working-file-diff
+// @implements highlight-source, read-working-file-diff
 using Avalonia.Controls;
 using Xcmd.Core.Reader;
 using Xcmd.Desktop.Features.Viewer.Structured;
@@ -10,8 +10,6 @@ public sealed partial class FileViewer
 {
 
     private readonly Dictionary<string, MenuItem> syntaxItems = new(StringComparer.Ordinal);
-    private MenuItem reportSyntax = null!;
-    private MenuItem reportSyntaxContext = null!;
     public override string SyntaxStatus => TextContent.Syntax?.Notice ?? TextContent.Syntax?.Language?.Name ?? "Plain text";
 
     private MenuItem BuildSyntaxMenu()
@@ -36,17 +34,14 @@ public sealed partial class FileViewer
         syntaxItems.Add(id, item);
     }
 
-    private void ConfigureSyntaxReporting()
+    private void ConfigureTextContextMenu()
     {
-        reportSyntaxContext = MenuCommand("Report highlighting problem…", "viewer.syntax-report-context", ReportSyntaxProblem);
-        reportSyntaxContext.IsVisible = !feedback.Connected;
         TextContent.ContextMenu = new ContextMenu
         {
             ItemsSource = new[]
             {
                 MenuCommand("Copy selection", "viewer.context-copy", structuredReader.Copy, StructuredJsonReader.CopyKey.Gesture),
                 MenuCommand("Select all", "viewer.context-select-all", structuredReader.SelectAll, StructuredJsonReader.SelectAllKey.Gesture),
-                reportSyntaxContext
             }
         }.WithFeedbackId("FileViewerWindow.Syntax.context");
         TextContent.ContextFlyout = null;
@@ -60,8 +55,6 @@ public sealed partial class FileViewer
             pair.Value.IsEnabled = enabled;
             pair.Value.IsChecked = pair.Key == (syntaxLanguage ?? "auto");
         }
-        reportSyntax.IsEnabled = enabled && diff == null;
-        reportSyntaxContext.IsEnabled = reportSyntax.IsEnabled;
     }
 
     private protected override async Task HighlightPageAsync(CancellationToken token)
@@ -86,46 +79,5 @@ public sealed partial class FileViewer
         }
         token.ThrowIfCancellationRequested();
         TextContent.SetSyntax(syntax);
-    }
-
-    private void ReportSyntaxProblem() => ReportSyntaxProblem(null);
-
-    private void ReportSyntaxProblem(ReaderSelection? selection)
-    {
-        if (feedback.IsActive || Mode != FileViewMode.Text || slice == null || IsArchiveReport || diff != null)
-            return;
-        var (start, end) = ReportSelection(selection);
-        var text = TextContent.Text ?? "";
-        var sampleLength = Math.Min(end - start, 4096);
-        if (sampleLength > 0 && start + sampleLength < end && char.IsHighSurrogate(text[start + sampleLength - 1]))
-            sampleLength--;
-        var sample = text.Substring(start, sampleLength);
-        var details = (sample.Length == 0 ? "No code selected. Select code before reporting to include a sample." : "Selected code" + (end - start > sample.Length ? " (first 4,096 characters)" : "") + ":\n" + sample) +
-            $"\n\nSyntax highlighting\nFile: {Path.GetFileName(CurrentPath)}\nLanguage: {TextContent.Syntax?.Language?.Name ?? "Plain text"} ({syntaxLanguage ?? "automatic"})\n" +
-            $"Engine: {SyntaxHighlighter.Version}\nTheme: {ThemeId}\nEncoding: {CurrentEncoding().WebName}\n" +
-            $"Page byte offset: {ByteOffset}\nSelection: characters {start}–{end}; file byte offset {ByteAtCharacter(start)}\nStatus: {SyntaxStatus}";
-        menuSelection = null;
-        var caret = TextContent.CaretIndex;
-        if (TopLevel.GetTopLevel(this) is not Window window)
-            return;
-        var comment = feedback.Report(window, TextContent, details, () =>
-        {
-            if (IsEffectivelyVisible)
-                ShowFeedbackSaved();
-        });
-        if (comment != null)
-            comment.Closed += (_, _) => RestoreReaderSelection(ThemeId, text, caret, start, end);
-    }
-
-    private (int Start, int End) ReportSelection(ReaderSelection? selection)
-    {
-        var start = TextContent.SelectionStart;
-        var end = TextContent.SelectionEnd;
-        if (selection != null && selection.Text == TextContent.Text)
-        {
-            start = selection.Start;
-            end = selection.End;
-        }
-        return (Math.Min(start, end), Math.Max(start, end));
     }
 }

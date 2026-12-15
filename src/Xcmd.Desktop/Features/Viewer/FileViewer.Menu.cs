@@ -1,4 +1,4 @@
-// @implements open-viewers, quick-view-file, choose-view-mode, read-large-files, find-viewer-text, highlight-source, reader-themes, follow-log, open-viewed-file, read-working-file-diff, report-control, report-highlighting
+// @implements open-viewers, quick-view-file, choose-view-mode, read-large-files, find-viewer-text, highlight-source, reader-themes, follow-log, open-viewed-file, read-working-file-diff
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -52,8 +52,7 @@ public sealed partial class FileViewer
             var view = Items("View");
             view.Add(reader.BuildThemeMenu());
             view.Add(reader.BuildSyntaxMenu());
-            var help = Items("Help");
-            reader.ConfigureSyntaxReporting();
+            reader.ConfigureTextContextMenu();
             foreach (var choice in EncodingChoice.All)
             {
                 var item = MenuCommand(reader, choice.Label, "viewer.encoding." + choice.CodePage, () => reader.SelectEncoding(choice));
@@ -67,19 +66,12 @@ public sealed partial class FileViewer
                 new MenuItem { Header = "View", ItemsSource = view }.WithFeedbackId("FileViewerWindow.Menu.BuildMenu.2"),
                 new MenuItem { Header = "Encoding", ItemsSource = reader.encodingItems.Values }.WithFeedbackId("FileViewerWindow.Menu.BuildMenu.3"),
                 new MenuItem { Header = "Search", ItemsSource = Items("Search") }.WithFeedbackId("FileViewerWindow.Menu.BuildMenu.4"),
-                new MenuItem { Header = "Navigate", ItemsSource = Items("Navigate") }.WithFeedbackId("FileViewerWindow.Menu.BuildMenu.5"),
-                new MenuItem { Header = "Help", IsVisible = !reader.feedback.Connected, ItemsSource = help }.WithFeedbackId("FileViewerWindow.Menu.BuildMenu.6")
+                new MenuItem { Header = "Navigate", ItemsSource = Items("Navigate") }.WithFeedbackId("FileViewerWindow.Menu.BuildMenu.5")
             };
         }
     }
 
     private void UpdateExternalItems() => editItem.IsEnabled = openItem.IsEnabled = HasFile && !IsDocumentReadOnly;
-
-    private void BeginFeedback()
-    {
-        if (TopLevel.GetTopLevel(this) is Window window)
-            feedback.Begin(window);
-    }
 
     private void ToggleWrapping()
     {

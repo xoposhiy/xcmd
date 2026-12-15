@@ -1,4 +1,4 @@
-// @tests find-viewer-text, reader-themes, restore-workspace, report-control, keep-feedback, shared-controls
+// @tests find-viewer-text, reader-themes, restore-workspace, report-control, shared-controls
 using System.Text.Json.Nodes;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -17,7 +17,7 @@ public static class AppearanceScenarios
         get;
     } =
     [
-        new("appearance-main-title-and-footer", "UC20; shared title bar and compact footer feedback controls", async c =>
+        new("appearance-main-title-and-footer", "UC20; shared title bar and compact status area", async c =>
         {
             CheckMainFrame(c.Window);
             await CheckMenusAsync(c, c.Window, c.Window.TitleBar.Children.OfType<Menu>().Single());
@@ -30,12 +30,6 @@ public static class AppearanceScenarios
             Equal(WindowState.Maximized, c.Window.WindowState, "The main header maximizes the window");
             await c.ClickAsync(WorkspaceProbe.Button(c.Window, "MainMaximize"));
             Equal(WindowState.Normal, c.Window.WindowState, "The main header restores the window");
-            await c.ClickAsync(WorkspaceProbe.Button(c.Window, "StartFeedback"));
-            Check(c.Window.Feedback.IsPicking, "The footer feedback control starts selection");
-            await c.KeyAsync(Key.Escape);
-            await c.ClickAsync(WorkspaceProbe.Button(c.Window, "ShowNotes"));
-            Check(c.Window.Feedback.ActiveNotes != null, "The footer notes control opens the saved list");
-            await c.KeyAsync(Key.Escape, target: c.Window.Feedback.ActiveNotes);
         }),
         new("appearance-reader-mdview-themes-and-persistence", "UC09; MD View palettes, reading state and saved preference", async c =>
         {

@@ -7,14 +7,14 @@ using Xcmd.Infrastructure.Feedback;
 
 namespace Xcmd.Desktop.Features.Feedback;
 
-internal sealed class FeedbackPickPath(Window window, Control root, Canvas overlay)
+internal sealed class FeedbackPickPath(Window window, Control root)
 {
     private Control? leaf;
     private Control? selected;
 
     public Control? HitTest(Point point)
     {
-        var hit = window.GetVisualsAt(point, visual => visual.IsVisible && visual != overlay)
+        var hit = window.GetVisualsAt(point, visual => visual.IsVisible)
             .OfType<Control>().FirstOrDefault(control => control == root || root.IsVisualAncestorOf(control) ||
                 control.FindAncestorOfType<OverlayPopupHost>() != null);
         return FeedbackControl.FindTarget(hit);

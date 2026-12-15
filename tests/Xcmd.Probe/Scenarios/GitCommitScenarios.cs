@@ -57,10 +57,6 @@ public static class GitCommitScenarios
             var dialog = await repo.OpenAsync();
             Equal("main", GitBranchFixture.SelectedBranch(dialog), "The list starts on the current branch");
             await c.ScreenshotAsync("local-branches", dialog);
-            await c.KeyAsync(Key.F12, target: dialog);
-            await c.ClickAsync(GitBranchFixture.List(dialog), target: dialog);
-            Check(c.Window.Feedback.ActiveComment != null, "The branch list accepts feedback");
-            await c.KeyAsync(Key.Escape, target: c.Window.Feedback.ActiveComment);
             await c.KeyAsync(Key.Escape, target: dialog);
             Check(!c.Window.HasOpenDialog && !File.Exists(repo.FilePath("topic.txt")), "Escape leaves the checkout unchanged");
 

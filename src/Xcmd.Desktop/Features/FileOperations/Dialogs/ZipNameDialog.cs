@@ -43,7 +43,7 @@ public sealed class ZipNameDialog : Window
         Opened += (_, _) => { Editor.Focus(); Editor.SelectionStart = 0; Editor.SelectionEnd = name.Length - 4; };
         AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (feedback.IsPickingIn(this) || feedback.ActiveComment != null)
+            if (feedback.IsPickingIn(this))
                 return;
             if (OperationShortcuts.Cancel.Matches(e))
             {

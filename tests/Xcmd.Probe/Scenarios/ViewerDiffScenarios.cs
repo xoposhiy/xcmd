@@ -95,14 +95,7 @@ public static class ViewerDiffScenarios
             Equal("original\nworking\n", Text(viewer), "The Git status opens the diff");
             Equal("Git: Changed · Show Text (Ctrl+D)", ToolTip.GetTip(status), "The status explains how to return to the working text");
 
-            await c.KeyAsync(Key.F12, target: viewer);
-            await c.ClickAsync(status, target: viewer);
-            var comment = c.Window.Feedback.ActiveComment;
-            Check(comment != null, "The Git status remains selectable for feedback");
-            Equal("original\nworking\n", Text(viewer), "Selecting the status for feedback leaves the diff open");
-            await c.KeyAsync(Key.Escape, target: comment);
-
-            await c.ClickAsync(status, target: viewer);
+            await c.ClickPartAsync(status, 0.15, 0.5, viewer);
             Equal("working\n", Text(viewer), "The Git status returns to the working text");
         }),
         new("viewer-git-diff-status-and-rename", "F3 reports the Git state even when a text diff is unavailable or empty", async c =>

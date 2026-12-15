@@ -78,8 +78,7 @@ public static class AgentSkillsScenarios
             c.Window.SetScaleForTest(1);
             c.Window.Width = 1280;
 
-            var note = await FeedbackProbe.CommentAsync(c, c.Window, sources, "left: " + sources.Text);
-            Equal("AgentSkillsView.cell", note.Target.Id, "The skill source cell has a feedback target");
+            Equal("AgentSkillsView.cell", Xcmd.Desktop.Shared.Ui.FeedbackTarget.Id(sources), "The skill source cell has a feedback target");
             await c.KeyAsync(Key.F3);
             Equal(codex, c.Window.Viewer?.Reader.CurrentPath, "F3 opens the real SKILL.md");
             c.Window.Viewer!.Close();
@@ -202,8 +201,8 @@ public static class AgentSkillsScenarios
             c.Window.Width = 1280;
 
             var sourceLabel = FeedbackProbe.Text(c.Window, "Source types");
-            var note = await FeedbackProbe.CommentAsync(c, c.Window, sourceLabel, "Source types");
-            Equal("SkillFilterDialog.sectionTitle", note.Target.Id, "The embedded filter keeps its feedback target");
+            Equal("SkillFilterDialog.sectionTitle", Xcmd.Desktop.Shared.Ui.FeedbackTarget.Id(sourceLabel), "The embedded filter keeps its feedback target");
+            await c.SettleAsync();
             await home.CloseFilterAsync(filter);
             Check(c.Window.ActiveSkillFilter == null && c.Window.Left.IsVisible && table.IsKeyboardFocusWithin,
                 "Close restores the panel and focuses the skill list");

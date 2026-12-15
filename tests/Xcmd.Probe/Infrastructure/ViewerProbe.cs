@@ -30,16 +30,6 @@ public static class ViewerProbe
             ProbeContext.Equal(enabled, Command(viewer, "viewer." + id).IsEnabled, "Text actions apply only to loaded text and byte views");
     }
 
-    public static void CheckFeedbackHint(FileViewerWindow viewer, bool visible)
-    {
-        var texts = viewer.GetVisualDescendants().OfType<TextBlock>().ToArray();
-        var hint = texts.Single(text => text.Name == "ViewerFeedbackStatus");
-        ProbeContext.Equal(visible, hint.IsVisible, "Feedback guidance appears in the active viewer");
-        ProbeContext.Equal(!visible, texts.Single(text => text.Name == "ViewerReadingStatus").IsVisible, "Reading status returns after feedback ends");
-        if (visible)
-            ProbeContext.Check(hint.Text!.Contains("Ctrl+click", StringComparison.Ordinal), "Feedback guidance explains how to use controls");
-    }
-
     public static double TextHeight(FileViewerWindow viewer) => viewer.Reader.TextContent.GetVisualDescendants().OfType<Avalonia.Controls.Presenters.TextPresenter>().Single().TextLayout.Height;
 
     public static async Task StartSearchAsync(ProbeContext c, FileViewerWindow viewer, string text)
@@ -72,7 +62,7 @@ public static class ViewerProbe
     public static void CheckReadingLayout(FileViewerWindow viewer)
     {
         ProbeContext.Check(!viewer.Reader.IsSearchVisible && !viewer.Reader.IsInformationVisible, "Search and file details stay hidden while reading");
-        ProbeContext.Check(!viewer.GetVisualDescendants().OfType<Button>().Any(button => button.Name == "DialogFeedback" || button.Name?.StartsWith("Viewer", StringComparison.Ordinal) == true && button.Name is not ("ViewerMinimize" or "ViewerMaximize" or "ViewerCloseWindow")), "Reading has no action toolbar");
+        ProbeContext.Check(!viewer.GetVisualDescendants().OfType<Button>().Any(button => button.Name?.StartsWith("Viewer", StringComparison.Ordinal) == true && button.Name is not ("ViewerMinimize" or "ViewerMaximize" or "ViewerCloseWindow")), "Reading has no action toolbar");
         ProbeContext.Check(viewer.Reader.TextContent.Bounds.Height >= viewer.ClientSize.Height - viewer.Reader.TitleBar.Bounds.Height - 28, "File contents fill the space between the title bar and compact status");
         var border = viewer.Reader.TextContent.GetVisualDescendants().OfType<Border>().Single(item => item.Name == "PART_BorderElement");
         ProbeContext.Equal(new Thickness(0), border.BorderThickness, "Reading content has no accent outline");

@@ -10,7 +10,7 @@ internal enum HistoryKey
 }
 internal enum KeyScope
 {
-    Panel, PanelWithModifiers, Help, PanelSwitch, Source, Favorites, History, Find, Directory, QuickView, QuickViewFocus, Git, CommandFocus, Feedback
+    Panel, PanelWithModifiers, Help, PanelSwitch, Source, Favorites, History, Find, Directory, QuickView, QuickViewFocus, Git, CommandFocus
 }
 internal sealed record MenuPlace(string Group, int Order, string Title, bool History = false, bool Sessions = false,
     HistoryKey KeyPolicy = HistoryKey.Allow, Action<MenuItem>? Configure = null);

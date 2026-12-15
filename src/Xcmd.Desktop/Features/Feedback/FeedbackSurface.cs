@@ -4,9 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Media;
 using Avalonia.VisualTree;
-using Xcmd.Core.Feedback;
 using Xcmd.Infrastructure.Feedback;
 
 namespace Xcmd.Desktop.Features.Feedback;
@@ -18,12 +16,8 @@ internal sealed class FeedbackSurface
     private const KeyModifiers PassModifiers = KeyModifiers.Alt | KeyModifiers.Control;
     private static readonly AttachedProperty<FeedbackSurface?> SurfaceProperty =
         AvaloniaProperty.RegisterAttached<Window, FeedbackSurface?>("FeedbackSurface", typeof(FeedbackSurface));
-    private readonly Canvas overlay = new Canvas { IsHitTestVisible = false, ZIndex = int.MaxValue }.WithFeedbackId("FeedbackSurface.overlay");
-    private readonly Border highlight = new Border() { BorderBrush = Brushes.Gold, BorderThickness = new Thickness(2), IsVisible = false }.WithFeedbackId("FeedbackSurface.highlight");
     private readonly Shortcut pickShortcut;
-    private readonly bool highlightTargets;
     private readonly Window window;
-    private readonly Control root;
     private readonly FeedbackPickPath path;
     private Point? pointerPosition;
     private readonly Action<string> setHint;
@@ -31,7 +25,6 @@ internal sealed class FeedbackSurface
     {
         get;
     }
-    private Control? hovered;
     private Control? pointed;
     private PointerEventArgs? lastPointerEvent;
     private bool forwarding;
@@ -64,18 +57,15 @@ internal sealed class FeedbackSurface
     }
 
     public FeedbackSurface(Window window, Control root, Shortcut pickShortcut, Action<string> setHint,
-        Action<Control?> restoreFocus, bool highlightTargets)
+        Action<Control?> restoreFocus)
     {
         this.pickShortcut = pickShortcut;
-        this.highlightTargets = highlightTargets;
         this.window = window;
-        this.root = root;
-        path = new(window, root, overlay);
+        path = new(window, root);
         this.setHint = setHint;
         RestoreFocus = restoreFocus;
-        overlay.Children.Add(highlight);
         window.SetValue(SurfaceProperty, this);
-        window.PointerExited += (_, _) => { pointerPosition = null; path.Clear(); Highlight(null); };
+        window.PointerExited += (_, _) => { pointerPosition = null; path.Clear(); };
         window.Closed += (_, _) => Cancel();
     }
 
@@ -144,8 +134,7 @@ internal sealed class FeedbackSurface
         if ((e.KeyModifiers & PassModifiers) != 0 && target?.IsEffectivelyEnabled == true && e.Source is InputElement source &&
             properties.PointerUpdateKind is PointerUpdateKind.LeftButtonPressed or PointerUpdateKind.RightButtonPressed)
         {
-            interactions.Add(FeedbackControl.DescribeInteraction(target, "Click"));
-            Highlight(null);
+            interactions.Add(FeedbackControl.Describe(target));
             passingClick = true;
             Forward(source, new PointerPressedEventArgs(source, e.Pointer, window, position, e.Timestamp, properties, e.KeyModifiers & ~PassModifiers, 1));
         }
@@ -191,12 +180,7 @@ internal sealed class FeedbackSurface
         finally { forwarding = false; }
     }
 
-    private void UpdateTarget(Point point, int direction = 0)
-    {
-        var target = path.At(point, direction);
-        if (highlightTargets)
-            Highlight(target);
-    }
+    private void UpdateTarget(Point point, int direction = 0) => path.At(point, direction);
 
     public PointTakenTarget[] PreviewAt(PixelPoint point, bool includeAncestors)
     {
@@ -212,7 +196,7 @@ internal sealed class FeedbackSurface
         if (!IsPicking || path.HitTest(local) is not { IsEffectivelyEnabled: true } target ||
             window.InputHitTest(local) is not InputElement input)
             return;
-        interactions.Add(FeedbackControl.DescribeInteraction(target, "Click"));
+        interactions.Add(FeedbackControl.Describe(target));
         using var pointer = new Pointer(Pointer.GetNextFreeId(), PointerType.Mouse, true);
         var time = (ulong)Environment.TickCount64;
         Forward(input, new PointerPressedEventArgs(input, pointer, window, local, time,
@@ -271,49 +255,5 @@ internal sealed class FeedbackSurface
         IsPicking = false;
         path.Clear();
         lastPointerEvent = null;
-        Highlight(null);
     }
-
-    private void Highlight(Control? control)
-    {
-        if (hovered != control)
-        {
-            if (hovered != null)
-                hovered.DetachedFromVisualTree -= ClearDetachedHighlight;
-            hovered = control;
-            if (hovered != null)
-                hovered.DetachedFromVisualTree += ClearDetachedHighlight;
-        }
-        if (control == null)
-        {
-            highlight.IsVisible = false;
-            if (overlay.Parent is Panel host)
-                host.Children.Remove(overlay);
-            return;
-        }
-
-        // Popup hosts share a layer above the window's regular overlays.
-        var layer = control.FindAncestorOfType<OverlayPopupHost>()?.GetVisualParent() as Panel
-            ?? (Panel?)OverlayLayer.GetOverlayLayer(root) ?? root as Panel;
-        if (layer == null)
-            return;
-        if (overlay.Parent != layer)
-        {
-            if (overlay.Parent is Panel previousLayer)
-                previousLayer.Children.Remove(overlay);
-            layer.Children.Add(overlay);
-        }
-        if (control.TranslatePoint(default, overlay) is not { } point)
-        {
-            highlight.IsVisible = false;
-            return;
-        }
-        Canvas.SetLeft(highlight, point.X);
-        Canvas.SetTop(highlight, point.Y);
-        highlight.Width = control.Bounds.Width;
-        highlight.Height = control.Bounds.Height;
-        highlight.IsVisible = true;
-    }
-
-    private void ClearDetachedHighlight(object? sender, VisualTreeAttachmentEventArgs e) => Highlight(null);
 }

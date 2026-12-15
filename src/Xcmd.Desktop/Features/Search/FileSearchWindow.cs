@@ -124,13 +124,7 @@ public sealed partial class FileSearchWindow : Window
         var actions = new DockPanel { LastChildFill = false }.WithFeedbackId("FileSearchWindow.actions");
         DockPanel.SetDock(expand, Dock.Left);
         actions.Children.Add(expand);
-        var feedbackButton = new Button { Content = "Feedback", Name = "SearchFeedback" }.WithFeedbackId("FileSearchWindow.feedbackButton");
-        AutomationProperties.SetAutomationId(feedbackButton, "feedback.start");
-        ToolTip.SetTip(feedbackButton, $"Comment on an element · {feedback.ReportKey.Keys}");
-        feedbackButton.Click += (_, _) => feedback.Begin(this);
-        feedbackButton.Classes.Add("quiet");
-        feedbackButton.IsVisible = !feedback.Connected;
-        var right = UiLayout.Actions(toPanel, view, go, feedbackButton, close);
+        var right = UiLayout.Actions(toPanel, view, go, close);
         DockPanel.SetDock(right, Dock.Right);
         actions.Children.Add(right);
         var layout = new Grid { Margin = UiPalette.FormMargin, RowDefinitions = new("Auto,Auto,Auto,Auto,*,Auto,Auto,Auto"), RowSpacing = 6 }.WithFeedbackId("FileSearchWindow.layout");

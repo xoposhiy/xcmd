@@ -1,4 +1,0 @@
-# @implements workspace-storage, feedback-queue
-issues.db-journal
-issues.db-wal
-issues.db-shm

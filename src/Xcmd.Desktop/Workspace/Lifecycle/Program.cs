@@ -9,7 +9,6 @@ using Xcmd.Core.Repository;
 using Xcmd.Desktop.Features.Panels.Git;
 using Xcmd.Desktop.Shared.Platform;
 using Xcmd.Infrastructure.Commands;
-using Xcmd.Infrastructure.Feedback;
 using Xcmd.Infrastructure.Git;
 using Xcmd.Infrastructure.Lifecycle;
 using Xcmd.Infrastructure.SessionCatalog;
@@ -21,13 +20,6 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
-        if (args is ["issues", ..])
-        {
-            if (!PointTakenAdapter.Installed)
-                return IssueCli.Run(args[1..], Console.Out, Console.Error);
-            Console.Error.WriteLine("Use point-taken in the project checkout.");
-            return 1;
-        }
         if (args is ["--console-window", var processId, var report])
             return ConsoleWindowLookup.RunHelper(processId, report);
         TaskbarIdentity.ConfigureProcess();
@@ -59,7 +51,7 @@ public sealed class App : Application, IWorkflowStatusProvider
             var args = desktop.Args ?? [];
             var settings = LaunchSettings.Parse(args);
             var window = new CommanderWindow().WithFeedbackId("Program.window");
-            var lifecycle = LifecycleFactory?.Invoke(window, settings) ?? new WorkspaceLifecycle(window, new SessionStore(settings.SessionPath), ReleaseCatalog.ForApplication(), issues: window.Feedback.Connected ? null : IssueStore.ForApplication());
+            var lifecycle = LifecycleFactory?.Invoke(window, settings) ?? new WorkspaceLifecycle(window, new SessionStore(settings.SessionPath), ReleaseCatalog.ForApplication());
             desktop.ShutdownMode = ShutdownMode.OnExplicitShutdown;
             Dispatcher.UIThread.Post(async () =>
             {

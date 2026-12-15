@@ -1,4 +1,4 @@
-// @tests open-viewers, read-large-files, highlight-source, follow-log, report-highlighting, archive-access, repository-documents, syntax-spans
+// @tests open-viewers, read-large-files, highlight-source, follow-log, archive-access, repository-documents, syntax-spans
 using System.Text;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -40,7 +40,7 @@ public static class SyntaxRegressionScenarios
             }
             finally { viewer.Close(); }
         }),
-        new("syntax-report-current-selection-and-copy", "UC09; reports use current selection after menus, support pointer entry and confirm saving", async c =>
+        new("syntax-copy-current-selection", "UC09; copy uses the current selection after menus", async c =>
         {
             c.AddFile("report.cs", "public class Sample { string first = \"alpha\"; string second = \"beta 😀\"; }\n");
             await c.Window.Left.LoadAsync(c.LeftPath); await c.SelectAsync("report.cs"); await c.KeyAsync(Key.F3);
@@ -51,17 +51,6 @@ public static class SyntaxRegressionScenarios
             SyntaxProbe.Select(viewer, "beta 😀");
             await c.KeyAsync(Key.C, RawInputModifiers.Control, viewer);
             Equal("beta 😀", await viewer.Clipboard!.TryGetTextAsync(), "Plain copy keeps the exact selected Unicode text");
-            await c.KeyAsync(Key.F12, RawInputModifiers.Control | RawInputModifiers.Shift, viewer);
-            Check(SyntaxProbe.ReportContext(c).Contains("beta 😀", StringComparison.Ordinal) && !SyntaxProbe.ReportContext(c).Contains("alpha", StringComparison.Ordinal), "A dismissed menu cannot supply an older selection");
-            await c.KeyAsync(Key.Escape, target: c.Window.Feedback.ActiveComment);
-            Equal(0, (await c.Window.Feedback.Store!.ReadAsync()).Length, "Cancel does not save a report");
-            Equal("beta 😀", viewer.Reader.TextContent.SelectedText, "Cancel preserves the selected source");
-            await SyntaxProbe.OpenContextReportAsync(c, viewer);
-            Check(SyntaxProbe.ReportContext(c).Contains("beta 😀", StringComparison.Ordinal), "The pointer report includes the selected code");
-            await c.TextAsync("Review this string color.", c.Window.Feedback.ActiveComment);
-            await c.KeyAsync(Key.Enter, RawInputModifiers.Control, c.Window.Feedback.ActiveComment);
-            Check(viewer.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Name == "ViewerFeedbackStatus" && text.IsVisible && text.Text == "Comment saved."), "Saving is confirmed in the originating viewer");
-            Equal(1, (await c.Window.Feedback.Store!.ReadAsync()).Length, "The pointer report is saved once");
         }),
         new("syntax-scroll-and-replacement-during-load", "UC10; in-page scrolling retains pending syntax while replacement rejects obsolete context", async c =>
         {

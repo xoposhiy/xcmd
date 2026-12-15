@@ -19,14 +19,14 @@ internal static class ShortcutTopics
         IEnumerable<ShortcutHelp> entries =
         [
             .. commands, DirectoryNavigationDialog.NameSearchHelp,
-            SessionActivityWindow.RefreshHelp, FeedbackSurface.UseControlHelp,
+            SessionActivityWindow.RefreshHelp,
+            .. connected ? [FeedbackSurface.UseControlHelp] : Array.Empty<ShortcutHelp>(),
             .. PanelTable.MarkKeys.Entries,
             .. DirectoryNavigationDialog.Keys.Entries, .. DirectoryNavigationDialog.FavoriteKeys.Entries,
             .. CommandLineController.SharedKeys.Entries, .. CommandLineController.EditorKeys.Entries, .. CommandLineController.PanelKeys.Entries,
             .. FileSearchWindow.Keys.Entries, .. QueryHistoryPopup.Keys.Entries,
-            .. FileViewer.ReaderShortcuts.ShortcutHelp(connected), .. StructuredJsonReader.Keys.Entries,
-            .. OperationShortcuts.Keys.Entries,
-            .. connected ? [] : CommentDialog.Keys.Entries
+            .. FileViewer.ReaderShortcuts.ShortcutHelp(), .. StructuredJsonReader.Keys.Entries,
+            .. OperationShortcuts.Keys.Entries
         ];
         return entries.GroupBy(e => e.Topic).OrderBy(topic => ShortcutCategory.Position(topic.Key)).Select(topic => new ShortcutTopic(topic.Key,
             topic.GroupBy(e => e.Description).Select(row =>

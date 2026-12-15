@@ -195,14 +195,6 @@ public static class ViewerScenarios
             await c.KeyAsync(Key.F, RawInputModifiers.Control, viewer);
             Check(viewer.Reader.IsSearchVisible && viewer.Reader.Search.IsKeyboardFocusWithin, "Ctrl+F reveals and focuses search");
             await c.KeyAsync(Key.Escape, target: viewer); CheckReadingLayout(viewer);
-            await c.KeyAsync(Key.F12, target: viewer);
-            Check(c.Window.Feedback.IsPickingIn(viewer), "Feedback remains available without a permanent button");
-            CheckFeedbackHint(viewer, true);
-            await c.ClickAsync(viewer.Reader.TextContent, target: viewer);
-            Check(c.Window.Feedback.ActiveComment != null, "Actual pointer input selects content for feedback");
-            await c.KeyAsync(Key.Escape, target: c.Window.Feedback.ActiveComment);
-            Check(c.Window.Viewer == viewer, "Cancelling feedback keeps the viewer open");
-            CheckFeedbackHint(viewer, false);
         }),
         new("viewer-read-failure-and-keyboard-recovery", "UC09; UC10; recover from a missing file without leaving the keyboard", async c =>
         {

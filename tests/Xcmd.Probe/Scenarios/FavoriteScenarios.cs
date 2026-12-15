@@ -125,21 +125,6 @@ public static class FavoriteScenarios
             await c.Window.RestoreWorkspaceAsync(legacyJson.Deserialize<WorkspaceState>()!);
             Equal(0, c.Window.Favorites.Items.Count, "Older sessions restore with an empty favorite list");
         }),
-        new("favorites-feedback-keeps-name-draft", "UC16; UC39; nested feedback", async c =>
-        {
-            c.Window.Favorites.Add(c.LeftPath); var dialog = await OpenAsync(c);
-            await c.KeyAsync(Key.F2, target: dialog); await c.TextAsync("Unfinished favorite name", dialog);
-            await c.KeyAsync(Key.F12, target: dialog); await c.ClickAsync(dialog.NameEditor, target: dialog);
-            var comment = c.Window.Feedback.ActiveComment!;
-            await c.TextAsync("Keep this editor aligned with the list.", comment);
-            await c.KeyAsync(Key.Enter, RawInputModifiers.Control, comment);
-            Equal("Unfinished favorite name", dialog.NameEditor.Text, "Feedback preserves the favorite name draft");
-            Equal("left", c.Window.Favorites.Items.Single().Name, "Feedback does not submit the name change");
-            await c.KeyAsync(Key.Enter, target: dialog);
-            Equal("Unfinished favorite name", c.Window.Favorites.Items.Single().Name, "Name editing continues after feedback");
-            await c.ScreenshotAsync("favorite-feedback", dialog);
-            await c.KeyAsync(Key.Escape, target: dialog);
-        }),
         new("favorites-scaled-layout-and-pointer-navigation", "UC16; UC20; visual review", async c =>
         {
             c.Window.Favorites.Add(c.RightPath);

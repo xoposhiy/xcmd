@@ -1,4 +1,4 @@
-// @implements open-viewers, quick-view-file, choose-view-mode, read-large-files, find-viewer-text, follow-log, open-viewed-file, read-working-file-diff, report-highlighting
+// @implements open-viewers, quick-view-file, choose-view-mode, read-large-files, find-viewer-text, follow-log, open-viewed-file, read-working-file-diff
 using Avalonia.Input;
 using Xcmd.Core.Reader;
 

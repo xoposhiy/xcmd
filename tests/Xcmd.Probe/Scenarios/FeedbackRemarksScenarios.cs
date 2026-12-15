@@ -1,8 +1,7 @@
-// @tests navigate-panels, find-file-text, inspect-search-scope, control-search, open-viewers, find-viewer-text, restore-workspace, keep-feedback, file-icons
+// @tests navigate-panels, find-file-text, inspect-search-scope, control-search, open-viewers, find-viewer-text, restore-workspace, file-icons
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
-using Xcmd.Core.Feedback;
 using Xcmd.Infrastructure.LocalFiles;
 using Xcmd.Infrastructure.SessionCatalog;
 using Xcmd.Probe.Infrastructure;
@@ -105,23 +104,5 @@ public static class FeedbackRemarksScenarios
             }
             Equal(opposite, c.Window.Right.Session.DirectoryPath, "Directory shortcuts preserve the opposite panel");
         }),
-        new("remarks-feedback-open-and-resolved-tabs", "UC39; open notes first, resolved notes in a separate tab", async c =>
-        {
-            await c.Window.Feedback.Store!.AddAsync(new("closed", FeedbackIssue.Closed, "Closed comment", new("closed", "Closed item"), "test"));
-            await c.Window.Feedback.Store.AddAsync(new("open", FeedbackIssue.New, "Open comment", new("open", "Open item"), "test"));
-            await c.Window.Feedback.RefreshAsync();
-            c.Window.Feedback.ShowNotes(); await c.SettleAsync();
-            var window = c.Window.Feedback.ActiveNotes!;
-            var tabs = window.GetVisualDescendants().OfType<TabControl>().Single();
-            Equal(0, tabs.SelectedIndex, "Notes starts in the Open tab");
-            var list = window.GetVisualDescendants().OfType<ListBox>().Single();
-            Equal("open", list.ItemsSource!.Cast<FeedbackIssue>().Single().Id, "Open notes do not contain resolved comments");
-            tabs.SelectedIndex = 1; await c.SettleAsync();
-            list = window.GetVisualDescendants().OfType<ListBox>().Single();
-            Equal("closed", list.ItemsSource!.Cast<FeedbackIssue>().Single().Id, "Resolved comments have their own tab");
-            list.SelectedIndex = 0; await c.ClickAsync(Button(window, "RemoveNote"), target: window);
-            Check(c.Window.Feedback.Notes.All(note => note.Id != "closed"), "Remove applies to the selected tab");
-            await c.ScreenshotAsync("feedback-tabs", window);
-        })
     ];
 }

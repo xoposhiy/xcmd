@@ -1,15 +1,13 @@
-// @tests navigate-panels, sort-entries, recent-locations, favorite-locations, mark-entries, measure-folders, run-command, command-history, restore-workspace, report-control, keep-feedback, try-local-release, workspace-storage, feedback-identity, headless-verification, integration-verification, release-handoff, open-viewers, agent-session-overview
+// @tests navigate-panels, sort-entries, recent-locations, favorite-locations, mark-entries, measure-folders, run-command, command-history, restore-workspace, report-control, try-local-release, workspace-storage, feedback-identity, headless-verification, integration-verification, release-handoff, open-viewers, agent-session-overview
 using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Xcmd.Core.Browsing;
-using Xcmd.Core.Feedback;
 using Xcmd.Core.Lifecycle;
 using Xcmd.Core.Reader;
 using Xcmd.Desktop.Workspace.Lifecycle;
-using Xcmd.Infrastructure.Feedback;
 using Xcmd.Infrastructure.Lifecycle;
 using Xcmd.Infrastructure.SessionCatalog;
 using Xcmd.Probe.Infrastructure;
@@ -204,8 +202,6 @@ public static class WorkspaceScenarios
             var oldExe = AddRelease(root, OldId, true); AddRelease(root, NewId, true);
             var sessionPath = Path.Combine(c.FixturePath, "session.json");
             await c.SelectAsync("alpha.txt"); await c.KeyAsync(Key.Enter, RawInputModifiers.Alt | RawInputModifiers.Shift); await c.KeyAsync(Key.Tab);
-            var issues = new IssueStore(Path.Combine(c.FixturePath, "issues"));
-            await issues.AddAsync(new("note", FeedbackIssue.New, "Keep the active file visible.", new("left.files", "File list"), OldId));
             var favorite = c.Window.Favorites.Add(c.LeftPath); c.Window.Favorites.Rename(favorite.Id, "Working files");
             c.Window.CommandLine.Restore(new("tool unfinished", ["tool first", "tool second"], Caret: 4, SelectionStart: 4, SelectionEnd: 4));
             var expected = c.Window.CaptureWorkspace(); await new SessionStore(sessionPath).SaveAsync(expected);
@@ -225,8 +221,6 @@ public static class WorkspaceScenarios
                 Equal(expected.Left.DirectoryPath, actual.Left.DirectoryPath, "The new process restores the left directory");
                 Equal(expected.Left.Cursor, actual.Left.Cursor, "The new process restores the file cursor");
                 Equal("right", actual.ActivePanel, "The new process restores the active panel");
-                Equal("Keep the active file visible.", (await issues.ReadAsync()).Single().Text, "Comments survive a real process update in their independent store");
-                Check(actual.Notes == null, "The replacement session does not duplicate issues");
                 Equal("Working files", actual.Favorites!.Single().Name, "Named favorites survive a real process update");
                 Equal(c.LeftPath, actual.Favorites!.Single().Path, "The replacement keeps the favorite directory");
                 Equal(11L, actual.Left.Sizes!.Single(item => item.Name == "folder1").Size.Bytes, "Folder sizes survive a real process update");
@@ -279,63 +273,5 @@ public static class WorkspaceScenarios
             }
             finally { await old.StopAsync(); }
         }),
-        new("workspace-feedback-select-comment-list", "UC39; Element feedback; refinement list", async c =>
-        {
-            await c.SelectAsync("alpha.txt");
-            await c.ClickAsync(Button(c.Window, "StartFeedback"));
-            Check(c.Window.Feedback.IsPicking, "Feedback mode selects elements.");
-            await c.ClickAsync(c.Row("folder1"));
-            var dialog = c.Window.Feedback.ActiveComment!;
-            Check(dialog != null && dialog.Editor.IsFocused, "Selecting an element opens a focused comment editor.");
-            Equal(c.LeftPath, c.Window.Left.Session.DirectoryPath, "Selecting feedback does not activate the underlying file action");
-            Equal("alpha.txt", c.Window.Left.Current?.Name, "Feedback does not change the file cursor");
-            await c.TextAsync("Keep the folder icon visible.", target: dialog);
-            await c.ScreenshotAsync("selected-element");
-            await c.ScreenshotAsync("feedback-comment", dialog);
-            await c.KeyAsync(Key.Enter, RawInputModifiers.Control, dialog);
-            Equal(1, c.Window.Feedback.Notes.Count, "The comment is added once");
-            Check(c.Window.Feedback.Notes[0].Target.Id.StartsWith("FileRowTheme.", StringComparison.Ordinal), "Clicking row background records its source-defined template control");
-            Check(c.Window.Feedback.Notes[0].Target.Name.Contains("folder1"), "The selected row is identified.");
-            await c.ClickAsync(Button(c.Window, "ShowNotes"));
-            await c.ScreenshotAsync("refinement-list", c.Window.Feedback.ActiveNotes);
-            await c.KeyAsync(Key.Escape, target: c.Window.Feedback.ActiveNotes);
-        }),
-        new("workspace-feedback-empty-and-remove", "UC39; Element feedback; refinement list", async c =>
-        {
-            var store = new SessionStore(Path.Combine(c.FixturePath, "session.json"));
-            using var lifecycle = new WorkspaceLifecycle(c.Window, store, null);
-            await lifecycle.InitializeAsync(new[] { c.LeftPath, c.RightPath });
-            await c.ClickAsync(Button(c.Window, "StartFeedback")); await c.ClickAsync(c.Row("alpha.txt"));
-            var dialog = c.Window.Feedback.ActiveComment!;
-            await c.KeyAsync(Key.Enter, RawInputModifiers.Control, dialog);
-            Check(dialog.IsVisible && c.Window.Feedback.Notes.Count == 0, "An empty comment cannot be added.");
-            await c.TextAsync("Clarify the file name.", target: dialog);
-            await c.KeyAsync(Key.Enter, RawInputModifiers.Control, dialog);
-            await c.ClickAsync(Button(c.Window, "ShowNotes"));
-            var notes = c.Window.Feedback.ActiveNotes!;
-            var list = notes.GetVisualDescendants().OfType<ListBox>().Single();
-            await c.ClickAsync(list.ContainerFromIndex(0)!, target: notes);
-            await c.ClickAsync(notes.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "RemoveNote"), target: notes);
-            Equal(0, c.Window.Feedback.Notes.Count, "The selected comment is removed");
-            Equal(0, (await c.Window.Feedback.Store!.ReadAsync()).Length, "Removing a comment updates the independent store");
-            await c.KeyAsync(Key.Escape, target: notes);
-        }),
-        new("workspace-feedback-cancel-and-persist", "UC39; Element feedback; session restore", async c =>
-        {
-            var sessionPath = Path.Combine(c.FixturePath, "session.json");
-            using var lifecycle = new WorkspaceLifecycle(c.Window, new SessionStore(sessionPath), null);
-            await lifecycle.InitializeAsync(new[] { c.LeftPath, c.RightPath });
-            await c.ClickAsync(Button(c.Window, "StartFeedback")); await c.KeyAsync(Key.Escape);
-            Check(!c.Window.Feedback.IsPicking && c.Window.Feedback.Notes.Count == 0, "Escape cancels element selection without a comment.");
-            await c.ClickAsync(Button(c.Window, "StartFeedback")); await c.ClickAsync(Button(c.Window, "leftSortSize"));
-            var dialog = c.Window.Feedback.ActiveComment!;
-            await c.TextAsync("Show a clearer sort direction.\nKeep the label short.", target: dialog);
-            await c.KeyAsync(Key.Enter, RawInputModifiers.Control, dialog);
-            await lifecycle.PendingWork;
-            var restored = (await c.Window.Feedback.Store!.ReadAsync()).Single();
-            Equal("Show a clearer sort direction.\nKeep the label short.", restored.Text, "Comments are saved immediately without a session save");
-            c.Window.Feedback.Restore([]); await c.Window.Feedback.RefreshAsync();
-            Equal(restored.Text, c.Window.Feedback.Notes[0].Text, "Comments restore from the independent store");
-        })
     ];
 }

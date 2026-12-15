@@ -1,4 +1,4 @@
-// @implements recent-locations, restore-workspace, keep-feedback, agent-session-overview
+// @implements recent-locations, restore-workspace, agent-session-overview
 
 using Xcmd.Core.Lifecycle;
 using Xcmd.Core.Reader;
@@ -14,8 +14,8 @@ public sealed partial class CommanderWindow
     private WorkspaceWindowPlacement Placement => placement ??= new(this);
 
     public WorkspaceState CaptureWorkspace() => new(1, Left.CaptureState(), Right.CaptureState(), ActivePanel.Id,
-        Placement.Capture(), null, DirectoryUsage.Capture(), Favorites.Items.ToArray(), UsageVersion: 2,
-        CommandLine.Capture(), ViewerThemeId, FileSearch.Capture(), Feedback.Agent)
+        Placement.Capture(), DirectoryUsage.Capture(), Favorites.Items.ToArray(), UsageVersion: 2,
+        CommandLine.Capture(), ViewerThemeId, FileSearch.Capture())
     {
         DirectoryHistory = DirectoryUsage.CaptureHistory()
     };
@@ -47,7 +47,6 @@ public sealed partial class CommanderWindow
         CommandLine.Restore(state.CommandLine);
         RestoreViewerTheme(state.ViewerThemeId);
         FileSearch.Restore(state.FileSearch);
-        Feedback.RestoreAgent(state.FeedbackAgent);
         Activate(state.ActivePanel == "right" ? Right : Left);
         restoredState = state;
         RestoreView();

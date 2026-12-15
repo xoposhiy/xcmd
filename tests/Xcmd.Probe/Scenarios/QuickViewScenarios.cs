@@ -45,10 +45,6 @@ public static class QuickViewScenarios
             c.Window.Height = c.Window.MinHeight;
             c.Window.SetScaleForTest(1.5);
             await c.ScreenshotAsync("quick-view-image-150");
-            await c.KeyAsync(Key.F12);
-            await c.ClickAsync(Find<Button>(c, "QuickViewClose"));
-            Check(c.Window.Feedback.ActiveComment != null, "Preview controls are selectable for feedback");
-            await c.KeyAsync(Key.Escape, target: c.Window.Feedback.ActiveComment);
             c.Window.SetScaleForTest(1);
             c.Window.Width = width;
             c.Window.Height = height;

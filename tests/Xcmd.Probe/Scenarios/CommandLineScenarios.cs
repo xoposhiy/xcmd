@@ -378,12 +378,7 @@ public static class CommandLineScenarios
             Equal("", c.Window.CommandLine.Editor.Text, "Name search does not type a command");
             await c.KeyAsync(Key.Escape); await c.BeginRenameAsync("alpha.txt"); await c.KeyAsync(Key.Right);
             Check(c.Window.Left.RenameEditor?.IsFocused == true, "Rename arrows stay in the editor.");
-            await c.KeyAsync(Key.Escape); await c.TextAsync("unfinished");
-            await c.KeyAsync(Key.F12); await c.ClickAsync(c.Window.CommandLine.Editor);
-            var comment = c.Window.Feedback.ActiveComment!;
-            await c.TextAsync("Keep the command line compact.", comment); await c.KeyAsync(Key.Enter, RawInputModifiers.Control, comment);
-            Check(c.Window.CommandLine.HasKeyboardFocus, "Feedback restores command focus.");
-            Equal("unfinished", c.Window.CommandLine.Editor.Text, "Feedback preserves the command");
+            await c.KeyAsync(Key.Escape);
         }),
         new("command-line-compact-scaled-layout", "UC02; offscreen command line layout", async c =>
         {

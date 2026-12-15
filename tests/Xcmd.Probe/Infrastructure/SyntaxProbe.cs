@@ -1,4 +1,4 @@
-// @tests highlight-source, reader-themes, report-highlighting, syntax-spans
+// @tests highlight-source, reader-themes, syntax-spans
 using System.Text;
 using System.Text.Json;
 using Avalonia;
@@ -20,7 +20,7 @@ public static class SyntaxProbe
     public static async Task<FileViewerWindow> OpenAsync(ProbeContext context, string path, IViewerFiles files)
     {
         var viewer = new FileViewerWindow([path], 0, files, context.Window.Feedback, _ => Task.CompletedTask, _ => Task.CompletedTask);
-        context.Window.Feedback.Attach(viewer, showButton: false);
+        context.Window.Feedback.Attach(viewer);
         viewer.Show();
         await viewer.Reader.OpenAsync();
         await context.SettleAsync();
@@ -38,22 +38,6 @@ public static class SyntaxProbe
         viewer.Reader.TextContent.CaretIndex = start + text.Length;
         viewer.Reader.TextContent.SelectionStart = start;
         viewer.Reader.TextContent.SelectionEnd = start + text.Length;
-    }
-
-    public static string ReportContext(ProbeContext context) => context.Window.Feedback.ActiveComment!
-        .GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "FeedbackReportContext").Text!;
-
-    public static async Task OpenContextReportAsync(ProbeContext context, FileViewerWindow viewer)
-    {
-        var presenter = viewer.Reader.TextContent.GetVisualDescendants().OfType<TextPresenter>().Single();
-        var bounds = presenter.TextLayout.HitTestTextPosition(viewer.Reader.TextContent.SelectionStart);
-        var point = presenter.TranslatePoint(new Point(bounds.X + 2, bounds.Y + 2), viewer)!.Value;
-        viewer.MouseDown(point, MouseButton.Right);
-        viewer.MouseUp(point, MouseButton.Right);
-        await context.SettleAsync();
-        var menu = viewer.Reader.TextContent.ContextMenu!;
-        ProbeContext.Check(menu.IsOpen, "Right click opens the code context menu");
-        await context.ClickAsync(menu.Items.OfType<MenuItem>().Single(item => item.Name == "viewer.syntax-report-context"), target: viewer);
     }
 
     public static async Task RenderScalesAsync(ProbeContext context, FileViewerWindow viewer)

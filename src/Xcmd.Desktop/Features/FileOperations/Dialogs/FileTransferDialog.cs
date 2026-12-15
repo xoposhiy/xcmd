@@ -68,7 +68,7 @@ public sealed class FileTransferDialog : Window
         };
         AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (feedback.IsPickingIn(this) || feedback.ActiveComment != null)
+            if (feedback.IsPickingIn(this))
                 return;
             if (OperationShortcuts.Cancel.Matches(e))
             {

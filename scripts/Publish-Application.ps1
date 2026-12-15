@@ -32,7 +32,7 @@ try {
     $executable = Join-Path $stagingPath 'Xcmd.Desktop.exe'
     if (-not (Test-Path -LiteralPath $executable -PathType Leaf)) { throw 'The published executable is missing.' }
     $Verification | ConvertTo-Json -Depth 30 | Set-Content -LiteralPath (Join-Path $stagingPath 'verification.json')
-    $manifest = @{ id = $ReleaseId; restartProtocol = 1; issueProtocol = 1 }
+    $manifest = @{ id = $ReleaseId; restartProtocol = 1 }
     if ($Verification.verificationPhase) { $manifest.verificationPhase = $Verification.verificationPhase }
     $manifest | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $stagingPath 'release.json')
     if ($StartupOutputPath) {

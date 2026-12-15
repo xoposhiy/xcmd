@@ -123,16 +123,5 @@ public static class SelectionAndDialogScenarios
             await c.KeyAsync(Key.Enter, target: conflict);
             Equal("abc", File.ReadAllText(Path.Combine(c.RightPath, "alternative.txt")), "Enter in the name editor confirms Rename");
         }),
-        new("polish-comment-primary-keeps-multiline-input", "UC39; Keep multiline comments and Ctrl+Enter", async c =>
-        {
-            await c.ClickAsync(c.Window.GetVisualDescendants().OfType<Button>().Single(button => button.Name == "StartFeedback"));
-            await c.ClickAsync(c.Row("folder1")); var comment = c.Window.Feedback.ActiveComment!;
-            await c.TextAsync("First line", comment); Primary(comment, "AddComment", isDefault: false);
-            await c.KeyAsync(Key.Enter, target: comment); await c.TextAsync("Second line", comment);
-            Equal(0, c.Window.Feedback.Notes.Count, "Enter keeps editing a multiline comment");
-            Check(comment.Editor.Text!.Contains('\n'), "The editor accepts a line break.");
-            await c.KeyAsync(Key.Enter, RawInputModifiers.Control, comment);
-            Equal(1, c.Window.Feedback.Notes.Count, "Ctrl+Enter submits the comment");
-        })
     ];
 }

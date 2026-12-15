@@ -1,4 +1,4 @@
-// @implements navigate-panels, sort-entries, recent-locations, favorite-locations, readable-panels, recognize-file-types, discover-shortcuts, measure-folders, rename-entry, create-folder, create-file, transfer-entries, duplicate-entry, clipboard-transfer, delete-entries, queue-operations, find-files, search-result-panel, open-viewers, quick-view-file, browse-archives, open-external-tool, run-command, reuse-paths, compare-panel-files, browse-history, inspect-commit-changes, read-diff, report-control, keep-feedback, view-recent-agent-sessions, resume-agent-session, agent-session-overview
+// @implements navigate-panels, sort-entries, recent-locations, favorite-locations, readable-panels, recognize-file-types, discover-shortcuts, measure-folders, rename-entry, create-folder, create-file, transfer-entries, duplicate-entry, clipboard-transfer, delete-entries, queue-operations, find-files, search-result-panel, open-viewers, quick-view-file, browse-archives, open-external-tool, run-command, reuse-paths, compare-panel-files, browse-history, inspect-commit-changes, read-diff, report-control, view-recent-agent-sessions, resume-agent-session, agent-session-overview
 using Avalonia.Controls;
 using Avalonia.Input;
 using Xcmd.Core.Browsing;
@@ -66,15 +66,8 @@ public sealed partial class CommanderWindow
         },
             new("Help", 1, "Keyboard help", true, true), KeyScope.Help, once: true);
         commands.Help.Add(new(ShortcutCategory.Help, KeyboardHelpPane.Dismiss.Keys, "Close keyboard help"));
-        var report = Feedback.ReportKey;
         if (Feedback.Connected)
-            commands.Help.Add(new(ShortcutCategory.Help, report.Keys, "Report a problem with a control"));
-        else
-        {
-            commands.Bind(report, ShortcutCategory.Help, "Report a problem with a control", () => Feedback.Begin(),
-                new("Help", 2, "Comment on an element", true, true), KeyScope.Feedback);
-            commands.MenuOnly(new("Help", 3, "Refinement list", true, true), () => Feedback.ShowNotes());
-        }
+            commands.Help.Add(new(ShortcutCategory.Help, Feedback.ReportKey.Keys, "Report a problem with a control"));
     }
 
     private void OpenParent()

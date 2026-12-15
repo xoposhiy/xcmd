@@ -1,11 +1,10 @@
-// @implements recent-locations, favorite-locations, recognize-file-types, reader-themes, restore-workspace, keep-feedback, try-local-release, workspace-storage, release-handoff
+// @implements recent-locations, favorite-locations, recognize-file-types, reader-themes, restore-workspace, try-local-release, workspace-storage, release-handoff
 using System.Text.Json;
 using Avalonia.Controls;
 using Avalonia.Threading;
 using Xcmd.Core.Browsing;
 using Xcmd.Core.Lifecycle;
 using Xcmd.Core.Reader;
-using Xcmd.Infrastructure.Feedback;
 using Xcmd.Infrastructure.Lifecycle;
 using Xcmd.Infrastructure.Reader;
 using Xcmd.Infrastructure.SessionCatalog;
@@ -37,7 +36,7 @@ public sealed class WorkspaceLifecycle : IDisposable
     }
     public event Action? Initialized;
 
-    public WorkspaceLifecycle(CommanderWindow window, SessionStore store, ReleaseCatalog? releases, RestartProcess? restart = null, IssueStore? issues = null)
+    public WorkspaceLifecycle(CommanderWindow window, SessionStore store, ReleaseCatalog? releases, RestartProcess? restart = null)
     {
         this.window = window;
         this.store = store;
@@ -46,14 +45,8 @@ public sealed class WorkspaceLifecycle : IDisposable
         directoryUpdates = new DirectoryUpdates(window);
         window.Feedback.ReleaseId = releases?.CurrentId ?? "development";
         window.RefreshUptime();
-        if (!window.Feedback.Connected)
-        {
-            window.Feedback.Store = issues ?? new IssueStore(Path.Combine(Path.GetDirectoryName(store.Path)!, "issues"));
-            window.Feedback.ListPath = window.Feedback.Store.DatabasePath;
-        }
         window.FavoritesChanged += OnFavoritesChanged;
         window.ViewerThemeChanged += OnViewerThemeChanged;
-        window.Feedback.AgentChanged += OnFeedbackAgentChanged;
         window.TrackPlacement();
         timer.Tick += OnTick;
     }
@@ -88,13 +81,9 @@ public sealed class WorkspaceLifecycle : IDisposable
                 window.CommandLine.Restore(state.CommandLine);
                 window.RestoreViewerTheme(state.ViewerThemeId);
                 window.FileSearch.Restore(state.FileSearch);
-                window.Feedback.RestoreAgent(state.FeedbackAgent);
             }
         }
         window.Closing += OnClosing;
-        if (state?.Notes is { } legacy && window.Feedback.Store is { } issueStore)
-            await issueStore.ImportAsync(legacy, once: true);
-        await window.Feedback.RefreshAsync();
         window.Closed += OnClosed;
         await SaveAsync();
         if (handoffPath != null && ViewerHandoffStore.ForRestart(handoffPath, store.Path) is { } snapshot)
@@ -137,7 +126,6 @@ public sealed class WorkspaceLifecycle : IDisposable
 
     private Task OnFavoritesChanged() => PendingWork = SaveFavoritesAsync();
     private Task OnViewerThemeChanged() => PendingWork = SavePreferenceAsync("Could not save the viewer theme. Keep the application open and try again.");
-    private Task OnFeedbackAgentChanged() => PendingWork = SavePreferenceAsync("Could not save the feedback agent. Keep the application open and try again.");
 
     private Task SaveFavoritesAsync() => SavePreferenceAsync("Could not save favorites. Keep the application open and try again.");
 
@@ -170,15 +158,6 @@ public sealed class WorkspaceLifecycle : IDisposable
         checking = true;
         try
         {
-            try
-            {
-                await window.Feedback.RefreshAsync();
-            }
-            catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException)
-            {
-                window.SetUpdateMessage("Could not read issues. Existing feedback has been kept.");
-                window.Trace.Add(error.ToString());
-            }
             if (closeRequested)
             {
                 if (!window.IsBusy && !window.Left.IsCommitting && !window.Right.IsCommitting)
@@ -285,7 +264,6 @@ public sealed class WorkspaceLifecycle : IDisposable
         lifetime.Cancel();
         window.FavoritesChanged -= OnFavoritesChanged;
         window.ViewerThemeChanged -= OnViewerThemeChanged;
-        window.Feedback.AgentChanged -= OnFeedbackAgentChanged;
         window.Closing -= OnClosing;
         window.Closed -= OnClosed;
         restoredViewers?.Delete();

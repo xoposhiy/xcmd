@@ -1,22 +1,18 @@
-// @implements discover-shortcuts, report-control, keep-feedback, try-local-release
+// @implements discover-shortcuts, try-local-release
 using Avalonia;
-using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Chrome;
 using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Xcmd.Desktop.Features.Feedback;
 using Xcmd.Desktop.Shared.Platform;
 
 namespace Xcmd.Desktop.Workspace.Frame;
 
 internal sealed class CommanderFrame
 {
-    private readonly Button feedback = FooterButton("Feedback", "StartFeedback", "feedback.start");
-    private readonly Button notes = FooterButton("Notes (0)", "ShowNotes", "feedback.show-notes");
     public Grid TitleBar { get; } = new Grid() { Name = "MainTitleBar", Height = UiPalette.TitleHeight, ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto,Auto"), Background = UiPalette.Canvas }.WithFeedbackId("CommanderFrame.TitleBar");
-    public Grid StatusBar { get; } = new Grid() { Name = "MainStatusBar", ColumnDefinitions = new ColumnDefinitions("*,Auto,Auto") }.WithFeedbackId("CommanderFrame.StatusBar");
+    public Grid StatusBar { get; } = new Grid() { Name = "MainStatusBar" }.WithFeedbackId("CommanderFrame.StatusBar");
 
     public CommanderFrame(Window window, Menu menu, TextBlock status, TextBlock update, Func<string> releaseCaption, Func<string> uptimeText)
     {
@@ -68,10 +64,6 @@ internal sealed class CommanderFrame
         status.VerticalAlignment = VerticalAlignment.Center;
         status.PropertyChanged += (_, e) => { if (e.Property == TextBlock.TextProperty) ToolTip.SetTip(status, status.Text); };
         StatusBar.Children.Add(status);
-        Grid.SetColumn(feedback, 1);
-        StatusBar.Children.Add(feedback);
-        Grid.SetColumn(notes, 2);
-        StatusBar.Children.Add(notes);
     }
 
     internal Grid BuildLayout(Control left, Control right, Control operations, Control commandLine, Control quickView, Control help, Control skillsFilter)
@@ -96,36 +88,5 @@ internal sealed class CommanderFrame
         Grid.SetRow(layout, 1);
         applicationLayout.Children.Add(layout);
         return applicationLayout;
-    }
-
-    public void AttachFeedback(FeedbackController controller)
-    {
-        if (controller.Connected)
-        {
-            feedback.IsVisible = notes.IsVisible = false;
-            return;
-        }
-        feedback.Click += (_, _) => controller.Begin();
-        notes.Click += (_, _) => controller.ShowNotes();
-        controller.Notes.CollectionChanged += (_, _) => notes.Content = $"Notes ({controller.Notes.Count(note => note.Status != Xcmd.Core.Feedback.FeedbackIssue.Closed)})";
-    }
-
-    private static Button FooterButton(string label, string name, string id)
-    {
-        var button = new Button
-        {
-            Content = label,
-            Name = name,
-            Height = 20,
-            MinHeight = 0,
-            Padding = new Thickness(6, 0),
-            FontSize = UiPalette.MetaSize,
-            VerticalAlignment = VerticalAlignment.Center,
-            Background = Brushes.Transparent,
-            BorderThickness = new Thickness(0),
-            Margin = new Thickness(6, 0, 0, 0)
-        }.WithFeedbackId("CommanderFrame.button");
-        AutomationProperties.SetAutomationId(button, id);
-        return button;
     }
 }

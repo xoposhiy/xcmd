@@ -140,7 +140,7 @@ internal sealed class FileViewingController
     {
         viewers.Add(viewer);
         ConnectReader(viewer.Reader);
-        feedback.Attach(viewer, showButton: false, viewer.Reader.SetFeedbackHint, viewer.Reader.FocusReader);
+        feedback.Attach(viewer, viewer.Reader.SetFeedbackHint, viewer.Reader.FocusReader);
         viewer.Opened += (_, _) => TaskbarIdentity.Configure(viewer, actions.Trace);
         viewer.Closed += (_, _) => { viewers.Remove(viewer); ViewerClosed?.Invoke(); };
     }

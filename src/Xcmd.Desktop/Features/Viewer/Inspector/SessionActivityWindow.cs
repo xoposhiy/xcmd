@@ -209,7 +209,7 @@ internal sealed class SessionActivityWindow : Window
             e.Handled = true;
             dialog.Close();
         }, RoutingStrategies.Bubble);
-        feedback.Attach(dialog, showButton: false);
+        feedback.Attach(dialog);
         await dialog.ShowDialog(this);
         prior?.Focus();
     }

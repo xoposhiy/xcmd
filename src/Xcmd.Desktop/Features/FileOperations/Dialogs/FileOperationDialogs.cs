@@ -75,7 +75,7 @@ public sealed class FileConflictDialog : Window
         Opened += (_, _) => skip.Focus();
         AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (feedback.IsPickingIn(this) || feedback.ActiveComment != null)
+            if (feedback.IsPickingIn(this))
                 return;
             if (OperationShortcuts.Cancel.Matches(e))
             {
@@ -198,7 +198,7 @@ public sealed class FileDeleteDialog : Window
         Opened += (_, _) => confirm.Focus();
         AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (feedback.IsPickingIn(this) || feedback.ActiveComment != null)
+            if (feedback.IsPickingIn(this))
                 return;
             if (OperationShortcuts.Recycle.Matches(e) || OperationShortcuts.Permanent.Matches(e))
             {

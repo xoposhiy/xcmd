@@ -1,13 +1,12 @@
-// @implements try-local-release, workspace-storage, keep-feedback, recent-locations
+// @implements try-local-release, workspace-storage, recent-locations
 using Xcmd.Core.Browsing;
 using Xcmd.Core.Commands;
-using Xcmd.Core.Feedback;
 
 namespace Xcmd.Core.Lifecycle;
 
 public sealed record WindowPlacement(int X, int Y, double Width, double Height, bool Maximized, bool Minimized = false, bool Active = true);
 public sealed record WorkspaceState(int Version, PanelState Left, PanelState Right, string ActivePanel,
-    WindowPlacement Window, [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] FeedbackNote[]? Notes = null, DirectoryUsage[]? Usage = null, FavoriteDirectory[]? Favorites = null, int UsageVersion = 0, CommandLineState? CommandLine = null, string ViewerThemeId = "dark", FileSearchState? FileSearch = null, FeedbackAgent FeedbackAgent = FeedbackAgent.Codex)
+    WindowPlacement Window, DirectoryUsage[]? Usage = null, FavoriteDirectory[]? Favorites = null, int UsageVersion = 0, CommandLineState? CommandLine = null, string ViewerThemeId = "dark", FileSearchState? FileSearch = null)
 {
     public string[]? DirectoryHistory
     {
@@ -20,8 +19,7 @@ public sealed record WorkspaceState(int Version, PanelState Left, PanelState Rig
 
     public void Validate()
     {
-        if (Version != 1 || Left == null || Right == null || Window == null ||
-            Notes is { } notes && notes.Any(note => note == null || string.IsNullOrWhiteSpace(note.Text) || note.Id == null || note.ElementId == null || note.Release == null))
+        if (Version != 1 || Left == null || Right == null || Window == null)
             throw new InvalidDataException("The saved session format is not supported.");
         ValidatePanel(Left);
         ValidatePanel(Right);

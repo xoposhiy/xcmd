@@ -1,4 +1,4 @@
-// @implements reusable-file-viewer, open-viewers, quick-view-file, choose-view-mode, read-large-files, find-viewer-text, read-working-file-diff, report-control
+// @implements reusable-file-viewer, open-viewers, report-highlighting, quick-view-file, choose-view-mode, read-large-files, find-viewer-text, read-working-file-diff, report-control
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -28,7 +28,6 @@ public sealed partial class FileViewer : DiffReaderControl
     private MenuItem? previousFile;
     private MenuItem? nextFile;
     private bool updating;
-    private IDisposable? feedbackNotice;
     public bool IsSearchVisible => searchPanel.IsVisible;
     public string SearchStatus => searchStatus.Text ?? "";
     public Grid TitleBar { get; } = new Grid() { Name = "ViewerTitleBar", Height = UiPalette.TitleHeight, ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"), Background = UiPalette.Canvas }.WithFeedbackId("FileViewerWindow.TitleBar");
@@ -135,7 +134,6 @@ public sealed partial class FileViewer : DiffReaderControl
         closed = true;
         IsFollowing = false;
         followTimer.Stop();
-        feedbackNotice?.Dispose();
         ClearDiffHint();
         loading?.Cancel();
         searching?.Cancel();
@@ -145,21 +143,8 @@ public sealed partial class FileViewer : DiffReaderControl
 
     internal void SetFeedbackHint(string text)
     {
-        feedbackNotice?.Dispose();
-        feedbackNotice = null;
         feedbackStatus.Text = text;
         feedbackStatus.IsVisible = text.Length > 0;
         readingStatus.IsVisible = text.Length == 0;
-    }
-
-    internal void ShowFeedbackSaved()
-    {
-        SetFeedbackHint("Comment saved.");
-        feedbackNotice = Avalonia.Threading.DispatcherTimer.RunOnce(() =>
-        {
-            feedbackNotice = null;
-            if (!closed && !feedback.IsActive)
-                SetFeedbackHint("");
-        }, TimeSpan.FromSeconds(3));
     }
 }

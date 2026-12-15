@@ -83,8 +83,7 @@ public static class SearchInteractionScenarios
             await c.ScreenshotAsync("search-detail-tables", search);
             await DoubleClickRowAsync(c, search, skipped, ignored);
             Equal("inside.txt", SearchProbe.Results(search).Single().Entry.Name, "Double-click searches inside the selected ignored folder");
-            var note = await FeedbackProbe.CommentAsync(c, search, search.Results.ContainerFromIndex(0)!, "Find files: Search result: inside.txt");
-            Check(note.Target.Id.StartsWith("FileSearchWindow", StringComparison.Ordinal), "Search feedback identifies its source control");
+            Check(Xcmd.Desktop.Shared.Ui.FeedbackTarget.Id(search.Results.ContainerFromIndex(0)!).StartsWith("FileSearchWindow", StringComparison.Ordinal), "Search feedback identifies its source control");
             search.SearchLocation(c.LeftPath, false); await c.SettleAsync(); skippedExpander.IsExpanded = true; await c.SettleAsync();
             var file = search.Session!.DeferredLocations.Single(item => item.Path.EndsWith("hidden.tmp", StringComparison.Ordinal));
             await DoubleClickRowAsync(c, search, skipped, file);

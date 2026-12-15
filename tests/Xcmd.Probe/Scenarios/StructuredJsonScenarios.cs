@@ -232,12 +232,6 @@ public static class StructuredJsonScenarios
             Equal(content, Text(viewer), "Space in the context menu leaves folds alone");
             Equal(firstByte, viewer.Reader.FirstVisibleByte, "Space in the context menu leaves the viewport alone");
             menu.Close();
-            viewer.Reader.TextContent.Focus();
-            await c.KeyAsync(Key.F12, target: viewer);
-            Check(c.Window.Feedback.IsActive, "Viewer feedback is active");
-            await c.KeyAsync(Key.Right, RawInputModifiers.Alt, viewer);
-            Equal(content, Text(viewer), "A structural shortcut leaves the reader alone during feedback");
-            await c.KeyAsync(Key.Escape, target: viewer);
             CheckPath(viewer, "$");
         }),
         new("viewer-structured-invalid-source", "Invalid and unsupported input stays in the ordinary reader with an explanation", async c =>

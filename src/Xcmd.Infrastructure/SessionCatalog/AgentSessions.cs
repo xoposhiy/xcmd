@@ -5,7 +5,7 @@ using System.Text;
 using System.Text.Json;
 using Xcmd.Core.Commands;
 using Xcmd.Core.Sessions;
-using Xcmd.Infrastructure.Feedback;
+using Xcmd.Infrastructure.ExternalTools;
 using Xcmd.Infrastructure.Git;
 using Xcmd.Infrastructure.SessionInspection;
 using Xcmd.Infrastructure.SessionMetrics;
@@ -51,7 +51,7 @@ public sealed class AgentSessions : IAgentSessions, IAsyncDisposable
     private static string FindCli(SessionAgent agent)
     {
         var name = agent == SessionAgent.Codex ? "codex" : "claude";
-        return FeedbackAgentLauncher.FindConsoleTool(name + ".exe", name + ".cmd")
+        return ConsoleToolPath.Find(name + ".exe", name + ".cmd")
             ?? throw new IOException($"Cannot find {name}. Install its CLI and add it to PATH.");
     }
 

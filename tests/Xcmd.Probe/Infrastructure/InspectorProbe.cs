@@ -52,8 +52,7 @@ internal sealed class InspectorProbe(ProbeContext c)
         var copy = Find<Button>(button => AutomationProperties.GetName(button) == "Copy session ID");
         copy.BringIntoView();
         await c.SettleAsync();
-        var note = await FeedbackProbe.CommentAsync(c, Window, copy, Window.Title + ": Copy session ID");
-        Equal(buttonId, note.Target.Id, "Feedback identifies the session ID copy button");
+        Equal(buttonId, Xcmd.Desktop.Shared.Ui.FeedbackTarget.Id(copy), "Feedback identifies the session ID copy button");
     }
 
     internal static TextBox ToolCallPayload(Window dialog, string name) => dialog.GetVisualDescendants().OfType<TextBox>()

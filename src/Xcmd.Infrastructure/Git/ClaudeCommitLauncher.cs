@@ -2,7 +2,7 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using Xcmd.Core.Commands;
-using Xcmd.Infrastructure.Feedback;
+using Xcmd.Infrastructure.ExternalTools;
 
 namespace Xcmd.Infrastructure.Git;
 
@@ -14,7 +14,7 @@ public sealed class ClaudeCommitLauncher(string? executable = null)
         Task.Run(async () =>
         {
             var repository = await RepositoryRootAsync(directory, cancellationToken).ConfigureAwait(false);
-            var claude = executable ?? FeedbackAgentLauncher.FindConsoleTool("claude.exe");
+            var claude = executable ?? ConsoleToolPath.Find("claude.exe");
             if (claude == null || !File.Exists(claude))
                 throw new IOException("Claude Code was not found. Install Claude Code and sign in, then try Commit again.");
             return new ExternalLaunch(ExternalLaunchKind.Command, claude, repository,

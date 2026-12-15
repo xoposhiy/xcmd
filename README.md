@@ -80,7 +80,7 @@ completion or a connection error, and every 15 minutes when there are no runs.
 
 See [verification](docs/processes/verification.md) for the environment and commands,
 [UI work](docs/processes/ui.md) for interface changes, and
-[feedback batches](docs/processes/feedback.md) for the local issue tracker.
+[feedback batches](docs/processes/feedback.md) for reports in Point Taken.
 
 The previous guides, design documents, evidence and source map are in
 [the archive](docs/archive/README.md). They describe past work and may be stale.

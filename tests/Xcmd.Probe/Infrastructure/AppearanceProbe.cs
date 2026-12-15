@@ -18,12 +18,6 @@ public static class AppearanceProbe
         ProbeContext.Equal(WindowDecorations.BorderOnly, window.WindowDecorations, "The main window uses the combined title row");
         ProbeContext.Equal(WindowDecorationsElementRole.TitleBar, WindowDecorationProperties.GetElementRole(window.TitleBar), "The combined row supports native dragging");
         CheckHeaderInput(window, window.TitleBar);
-        foreach (var name in new[] { "StartFeedback", "ShowNotes" })
-        {
-            var button = WorkspaceProbe.Button(window, name);
-            var position = button.TranslatePoint(default, window)!.Value;
-            ProbeContext.Check(position.Y >= window.ClientSize.Height - 32 && position.X >= window.ClientSize.Width - 230, "Feedback controls are at the bottom right");
-        }
         var close = WorkspaceProbe.Button(window, "MainCloseWindow").TranslatePoint(default, window)!.Value;
         ProbeContext.Check(close.Y < 32 && close.X >= window.ClientSize.Width - 40, "The close control is at the top-right edge");
     }

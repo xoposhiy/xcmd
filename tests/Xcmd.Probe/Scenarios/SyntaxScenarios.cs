@@ -1,4 +1,4 @@
-// @tests choose-view-mode, read-large-files, find-viewer-text, highlight-source, reader-themes, report-highlighting, syntax-spans, feedback-identity
+// @tests choose-view-mode, read-large-files, find-viewer-text, highlight-source, reader-themes, syntax-spans, feedback-identity
 using System.Text;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -51,7 +51,7 @@ public static class SyntaxScenarios
             var large = await SyntaxProbe.ReadAsync(c, sample with { Text = new string('x', SyntaxHighlighter.MaximumContextBytes + FileSlice.PageSize) }, offset: SyntaxHighlighter.MaximumContextBytes);
             Check(large.Spans.Count == 0 && large.Notice?.Contains("1 MiB", StringComparison.Ordinal) == true, "Distant pages do not guess missing multiline context");
         }),
-        new("syntax-viewer-selection-and-report", "UC09; colored reading, theme changes, search, manual language and one-step reports", async c =>
+        new("syntax-viewer-selection", "UC09; colored reading, theme changes, search, manual language and one-step reports", async c =>
         {
             const string source = "// A short sample\r\npublic class Hello\r\n{\r\n    string message = \"hello 😀\";\r\n    int answer = 42;\r\n}\r\n";
             c.AddFile("highlight.cs", source);
@@ -70,21 +70,6 @@ public static class SyntaxScenarios
             await c.KeyAsync(Key.F, RawInputModifiers.Control, viewer); await c.TextAsync("message", viewer);
             Equal("message", viewer.Reader.TextContent.SelectedText, "Search selects the original source in colored text");
             await c.KeyAsync(Key.Escape, target: viewer);
-            viewer.Reader.TextContent.SelectionStart = source.IndexOf("\"hello", StringComparison.Ordinal);
-            viewer.Reader.TextContent.SelectionEnd = viewer.Reader.TextContent.SelectionStart + "\"hello 😀\"".Length;
-            var selected = viewer.Reader.TextContent.SelectedText;
-            await c.KeyAsync(Key.F12, RawInputModifiers.Control | RawInputModifiers.Shift, viewer);
-            var comment = c.Window.Feedback.ActiveComment!;
-            Check(comment != null && !c.Window.Feedback.IsPicking, "The report shortcut opens the comment form directly");
-            var context = comment!.GetVisualDescendants().OfType<TextBox>().Single(box => box.Name == "FeedbackReportContext").Text!;
-            Check(context.Contains(selected, StringComparison.Ordinal) && !context.Contains("int answer", StringComparison.Ordinal), "Only selected code is included and visible before saving");
-            await c.ScreenshotAsync("syntax-report", comment);
-            await c.TextAsync("The selected string has the wrong color.", comment);
-            await c.KeyAsync(Key.Enter, RawInputModifiers.Control, comment);
-            var issue = (await c.Window.Feedback.Store!.ReadAsync()).Single();
-            Check(issue.Text.Contains("Language: C#", StringComparison.Ordinal) && issue.Text.Contains(SyntaxHighlighter.Version, StringComparison.Ordinal), "Saved feedback includes reproducible syntax context");
-            Equal("FileViewerWindow.TextContent", issue.Target.Id, "Reports retain the viewer's stable feedback target");
-            Equal(selected, viewer.Reader.TextContent.SelectedText, "Submitting a report preserves the selected code");
             await SyntaxProbe.ChooseLanguageAsync(c, viewer, "plain");
             Equal("Plain text", viewer.Reader.SyntaxStatus, "Plain text disables coloring");
             await SyntaxProbe.ChooseLanguageAsync(c, viewer, "auto");

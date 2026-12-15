@@ -12,7 +12,6 @@ public sealed class SyntaxHighlighter
 {
     public const int MaximumContextBytes = 1024 * 1024;
     public const int MaximumLineLength = 8192;
-    public const string Version = "TextMateSharp 2.0.5 / Xcmd grammars 1";
     private static readonly Lazy<SyntaxGrammarCatalog> Catalog = new(() => new());
     private readonly object grammarLock = new();
     private Registry? registry;

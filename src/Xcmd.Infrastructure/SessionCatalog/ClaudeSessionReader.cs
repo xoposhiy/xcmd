@@ -2,7 +2,7 @@
 using System.Diagnostics;
 using System.Text.Json;
 using Xcmd.Core.Sessions;
-using Xcmd.Infrastructure.Feedback;
+using Xcmd.Infrastructure.ExternalTools;
 using Xcmd.Infrastructure.SessionInspection.Json;
 
 namespace Xcmd.Infrastructure.SessionCatalog;
@@ -37,7 +37,7 @@ internal static class ClaudeSessionReader
         var js = Path.Combine(tools, "claude-session-js");
         var start = AgentSessions.ReaderStartInfo();
         if (File.Exists(Path.Combine(js, "node_modules", "@anthropic-ai", "claude-agent-sdk", "package.json"))
-            && FeedbackAgentLauncher.FindConsoleTool("node.exe") is { } node)
+            && ConsoleToolPath.Find("node.exe") is { } node)
         {
             start.FileName = node;
             start.ArgumentList.Add(Path.Combine(AppContext.BaseDirectory, "claude_sessions.mjs"));
@@ -46,7 +46,7 @@ internal static class ClaudeSessionReader
         else
         {
             var python = Path.Combine(tools, "claude-session-sdk", "Scripts", "python.exe");
-            start.FileName = File.Exists(python) ? python : FeedbackAgentLauncher.FindConsoleTool("python.exe")
+            start.FileName = File.Exists(python) ? python : ConsoleToolPath.Find("python.exe")
                 ?? throw new IOException("Install the Claude Agent SDK for Node.js or Python to list Claude Code sessions.");
             start.ArgumentList.Add("-X");
             start.ArgumentList.Add("utf8");
