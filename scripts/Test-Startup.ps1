@@ -34,11 +34,11 @@ foreach ($directory in @($left, $right)) {
 }
 function New-PanelState([string]$directory) {
     return @{ DirectoryPath = $directory; Sort = @{ Field = 0; Descending = $false }; Cursor = 'file-020.txt'; Selected = @('file-020.txt');
-        History = @($directory); Cursors = @{ $directory = 'file-020.txt' }; Columns = @(); ScrollX = 0; ScrollY = 0; Sizes = @() }
+        DriveDirectories = @($directory); Cursors = @{ $directory = 'file-020.txt' }; Columns = @(); ScrollX = 0; ScrollY = 0; Sizes = @() }
 }
 $session = Join-Path $fixture 'session.json'
 @{ Version = 1; Left = (New-PanelState $left); Right = (New-PanelState $right); ActivePanel = 'right';
-    Window = @{ X = 50; Y = 50; Width = 1280; Height = 760; Maximized = $false; Active = $true }; Notes = @();
+    Window = @{ X = 50; Y = 50; Width = 1280; Height = 760; Maximized = $false; Active = $true }; Notes = @(); DirectoryHistory = @($left, $right);
     UsageVersion = 2; Usage = @(); Favorites = @(); CommandLine = @{ Draft = 'tool unfinished'; History = @('tool previous'); Caret = 4; SelectionStart = 4; SelectionEnd = 4; Focused = $false }
 } | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath $session
 $samples = @()

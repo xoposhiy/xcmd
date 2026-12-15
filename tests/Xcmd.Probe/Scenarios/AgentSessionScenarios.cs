@@ -257,14 +257,14 @@ public static class AgentSessionScenarios
         }),
         new("drive-source-remembers-folders", "Each drive keeps its latest folder across navigation and workspace restores", async c =>
         {
-            var history = new DirectoryHistory();
-            history.Restore([@"D:\old", @"C:\first"], @"D:\latest");
-            for (var index = 0; index < 105; index++) history.Visit($@"C:\folder{index}");
-            history.Visit(GitPath.Log(@"D:\other", ""));
-            var restored = new DirectoryHistory();
-            restored.Restore(history.PreviousDirectories, @"C:\folder104", history.CaptureDriveDirectories());
-            Equal(@"D:\latest", restored.DirectoryForDrive(@"d:\"), "A drive remembers its folder after it leaves recent history");
-            Equal(@"E:\", restored.DirectoryForDrive(@"E:\"), "A drive with no visits opens its root");
+            var drives = new DriveLocations();
+            drives.Restore([@"D:\old", @"C:\first"], @"D:\latest");
+            drives.Remember(@"C:\work");
+            drives.Remember(GitPath.Log(@"D:\other", ""));
+            var restored = new DriveLocations();
+            restored.Restore(drives.Capture(), @"C:\work");
+            Equal(@"D:\latest", restored.ForDrive(@"d:\"), "Restoring the panel keeps the last real folder on another drive");
+            Equal(@"E:\", restored.ForDrive(@"E:\"), "A drive with no visits opens its root");
 
             var child = Path.Combine(c.RightPath, "temporary");
             Directory.CreateDirectory(child);

@@ -7,7 +7,6 @@ internal sealed class RecentDirectories
     private readonly List<string> paths = [];
 
     public IReadOnlyList<string> Paths => paths;
-    public void Clear() => paths.Clear();
 
     public void Visit(string path)
     {

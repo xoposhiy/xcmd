@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
 using Xcmd.Core.Browsing;
+using Xcmd.Core.Lifecycle;
 using Xcmd.Probe.Infrastructure;
 using static Xcmd.Probe.Infrastructure.ProbeContext;
 
@@ -39,15 +40,17 @@ public static class HistoryScenarios
         }),
         new("history-recent-unique-and-bounded", "UC15", () =>
         {
-            var history = new DirectoryHistory();
-            history.Visit(@"C:\work");
-            history.Visit(@"C:\work\project");
-            history.Visit(@"c:\WORK");
-            Equal(1, history.PreviousDirectories.Count, "Revisiting a path does not create a duplicate");
-            Equal(@"C:\work\project", history.PreviousDirectories[0], "The current path is excluded");
-            for (var i = 0; i < 120; i++) history.Visit(@"C:\work\project-" + i);
-            Equal(99, history.PreviousDirectories.Count, "History keeps 100 locations including the current one");
-            Equal(@"C:\work\project-118", history.PreviousDirectories[0], "Previous locations start with the most recent");
+            var history = new DirectoryUsageBook();
+            history.RecordWork(@"C:\work");
+            history.RecordWork(@"C:\work\project");
+            history.RecordWork(@"c:\WORK");
+            Equal(2, history.CaptureHistory().Length, "Revisiting a path does not create a duplicate");
+            Equal(@"C:\work\project", history.HistoryFor(@"C:\work", includeCurrent: false).Single(), "The current path is excluded");
+            for (var i = 0; i < 120; i++)
+                history.RecordWork(@"C:\work\project-" + i);
+            var previous = history.HistoryFor(@"C:\work\project-119", includeCurrent: false);
+            Equal(99, previous.Length, "History keeps 100 locations including the current one");
+            Equal(@"C:\work\project-118", previous[0], "Previous locations start with the most recent");
         }),
         new("history-keyboard-restores-cursor", "UC15; UC20", async c =>
         {
@@ -115,7 +118,6 @@ public static class HistoryScenarios
         {
             await c.KeyAsync(Key.R, RawInputModifiers.Control);
             await c.KeyAsync(Key.F5, RawInputModifiers.Control);
-            Equal(0, c.Window.Left.Session.PreviousDirectories.Count, "Refresh and sorting do not create previous directories");
             await c.KeyAsync(Key.Down, RawInputModifiers.Alt);
             var dialog = c.Window.ActiveNavigationDialog!;
             Equal(2, dialog.Directories.ItemCount, "History offers the other starting directory and All Agent Sessions");
@@ -205,14 +207,12 @@ public static class HistoryScenarios
         {
             var panel = c.Window.Left;
             await panel.LoadAsync(Path.Combine(c.LeftPath, "missing"));
-            Equal(0, panel.Session.PreviousDirectories.Count, "A failed read does not enter history");
             var gate = c.FileSystem.PauseNextRead(Path.Combine(c.LeftPath, "folder1"));
             var obsolete = panel.LoadAsync(gate.Path);
             await gate.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5));
             await panel.LoadAsync(Path.Combine(c.LeftPath, "folder2"));
             await obsolete;
             Check(gate.WasCancelled, "A new navigation cancels the old read.");
-            Check(panel.Session.PreviousDirectories.SequenceEqual(new[] { c.LeftPath }), "Only successful navigation enters history.");
             await c.KeyAsync(Key.Tab);
             await c.KeyAsync(Key.Down, RawInputModifiers.Alt);
             var history = c.Window.ActiveNavigationDialog!;
@@ -251,7 +251,7 @@ public static class HistoryScenarios
             Check(!gate.WasCancelled && c.Window.ActiveNavigationDialog == null, "Repeated Enter keeps the original navigation and closes history on success.");
             Equal(c.LeftPath, c.Window.Left.Session.DirectoryPath, "The selected directory opens after its read completes");
             Equal("folder1", c.Window.Left.Current?.Name, "The cursor is restored after a background read");
-            Equal(1, c.Window.Left.Session.PreviousDirectories.Count, "Repeated Enter does not add history entries");
+            Equal(1, c.Window.DirectoryUsage.CaptureHistory().Count(path => path == c.LeftPath), "The shared history has one entry for the destination");
         }),
         new("history-rename-editor-keeps-alt-down", "UC15; UC17", async c =>
         {

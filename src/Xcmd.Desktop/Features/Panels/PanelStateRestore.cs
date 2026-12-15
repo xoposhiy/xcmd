@@ -21,7 +21,7 @@ internal sealed class PanelStateRestore(PanelSession session, PanelFileTable tab
         session.RememberCursor(selection.Current?.Name);
         var offset = table.ScrollOffset;
         return new(session.DirectoryPath, session.SortOrder, selection.Current?.Name, selection.CaptureRowSelection(),
-            session.PreviousDirectories.ToArray(), session.CaptureCursors(),
+            session.CaptureCursors(),
             table.Columns.Capture(), offset.X, offset.Y, rows.CaptureMeasurements(), selection.HasMarks,
             DriveDirectories: session.CaptureDriveDirectories());
     }

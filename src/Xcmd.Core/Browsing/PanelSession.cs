@@ -7,7 +7,7 @@ public sealed class PanelSession(IFileSystem fileSystem)
 {
     private CancellationTokenSource? loading;
     private readonly Dictionary<string, string> cursors = new(StringComparer.OrdinalIgnoreCase);
-    private readonly DirectoryHistory history = new();
+    private readonly DriveLocations drives = new();
     public string DirectoryPath { get; private set; } = "";
     public IReadOnlyList<FileEntry> Entries { get; private set; } = [];
     public SortOrder SortOrder { get; private set; } = new();
@@ -24,9 +24,8 @@ public sealed class PanelSession(IFileSystem fileSystem)
         get; private set;
     }
     public IFileSystem FileSystem => fileSystem;
-    public IReadOnlyList<string> PreviousDirectories => history.PreviousDirectories;
-    public string DirectoryForDrive(string root) => history.DirectoryForDrive(root);
-    public string[] CaptureDriveDirectories() => history.CaptureDriveDirectories();
+    public string DirectoryForDrive(string root) => drives.ForDrive(root);
+    public string[] CaptureDriveDirectories() => drives.Capture();
     public Dictionary<string, string> CaptureCursors() => new(cursors, StringComparer.OrdinalIgnoreCase);
 
     public void RestoreNavigation(PanelState state)
@@ -37,7 +36,7 @@ public sealed class PanelSession(IFileSystem fileSystem)
         cursors.Clear();
         foreach (var cursor in state.Cursors)
             cursors[cursor.Key] = cursor.Value;
-        history.Restore(state.History, DirectoryPath, state.DriveDirectories);
+        drives.Restore(state.DriveDirectories ?? (state.History ?? []).Reverse(), DirectoryPath);
         Revision++;
     }
 
@@ -67,7 +66,7 @@ public sealed class PanelSession(IFileSystem fileSystem)
             var parent = PanelRules.ParentEntry(DirectoryPath);
             var navigationEntries = parent == null ? entries : entries.Prepend(parent);
             Entries = GitPath.IsLog(fullPath) ? navigationEntries.ToArray() : PanelRules.Sort(navigationEntries, SortOrder);
-            history.Visit(DirectoryPath);
+            drives.Remember(DirectoryPath);
             Revision++;
             return true;
         }

@@ -15,7 +15,7 @@ public sealed record WorkspaceState(int Version, PanelState Left, PanelState Rig
     }
 
     public IEnumerable<string> GetDirectoryHistory() => DirectoryHistory ?? new[] { Left, Right }
-        .SelectMany(panel => panel.History.Prepend(panel.DirectoryPath).Select((path, index) => (path, index)))
+        .SelectMany(panel => (panel.History ?? []).Prepend(panel.DirectoryPath).Select((path, index) => (path, index)))
         .OrderBy(visit => visit.index).Select(visit => visit.path);
 
     public void Validate()
@@ -61,7 +61,8 @@ public sealed record WorkspaceState(int Version, PanelState Left, PanelState Rig
     private static void ValidatePanel(PanelState panel)
     {
         if (!ValidDirectoryPath(panel.DirectoryPath) || !ValidPanelNavigation(panel) ||
-            !ValidHistory(panel.History) || panel.DriveDirectories?.All(ValidDirectoryPath) == false || !ValidPanelLayout(panel))
+            panel.History is { } history && !ValidHistory(history) ||
+            panel.DriveDirectories?.All(ValidDirectoryPath) == false || !ValidPanelLayout(panel))
             throw new InvalidDataException("The saved panel state is invalid.");
         ValidateDirectorySizes(panel.Sizes);
         ValidateSearchPanel(panel.SearchResults);

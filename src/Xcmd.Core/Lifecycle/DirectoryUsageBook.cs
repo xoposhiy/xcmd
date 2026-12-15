@@ -32,7 +32,7 @@ public sealed class DirectoryUsageBook
         RememberRestoredDirectory(state.Left, leftDirectory);
         RememberRestoredDirectory(state.Right, rightDirectory);
         Restore(state.UsageVersion >= 2 ? state.Usage ?? [] : []);
-        Seed(state.Left.History.Concat(state.Right.History).Append(state.Left.DirectoryPath).Append(state.Right.DirectoryPath));
+        Seed((state.Left.History ?? []).Concat(state.Right.History ?? []).Append(state.Left.DirectoryPath).Append(state.Right.DirectoryPath));
     }
 
     private void RememberRestoredDirectory(PanelState saved, string current)

@@ -100,7 +100,6 @@ public static class FavoriteScenarios
             c.PressKey(Key.Enter, target: dialog); gate.Release.TrySetResult(); await c.SettleAsync();
             Check(c.Window.ActiveNavigationDialog == null && !gate.WasCancelled, "The original read finishes and closes favorites.");
             Equal(path, c.Window.Left.Session.DirectoryPath, "The selected favorite opens once");
-            Equal(1, c.Window.Left.Session.PreviousDirectories.Count, "Repeated Enter creates one history transition");
         }),
         new("favorites-immediate-persistence-and-legacy-session", "UC16; UC38; saved preferences", async c =>
         {

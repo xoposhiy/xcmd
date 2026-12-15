@@ -155,6 +155,7 @@ public sealed partial class ProbeContext
             failures = search.Session?.Failures,
             results = SearchProbe.Results(search)
         } : null,
+        directoryHistory = Window.DirectoryUsage.CaptureHistory(),
         left = PanelSnapshot(Window.Left),
         right = PanelSnapshot(Window.Right),
         input = InputTrace,
@@ -173,7 +174,6 @@ public sealed partial class ProbeContext
         sort = panel.Session.SortOrder,
         error = panel.Session.Error,
         realizedRows = panel.Table.GetRealizedContainers().Count(),
-        history = panel.Session.PreviousDirectories,
         columns = panel.Table.Columns.Select(column => column.ActualWidth)
     };
 

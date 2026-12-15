@@ -38,6 +38,10 @@ public static class WorkspaceScenarios
             var expected = c.Window.CaptureWorkspace();
             var store = new SessionStore(Path.Combine(c.FixturePath, "session.json"));
             await store.SaveAsync(expected);
+            using var savedSession = JsonDocument.Parse(await File.ReadAllTextAsync(store.Path));
+            Check(!savedSession.RootElement.GetProperty("Left").TryGetProperty("History", out _) &&
+                !savedSession.RootElement.GetProperty("Right").TryGetProperty("History", out _),
+                "The saved workspace writes one shared history");
             await c.Window.InitializeAsync(c.RightPath, c.LeftPath);
             await c.Window.RestoreWorkspaceAsync((await store.ReadAsync())!);
             Equal("right", c.Window.ActivePanel.Id, "The active panel is restored");
@@ -47,7 +51,6 @@ public static class WorkspaceScenarios
             Equal(240d, c.Window.Left.Table.Columns[0].Width.Value, "Column width is restored");
             Equal(1120d, c.Window.Width, "Window width is restored");
             Check(c.Window.Right.Table.IsKeyboardFocusWithin, "The restored active panel receives keyboard focus.");
-            Check(c.Window.Left.Session.PreviousDirectories.Contains(Path.Combine(c.LeftPath, "folder1")), "Directory history is restored.");
             await c.KeyAsync(Key.Down, RawInputModifiers.Alt);
             var history = c.Window.ActiveNavigationDialog!;
             Check(history.Directories.Items.OfType<string>().SequenceEqual([c.LeftPath, Path.Combine(c.LeftPath, "folder1")]),
