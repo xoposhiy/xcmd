@@ -13,24 +13,36 @@ internal static class DependencyRules
 
         foreach (var rule in rules)
         {
-            var from = rule.Forbid?.From ?? rule.AllowOnly!.From;
-            if (!sources.Any(name => NamespacePattern.Matches(from, ModuleName(name, rule.AllowOnly?.ModuleDepth))))
-                problems.Add($"Rule source pattern '{from}' matches no source namespace.");
-            foreach (var pattern in NamespacePattern.All(rule).Skip(1).Distinct(StringComparer.Ordinal))
-            {
-                if (!known.Any(name => NamespacePattern.Matches(pattern, name)))
-                    problems.Add($"Rule pattern '{pattern}' matches no code.");
-            }
-
+            CheckPatterns(rule, sources, known, problems);
             foreach (var source in sources)
-            {
-                if (rule.Forbid is { } forbid && NamespacePattern.Matches(from, source))
-                    Record(bySource[source].Where(edge => MatchesAny(forbid.To, edge.To)), readings);
-                if (rule.AllowOnly is { } allow && NamespacePattern.Matches(from, ModuleName(source, allow.ModuleDepth)))
-                    Record(bySource[source].Where(edge => Forbidden(allow, source, edge.To)), readings);
-            }
+                Record(Violations(rule, source, bySource[source]), readings);
         }
     }
+
+    private static void CheckPatterns(Rule rule, HashSet<string> sources, HashSet<string> known, List<string> problems)
+    {
+        var from = Source(rule);
+        if (!sources.Any(name => NamespacePattern.Matches(from, ModuleName(name, rule.AllowOnly?.ModuleDepth))))
+            problems.Add($"Rule source pattern '{from}' matches no source namespace.");
+        foreach (var pattern in NamespacePattern.All(rule).Skip(1).Distinct(StringComparer.Ordinal))
+        {
+            if (!known.Any(name => NamespacePattern.Matches(pattern, name)))
+                problems.Add($"Rule pattern '{pattern}' matches no code.");
+        }
+    }
+
+    private static IEnumerable<Dependency> Violations(Rule rule, string source, IEnumerable<Dependency> edges)
+    {
+        var from = Source(rule);
+        var forbidden = Enumerable.Empty<Dependency>();
+        if (rule.Forbid is { } forbid && NamespacePattern.Matches(from, source))
+            forbidden = edges.Where(edge => MatchesAny(forbid.To, edge.To));
+        if (rule.AllowOnly is { } allow && NamespacePattern.Matches(from, ModuleName(source, allow.ModuleDepth)))
+            forbidden = forbidden.Concat(edges.Where(edge => Forbidden(allow, source, edge.To)));
+        return forbidden;
+    }
+
+    private static string Source(Rule rule) => rule.Forbid?.From ?? rule.AllowOnly!.From;
 
     private static bool Forbidden(AllowOnlyRule rule, string from, string to)
     {

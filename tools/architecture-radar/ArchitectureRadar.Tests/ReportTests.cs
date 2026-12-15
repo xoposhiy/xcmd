@@ -34,7 +34,7 @@ public sealed class ReportTests
     public void ExplainShowsAllFilesAndTheirDependencyExamples()
     {
         using var output = new StringWriter();
-        TextReport.WriteReading(Metrics.FileClusters, FileCluster(), output, explain: true);
+        TextReport.WriteReading(Metrics.FileClusters, FileCluster(), output, ReadingDetail.Explain);
         var text = output.ToString();
 
         Assert.Contains("Largest.cs + Second.cs + Third.cs + Fourth.cs + Smallest.cs (5 files total)", text, StringComparison.Ordinal);

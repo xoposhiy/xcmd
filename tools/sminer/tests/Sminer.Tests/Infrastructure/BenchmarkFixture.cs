@@ -44,7 +44,7 @@ internal sealed class BenchmarkFixture : IDisposable
     {
         var output = directory.Path(name);
         using var console = new StringWriter();
-        Assert.Equal(0, BenchmarkCommand.Run(directory.Root, output, snapshot, callsFrom, console));
+        Assert.Equal(0, BenchmarkCommand.Run(new BenchmarkRequest(directory.Root, output, snapshot, callsFrom), console));
         return new BenchmarkRun(Assert.Single(Directory.GetDirectories(output)), console.ToString());
     }
 

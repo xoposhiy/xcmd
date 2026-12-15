@@ -64,20 +64,25 @@ public static class HookSettings
         {
             if (hooks[name] is not JsonArray groups)
                 continue;
-            foreach (var group in groups.OfType<JsonObject>().ToList())
-            {
-                if (group["hooks"] is not JsonArray handlers)
-                    continue;
-                foreach (var handler in handlers.OfType<JsonObject>().Where(h => IsOwn(h, command)).ToList())
-                    handlers.Remove(handler);
-                if (handlers.Count == 0)
-                    groups.Remove(group);
-            }
+            RemoveOwnHandlers(groups, command);
             if (groups.Count == 0)
                 hooks.Remove(name);
         }
         if (hooks.Count == 0)
             settings.Remove("hooks");
+    }
+
+    private static void RemoveOwnHandlers(JsonArray groups, string command)
+    {
+        foreach (var group in groups.OfType<JsonObject>().ToList())
+        {
+            if (group["hooks"] is not JsonArray handlers)
+                continue;
+            foreach (var handler in handlers.OfType<JsonObject>().Where(h => IsOwn(h, command)).ToList())
+                handlers.Remove(handler);
+            if (handlers.Count == 0)
+                groups.Remove(group);
+        }
     }
 
     private static bool IsOwn(JsonObject handler, string command) =>

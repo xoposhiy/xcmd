@@ -5,7 +5,7 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
 
-namespace ArchitectureRadar.Core;
+namespace ArchitectureRadar.Core.Sources;
 
 internal sealed class TypeReferences(string path, SemanticModel semantic, SourceText text,
     ConcurrentDictionary<INamedTypeSymbol, TypeId> identities) : CSharpSyntaxWalker
@@ -61,76 +61,46 @@ internal sealed class TypeReferences(string path, SemanticModel semantic, Source
                 var symbol = semantic.GetSymbolInfo(node).Symbol;
                 if (symbol is ILocalSymbol or IRangeVariableSymbol)
                     LocalNames.Add(node.SpanStart);
-                Record(symbol, node.SpanStart);
+                foreach (var type in ReferencedTypes(symbol))
+                    RecordType(type, node.SpanStart);
                 break;
             case ImplicitObjectCreationExpressionSyntax or ImplicitArrayCreationExpressionSyntax or CollectionExpressionSyntax or
                 PredefinedTypeSyntax or CastExpressionSyntax:
                 var info = semantic.GetTypeInfo(node);
                 RecordType(info.Type ?? info.ConvertedType, node.SpanStart);
                 break;
-            case VariableDeclaratorSyntax variable when semantic.GetDeclaredSymbol(variable) is ILocalSymbol:
-                LocalNames.Add(variable.Identifier.SpanStart);
-                break;
-            case SingleVariableDesignationSyntax variable:
-                LocalNames.Add(variable.Identifier.SpanStart);
-                break;
-            case ForEachStatementSyntax loop:
-                LocalNames.Add(loop.Identifier.SpanStart);
-                break;
-            case CatchDeclarationSyntax caught when !caught.Identifier.IsKind(SyntaxKind.None):
-                LocalNames.Add(caught.Identifier.SpanStart);
-                break;
-            case FromClauseSyntax from:
-                LocalNames.Add(from.Identifier.SpanStart);
-                break;
-            case LetClauseSyntax let:
-                LocalNames.Add(let.Identifier.SpanStart);
-                break;
-            case JoinClauseSyntax join:
-                LocalNames.Add(join.Identifier.SpanStart);
-                break;
-            case JoinIntoClauseSyntax into:
-                LocalNames.Add(into.Identifier.SpanStart);
-                break;
-            case QueryContinuationSyntax continuation:
-                LocalNames.Add(continuation.Identifier.SpanStart);
+            default:
+                if (LocalName(node) is { } name)
+                    LocalNames.Add(name.SpanStart);
                 break;
         }
     }
 
-    private void Record(ISymbol? symbol, int position)
+    private SyntaxToken? LocalName(SyntaxNode node) => node switch
     {
-        switch (symbol)
-        {
-            case ITypeSymbol type:
-                RecordType(type, position);
-                break;
-            case IMethodSymbol method:
-                RecordType((method.ReducedFrom ?? method).ContainingType, position);
-                foreach (var argument in method.TypeArguments)
-                    RecordType(argument, position);
-                RecordType(method.ReturnType, position);
-                break;
-            case IPropertySymbol property:
-                RecordType(property.ContainingType, position);
-                RecordType(property.Type, position);
-                break;
-            case IFieldSymbol field:
-                RecordType(field.ContainingType, position);
-                RecordType(field.Type, position);
-                break;
-            case IEventSymbol @event:
-                RecordType(@event.ContainingType, position);
-                RecordType(@event.Type, position);
-                break;
-            case ILocalSymbol local:
-                RecordType(local.Type, position);
-                break;
-            case IParameterSymbol parameter:
-                RecordType(parameter.Type, position);
-                break;
-        }
-    }
+        VariableDeclaratorSyntax variable when semantic.GetDeclaredSymbol(variable) is ILocalSymbol => variable.Identifier,
+        SingleVariableDesignationSyntax variable => variable.Identifier,
+        ForEachStatementSyntax loop => loop.Identifier,
+        CatchDeclarationSyntax caught when !caught.Identifier.IsKind(SyntaxKind.None) => caught.Identifier,
+        FromClauseSyntax from => from.Identifier,
+        LetClauseSyntax let => let.Identifier,
+        JoinClauseSyntax join => join.Identifier,
+        JoinIntoClauseSyntax into => into.Identifier,
+        QueryContinuationSyntax continuation => continuation.Identifier,
+        _ => null
+    };
+
+    private static IEnumerable<ITypeSymbol?> ReferencedTypes(ISymbol? symbol) => symbol switch
+    {
+        ITypeSymbol type => [type],
+        IMethodSymbol method => [(method.ReducedFrom ?? method).ContainingType, .. method.TypeArguments, method.ReturnType],
+        IPropertySymbol property => [property.ContainingType, property.Type],
+        IFieldSymbol field => [field.ContainingType, field.Type],
+        IEventSymbol @event => [@event.ContainingType, @event.Type],
+        ILocalSymbol local => [local.Type],
+        IParameterSymbol parameter => [parameter.Type],
+        _ => []
+    };
 
     private void RecordType(ITypeSymbol? type, int position)
     {

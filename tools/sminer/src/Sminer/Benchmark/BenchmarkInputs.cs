@@ -39,20 +39,25 @@ internal sealed class BenchmarkInputs(string root, IReadOnlyDictionary<string, I
 
     public byte[]? Read(string relative, bool transcript = false)
     {
+        var path = DatasetPath(relative);
+        InputFile? expected = null;
+        if (saved != null && !(transcript && refreshTranscripts) && !saved.TryGetValue(relative, out expected))
+            return transcript ? null : throw new InvalidDataException($"Summary has no input for {relative}.");
+        if (transcript && expected == null && !File.Exists(path))
+            return null;
+        return ReadStableCopy(relative, path, expected);
+    }
+
+    private string DatasetPath(string relative)
+    {
         var path = Path.GetFullPath(relative, root);
         if (Path.IsPathRooted(relative) || Path.GetRelativePath(root, path).Split(Path.DirectorySeparatorChar)[0] == "..")
             throw new InvalidDataException($"Input path is outside the dataset: {relative}");
+        return path;
+    }
 
-        InputFile? expected = null;
-        if (saved != null && !(transcript && refreshTranscripts) && !saved.TryGetValue(relative, out expected))
-        {
-            if (transcript)
-                return null;
-            throw new InvalidDataException($"Summary has no input for {relative}.");
-        }
-        if (transcript && expected == null && !File.Exists(path))
-            return null;
-
+    private byte[] ReadStableCopy(string relative, string path, InputFile? expected)
+    {
         for (var attempt = 0; attempt < 40; attempt++)
         {
             if (TryRead(path, expected, out var data, out var modified))

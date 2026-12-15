@@ -3,7 +3,7 @@ using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
-namespace ArchitectureRadar.Core;
+namespace ArchitectureRadar.Core.Sources;
 
 internal sealed class CognitiveComplexity : CSharpSyntaxWalker
 {

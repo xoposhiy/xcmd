@@ -63,7 +63,10 @@ public static class DifferencesCommand
             .ThenBy(item => item.Call.Key.Session, StringComparer.Ordinal)
             .ThenBy(item => item.Call.Key.Call, StringComparer.Ordinal).ToArray();
         var selected = filters.Limit is { } limit ? results.Take(limit).ToArray() : results;
-        PrintCounts(run, filters.Level, compared.Length, results, selected.Length, console);
+        console.WriteLine(run);
+        PrintCounts(filters.Level, compared.Length, results, console);
+        if (selected.Length != results.Length)
+            console.WriteLine($"Showing {selected.Length} of {results.Length} calls.");
         var details = filters.Details ? ReadDetails(inputs, selected) : null;
         foreach (var item in selected)
             PrintCall(item, details, console);
@@ -91,15 +94,12 @@ public static class DifferencesCommand
         throw new DirectoryNotFoundException($"No benchmark runs in {runsRoot}. Run benchmark first or pass --run DIR.");
     }
 
-    private static void PrintCounts(string run, ScoreLevel level, int compared, CallDifferences[] results, int shown, TextWriter console)
+    private static void PrintCounts(ScoreLevel level, int compared, CallDifferences[] results, TextWriter console)
     {
-        console.WriteLine(run);
         console.WriteLine($"{level} differences: {results.Sum(item => item.Files.Length)} in {results.Length} of {compared} compared calls.");
         foreach (var tool in results.GroupBy(item => (item.Call.Key.Agent, item.Call.Tool))
             .OrderByDescending(group => group.Sum(item => item.Files.Length)))
             console.WriteLine($"  {tool.Key.Agent} / {tool.Key.Tool}: {tool.Sum(item => item.Files.Length)} in {tool.Count()} calls");
-        if (shown != results.Length)
-            console.WriteLine($"Showing {shown} of {results.Length} calls.");
     }
 
     private static Dictionary<CallKey, ToolCall> ReadDetails(BenchmarkInputs inputs, CallDifferences[] selected)

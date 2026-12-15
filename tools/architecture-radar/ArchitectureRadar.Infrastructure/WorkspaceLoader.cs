@@ -3,11 +3,15 @@ using System.Collections.Concurrent;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.MSBuild;
 using ArchitectureRadar.Core;
+using ArchitectureRadar.Core.Sources;
 
 namespace ArchitectureRadar.Infrastructure;
 
 public static class WorkspaceLoader
 {
+    private sealed record LoadedProject(ProjectSelection Selection, Project Project, Compilation Compilation);
+    private sealed record SourceDocument(Document Source, SourceAnalysis Analysis, ProjectSelection Selection);
+
     public static async Task<Report> Measure(string root, RadarConfiguration configuration, bool baseline = false,
         bool includeClusterEvidence = false)
     {
@@ -28,12 +32,22 @@ public static class WorkspaceLoader
         });
         var diagnostics = new ConcurrentQueue<WorkspaceDiagnostic>();
         using var registration = workspace.RegisterWorkspaceFailedHandler(args => diagnostics.Enqueue(args.Diagnostic));
-        var solution = await OpenSolution(workspace, root, projects);
+        var loaded = await Compile(await OpenSolution(workspace, root, projects), root, projects);
+        var measured = loaded.Where(item => item.Selection.Measure).Select(item => item.Compilation.AssemblyName!).ToArray();
+        var known = KnownNamespaces(loaded);
+        var documents = SourceDocuments(root, configuration.StoryTag, loaded);
 
-        var known = new HashSet<string>(StringComparer.Ordinal);
-        var assemblies = new HashSet<AssemblyIdentity>();
-        var measured = new List<string>();
-        var documents = new List<(Document Source, SourceAnalysis Analysis, ProjectSelection Selection)>();
+        var failures = diagnostics.Where(diagnostic => diagnostic.Kind == WorkspaceDiagnosticKind.Failure)
+            .Select(diagnostic => diagnostic.Message).Distinct(StringComparer.Ordinal).ToArray();
+        if (failures.Length > 0)
+            return new Report(scope, 0, [], failures.Append("Restore the selected projects and run radar again.").ToArray());
+
+        var files = await ReadFiles(root, documents);
+        return Measurement.Run(new SourceModel(measured, files, known), configuration, scope, includeClusterEvidence);
+    }
+
+    private static async Task<LoadedProject[]> Compile(Solution solution, string root, ProjectSelection[] projects)
+    {
         var selected = projects.Select(selection =>
         {
             var path = Path.GetFullPath(selection.Path, root);
@@ -42,46 +56,48 @@ public static class WorkspaceLoader
                 throw new InvalidDataException($"Could not load {selection.Path}.");
             return (selection, project);
         });
-        var loaded = await Task.WhenAll(selected.Select(async item =>
+        return await Task.WhenAll(selected.Select(async item =>
         {
             var (selection, project) = item;
             var compilation = await project.GetCompilationAsync()
                 ?? throw new InvalidDataException($"Could not compile the source model for {selection.Path}.");
-            return (selection, project, compilation);
+            return new LoadedProject(selection, project, compilation);
         }));
-        foreach (var (selection, project, compilation) in loaded)
+    }
+
+    private static HashSet<string> KnownNamespaces(IEnumerable<LoadedProject> loaded)
+    {
+        var known = new HashSet<string>(StringComparer.Ordinal);
+        var assemblies = new HashSet<AssemblyIdentity>();
+        foreach (var assembly in loaded.SelectMany(item => item.Compilation.SourceModule.ReferencedAssemblySymbols))
         {
-            if (selection.Measure)
-                measured.Add(compilation.AssemblyName!);
-            foreach (var assembly in compilation.SourceModule.ReferencedAssemblySymbols)
-            {
-                if (assemblies.Add(assembly.Identity))
-                    Visit(assembly.GlobalNamespace, known);
-            }
-
-            var analysis = new SourceAnalysis(compilation);
-            documents.AddRange(project.Documents.Where(document => document.FilePath is not null && IsSource(root, document.FilePath))
-                .DistinctBy(document => document.FilePath, StringComparer.OrdinalIgnoreCase)
-                .Select(document => (document, analysis, selection)));
+            if (assemblies.Add(assembly.Identity))
+                Visit(assembly.GlobalNamespace, known);
         }
+        return known;
+    }
 
-        var failures = diagnostics.Where(diagnostic => diagnostic.Kind == WorkspaceDiagnosticKind.Failure)
-            .Select(diagnostic => diagnostic.Message).Distinct(StringComparer.Ordinal).ToArray();
-        if (failures.Length > 0)
-            return new Report(scope, 0, [], failures.Append("Restore the selected projects and run radar again.").ToArray());
+    private static SourceDocument[] SourceDocuments(string root, string storyTag, IEnumerable<LoadedProject> loaded) =>
+        loaded.SelectMany(item =>
+        {
+            var analysis = new SourceAnalysis(item.Compilation, storyTag);
+            return item.Project.Documents.Where(document => document.FilePath is not null && IsSource(root, document.FilePath))
+                .DistinctBy(document => document.FilePath, StringComparer.OrdinalIgnoreCase)
+                .Select(document => new SourceDocument(document, analysis, item.Selection));
+        }).ToArray();
 
-        var files = new SourceFile?[documents.Count];
-        await Parallel.ForEachAsync(Enumerable.Range(0, documents.Count),
+    private static async Task<SourceFile[]> ReadFiles(string root, SourceDocument[] documents)
+    {
+        var files = new SourceFile?[documents.Length];
+        await Parallel.ForEachAsync(Enumerable.Range(0, documents.Length),
             new ParallelOptions { MaxDegreeOfParallelism = Math.Min(8, Environment.ProcessorCount) }, async (index, cancellation) =>
         {
             var (source, analysis, selection) = documents[index];
             var tree = await source.GetSyntaxTreeAsync(cancellation);
             if (tree is not null && !SourceAnalysis.Generated(tree, cancellation))
-                files[index] = analysis.Read(Repository.Relative(root, tree.FilePath), tree, selection.Measure,
-                    selection.NeedsStory, configuration.StoryTag);
+                files[index] = analysis.Read(Repository.Relative(root, tree.FilePath), tree, selection.Measure, selection.NeedsStory);
         });
-        return Measurement.Run(new SourceModel(measured, files.OfType<SourceFile>().ToArray(), known), configuration, scope,
-            includeClusterEvidence);
+        return files.OfType<SourceFile>().ToArray();
     }
 
     private static bool IsSource(string root, string path)

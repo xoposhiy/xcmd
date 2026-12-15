@@ -45,24 +45,25 @@ public sealed record RadarConfiguration(
     private void ValidateLevels(List<string> problems)
     {
         foreach (var (name, levels) in Levels ?? [])
-        {
-            if (!MeasuredMetrics.TryGetValue(name, out var metric))
-            {
-                problems.Add($"Unknown metric '{name}' in levels.");
-                continue;
-            }
-            if (levels is null)
-                continue;
-            foreach (var (kind, values) in levels.Where(entry => !ValidLimits(metric, entry.Key, entry.Value)))
-                problems.Add($"Invalid limits for {name}/{kind}.");
-        }
+            ValidateMetricLevels(name, levels, problems);
         foreach (var metric in MeasuredMetrics.Values)
-            foreach (var kind in metric.Kinds)
-            {
-                if (Levels is null || !Levels.TryGetValue(metric.Id, out var limits) || limits is null || !limits.ContainsKey(kind))
-                    problems.Add($"Missing limits for {metric.Id}/{kind}.");
-            }
+            foreach (var kind in metric.Kinds.Where(kind => !HasLimits(metric, kind)))
+                problems.Add($"Missing limits for {metric.Id}/{kind}.");
     }
+
+    private static void ValidateMetricLevels(string name, Dictionary<ModuleKind, int[]>? levels, List<string> problems)
+    {
+        if (!MeasuredMetrics.TryGetValue(name, out var metric))
+        {
+            problems.Add($"Unknown metric '{name}' in levels.");
+            return;
+        }
+        foreach (var (kind, _) in (levels ?? []).Where(entry => !ValidLimits(metric, entry.Key, entry.Value)))
+            problems.Add($"Invalid limits for {name}/{kind}.");
+    }
+
+    private bool HasLimits(Metric metric, ModuleKind kind) =>
+        Levels is not null && Levels.TryGetValue(metric.Id, out var limits) && limits is not null && limits.ContainsKey(kind);
 
     private static bool ValidLimits(Metric metric, ModuleKind kind, int[] limits) =>
         metric.Kinds.Contains(kind) && limits is [>= 0, >= 0] && limits[0] <= limits[1] &&

@@ -1,5 +1,6 @@
 // @tests code-health, quality-checks
 using ArchitectureRadar.Core;
+using ArchitectureRadar.Core.Sources;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
@@ -12,9 +13,9 @@ internal static class SampleSources
         var trees = files.Select(file => CSharpSyntaxTree.ParseText(file.Code, path: file.Path)).ToArray();
         var reference = MetadataReference.CreateFromFile(typeof(object).Assembly.Location);
         var compilation = CSharpCompilation.Create("Example", trees, [reference], new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
-        var analysis = new SourceAnalysis(compilation);
+        var analysis = new SourceAnalysis(compilation, "@implements");
         return new SourceModel(["Example"], trees.Select((tree, index) =>
-            analysis.Read(files[index].Path, tree, files[index].Measure, files[index].Measure, "@implements")).ToArray(),
+            analysis.Read(files[index].Path, tree, files[index].Measure, files[index].Measure)).ToArray(),
             new HashSet<string>(StringComparer.Ordinal) { "System" });
     }
 

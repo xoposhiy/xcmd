@@ -46,11 +46,11 @@ public static class Repository
     public static (ProjectSelection[] Projects, string[] Problems) SelectProjects(string root, CodeScope scope)
     {
         var problems = new List<string>();
-        var paths = new Dictionary<string, (bool Measure, bool RulesOnly, bool NeedsStory)>(StringComparer.OrdinalIgnoreCase);
+        var paths = new Dictionary<string, ProjectRoles>(StringComparer.OrdinalIgnoreCase);
         var projects = FindProjects(root).Select(path => Relative(root, path)).ToArray();
-        Add(scope.Measure, "measure", (true, false, false));
-        Add(scope.RulesOnly ?? [], "rulesOnly", (false, true, false));
-        Add(scope.RequireStories ?? scope.Measure, "requireStories", (false, false, true));
+        AddRole(scope.Measure, "measure", new ProjectRoles(Measure: true));
+        AddRole(scope.RulesOnly ?? [], "rulesOnly", new ProjectRoles(RulesOnly: true));
+        AddRole(scope.RequireStories ?? scope.Measure, "requireStories", new ProjectRoles(NeedsStory: true));
         foreach (var (path, selected) in paths)
         {
             if (selected.Measure && selected.RulesOnly)
@@ -61,28 +61,35 @@ public static class Repository
         return (paths.Where(item => item.Value.Measure || item.Value.RulesOnly).OrderBy(item => item.Key, StringComparer.Ordinal)
             .Select(item => new ProjectSelection(item.Key, item.Value.Measure, item.Value.NeedsStory)).ToArray(), problems.ToArray());
 
-        void Add(string[] patterns, string name, (bool Measure, bool RulesOnly, bool NeedsStory) flags)
+        void AddRole(string[] patterns, string name, ProjectRoles role)
         {
             foreach (var pattern in patterns)
             {
-                if (string.IsNullOrWhiteSpace(pattern) || pattern.Contains('\\') || pattern.StartsWith('/') ||
-                    pattern.Split('/').Any(part => part is "." or ".." or ""))
-                {
-                    problems.Add($"Invalid project pattern '{pattern}' in code.{name}.");
-                    continue;
-                }
-
-                var matches = new Matcher(StringComparison.OrdinalIgnoreCase).AddInclude(pattern).Match(projects).Files.ToArray();
-                if (matches.Length == 0)
-                    problems.Add($"Project pattern '{pattern}' in code.{name} matches no projects.");
-                foreach (var match in matches)
-                {
-                    var existing = paths.GetValueOrDefault(match.Path);
-                    paths[match.Path] = (existing.Measure || flags.Measure, existing.RulesOnly || flags.RulesOnly,
-                        existing.NeedsStory || flags.NeedsStory);
-                }
+                foreach (var match in MatchProjects(projects, pattern, name, problems))
+                    paths[match] = paths.GetValueOrDefault(match).With(role);
             }
         }
+    }
+
+    private static IEnumerable<string> MatchProjects(string[] projects, string pattern, string name, List<string> problems)
+    {
+        if (string.IsNullOrWhiteSpace(pattern) || pattern.Contains('\\') || pattern.StartsWith('/') ||
+            pattern.Split('/').Any(part => part is "." or ".." or ""))
+        {
+            problems.Add($"Invalid project pattern '{pattern}' in code.{name}.");
+            return [];
+        }
+
+        var matches = new Matcher(StringComparison.OrdinalIgnoreCase).AddInclude(pattern).Match(projects).Files.Select(match => match.Path).ToArray();
+        if (matches.Length == 0)
+            problems.Add($"Project pattern '{pattern}' in code.{name} matches no projects.");
+        return matches;
+    }
+
+    private readonly record struct ProjectRoles(bool Measure = false, bool RulesOnly = false, bool NeedsStory = false)
+    {
+        public ProjectRoles With(ProjectRoles other) =>
+            new(Measure || other.Measure, RulesOnly || other.RulesOnly, NeedsStory || other.NeedsStory);
     }
 
     public static string Relative(string root, string path) => Path.GetRelativePath(root, path).Replace('\\', '/');

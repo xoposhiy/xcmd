@@ -3,15 +3,32 @@ namespace ArchitectureRadar.Core;
 
 internal sealed record Duplicate(int Start, int Length, Location Other);
 
-internal static class DuplicateBlocks
+internal sealed class DuplicateBlocks
 {
     private const ulong Factor = 16777619;
     private readonly record struct Window(int File, int Start);
 
+    private readonly SourceFile[] files;
+    private readonly int minimum;
+    private readonly List<Duplicate>[] matches;
+
+    private DuplicateBlocks(SourceFile[] files, int minimum)
+    {
+        this.files = files;
+        this.minimum = minimum;
+        matches = files.Select(_ => new List<Duplicate>()).ToArray();
+    }
+
     public static IReadOnlyList<Duplicate>[] Find(SourceFile[] files, int minimum)
     {
+        var search = new DuplicateBlocks(files, minimum);
+        search.FindAll();
+        return search.matches.Select(Maximal).ToArray();
+    }
+
+    private void FindAll()
+    {
         var index = new Dictionary<ulong, List<Window>>();
-        var matches = files.Select(_ => new List<Duplicate>()).ToArray();
         ulong leadingFactor = 1;
         for (var i = 1; i < minimum; i++)
             leadingFactor = unchecked(leadingFactor * Factor);
@@ -29,41 +46,42 @@ internal static class DuplicateBlocks
                 if (!index.TryGetValue(hash, out var previous))
                     index.Add(hash, previous = []);
                 var window = new Window(file, start);
-                RecordMatches(files, matches, window, previous, minimum);
+                RecordMatches(window, previous);
                 previous.Add(window);
             }
         }
-
-        return matches.Select(Maximal).ToArray();
     }
 
-    private static void RecordMatches(SourceFile[] files, List<Duplicate>[] matches, Window current, List<Window> previous, int minimum)
+    private void RecordMatches(Window current, List<Window> previous)
     {
-        var file = files[current.File];
         foreach (var other in previous)
         {
-            var otherFile = files[other.File];
             var maximum = current.File == other.File ? current.Start - other.Start : int.MaxValue;
-            if (maximum < minimum)
+            if (maximum < minimum || ContinuesEarlierMatch(current, other))
                 continue;
-            if (current.Start > 0 && other.Start > 0 && file.Tokens[current.Start - 1].Value == otherFile.Tokens[other.Start - 1].Value)
-                continue;
-            var count = SharedLength(file.Tokens, current.Start, otherFile.Tokens, other.Start, maximum);
+            var count = SharedLength(current, other, maximum);
             if (count < minimum)
                 continue;
-            matches[current.File].Add(new Duplicate(current.Start, count, new Location(otherFile.Path, otherFile.Tokens[other.Start].Line)));
-            matches[other.File].Add(new Duplicate(other.Start, count, new Location(file.Path, file.Tokens[current.Start].Line)));
+            matches[current.File].Add(new Duplicate(current.Start, count, StartOf(other)));
+            matches[other.File].Add(new Duplicate(other.Start, count, StartOf(current)));
         }
     }
 
-    private static int SharedLength(IReadOnlyList<CodeToken> left, int first, IReadOnlyList<CodeToken> right, int second, int maximum)
+    private bool ContinuesEarlierMatch(Window current, Window other) =>
+        current.Start > 0 && other.Start > 0 && Token(current, -1) == Token(other, -1);
+
+    private int SharedLength(Window current, Window other, int maximum)
     {
         var count = 0;
-        var limit = Math.Min(maximum, Math.Min(left.Count - first, right.Count - second));
-        while (count < limit && left[first + count].Value == right[second + count].Value)
+        var limit = Math.Min(maximum, Math.Min(files[current.File].Tokens.Count - current.Start, files[other.File].Tokens.Count - other.Start));
+        while (count < limit && Token(current, count) == Token(other, count))
             count++;
         return count;
     }
+
+    private string Token(Window window, int offset) => files[window.File].Tokens[window.Start + offset].Value;
+
+    private Location StartOf(Window window) => new(files[window.File].Path, files[window.File].Tokens[window.Start].Line);
 
     private static IReadOnlyList<Duplicate> Maximal(List<Duplicate> matches)
     {

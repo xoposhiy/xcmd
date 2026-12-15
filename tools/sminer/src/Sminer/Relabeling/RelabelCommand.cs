@@ -22,55 +22,61 @@ public static class RelabelCommand
         }
 
         var transcripts = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
-        var before = new Dictionary<string, int>();
-        var after = new Dictionary<string, int>();
-        int relabeled = 0, kept = 0, missing = 0;
-
+        var tally = new Tally();
         foreach (var file in Directory.EnumerateFiles(store.CallsDirectory, "*.jsonl").Order())
-        {
-            var lines = new List<string>();
-            var changed = false;
-            foreach (var line in File.ReadLines(file))
-            {
-                if (string.IsNullOrWhiteSpace(line) || JsonNode.Parse(line) is not JsonObject record)
-                {
-                    lines.Add(line);
-                    continue;
-                }
-                Count(record["labels"], before);
-                var outcome = Relabel(record, store, transcripts);
-                switch (outcome)
-                {
-                    case Outcome.Relabeled:
-                        relabeled++;
-                        changed = true;
-                        break;
-                    case Outcome.Kept:
-                        kept++;
-                        break;
-                    case Outcome.NoTranscript:
-                        missing++;
-                        break;
-                }
-                Count(record["labels"], after);
-                lines.Add(outcome == Outcome.Relabeled ? record.ToJsonString(DatasetStore.Json) : line);
-            }
-            if (!changed)
-                continue;
-            var temporary = file + ".tmp";
-            File.WriteAllLines(temporary, lines);
-            File.Move(temporary, file, overwrite: true);
-        }
-
-        Console.WriteLine($"relabeled {relabeled}, kept {kept} without stored candidates, {missing} without transcript records");
-        foreach (var action in before.Keys.Union(after.Keys).Order())
-            Console.WriteLine($"  {action,-12} {before.GetValueOrDefault(action),7} -> {after.GetValueOrDefault(action)}");
+            RelabelFile(file, store, transcripts, tally);
+        tally.Print();
         return 0;
+    }
+
+    private static void RelabelFile(string file, DatasetStore store, Dictionary<string, string[]> transcripts, Tally tally)
+    {
+        var lines = new List<string>();
+        var changed = false;
+        foreach (var line in File.ReadLines(file))
+        {
+            if (string.IsNullOrWhiteSpace(line) || JsonNode.Parse(line) is not JsonObject record)
+            {
+                lines.Add(line);
+                continue;
+            }
+            Count(record["labels"], tally.Before);
+            var outcome = Relabel(record, store, transcripts);
+            tally.Add(outcome);
+            Count(record["labels"], tally.After);
+            changed |= outcome == Outcome.Relabeled;
+            lines.Add(outcome == Outcome.Relabeled ? record.ToJsonString(DatasetStore.Json) : line);
+        }
+        if (!changed)
+            return;
+        var temporary = file + ".tmp";
+        File.WriteAllLines(temporary, lines);
+        File.Move(temporary, file, overwrite: true);
     }
 
     private enum Outcome
     {
         Relabeled, Kept, NoTranscript
+    }
+
+    /// <summary>Counts the outcomes and the label actions before and after the relabeling.</summary>
+    private sealed class Tally
+    {
+        private readonly Dictionary<Outcome, int> outcomes = [];
+
+        public Dictionary<string, int> Before { get; } = [];
+        public Dictionary<string, int> After { get; } = [];
+
+        public void Add(Outcome outcome) => outcomes[outcome] = outcomes.GetValueOrDefault(outcome) + 1;
+
+        public void Print()
+        {
+            Console.WriteLine($"relabeled {outcomes.GetValueOrDefault(Outcome.Relabeled)}, " +
+                $"kept {outcomes.GetValueOrDefault(Outcome.Kept)} without stored candidates, " +
+                $"{outcomes.GetValueOrDefault(Outcome.NoTranscript)} without transcript records");
+            foreach (var action in Before.Keys.Union(After.Keys).Order())
+                Console.WriteLine($"  {action,-12} {Before.GetValueOrDefault(action),7} -> {After.GetValueOrDefault(action)}");
+        }
     }
 
     private static Outcome Relabel(JsonObject record, DatasetStore store, Dictionary<string, string[]> transcripts)

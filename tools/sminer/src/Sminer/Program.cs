@@ -22,8 +22,8 @@ return command switch
 {
     "hook" when args.Length >= 2 && Enum.TryParse<Agent>(args[1], ignoreCase: true, out var agent) => HookPipe.RunHook(agent),
     "collect" => CollectCommand.Run(dataset),
-    "benchmark" => BenchmarkCommand.Run(dataset, Option("--output") ?? Path.Combine(root, "runs"),
-        Option("--snapshot"), Option("--calls-from")),
+    "benchmark" => BenchmarkCommand.Run(new BenchmarkRequest(dataset, Option("--output") ?? Path.Combine(root, "runs"),
+        Option("--snapshot"), Option("--calls-from"))),
     "differences" => DifferencesCommand.Run(Path.Combine(root, "runs"), args[1..]),
     "review" => ReviewCommand.Run(dataset, Option("--runs") ?? Path.Combine(root, "runs"),
         int.Parse(Option("--port") ?? "5177"), Option("--predictions")),

@@ -34,20 +34,29 @@ internal static class DependencyGraph
         var edges = dependencies.Where(edge => names.Contains(edge.To) && names.Contains(edge.From))
             .OrderBy(edge => edge.Location.Path, StringComparer.Ordinal).ThenBy(edge => edge.Location.Line)
             .DistinctBy(edge => (edge.From, edge.To)).ToLookup(edge => edge.From, StringComparer.Ordinal);
+        return new ClusterSearch(edges).FindAll(names.Order(StringComparer.Ordinal));
+    }
 
-        var numbers = new Dictionary<string, int>(StringComparer.Ordinal);
-        var low = new Dictionary<string, int>(StringComparer.Ordinal);
-        var stack = new Stack<string>();
-        var active = new HashSet<string>(StringComparer.Ordinal);
-        var clusters = new List<Cluster>();
-        foreach (var name in names.Order(StringComparer.Ordinal))
+    /// <summary>Finds strongly connected components with Tarjan's algorithm.</summary>
+    private sealed class ClusterSearch(ILookup<string, Dependency> edges)
+    {
+        private readonly Dictionary<string, int> numbers = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, int> low = new(StringComparer.Ordinal);
+        private readonly Stack<string> stack = new();
+        private readonly HashSet<string> active = new(StringComparer.Ordinal);
+        private readonly List<Cluster> clusters = [];
+
+        public List<Cluster> FindAll(IEnumerable<string> names)
         {
-            if (!numbers.ContainsKey(name))
-                Visit(name);
+            foreach (var name in names)
+            {
+                if (!numbers.ContainsKey(name))
+                    Visit(name);
+            }
+            return clusters;
         }
-        return clusters;
 
-        void Visit(string name)
+        private void Visit(string name)
         {
             low[name] = numbers[name] = numbers.Count;
             stack.Push(name);
@@ -65,8 +74,12 @@ internal static class DependencyGraph
                 }
             }
 
-            if (low[name] != numbers[name])
-                return;
+            if (low[name] == numbers[name])
+                AddCluster(PopComponent(name));
+        }
+
+        private HashSet<string> PopComponent(string root)
+        {
             var members = new HashSet<string>(StringComparer.Ordinal);
             string member;
             do
@@ -74,8 +87,12 @@ internal static class DependencyGraph
                 member = stack.Pop();
                 active.Remove(member);
                 members.Add(member);
-            } while (member != name);
+            } while (member != root);
+            return members;
+        }
 
+        private void AddCluster(HashSet<string> members)
+        {
             if (members.Count <= 1)
                 return;
             var sortedMembers = members.Order(StringComparer.Ordinal).ToArray();

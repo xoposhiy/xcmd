@@ -69,17 +69,9 @@ public sealed class Collector(
             if (string.Equals(processes.Image(access.ProcessId), "sminer.exe", StringComparison.OrdinalIgnoreCase))
                 return;
             var taken = false;
-            foreach (var call in open.Values)
+            foreach (var call in open.Values.Where(call => call.Covers(root, access.Time)))
             {
-                if (call.AgentProcessId != root || access.Time < call.Started)
-                    continue;
-                if (call.Ended is { } ended && access.Time > ended)
-                    continue;
-                var known = call.Accesses.GetValueOrDefault(access.Path);
-                var kind = access.Kind;
-                if (kind.HasFlag(AccessKind.Read) && !known.HasFlag(AccessKind.Write))
-                    kind |= AccessKind.ReadBeforeWrite;
-                call.Accesses[access.Path] = known | kind;
+                call.Record(access.Path, access.Kind);
                 taken = true;
             }
             if (!taken && closed.Any(call => call.AgentProcessId == root && access.Time >= call.Started && access.Time <= call.Ended))
@@ -100,6 +92,16 @@ public sealed class Collector(
             open[key] = new OpenCall(pre, agentProcess, DateTime.Now);
             watchedCount = open.Count + closed.Count;
         }
+    }
+
+    /// <summary>Existing files that the hook input or output names.</summary>
+    private HashSet<string> Mentions(HookMessage post, Dictionary<string, AccessKind> accesses)
+    {
+        var hookText = JsonStrings.Text(post.Payload["tool_input"], post.Payload["tool_response"]);
+        var mentions = new HashSet<string>(
+            PathMentions.Find(hookText, post.WorkingDirectory, homes.UserHome, File.Exists), StringComparer.OrdinalIgnoreCase);
+        mentions.UnionWith(PathMentions.FindAccessed(hookText, accesses.Select(access => (access.Key, access.Value))).Where(File.Exists));
+        return mentions;
     }
 
     private async Task Close(CallKey key, HookMessage post)
@@ -127,10 +129,7 @@ public sealed class Collector(
             accesses = new(call.Accesses, StringComparer.OrdinalIgnoreCase);
         }
 
-        var hookText = JsonStrings.Text(post.Payload["tool_input"], post.Payload["tool_response"]);
-        var mentions = new HashSet<string>(
-            PathMentions.Find(hookText, post.WorkingDirectory, homes.UserHome, File.Exists), StringComparer.OrdinalIgnoreCase);
-        mentions.UnionWith(PathMentions.FindAccessed(hookText, accesses.Select(access => (access.Key, access.Value))).Where(File.Exists));
+        var mentions = Mentions(post, accesses);
         AtomicSaves.Mark(accesses, mentions, call.Started);
         var snapshot = Snapshots.Take(SnapshotOrder(accesses, mentions));
 
@@ -289,6 +288,17 @@ public sealed class Collector(
             get; set;
         }
         public Dictionary<string, AccessKind> Accesses { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+        public bool Covers(int agentProcessId, DateTime time) =>
+            AgentProcessId == agentProcessId && time >= Started && !(Ended is { } ended && time > ended);
+
+        public void Record(string path, AccessKind kind)
+        {
+            var known = Accesses.GetValueOrDefault(path);
+            if (kind.HasFlag(AccessKind.Read) && !known.HasFlag(AccessKind.Write))
+                kind |= AccessKind.ReadBeforeWrite;
+            Accesses[path] = known | kind;
+        }
     }
 
     private sealed record PendingCall(

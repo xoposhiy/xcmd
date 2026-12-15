@@ -3,6 +3,11 @@ using ArchitectureRadar.Core;
 
 namespace ArchitectureRadar.Cli;
 
+public enum ReadingDetail
+{
+    Summary, Verbose, Explain
+}
+
 public static class TextReport
 {
     public static void Write(Report report, TextWriter output, bool verbose)
@@ -12,28 +17,33 @@ public static class TextReport
         var categories = report.Categories.Select(category => (category, Worst(category)))
             .OrderByDescending(item => item.Item2).ThenBy(item => item.category.Metric.Name, StringComparer.Ordinal);
         foreach (var (category, worst) in categories)
-        {
-            var hot = category.Readings.Where(reading => reading.Hot)
-                .OrderByDescending(reading => reading.Level).ThenByDescending(reading => reading.Value)
-                .ThenBy(reading => reading.Module.Label, StringComparer.Ordinal).ToArray();
-            var exceptions = category.Readings.Where(reading => reading.Exception is not null).ToArray();
-            if (!verbose && hot.Length == 0 && exceptions.Length == 0)
-                continue;
-            output.WriteLine();
-            output.WriteLine($"{LevelName(worst).ToUpperInvariant(),-9} {category.Metric.Name}");
-            output.WriteLine($"  {category.Metric.Definition}");
-            foreach (var reading in hot.Take(verbose ? hot.Length : 5))
-                WriteReading(category.Metric, reading, output, verbose);
-            if (!verbose && hot.Length > 5)
-                output.WriteLine($"  and {hot.Length - 5} more");
-            foreach (var reading in exceptions)
-                WriteReading(category.Metric, reading, output, verbose);
-        }
+            WriteCategory(category, worst, output, verbose);
         WriteProblems(report, output);
     }
 
-    public static void WriteReading(Metric metric, Reading reading, TextWriter output, bool verbose = false, bool explain = false)
+    private static void WriteCategory(Category category, Level worst, TextWriter output, bool verbose)
     {
+        var hot = category.Readings.Where(reading => reading.Hot)
+            .OrderByDescending(reading => reading.Level).ThenByDescending(reading => reading.Value)
+            .ThenBy(reading => reading.Module.Label, StringComparer.Ordinal).ToArray();
+        var exceptions = category.Readings.Where(reading => reading.Exception is not null).ToArray();
+        if (!verbose && hot.Length == 0 && exceptions.Length == 0)
+            return;
+        var detail = verbose ? ReadingDetail.Verbose : ReadingDetail.Summary;
+        output.WriteLine();
+        output.WriteLine($"{LevelName(worst).ToUpperInvariant(),-9} {category.Metric.Name}");
+        output.WriteLine($"  {category.Metric.Definition}");
+        foreach (var reading in hot.Take(verbose ? hot.Length : 5))
+            WriteReading(category.Metric, reading, output, detail);
+        if (!verbose && hot.Length > 5)
+            output.WriteLine($"  and {hot.Length - 5} more");
+        foreach (var reading in exceptions)
+            WriteReading(category.Metric, reading, output, detail);
+    }
+
+    public static void WriteReading(Metric metric, Reading reading, TextWriter output, ReadingDetail detail = ReadingDetail.Summary)
+    {
+        var explain = detail == ReadingDetail.Explain;
         var label = ReadingLabel(metric, reading, explain);
         if (metric == Metrics.Rules && reading.Module.Location is { } location)
         {
@@ -47,7 +57,7 @@ public static class TextReport
         if (!explain && (metric == Metrics.FileClusters || metric == Metrics.NamespaceClusters))
             return;
         var evidence = reading.Evidence ?? [];
-        var shown = verbose || explain ? evidence.Count : Math.Min(1, evidence.Count);
+        var shown = detail == ReadingDetail.Summary ? Math.Min(1, evidence.Count) : evidence.Count;
         foreach (var edge in evidence.Take(shown))
             output.WriteLine($"    {edge.From} -> {edge.To}  ({edge.Location})");
         if (shown < evidence.Count)

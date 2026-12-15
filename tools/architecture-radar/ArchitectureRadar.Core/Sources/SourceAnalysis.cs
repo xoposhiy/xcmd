@@ -5,14 +5,14 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
 
-namespace ArchitectureRadar.Core;
+namespace ArchitectureRadar.Core.Sources;
 
-public sealed class SourceAnalysis(Compilation compilation)
+public sealed class SourceAnalysis(Compilation compilation, string storyTag)
 {
     internal const string Global = "<global>";
     private readonly ConcurrentDictionary<INamedTypeSymbol, TypeId> identities = new(SymbolEqualityComparer.Default);
 
-    public SourceFile Read(string path, SyntaxTree tree, bool measure, bool needsStory, string storyTag)
+    public SourceFile Read(string path, SyntaxTree tree, bool measure, bool needsStory)
     {
         var root = tree.GetRoot();
         var text = tree.GetText();
@@ -22,7 +22,7 @@ public sealed class SourceAnalysis(Compilation compilation)
 
         var slocLines = measure ? ReadSlocLines(root, text) : [];
         var namespaces = measure ? NamespaceSloc(root, text, slocLines) : new Dictionary<string, int>(StringComparer.Ordinal);
-        var functions = measure ? Functions(root, text, semantic, path, slocLines) : [];
+        var functions = measure ? new FunctionReader(path, text, semantic, slocLines).ReadAll(root) : [];
         var tokens = measure ? root.DescendantTokens().Where(token => !token.IsMissing && token.RawKind != (int)SyntaxKind.EndOfFileToken)
             .Select(token => new CodeToken(reader.LocalNames.Contains(token.SpanStart) ? "" : token.Text,
                 text.Lines.GetLineFromPosition(token.SpanStart).LineNumber + 1)).ToArray() : [];
@@ -92,58 +92,4 @@ public sealed class SourceAnalysis(Compilation compilation)
             .SelectMany(line => line[(tag.Length + 1)..].Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
             .Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal).ToArray();
     }
-
-    private static Function[] Functions(SyntaxNode root, SourceText text, SemanticModel semantic, string path, HashSet<int> slocLines)
-    {
-        var results = new List<Function>();
-        var ids = new Dictionary<SyntaxNode, string>();
-        var occurrences = new Dictionary<string, int>(StringComparer.Ordinal);
-        foreach (var node in root.DescendantNodes())
-        {
-            var body = Body(node);
-            if (body is null)
-                continue;
-            var method = node is AnonymousFunctionExpressionSyntax
-                ? null : semantic.GetDeclaredSymbol(node) as IMethodSymbol;
-            var owner = node.Ancestors().FirstOrDefault(ids.ContainsKey);
-            var member = method is null && owner is null ? node.Ancestors().OfType<MemberDeclarationSyntax>().FirstOrDefault() : null;
-            var memberSymbol = member is null ? null : semantic.GetDeclaredSymbol(member);
-            var methodId = method?.GetDocumentationCommentId();
-            var parentId = owner is not null ? ids[owner] : memberSymbol?.GetDocumentationCommentId();
-            var name = method?.Name ?? (node is AnonymousFunctionExpressionSyntax ? "lambda" : "get");
-            var key = methodId ?? $"{parentId}/{name}";
-            var count = occurrences.GetValueOrDefault(key);
-            occurrences[key] = count + 1;
-            var id = count == 0 ? key : $"{key}#{count + 1}";
-            ids.Add(node, id);
-            var typeName = method?.ContainingType?.Name ??
-                node.Ancestors().OfType<TypeDeclarationSyntax>().FirstOrDefault()?.Identifier.ValueText;
-            var label = $"{(typeName is null ? "" : typeName + ".")}{name}";
-            var first = text.Lines.GetLineFromPosition(node.SpanStart).LineNumber;
-            var last = text.Lines.GetLineFromPosition(node.Span.End - 1).LineNumber;
-            var sloc = Enumerable.Range(first, last - first + 1).Count(slocLines.Contains);
-            results.Add(new Function(id, label, new Location(path, first + 1), Namespace(node),
-                sloc, ParameterCount(node, method, memberSymbol), CognitiveComplexity.Count(body)));
-        }
-        return results.ToArray();
-    }
-
-    private static SyntaxNode? Body(SyntaxNode node) => node switch
-    {
-        BaseMethodDeclarationSyntax method => (SyntaxNode?)method.Body ?? method.ExpressionBody?.Expression,
-        LocalFunctionStatementSyntax local => (SyntaxNode?)local.Body ?? local.ExpressionBody?.Expression,
-        AccessorDeclarationSyntax accessor => (SyntaxNode?)accessor.Body ?? accessor.ExpressionBody?.Expression,
-        AnonymousFunctionExpressionSyntax anonymous => anonymous.Body,
-        ArrowExpressionClauseSyntax arrow when arrow.Parent is PropertyDeclarationSyntax or IndexerDeclarationSyntax => arrow.Expression,
-        _ => null
-    };
-
-    private static int ParameterCount(SyntaxNode node, IMethodSymbol? method, ISymbol? owner) => node switch
-    {
-        SimpleLambdaExpressionSyntax => 1,
-        ParenthesizedLambdaExpressionSyntax lambda => lambda.ParameterList.Parameters.Count,
-        AnonymousMethodExpressionSyntax anonymous => anonymous.ParameterList?.Parameters.Count ?? 0,
-        ArrowExpressionClauseSyntax when owner is IPropertySymbol property => property.Parameters.Length,
-        _ => method?.Parameters.Length ?? 0
-    };
 }

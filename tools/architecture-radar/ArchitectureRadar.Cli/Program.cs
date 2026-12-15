@@ -17,24 +17,25 @@ internal static class Program
             return 0;
         }
         var options = Options.Parse(args);
-        if (options is null)
-        {
-            Console.Error.WriteLine(Usage);
-            return 2;
-        }
+        if (options is not null)
+            return await Run(options);
+        Console.Error.WriteLine(Usage);
+        return 2;
+    }
 
+    private static async Task<int> Run(Options options)
+    {
         try
         {
             var root = Repository.FindRoot(Directory.GetCurrentDirectory());
             var configuration = await Repository.ReadConfiguration(root);
             var report = await WorkspaceLoader.Measure(root, configuration, includeClusterEvidence: options.Command == "explain");
-            var result = options.Command switch
+            return options.Command switch
             {
                 "calibrate" => Calibrate(report, options),
                 "explain" => Explain(root, report, options),
                 _ => await Show(root, configuration, report, options)
             };
-            return result;
         }
         catch (Exception error) when (error is JsonException or IOException or UnauthorizedAccessException or
                                       InvalidOperationException or ArgumentException or InvalidDataException)
@@ -105,7 +106,7 @@ internal static class Program
             {
                 options.TextOutput.WriteLine(category.Metric.Name);
                 foreach (var reading in category.Readings)
-                    TextReport.WriteReading(category.Metric, reading, options.TextOutput, explain: true);
+                    TextReport.WriteReading(category.Metric, reading, options.TextOutput, ReadingDetail.Explain);
             }
             TextReport.WriteProblems(report, options.TextOutput);
         });
@@ -144,46 +145,29 @@ internal sealed record Options(string Command, string? Module, bool Verbose, boo
 
     public static Options? Parse(string[] args)
     {
-        var command = "report";
-        string? module = null;
-        string? baseline = null;
-        var verbose = false;
-        var json = false;
-        var text = false;
-        for (var index = 0; index < args.Length; index++)
-        {
-            switch (args[index])
-            {
-                case "check" or "explain" or "calibrate" when command == "report":
-                    command = args[index];
-                    if (command == "explain")
-                    {
-                        if (index + 1 == args.Length || args[index + 1].StartsWith("--", StringComparison.Ordinal))
-                            return null;
-                        module = args[++index];
-                    }
-                    break;
-                case "--verbose" when !verbose:
-                    verbose = true;
-                    break;
-                case "--json" when !json:
-                    json = true;
-                    break;
-                case "--text" when !text:
-                    text = true;
-                    break;
-                case "--baseline" when baseline is null && index + 1 < args.Length &&
-                    !args[index + 1].StartsWith("--", StringComparison.Ordinal):
-                    baseline = args[++index];
-                    break;
-                default:
-                    return null;
-            }
-        }
-        if (baseline is not null && command is "explain" or "calibrate")
-            return null;
-        if (text && !json)
-            return null;
-        return new Options(command, module, verbose, json, text, baseline);
+        var options = new Options("report", null, Verbose: false, Json: false, Text: false, Baseline: null);
+        for (var index = 0; index < args.Length && options is not null; index++)
+            options = options.Read(args, ref index);
+        return options is { Valid: true } ? options : null;
     }
+
+    private bool Valid => !(Baseline is not null && Command is "explain" or "calibrate") && !(Text && !Json);
+
+    private Options? Read(string[] args, ref int index)
+    {
+        var argument = args[index];
+        return argument switch
+        {
+            "check" or "calibrate" when Command == "report" => this with { Command = argument },
+            "explain" when Command == "report" => Value(args, ref index) is { } module ? this with { Command = argument, Module = module } : null,
+            "--verbose" when !Verbose => this with { Verbose = true },
+            "--json" when !Json => this with { Json = true },
+            "--text" when !Text => this with { Text = true },
+            "--baseline" when Baseline is null => Value(args, ref index) is { } revision ? this with { Baseline = revision } : null,
+            _ => null
+        };
+    }
+
+    private static string? Value(string[] args, ref int index) =>
+        index + 1 < args.Length && !args[index + 1].StartsWith("--", StringComparison.Ordinal) ? args[++index] : null;
 }
