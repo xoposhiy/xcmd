@@ -108,11 +108,7 @@ public static class ViewerText
             result.Append((slice.Offset + offset).ToString("X8")).Append("  ");
             var count = Math.Min(width, slice.Count - offset);
             if (hex)
-            {
-                for (var i = 0; i < width; i++)
-                    result.Append(i < count ? slice.Bytes[offset + i].ToString("X2") : "  ").Append(i == 7 ? "  " : " ");
-                result.Append(" │ ");
-            }
+                AppendHexColumn(result, slice.Bytes, offset, count);
             for (var i = 0; i < count; i++)
             {
                 var value = slice.Bytes[offset + i];
@@ -121,6 +117,13 @@ public static class ViewerText
             result.AppendLine();
         }
         return result.ToString();
+    }
+
+    private static void AppendHexColumn(StringBuilder result, byte[] bytes, int offset, int count)
+    {
+        for (var i = 0; i < 16; i++)
+            result.Append(i < count ? bytes[offset + i].ToString("X2") : "  ").Append(i == 7 ? "  " : " ");
+        result.Append(" │ ");
     }
 
     public static bool IsImage(byte[] bytes) => bytes.AsSpan().StartsWith(new byte[] { 137, 80, 78, 71 })

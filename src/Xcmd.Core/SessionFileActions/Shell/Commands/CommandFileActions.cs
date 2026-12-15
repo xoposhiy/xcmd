@@ -14,6 +14,15 @@ internal sealed class CommandFileActions(List<ShellCommand> commands, ShellComma
     {
         var c = command;
         var operands = CommandArguments.FileOperands(c, variables).ToArray();
+        RecognizeOperands(c, operands, variables);
+        if (BrowserFileRead.FindTarget(c, commands, result) is { } browserFile)
+            Record(browserFile, FileAction.ReadPart);
+        RecognizeRedirections(c, variables);
+        return files;
+    }
+
+    private void RecognizeOperands(ShellCommand c, string[] operands, PowerShellVariables variables)
+    {
         if (ReadCommands.IsRead(c))
             files.AddRange(ReadCommands.Recognize(c, operands, commands, result, paths));
         else if (SearchCommand.IsSearch(c))
@@ -27,11 +36,7 @@ internal sealed class CommandFileActions(List<ShellCommand> commands, ShellComma
                 Record(path);
         }
         else if (c.Is("python", "python3", "py", "node", "bash", "sh", "pwsh", "powershell", "dotnet", "ruby", "perl"))
-        {
-            if (!c.Args.Intersect(["-c", "-Command", "-m", "-", "-e", "--eval"], StringComparer.OrdinalIgnoreCase).Any())
-                foreach (var path in operands.Where(p => RecordedPaths.LooksLikeFile(p) || CommandArguments.IsExplicitPath(p)))
-                    Record(path);
-        }
+            RecognizeScriptOperands(c, operands);
         else if (!c.Is("git", "echo", "write-output", "printf") && !c.Name.StartsWith('$') && !c.Name.StartsWith('['))
         {
             if (CommandArguments.IsExplicitPath(c.Name))
@@ -39,10 +44,14 @@ internal sealed class CommandFileActions(List<ShellCommand> commands, ShellComma
             foreach (var path in operands.Where(CommandArguments.IsExplicitPath))
                 Record(path);
         }
-        if (BrowserFileRead.FindTarget(c, commands, result) is { } browserFile)
-            Record(browserFile, FileAction.ReadPart);
-        RecognizeRedirections(c, variables);
-        return files;
+    }
+
+    private void RecognizeScriptOperands(ShellCommand c, string[] operands)
+    {
+        if (c.Args.Intersect(["-c", "-Command", "-m", "-", "-e", "--eval"], StringComparer.OrdinalIgnoreCase).Any())
+            return;
+        foreach (var path in operands.Where(p => RecordedPaths.LooksLikeFile(p) || CommandArguments.IsExplicitPath(p)))
+            Record(path);
     }
 
     private void RecognizeWrite(ShellCommand c, string[] operands, PowerShellVariables variables)

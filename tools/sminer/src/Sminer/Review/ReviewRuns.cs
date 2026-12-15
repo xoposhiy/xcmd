@@ -7,8 +7,6 @@ using Sminer.Transcripts;
 
 namespace Sminer.Review;
 
-internal sealed record ReviewRun(string Id, string Dataset, string PredictionsFile, DateTimeOffset? StartedUtc, JsonObject? Summary);
-
 internal sealed class ReviewRuns(string root, string dataset, string? predictionsFile)
 {
     private const string StandaloneId = "@file";

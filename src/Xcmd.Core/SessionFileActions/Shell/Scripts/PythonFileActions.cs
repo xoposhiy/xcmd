@@ -203,22 +203,22 @@ internal sealed class PythonFileActions(string[] argv, ShellResult result, Shell
                 continue;
             if (v.StartsWith('\n') || v.StartsWith('\r'))
             {
-                if (depth == 0)
-                {
-                    finish();
-                    indent = v.TrimStart('\r', '\n').Length;
-                }
-            }
-            else if (v == ";" && depth == 0)
+                if (depth != 0)
+                    continue;
                 finish();
-            else
-            {
-                statement.Add(v);
-                if (v is "(" or "[" or "{")
-                    depth++;
-                if (v is ")" or "]" or "}")
-                    depth = Math.Max(0, depth - 1);
+                indent = v.TrimStart('\r', '\n').Length;
+                continue;
             }
+            if (v == ";" && depth == 0)
+            {
+                finish();
+                continue;
+            }
+            statement.Add(v);
+            if (v is "(" or "[" or "{")
+                depth++;
+            if (v is ")" or "]" or "}")
+                depth = Math.Max(0, depth - 1);
         }
         finish();
     }
@@ -506,6 +506,18 @@ internal sealed class PythonFileActions(string[] argv, ShellResult result, Shell
 
     private string? Joined(string[] t)
     {
+        var op = JoinOperator(t);
+        if (op >= 0)
+            return Value(t[..op]) is { } left && Value(t[(op + 1)..]) is { } right ? left + (t[op] == "/" ? "/" : "") + right : null;
+        var paren = Array.IndexOf(t, "(");
+        if (paren <= 0 || t[^1] != ")" || string.Concat(t[..paren]) is not ("Path" or "pathlib.Path" or "os.path.join"))
+            return null;
+        var parts = Arguments(t, paren).Select(Value).ToArray();
+        return parts.Length > 0 && parts.All(v => v != null) ? string.Join('/', parts) : null;
+    }
+
+    private static int JoinOperator(string[] t)
+    {
         var depth = 0;
         for (int i = t.Length - 1; i >= 0; i--)
         {
@@ -514,13 +526,9 @@ internal sealed class PythonFileActions(string[] argv, ShellResult result, Shell
             else if (t[i] == "(")
                 depth--;
             else if (depth == 0 && t[i] is "+" or "/")
-                return Value(t[..i]) is { } left && Value(t[(i + 1)..]) is { } right ? left + (t[i] == "/" ? "/" : "") + right : null;
+                return i;
         }
-        var paren = Array.IndexOf(t, "(");
-        if (paren <= 0 || t[^1] != ")" || string.Concat(t[..paren]) is not ("Path" or "pathlib.Path" or "os.path.join"))
-            return null;
-        var parts = Arguments(t, paren).Select(Value).ToArray();
-        return parts.Length > 0 && parts.All(v => v != null) ? string.Join('/', parts) : null;
+        return -1;
     }
 
     private static List<string[]> Arguments(string[] t, int paren, string closing = ")")

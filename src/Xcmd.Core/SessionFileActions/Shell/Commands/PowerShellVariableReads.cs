@@ -24,6 +24,14 @@ internal sealed class PowerShellVariableReads(List<ShellCommand> commands, Shell
         }
         var args = c.Args.Skip(1).ToArray();
         var name = c.Name.TrimStart('$');
+        AssignVariable(c, name, args);
+        reads.Remove(name);
+        BindContentRead(c, name, args, files);
+        return files;
+    }
+
+    private void AssignVariable(ShellCommand c, string name, string[] args)
+    {
         if (c.Separator != "|" && args is [var command, var option, var item] &&
             command.Equals("Get-Item", StringComparison.OrdinalIgnoreCase) &&
             option.Equals("-LiteralPath", StringComparison.OrdinalIgnoreCase))
@@ -33,18 +41,21 @@ internal sealed class PowerShellVariableReads(List<ShellCommand> commands, Shell
         }
         else
             Variables.Assign(name, args, c.Directory);
-        reads.Remove(name);
+    }
+
+    private void BindContentRead(ShellCommand c, string name, string[] args, List<RecognizedFile> files)
+    {
         if (args.Length < 2 ||
             !args[0].TrimStart('(').Equals("Get-Content", StringComparison.OrdinalIgnoreCase))
-            return files;
+            return;
         if (c.Separator == "|" && !ConvertsReadToJsonObject(c))
-            return files;
+            return;
         var tail = args[1..];
         if (args[0].StartsWith('('))
         {
             var last = Array.FindIndex(tail, word => word.Contains(')'));
             if (last < 0 || !Regex.IsMatch(tail[last], @"\)(?:\.Trim\(\))?$", RegexOptions.IgnoreCase))
-                return files;
+                return;
             tail = tail[..(last + 1)];
             tail[^1] = tail[^1].Split(')', 2)[0];
         }
@@ -59,7 +70,6 @@ internal sealed class PowerShellVariableReads(List<ShellCommand> commands, Shell
                 files.Add(file);
         Variables.Set(name, null);
         reads[name] = new(targets, c.Directory, c.Separator != "|" && ReadCommands.ReadsWholeFile(read));
-        return files;
     }
 
     private bool ConvertsReadToJsonObject(ShellCommand c) =>
