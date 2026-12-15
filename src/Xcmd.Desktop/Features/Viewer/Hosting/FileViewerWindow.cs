@@ -6,7 +6,7 @@ using Avalonia.Input;
 using Avalonia.Interactivity;
 using Xcmd.Core.Lifecycle;
 using Xcmd.Core.Reader;
-using Xcmd.Desktop.Features.Feedback;
+using Xcmd.Desktop.Features.Viewer.Reading;
 
 namespace Xcmd.Desktop.Features.Viewer.Hosting;
 
@@ -15,8 +15,7 @@ public sealed class FileViewerWindow : Window
     private const uint KeyDownMessage = 0x0100;
     private const uint SystemKeyDownMessage = 0x0104;
     private readonly WorkspaceWindowPlacement placement;
-    private readonly string[] paths;
-    private readonly ViewerDocument? document;
+    private readonly ViewerFileList source;
 
     public FileViewer Reader
     {
@@ -24,12 +23,10 @@ public sealed class FileViewerWindow : Window
     }
     internal string WorkingDirectory { get; init; } = "";
 
-    public FileViewerWindow(string[] paths, int index, IViewerFiles files, FeedbackController feedback,
-        Func<string, Task> edit, Func<string, Task> open, string themeId = "dark", ViewerDocument? document = null)
+    public FileViewerWindow(ViewerFileList source, ViewerServices services, FileViewerActions actions, string themeId = "dark")
     {
-        this.paths = paths;
-        this.document = document;
-        Reader = new FileViewer(paths, index, files, feedback, edit, open, Close, document).WithFeedbackId("FileViewerWindow.reader");
+        this.source = source;
+        Reader = new FileViewer(source, services, actions, Close).WithFeedbackId("FileViewerWindow.reader");
         Width = 1120;
         Height = 760;
         MinWidth = 640;
@@ -55,7 +52,7 @@ public sealed class FileViewerWindow : Window
         placement = new(this);
     }
 
-    internal ViewerHandoff CaptureHandoff() => new(paths, Reader.CurrentIndex, WorkingDirectory, document, placement.Capture(), Reader.CaptureReadingState());
+    internal ViewerHandoff CaptureHandoff() => new(source.Paths, Reader.CurrentIndex, WorkingDirectory, source.Document, placement.Capture(), Reader.CaptureReadingState());
     internal void TrackPlacement() => placement.Track();
 
     internal void RestorePlacement(WindowPlacement saved)

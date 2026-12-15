@@ -14,6 +14,13 @@ namespace Xcmd.Desktop.Features.Viewer.Inspector.Summary;
 internal sealed class SessionActivityHeader : UserControl
 {
     private static readonly string[] NumberUnits = ["", "K", "M", "B", "T"];
+    private const double ReferencesHeight = 102;
+
+    /// <summary>The part of the added context that one kind of action produced, with the part in the selected rows.</summary>
+    private sealed record ContextShare(string Label, IBrush Color, decimal Amount, decimal? Selected, string Explanation);
+
+    /// <summary>The values that context share bars and percentages are measured against.</summary>
+    private sealed record ContextScale(decimal Largest, decimal Total);
     private const string ContextDefinition =
         "Context ≈ tokens added to agent histories.\n" +
         "Each request: input growth + new output, reasoning included.\n" +
@@ -23,10 +30,10 @@ internal sealed class SessionActivityHeader : UserControl
     private readonly SessionActivityReport report;
     private readonly Grid body = InspectorStyle.Grid("SessionActivity.infoLayout", "*", "Auto,Auto");
     private readonly Grid fields = InspectorStyle.Grid("SessionActivity.headerFields", "1.45*,1.05*,.85*,.85*", "Auto");
-    private readonly TextBlock totals = InspectorStyle.Text("SessionActivity.totalTokensAndCost", "", 26, strong: true);
+    private readonly TextBlock totals = InspectorStyle.Text("SessionActivity.totalTokensAndCost", "", 26).Strong();
     private readonly Run totalContextValue = new() { Foreground = UiPalette.Focus };
     private readonly Run totalContextLabel = new();
-    private readonly TextBlock selectedContext = InspectorStyle.Text("SessionActivity.selectedContext", "", 26, InspectorStyle.Accent, strong: true);
+    private readonly TextBlock selectedContext = InspectorStyle.Text("SessionActivity.selectedContext", "", 26, InspectorStyle.Accent).Strong();
     private readonly TextBlock apiCost = InspectorStyle.Text("SessionActivity.apiCost", "", 21);
     private readonly TextBlock selectedCost = InspectorStyle.Text("SessionActivity.selectedCost", "", 21, InspectorStyle.Accent);
     private readonly Run costValue = new() { Foreground = UiPalette.Mark, FontWeight = FontWeight.Bold };
@@ -46,12 +53,32 @@ internal sealed class SessionActivityHeader : UserControl
     internal SessionActivityHeader(AgentSession session, SessionActivityReport report)
     {
         this.report = report;
+        contextSelection = SelectionValue("SessionActivity.contextSelection", selectedContext);
+        costSelection = SelectionValue("SessionActivity.costSelection", selectedCost);
+        timeSelection = SelectionValue("SessionActivity.timeSelection", selectedTime);
+        skillList = ReferencesPanel("SessionActivity.skills", Label("SessionActivity.skillsHeading", "Skills"),
+            new ScrollViewer { MaxHeight = ReferencesHeight, Content = skills }.WithFeedbackId("SessionActivity.skillScroll"));
+        serverList = ReferencesPanel("SessionActivity.servers", Label("SessionActivity.serversHeading", "MCP"),
+            new ScrollViewer { MaxHeight = ReferencesHeight, Content = servers }.WithFeedbackId("SessionActivity.serverScroll"));
+        fields.ColumnSpacing = 24;
+        fields.RowSpacing = 12;
+        InspectorStyle.Put(fields, Summary());
+        InspectorStyle.Put(fields, Identity(session), 1);
+        InspectorStyle.Put(fields, skillList, 2);
+        InspectorStyle.Put(fields, serverList, 3);
+
+        body.RowSpacing = 12;
+        InspectorStyle.Put(body, InspectorStyle.Text("SessionActivity.infoTitle", "Info", 23).Strong());
+        InspectorStyle.Put(body, fields, 0, 1);
+        Content = InspectorStyle.Box("SessionActivity.infoSurface", body, UiPalette.Surface, new Thickness(18, 12, 18, 16));
+    }
+
+    private StackPanel Summary()
+    {
         var summary = InspectorStyle.Stack("SessionActivity.summary", 6);
         totals.Inlines!.AddRange([totalContextValue, totalContextLabel]);
-        contextSelection = SelectionValue("SessionActivity.contextSelection", selectedContext);
         summary.Children.Add(WithSelection("SessionActivity.contextLine", totals, contextSelection));
         apiCost.Inlines!.AddRange([costValue, costLabel]);
-        costSelection = SelectionValue("SessionActivity.costSelection", selectedCost);
         summary.Children.Add(new Viewbox
         {
             Child = WithSelection("SessionActivity.costLine", apiCost, costSelection),
@@ -60,37 +87,27 @@ internal sealed class SessionActivityHeader : UserControl
         }.WithFeedbackId("SessionActivity.costFit"));
         Grid.SetIsSharedSizeScope(split, true);
         summary.Children.Add(split);
+        return summary;
+    }
 
+    private StackPanel Identity(AgentSession session)
+    {
         var identity = InspectorStyle.Stack("SessionActivity.identity", 6);
         var agent = AgentSession.AgentName(session.Agent);
         if (report.Trace.Model is { } model)
             agent += " · " + model;
-        var agentLine = InspectorStyle.Text("SessionActivity.agentName", agent, 21, strong: true);
+        var agentLine = InspectorStyle.Text("SessionActivity.agentName", agent, 21).Strong();
         ToolTip.SetTip(agentLine, agent);
         identity.Children.Add(agentLine);
         identity.Children.Add(InspectorStyle.Text("SessionActivity.date", DateTimeOffset.FromUnixTimeMilliseconds(report.Trace.Start)
             .ToLocalTime().ToString("yyyy-MM-dd HH:mm"), 16, UiPalette.Secondary));
-        timeSelection = SelectionValue("SessionActivity.timeSelection", selectedTime);
         identity.Children.Add(WithSelection("SessionActivity.elapsedLine", duration, timeSelection));
         identity.Children.Add(SessionIdRow(session.Id));
-
-        skillList = ReferencesPanel("SessionActivity.skills", "SessionActivity.skillsHeading", "SessionActivity.skillScroll", "Skills", skills);
-        serverList = ReferencesPanel("SessionActivity.servers", "SessionActivity.serversHeading", "SessionActivity.serverScroll", "MCP", servers);
-        fields.ColumnSpacing = 24;
-        fields.RowSpacing = 12;
-        InspectorStyle.Put(fields, summary);
-        InspectorStyle.Put(fields, identity, 1);
-        InspectorStyle.Put(fields, skillList, 2);
-        InspectorStyle.Put(fields, serverList, 3);
-
-        body.RowSpacing = 12;
-        InspectorStyle.Put(body, InspectorStyle.Text("SessionActivity.infoTitle", "Info", 23, strong: true));
-        InspectorStyle.Put(body, fields, 0, 1);
-        Content = InspectorStyle.Box("SessionActivity.infoSurface", body, UiPalette.Surface, new Thickness(18, 12, 18, 16));
+        return identity;
     }
 
     private static TextBlock Label([FeedbackId] string id, string label) =>
-        InspectorStyle.Text(id, label, 16, UiPalette.Secondary, strong: true);
+        InspectorStyle.Text(id, label, 16, UiPalette.Secondary).Strong();
 
     private static Grid SessionIdRow(Guid sessionId)
     {
@@ -142,43 +159,58 @@ internal sealed class SessionActivityHeader : UserControl
     internal void Update(IReadOnlyList<SessionResponseActivity> selection, SessionActivityMetrics? selected, long? active)
     {
         var all = report.Totals;
+        ShowTotals(all);
+        ShowSelection(selected, active);
+        ShowContextSplit(all, selected);
+        var entries = selection.ToHashSet();
+        ShowReferences(skills, report.Skills, entries);
+        ShowReferences(servers, report.Servers, entries);
+    }
+
+    private void ShowTotals(SessionActivityMetrics all)
+    {
         var context = SetMetric(totalContextValue, totalContextLabel, ContextAmount(all), "Context");
         AutomationProperties.SetName(totals, context);
         ToolTip.SetTip(totals, InspectorStyle.TooltipText("SessionActivity.contextHelp", context + "\n\n" + ContextDefinition, 420));
         var cost = SetMetric(costValue, costLabel, CostAmount(all), "API cost");
         AutomationProperties.SetName(apiCost, cost);
         ToolTip.SetTip(apiCost, cost + "\nSum of recorded API calls at the model's rates, including cached input and model output.");
+        duration.Text = "Elapsed " + InspectorStyle.Duration(report.Trace.End - report.Trace.Start);
+    }
+
+    private void ShowSelection(SessionActivityMetrics? selected, long? active)
+    {
         costSelection.IsVisible = selected != null;
         if (selected != null)
             SetSelectedValue(selectedCost, "Selected API cost", CostAmount(selected));
-        duration.Text = "Elapsed " + InspectorStyle.Duration(report.Trace.End - report.Trace.Start);
         timeSelection.IsVisible = active.HasValue;
         if (active is { } time)
             SetSelectedValue(selectedTime, "Selected time", InspectorStyle.Duration(time));
         contextSelection.IsVisible = selected != null;
         if (selected != null)
             SetSelectedValue(selectedContext, "Selected context", ContextAmount(selected));
+    }
+
+    private void ShowContextSplit(SessionActivityMetrics all, SessionActivityMetrics? selected)
+    {
         split.Children.Clear();
         var actions = all.ContextByAction;
         var picked = selected?.ContextByAction;
         var largest = Math.Max(all.StartupContextTokens, Math.Max(actions.Read, Math.Max(actions.Write, actions.Other)));
-        split.Children.Add(TokenRow("Startup context", UiPalette.Text, largest, all.ContextTokensAdded,
-            all.StartupContextTokens, selected?.StartupContextTokens,
+        var scale = new ContextScale(largest, all.ContextTokensAdded);
+        split.Children.Add(TokenRow(new("Startup context", UiPalette.Text, all.StartupContextTokens, selected?.StartupContextTokens,
             "The recorded input tokens in the first model request of each history. Includes system instructions, tool descriptions, " +
             "the first user prompt and cached input. The model's tool calls and their results count separately. " +
-            "After compaction a new history starts. A fork counts only input added to the parent history."));
-        split.Children.Add(TokenRow("Read", SessionContextGlyph.Read, largest, all.ContextTokensAdded, actions.Read, picked?.Read,
+            "After compaction a new history starts. A fork counts only input added to the parent history."), scale));
+        split.Children.Add(TokenRow(new("Read", SessionContextGlyph.Read, actions.Read, picked?.Read,
             "Estimated tokens for tool calls that read files. Xcmd uses measured input growth for tool results and the length " +
-            "of recorded text for other estimates."));
-        split.Children.Add(TokenRow("Write", SessionContextGlyph.Write, largest, all.ContextTokensAdded, actions.Write, picked?.Write,
+            "of recorded text for other estimates."), scale));
+        split.Children.Add(TokenRow(new("Write", SessionContextGlyph.Write, actions.Write, picked?.Write,
             "Estimated tokens for tool calls that change files. Xcmd uses measured input growth for tool results and the length " +
-            "of recorded text for other estimates."));
-        split.Children.Add(TokenRow("Other", SessionContextGlyph.Other, largest, all.ContextTokensAdded, actions.Other, picked?.Other,
+            "of recorded text for other estimates."), scale));
+        split.Children.Add(TokenRow(new("Other", SessionContextGlyph.Other, actions.Other, picked?.Other,
             "Includes later prompts, model replies, reasoning and other tool activity such as running commands. " +
-            "Xcmd uses recorded reasoning counts when available and estimates the remaining shares from the length of recorded text."));
-        var entries = selection.ToHashSet();
-        ShowReferences(skills, report.Skills, entries);
-        ShowReferences(servers, report.Servers, entries);
+            "Xcmd uses recorded reasoning counts when available and estimates the remaining shares from the length of recorded text."), scale));
     }
 
     private static void SetSelectedValue(TextBlock text, string label, string? value)
@@ -236,8 +268,7 @@ internal sealed class SessionActivityHeader : UserControl
     private static string FormatMetric(decimal amount) =>
         amount.ToString("0.############################", CultureInfo.InvariantCulture);
 
-    private static Control TokenRow(string label, IBrush color, decimal largest, decimal total, decimal amount, decimal? selected,
-        string explanation)
+    private static Control TokenRow(ContextShare share, ContextScale scale)
     {
         var row = InspectorStyle.Grid("SessionActivity.tokenKind", "Auto,Auto,Auto,*");
         row.Background = Brushes.Transparent;
@@ -245,40 +276,49 @@ internal sealed class SessionActivityHeader : UserControl
         row.ColumnDefinitions[1].SharedSizeGroup = "Total";
         row.ColumnDefinitions[2].SharedSizeGroup = "Selection";
         row.ColumnSpacing = 6;
-        var name = InspectorStyle.Text("SessionActivity.tokenKindLabel", label, 14, UiPalette.Secondary);
-        AutomationProperties.SetHelpText(name, explanation);
+        var name = InspectorStyle.Text("SessionActivity.tokenKindLabel", share.Label, 14, UiPalette.Secondary);
+        AutomationProperties.SetHelpText(name, share.Explanation);
         InspectorStyle.Put(row, name);
+        InspectorStyle.Put(row, TokenBar(share, scale.Largest), 3);
+        var percent = scale.Total > 0 ? (double)(share.Amount / scale.Total) : 0;
+        var usage = InspectorStyle.Text("SessionActivity.tokenKindTotal", $"{CompactNumber(share.Amount)} · {percent:P0}", 14, UiPalette.Secondary);
+        usage.TextTrimming = TextTrimming.None;
+        usage.TextAlignment = TextAlignment.Right;
+        InspectorStyle.Put(row, usage, 1);
+        if (share.Selected is { } part)
+            InspectorStyle.Put(row, SelectedShare(share.Label, part), 2);
+        ToolTip.SetTip(row, InspectorStyle.TooltipText("SessionActivity.tokenKindHelp",
+            $"{share.Label} · {share.Amount:N0} tokens\n\n{share.Explanation}", 340));
+        return row;
+    }
+
+    private static Grid TokenBar(ContextShare share, decimal largest)
+    {
         var track = new Grid { Height = 10, VerticalAlignment = VerticalAlignment.Center }.WithFeedbackId("SessionActivity.tokenBar");
-        var share = total > 0 ? (double)(amount / total) : 0;
-        Split(track, largest > 0 ? (double)(amount / largest) : 0);
+        Split(track, largest > 0 ? (double)(share.Amount / largest) : 0);
         var bar = new Grid().WithFeedbackId("SessionActivity.tokenTotalBar");
-        bar.Background = color;
-        if (selected is { } value && amount > 0)
+        bar.Background = share.Color;
+        if (share.Selected is { } value && share.Amount > 0)
         {
             bar.Background = null;
-            InspectorStyle.Put(bar, new Border { Background = color, Opacity = 0.4 }.WithFeedbackId("SessionActivity.dimmedTokenBar"));
+            InspectorStyle.Put(bar, new Border { Background = share.Color, Opacity = 0.4 }.WithFeedbackId("SessionActivity.dimmedTokenBar"));
             var selection = new Grid().WithFeedbackId("SessionActivity.selectedTokenTrack");
-            Split(selection, Math.Clamp((double)(value / amount), 0, 1));
-            InspectorStyle.Put(selection, new Border { Background = color, BorderBrush = InspectorStyle.Accent, BorderThickness = new Thickness(0, 0, 0, 2) }
+            Split(selection, Math.Clamp((double)(value / share.Amount), 0, 1));
+            InspectorStyle.Put(selection, new Border { Background = share.Color, BorderBrush = InspectorStyle.Accent, BorderThickness = new Thickness(0, 0, 0, 2) }
                 .WithFeedbackId("SessionActivity.selectedTokenBar"));
             InspectorStyle.Put(bar, selection);
         }
         InspectorStyle.Put(track, bar);
-        InspectorStyle.Put(row, track, 3);
-        var usage = InspectorStyle.Text("SessionActivity.tokenKindTotal", $"{CompactNumber(amount)} · {share:P0}", 14, UiPalette.Secondary);
-        usage.TextTrimming = TextTrimming.None;
-        usage.TextAlignment = TextAlignment.Right;
-        InspectorStyle.Put(row, usage, 1);
-        if (selected is { } part)
-        {
-            var picked = InspectorStyle.Text("SessionActivity.tokenKindSelection", "", 14, InspectorStyle.Accent);
-            picked.TextTrimming = TextTrimming.None;
-            picked.TextAlignment = TextAlignment.Right;
-            SetSelectedValue(picked, "Selected " + label.ToLowerInvariant() + " context", CompactNumber(part));
-            InspectorStyle.Put(row, SelectionValue("SessionActivity.tokenSelectionFrame", picked), 2);
-        }
-        ToolTip.SetTip(row, InspectorStyle.TooltipText("SessionActivity.tokenKindHelp", $"{label} · {amount:N0} tokens\n\n{explanation}", 340));
-        return row;
+        return track;
+    }
+
+    private static Border SelectedShare(string label, decimal part)
+    {
+        var picked = InspectorStyle.Text("SessionActivity.tokenKindSelection", "", 14, InspectorStyle.Accent);
+        picked.TextTrimming = TextTrimming.None;
+        picked.TextAlignment = TextAlignment.Right;
+        SetSelectedValue(picked, "Selected " + label.ToLowerInvariant() + " context", CompactNumber(part));
+        return SelectionValue("SessionActivity.tokenSelectionFrame", picked);
     }
 
     private static void Split(Grid track, double fraction)
@@ -287,12 +327,11 @@ internal sealed class SessionActivityHeader : UserControl
         track.ColumnDefinitions.Add(new(new GridLength(1 - fraction, GridUnitType.Star)));
     }
 
-    private static Control ReferencesPanel([FeedbackId] string id, [FeedbackId] string titleId, [FeedbackId] string scrollId,
-        string title, Control list)
+    private static Control ReferencesPanel([FeedbackId] string id, TextBlock heading, ScrollViewer list)
     {
         var panel = InspectorStyle.Stack(id, 6);
-        panel.Children.Add(Label(titleId, title));
-        panel.Children.Add(new ScrollViewer { MaxHeight = 102, Content = list }.WithFeedbackId(scrollId));
+        panel.Children.Add(heading);
+        panel.Children.Add(list);
         return panel;
     }
 

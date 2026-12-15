@@ -90,36 +90,46 @@ internal sealed class ViewerDiffOverlay : Control
         PrepareSigns(presenter);
         for (var index = textLines.At(-origin.Y); index < lines.Count; index++)
         {
-            var line = lines[index];
-            var y = origin.Y + textLines.Top(index);
-            if (y >= Bounds.Height || line.FirstTextSourceIndex >= pageLength)
+            var line = new PlacedLine(lines[index], new Point(origin.X, origin.Y + textLines.Top(index)));
+            if (line.Origin.Y >= Bounds.Height || line.Text.FirstTextSourceIndex >= pageLength)
                 break;
-            var position = pageStart + line.FirstTextSourceIndex;
-            var rowIndex = display.RowAt(position);
-            var row = display.Row(rowIndex);
-            if (row.Kind == ViewerDiffKind.Context)
-                continue;
-            var added = IsAddition(row.Kind);
-            context.FillRectangle(ColorFor(row.Kind), new Rect(0, y, Bounds.Width, line.Height));
-            DrawEdits(context, line, display.Edits(rowIndex), row.Start - pageStart, new Point(origin.X, y), added ? inlineAddition : inlineDeletion);
-            if (row.Start == position && y >= 0)
-                context.DrawText(added ? plus! : minus!, new Point(9, y));
+            DrawLine(context, display, line);
         }
     }
 
-    private static void DrawEdits(DrawingContext context, TextLine line, ViewerDiffEdit[] edits, int rowStart, Point origin, IBrush brush)
+    /// <summary>A text line and the overlay point where the line starts.</summary>
+    private readonly record struct PlacedLine(TextLine Text, Point Origin);
+
+    private void DrawLine(DrawingContext context, ViewerDiffDisplay document, PlacedLine line)
     {
-        var lineStart = line.FirstTextSourceIndex;
-        var lineEnd = lineStart + line.Length;
+        var position = pageStart + line.Text.FirstTextSourceIndex;
+        var rowIndex = document.RowAt(position);
+        var row = document.Row(rowIndex);
+        if (row.Kind == ViewerDiffKind.Context)
+            return;
+        var added = IsAddition(row.Kind);
+        var y = line.Origin.Y;
+        context.FillRectangle(ColorFor(row.Kind), new Rect(0, y, Bounds.Width, line.Text.Height));
+        var rowStart = row.Start - pageStart;
+        var edits = document.Edits(rowIndex).Select(edit => edit with { Start = rowStart + edit.Start });
+        DrawEdits(context, line, edits, added ? inlineAddition : inlineDeletion);
+        if (row.Start == position && y >= 0)
+            context.DrawText(added ? plus! : minus!, new Point(9, y));
+    }
+
+    private static void DrawEdits(DrawingContext context, PlacedLine line, IEnumerable<ViewerDiffEdit> edits, IBrush brush)
+    {
+        var lineStart = line.Text.FirstTextSourceIndex;
+        var lineEnd = lineStart + line.Text.Length;
         foreach (var edit in edits)
         {
-            var start = Math.Max(lineStart, rowStart + edit.Start);
-            var end = Math.Min(lineEnd, rowStart + edit.Start + edit.Length);
+            var start = Math.Max(lineStart, edit.Start);
+            var end = Math.Min(lineEnd, edit.Start + edit.Length);
             if (start >= end)
                 continue;
-            foreach (var bound in line.GetTextBounds(start, end - start))
+            foreach (var bound in line.Text.GetTextBounds(start, end - start))
             {
-                var rect = bound.Rectangle.Translate(new Vector(origin.X, origin.Y));
+                var rect = bound.Rectangle.Translate(new Vector(line.Origin.X, line.Origin.Y));
                 if (rect.Right > GutterWidth)
                     context.FillRectangle(brush, rect.Intersect(new Rect(GutterWidth, rect.Y, rect.Right - GutterWidth, rect.Height)));
             }
@@ -161,16 +171,7 @@ internal sealed class ViewerDiffOverlay : Control
             return;
         ClearHint(target);
         hoverKind = kind;
-        var hint = kind switch
-        {
-            ViewerDiffKind.StagedAddition => "Staged addition",
-            ViewerDiffKind.StagedDeletion => "Staged deletion",
-            ViewerDiffKind.UnstagedAddition => "Unstaged addition",
-            ViewerDiffKind.UnstagedDeletion => "Unstaged deletion",
-            ViewerDiffKind.Addition => commit ? "Added in commit" : "Working copy addition",
-            ViewerDiffKind.Deletion => commit ? "Deleted in commit" : "Working copy deletion",
-            _ => null
-        };
+        var hint = HintFor(kind, commit);
         if (hint == null)
             return;
         hoverTimer = DispatcherTimer.RunOnce(() =>
@@ -179,6 +180,17 @@ internal sealed class ViewerDiffOverlay : Control
             ToolTip.SetIsOpen(target, true);
         }, TimeSpan.FromMilliseconds(400));
     }
+
+    private static string? HintFor(ViewerDiffKind kind, bool commit) => kind switch
+    {
+        ViewerDiffKind.StagedAddition => "Staged addition",
+        ViewerDiffKind.StagedDeletion => "Staged deletion",
+        ViewerDiffKind.UnstagedAddition => "Unstaged addition",
+        ViewerDiffKind.UnstagedDeletion => "Unstaged deletion",
+        ViewerDiffKind.Addition => commit ? "Added in commit" : "Working copy addition",
+        ViewerDiffKind.Deletion => commit ? "Deleted in commit" : "Working copy deletion",
+        _ => null
+    };
 
     public void ClearHint(Control target)
     {

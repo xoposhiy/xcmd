@@ -37,6 +37,15 @@ public sealed partial class FileViewer
 
         var menuRow = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") }.WithFeedbackId("FileViewer.menuRow");
         menuRow.Children.Add(Commands);
+        var closeButton = QuickViewCloseButton();
+        Grid.SetColumn(closeButton, 1);
+        menuRow.Children.Add(closeButton);
+        Grid.SetColumnSpan(menuRow, 2);
+        TitleBar.Children.Add(menuRow);
+    }
+
+    private Button QuickViewCloseButton()
+    {
         var closeButton = new Button
         {
             Name = "QuickViewClose",
@@ -53,10 +62,7 @@ public sealed partial class FileViewer
         AutomationProperties.SetName(closeButton, "Close quick view");
         ToolTip.SetTip(closeButton, $"Close quick view ({QuickViewToggle.Keys})");
         closeButton.Click += (_, _) => close();
-        Grid.SetColumn(closeButton, 1);
-        menuRow.Children.Add(closeButton);
-        Grid.SetColumnSpan(menuRow, 2);
-        TitleBar.Children.Add(menuRow);
+        return closeButton;
     }
 
     private void ConfigureReaderAppearance()

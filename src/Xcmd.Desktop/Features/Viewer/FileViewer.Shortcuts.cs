@@ -80,6 +80,17 @@ public sealed partial class FileViewer
             new(new("Alt+PageDown"), "Read the next block of file data", "next-block", null, ViewerScope.Reading, v => v.MoveBlock(1)),
         ];
 
+        private static ViewerCommand[] SearchCommands() =>
+        [
+            new(new("Ctrl+F"), "Find", "find", "Search", ViewerScope.Search, v => v.FocusSearch(), ShortcutCategory.FindText, TextOnly: true),
+            new(new("F3"), "Next match", "find-next", "Search", ViewerScope.Search, v => v.FindMatch(1), ShortcutCategory.FindText, TextOnly: true),
+            new(new("Shift+F3"), "Previous match", "find-previous", "Search", ViewerScope.Search, v => v.FindMatch(-1), ShortcutCategory.FindText, TextOnly: true),
+            new(new("Tab"), "Next match while searching", "tab-next", null, ViewerScope.Search, v => v.FindMatch(1), ShortcutCategory.FindText, When: v => !string.IsNullOrEmpty(v.Search.Text)),
+            new(new("Shift+Tab"), "Previous match while searching", "tab-previous", null, ViewerScope.Search, v => v.FindMatch(-1), ShortcutCategory.FindText, When: v => !string.IsNullOrEmpty(v.Search.Text)),
+            new(new("Enter"), "Find the next match from the search field", "enter-next", null, ViewerScope.Search, v => v.FindMatch(1), ShortcutCategory.FindText, When: v => v.Search.IsKeyboardFocusWithin),
+            new(new("Shift+Enter"), "Find the previous match from the search field", "enter-previous", null, ViewerScope.Search, v => v.FindMatch(-1), ShortcutCategory.FindText, When: v => v.Search.IsKeyboardFocusWithin)
+        ];
+
         internal static IEnumerable<ShortcutHelp> ShortcutHelp() =>
             Shortcuts.Select(c => new ShortcutHelp(c.Topic, c.Key.Keys, c.Description ?? c.Title))
                 .Append(new(ShortcutCategory.FindText, "Alt+letter", "Find text in the file"));

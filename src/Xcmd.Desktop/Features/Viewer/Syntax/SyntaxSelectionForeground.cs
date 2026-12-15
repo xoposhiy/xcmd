@@ -38,12 +38,16 @@ internal sealed class SyntaxSelectionForeground : Control
             var from = Math.Max(start, line.FirstTextSourceIndex);
             var to = Math.Min(end, line.FirstTextSourceIndex + line.Length);
             foreach (var bounds in line.GetTextBounds(from, to - from))
-                DrawSelectedRuns(context, line, top, bounds.Rectangle.Translate(new Vector(0, top)), brush);
+                DrawSelectedRuns(context, new(line, top), bounds.Rectangle.Translate(new Vector(0, top)), brush);
         }
     }
 
-    private static void DrawSelectedRuns(DrawingContext context, TextLine line, double top, Rect bounds, IBrush brush)
+    /// <summary>A text line and the top of the line in the presenter.</summary>
+    private readonly record struct PlacedLine(TextLine Text, double Top);
+
+    private static void DrawSelectedRuns(DrawingContext context, PlacedLine placed, Rect bounds, IBrush brush)
     {
+        var line = placed.Text;
         var x = line.Start;
         using var clip = context.PushClip(bounds);
         foreach (var run in line.TextRuns)
@@ -54,7 +58,7 @@ internal sealed class SyntaxSelectionForeground : Control
                 break;
             if (x + drawable.Size.Width > bounds.Left && run is ShapedTextRun shaped)
             {
-                using var offset = context.PushTransform(Matrix.CreateTranslation(x, top + line.Baseline - shaped.Baseline));
+                using var offset = context.PushTransform(Matrix.CreateTranslation(x, placed.Top + line.Baseline - shaped.Baseline));
                 context.DrawGlyphRun(brush, shaped.GlyphRun);
             }
             x += drawable.Size.Width;

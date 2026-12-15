@@ -19,6 +19,7 @@ using Xcmd.Desktop.Features.Navigation;
 using Xcmd.Desktop.Features.Panels;
 using Xcmd.Desktop.Features.Search;
 using Xcmd.Desktop.Features.Viewer.Hosting;
+using Xcmd.Desktop.Features.Viewer.Reading;
 using Xcmd.Desktop.Workspace.Shortcuts;
 using Xcmd.Infrastructure.Archives;
 using Xcmd.Infrastructure.ExternalTools;
@@ -182,8 +183,8 @@ public sealed partial class CommanderWindow : Window
         var root = new Grid().WithFeedbackId("CommanderWindow.root");
         Feedback = new FeedbackController(this, root, new FeedbackActions(Execute, SetUpdateMessage, ResetQuickJump,
             RecordActivity, RestoreFeedbackFocus, Trace.Add));
-        viewing = new FileViewingController(this, Feedback, archives.Files, tools.Editor, tools.Comparison, ui,
-            LaunchExternalAsync, OpenFileExternallyAsync);
+        viewing = new FileViewingController(this, new ViewerServices(new ArchiveViewerFiles(archives.Files), Feedback), ui,
+            new ViewerExternalPrograms(tools.Editor, tools.Comparison, LaunchExternalAsync, OpenFileExternallyAsync));
         viewing.ViewerClosed += OnViewerClosed;
         viewing.ThemeChanged += () => Execute(NotifyViewerThemeChangedAsync);
         viewing.MissingAfterRestore += SetUpdateMessage;

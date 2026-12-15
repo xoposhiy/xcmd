@@ -4,7 +4,6 @@ using Avalonia.Controls;
 using Xcmd.Core.Browsing;
 using Xcmd.Core.Reader;
 using Xcmd.Core.Sessions;
-using Xcmd.Desktop.Features.Panels.Table;
 using Xcmd.Desktop.Features.Viewer.Inspector.Activity;
 using Xcmd.Desktop.Features.Viewer.Inspector.Files;
 using Xcmd.Desktop.Features.Viewer.Inspector.Presentation;
@@ -22,13 +21,13 @@ internal sealed class SessionActivityPage : UserControl
     private readonly Grid layout = InspectorStyle.Grid("SessionActivity.layout", "*", "Auto,Auto,*");
     private bool narrow;
 
-    internal SessionActivityPage(AgentSession session, SessionActivityReport report, Action<TraceCall, ResponseUsage?, Control> showCall,
-        Action<string, SessionFileCommand> useFile, InspectorHandoff? saved, FileTypes fileTypes, FileIconCache icons)
+    internal SessionActivityPage(SessionActivityReport report, Action<TraceCall, ResponseUsage?, Control> showCall,
+        SessionFileServices fileServices, InspectorHandoff? saved)
     {
         this.report = report;
-        header = new SessionActivityHeader(session, report).WithFeedbackId("SessionActivity.header");
+        header = new SessionActivityHeader(fileServices.Session, report).WithFeedbackId("SessionActivity.header");
         timeline = new SessionActivityList(report, UpdateSelection, saved).WithFeedbackId("SessionActivity.timeline");
-        details = new SessionActivityDetails(session, report, showCall, useFile, fileTypes, icons).WithFeedbackId("SessionActivity.details");
+        details = new SessionActivityDetails(report, showCall, fileServices).WithFeedbackId("SessionActivity.details");
         panes.ColumnSpacing = 18;
         panes.RowSpacing = 16;
         InspectorStyle.Put(panes, timeline);

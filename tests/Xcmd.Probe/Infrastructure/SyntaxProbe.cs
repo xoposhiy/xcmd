@@ -9,6 +9,7 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.VisualTree;
 using Xcmd.Core.Reader;
+using Xcmd.Desktop.Features.Viewer;
 using Xcmd.Desktop.Features.Viewer.Hosting;
 using Xcmd.Infrastructure.Reader;
 using Xcmd.Infrastructure.Syntax;
@@ -19,7 +20,7 @@ public static class SyntaxProbe
 {
     public static async Task<FileViewerWindow> OpenAsync(ProbeContext context, string path, IViewerFiles files)
     {
-        var viewer = new FileViewerWindow([path], 0, files, context.Window.Feedback, _ => Task.CompletedTask, _ => Task.CompletedTask);
+        var viewer = new FileViewerWindow(new([path], 0), new(files, context.Window.Feedback), FileViewerActions.None);
         context.Window.Feedback.Attach(viewer);
         viewer.Show();
         await viewer.Reader.OpenAsync();

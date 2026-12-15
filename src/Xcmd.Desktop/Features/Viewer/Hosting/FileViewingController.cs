@@ -5,6 +5,7 @@ using Xcmd.Core.Commands;
 using Xcmd.Core.Reader;
 using Xcmd.Desktop.Features.Feedback;
 using Xcmd.Desktop.Features.Panels;
+using Xcmd.Desktop.Features.Viewer.Reading;
 using Xcmd.Desktop.Features.Viewer.Syntax;
 using Xcmd.Desktop.Shared.Platform;
 using Xcmd.Infrastructure.Archives;
@@ -15,11 +16,10 @@ namespace Xcmd.Desktop.Features.Viewer.Hosting;
 internal sealed class FileViewingController
 {
     private readonly Window owner;
-    private readonly FeedbackController feedback;
+    private readonly ViewerServices services;
     private readonly UiActions actions;
     private readonly Func<ExternalLaunch, Task> launch;
     private readonly Func<string, string, Task> openFile;
-    private readonly IViewerFiles files;
     private readonly ExternalEditor editor;
     private readonly VisualStudioCodeComparison comparison;
     private readonly QuickViewPane quickView;
@@ -40,17 +40,15 @@ internal sealed class FileViewingController
     public event Action? ThemeChanged;
     public event Action<string>? MissingAfterRestore;
 
-    public FileViewingController(Window owner, FeedbackController feedback, IArchiveContents archives, string? editorPath,
-        string? comparisonExecutable, UiActions actions, Func<ExternalLaunch, Task> launch, Func<string, string, Task> openFile)
+    public FileViewingController(Window owner, ViewerServices services, UiActions actions, ViewerExternalPrograms programs)
     {
         this.owner = owner;
-        this.feedback = feedback;
+        this.services = services;
         this.actions = actions;
-        this.launch = launch;
-        this.openFile = openFile;
-        files = new ArchiveViewerFiles(archives);
-        editor = new ExternalEditor(editorPath);
-        comparison = new VisualStudioCodeComparison(comparisonExecutable);
+        launch = programs.Launch;
+        openFile = programs.OpenFile;
+        editor = new ExternalEditor(programs.EditorPath);
+        comparison = new VisualStudioCodeComparison(programs.ComparisonExecutable);
         quickView = new QuickViewPane().WithFeedbackId("FileViewingController.quickView");
     }
 
@@ -81,8 +79,8 @@ internal sealed class FileViewingController
             actions.SetError("Press F3 to view items in Git history.");
             return;
         }
-        var reader = new FileViewer([], 0, files, feedback, path => EditFileAsync(path, panel.OperationDirectory),
-            path => openFile(path, panel.OperationDirectory), quickView.CloseFromReader).WithFeedbackId("FileViewingController.embeddedViewer");
+        var reader = new FileViewer(ViewerFileList.QuickView, services, FileActions(panel.OperationDirectory), quickView.CloseFromReader)
+            .WithFeedbackId("FileViewingController.embeddedViewer");
         reader.FileListFocusRequested += quickView.FocusSource;
         ConnectReader(reader);
         quickView.ShowPreview(panel, opposite, reader);
@@ -104,23 +102,23 @@ internal sealed class FileViewingController
         }
         var paths = panel.Rows.Where(item => !item.Entry.IsDirectory).Select(item => item.Entry.FullPath).ToArray();
         var directory = panel.Session.DirectoryPath;
-        OpenViewer(paths, Array.IndexOf(paths, row.Entry.FullPath), directory);
+        OpenViewer(new(paths, Array.IndexOf(paths, row.Entry.FullPath)), directory);
     }
 
-    public void ViewDocument(ViewerDocument document) => OpenViewer([document.Path], 0, Path.GetDirectoryName(document.Path)!, document: document);
-    internal void ViewFile(string path) => OpenViewer([path], 0, Path.GetDirectoryName(path)!);
+    public void ViewDocument(ViewerDocument document) => OpenViewer(new([document.Path], 0, document), Path.GetDirectoryName(document.Path)!);
+    internal void ViewFile(string path) => OpenViewer(new([path], 0), Path.GetDirectoryName(path)!);
 
     public void ViewSearchResults(IReadOnlyList<FileSearchResult> results, int index, string text)
     {
         var paths = results.Select(result => result.Entry.FullPath).ToArray();
         var match = results[index].Match;
-        OpenViewer(paths, index, ArchivePath.WorkingDirectory(ArchivePath.Parent(paths[index])!),
+        OpenViewer(new(paths, index), ArchivePath.WorkingDirectory(ArchivePath.Parent(paths[index])!),
             viewer => viewer.SearchFromResultsAsync(match?.Text ?? text, match?.CodePage));
     }
 
-    private FileViewerWindow OpenViewer(string[] paths, int index, string directory, Func<FileViewer, Task>? loaded = null, ViewerDocument? document = null)
+    private FileViewerWindow OpenViewer(ViewerFileList source, string directory, Func<FileViewer, Task>? loaded = null)
     {
-        var viewer = CreateViewer(paths, index, directory, document);
+        var viewer = CreateViewer(source, directory);
         viewer.FitInitialSize(owner);
         viewer.TrackPlacement();
         RegisterViewer(viewer);
@@ -129,18 +127,20 @@ internal sealed class FileViewingController
         return viewer;
     }
 
-    private FileViewerWindow CreateViewer(string[] paths, int index, string directory, ViewerDocument? document) =>
-        new FileViewerWindow(paths, index, files, feedback, path => EditFileAsync(path, directory),
-            path => openFile(path, directory), ThemeId, document)
+    private FileViewerWindow CreateViewer(ViewerFileList source, string directory) =>
+        new FileViewerWindow(source, services, FileActions(directory), ThemeId)
         {
             WorkingDirectory = directory
         }.WithFeedbackId("FileViewingController.viewer");
+
+    private FileViewerActions FileActions(string directory) =>
+        new(path => EditFileAsync(path, directory), path => openFile(path, directory));
 
     private void RegisterViewer(FileViewerWindow viewer)
     {
         viewers.Add(viewer);
         ConnectReader(viewer.Reader);
-        feedback.Attach(viewer, viewer.Reader.SetFeedbackHint, viewer.Reader.FocusReader);
+        services.Feedback.Attach(viewer, viewer.Reader.SetFeedbackHint, viewer.Reader.FocusReader);
         viewer.Opened += (_, _) => TaskbarIdentity.Configure(viewer, actions.Trace);
         viewer.Closed += (_, _) => { viewers.Remove(viewer); ViewerClosed?.Invoke(); };
     }
@@ -159,7 +159,7 @@ internal sealed class FileViewingController
 
     private async Task<(FileViewerWindow, ViewerReadingState)?> PrepareViewerAsync(ViewerHandoff snapshot)
     {
-        var viewer = CreateViewer(snapshot.Paths, snapshot.Index, snapshot.WorkingDirectory, snapshot.Document);
+        var viewer = CreateViewer(new(snapshot.Paths, snapshot.Index, snapshot.Document), snapshot.WorkingDirectory);
         try
         {
             await viewer.Reader.PrepareHandoffAsync(snapshot.Reading);

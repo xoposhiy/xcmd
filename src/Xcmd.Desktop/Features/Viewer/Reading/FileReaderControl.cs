@@ -124,14 +124,14 @@ public abstract partial class FileReaderControl : UserControl
             new("UTF-32 LE", 12000), new("UTF-32 BE", 12001), new("Windows-1251", 1251), new("Windows-1252", 1252), new("DOS 866", 866), new("KOI8-R", 20866)];
     }
 
-    private protected FileReaderControl(string[] paths, int index, IViewerFiles files, FeedbackController feedback, ViewerDocument? document)
+    private protected FileReaderControl(ViewerFileList source, ViewerServices services)
     {
-        this.paths = paths;
-        this.index = index;
-        this.files = files;
-        this.feedback = feedback;
-        this.document = document;
-        structuredReader = new(files, TextContent, readingStatus, searchStatus, () => feedback.IsActive || Commands.IsOpen, RunExternal);
+        paths = source.Paths;
+        index = source.Index;
+        document = source.Document;
+        files = services.Files;
+        feedback = services.Feedback;
+        structuredReader = new(files, new(TextContent, readingStatus, searchStatus), () => feedback.IsActive || Commands.IsOpen, RunExternal);
         structuredReader.ReadingPositionChanged += UpdateReadingPosition;
         structuredReader.IndexReady += SetStructuredMode;
         structuredReader.IndexFailed += ShowError;

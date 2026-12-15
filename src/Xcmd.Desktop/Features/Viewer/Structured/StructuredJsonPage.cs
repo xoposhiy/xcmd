@@ -33,6 +33,13 @@ internal sealed class StructuredJsonPage(SyntaxDocument syntax, IReadOnlyList<St
         return segment.Start + position - segment.SourceStart;
     }
 
+    /// <summary>
+    /// Converts a selection boundary to a source position. A boundary that did not move keeps
+    /// its saved source position when that position is outside this page.
+    /// </summary>
+    public int BoundaryToSource(int position, int previous, int saved, bool trailing) =>
+        position == previous && (saved < Start || saved > End) ? saved : ToSource(position, trailing);
+
     public int ToSource(int position, bool trailing = false)
     {
         if (position >= Syntax.Text.Length)

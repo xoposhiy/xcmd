@@ -1,5 +1,6 @@
 // @implements choose-view-mode, read-large-files, find-viewer-text, highlight-source
 using System.Text;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Presenters;
 using Avalonia.Interactivity;
@@ -49,36 +50,40 @@ internal sealed partial class StructuredJsonReader
     }
     private readonly record struct LocalCursor(int Caret, int Start, int End);
 
-    public StructuredJsonReader(IViewerFiles files, SyntaxTextBox textContent, TextBlock readingStatus, TextBlock searchStatus,
-        Func<bool> inputBlocked, Action<Func<Task>> runExternal)
+    /// <summary>The reader controls that the structured view shares with the file reader.</summary>
+    internal sealed record SharedControls(SyntaxTextBox Text, TextBlock ReadingStatus, TextBlock SearchStatus);
+
+    public StructuredJsonReader(IViewerFiles files, SharedControls controls, Func<bool> inputBlocked, Action<Func<Task>> runExternal)
     {
         this.files = files;
-        this.textContent = textContent;
-        this.readingStatus = readingStatus;
-        this.searchStatus = searchStatus;
+        textContent = controls.Text;
+        readingStatus = controls.ReadingStatus;
+        searchStatus = controls.SearchStatus;
         this.inputBlocked = inputBlocked;
         this.runExternal = runExternal;
         textContent.AddHandler(Avalonia.Input.InputElement.PointerPressedEvent, ClickStructuredFold, RoutingStrategies.Tunnel);
-        textContent.PropertyChanged += (_, change) =>
+        textContent.PropertyChanged += OnTextPropertyChanged;
+    }
+
+    private void OnTextPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs change)
+    {
+        if (!IsActive || placingStructured)
+            return;
+        if (change.Property != TextBox.CaretIndexProperty && change.Property != TextBox.SelectionStartProperty &&
+            change.Property != TextBox.SelectionEndProperty)
+            return;
+        CancelStructuredCommand();
+        if (structuredCuePending)
+            return;
+        structuredCuePending = true;
+        Dispatcher.UIThread.Post(() =>
         {
-            if (!IsActive || placingStructured)
+            structuredCuePending = false;
+            if (!IsActive)
                 return;
-            if (change.Property != TextBox.CaretIndexProperty && change.Property != TextBox.SelectionStartProperty &&
-                change.Property != TextBox.SelectionEndProperty)
-                return;
-            CancelStructuredCommand();
-            if (structuredCuePending)
-                return;
-            structuredCuePending = true;
-            Dispatcher.UIThread.Post(() =>
-            {
-                structuredCuePending = false;
-                if (!IsActive)
-                    return;
-                CaptureStructuredCursor();
-                UpdateStructuredCue();
-            }, DispatcherPriority.Input);
-        };
+            CaptureStructuredCursor();
+            UpdateStructuredCue();
+        }, DispatcherPriority.Input);
     }
 
     public void Reset()
@@ -98,7 +103,7 @@ internal sealed partial class StructuredJsonReader
         presenter = textPresenter;
     }
 
-    public async Task OpenAsync(string path, Encoding encoding, long caret, long start, long end, CancellationToken token)
+    public async Task OpenAsync(string path, Encoding encoding, ByteCursor cursor, CancellationToken token)
     {
         StructuredJsonSource source;
         try
@@ -114,7 +119,7 @@ internal sealed partial class StructuredJsonReader
         token.ThrowIfCancellationRequested();
         encodingName = encoding.WebName;
         IndexReady?.Invoke();
-        Enter(source, caret, start, end);
+        Enter(source, cursor);
     }
 
     public async Task<bool> HasChangedAsync(string path, CancellationToken token)
@@ -124,25 +129,23 @@ internal sealed partial class StructuredJsonReader
         return version != structured?.Version;
     }
 
-    private void Enter(StructuredJsonSource source, long caret, long start, long end)
+    private void Enter(StructuredJsonSource source, ByteCursor cursor)
     {
         structured = source;
-        var position = source.Bytes.CharacterAt(caret);
-        var selectionStart = source.Bytes.CharacterAt(start);
-        var selectionEnd = source.Bytes.CharacterAt(end);
+        var position = source.Bytes.CharacterAt(cursor.Caret);
+        var selectionStart = source.Bytes.CharacterAt(cursor.Start);
+        var selectionEnd = source.Bytes.CharacterAt(cursor.End);
         var element = source.Tree.ElementAt(position);
         structuredFolds = StructuredJsonFolds.Initial.Reveal(source.Tree, element)
             .Reveal(source.Tree, source.Tree.ElementAt(selectionStart)).Reveal(source.Tree, source.Tree.ElementAt(selectionEnd));
         PlaceStructured(new(position, selectionStart, selectionEnd, element), position, 0);
     }
 
-    public void CapturePosition(out long caret, out long start, out long end)
+    public ByteCursor CapturePosition()
     {
         var source = structured!;
         var cursor = CaptureStructuredCursor();
-        caret = source.Bytes.At(cursor.Caret);
-        start = source.Bytes.At(cursor.Start);
-        end = source.Bytes.At(cursor.End);
+        return new(source.Bytes.At(cursor.Caret), source.Bytes.At(cursor.Start), source.Bytes.At(cursor.End));
     }
 
     public void ApplyAccent(string color)

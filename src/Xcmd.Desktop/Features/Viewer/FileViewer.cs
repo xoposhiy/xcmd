@@ -7,6 +7,7 @@ using Avalonia.Interactivity;
 using Avalonia.Layout;
 using Xcmd.Core.Reader;
 using Xcmd.Desktop.Features.Feedback;
+using Xcmd.Desktop.Features.Viewer.Reading;
 using Xcmd.Desktop.Features.Viewer.Reading.Differences;
 
 namespace Xcmd.Desktop.Features.Viewer;
@@ -32,26 +33,13 @@ public sealed partial class FileViewer : DiffReaderControl
     public string SearchStatus => searchStatus.Text ?? "";
     public Grid TitleBar { get; } = new Grid() { Name = "ViewerTitleBar", Height = UiPalette.TitleHeight, ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto"), Background = UiPalette.Canvas }.WithFeedbackId("FileViewerWindow.TitleBar");
 
-    internal FileViewer(string[] paths, int index, IViewerFiles files, FeedbackController feedback,
-        Func<string, Task> edit, Func<string, Task> open, Action close, ViewerDocument? document = null)
-        : base(paths, index, files, feedback, document)
+    internal FileViewer(ViewerFileList source, ViewerServices services, FileViewerActions actions, Action close)
+        : base(source, services)
     {
-        this.edit = edit;
-        this.open = open;
+        edit = actions.Edit;
+        open = actions.Open;
         this.close = close;
-        FeedbackTarget.SetContext(TextContent, () =>
-        {
-            var selected = TextContent.SelectedText ?? "";
-            var length = Math.Min(4096, selected.Length);
-            if (length < selected.Length && length > 0 && char.IsHighSurrogate(selected[length - 1]))
-                length--;
-            return new
-            {
-                selectedText = selected[..length],
-                selectedLength = selected.Length,
-                syntax = TextContent.Syntax?.Language?.Name ?? "Plain text"
-            };
-        });
+        DescribeSelectionForFeedback();
         Focusable = true;
         Background = UiPalette.Canvas;
         ReaderShortcuts.BuildMenu(this);
@@ -61,6 +49,26 @@ public sealed partial class FileViewer : DiffReaderControl
         themeScope.Child = BuildContent();
         Content = themeScope;
         UpdateControls();
+        SetAutomationIds();
+        ConnectInput();
+    }
+
+    private void DescribeSelectionForFeedback() => FeedbackTarget.SetContext(TextContent, () =>
+    {
+        var selected = TextContent.SelectedText ?? "";
+        var length = Math.Min(4096, selected.Length);
+        if (length < selected.Length && length > 0 && char.IsHighSurrogate(selected[length - 1]))
+            length--;
+        return new
+        {
+            selectedText = selected[..length],
+            selectedLength = selected.Length,
+            syntax = TextContent.Syntax?.Language?.Name ?? "Plain text"
+        };
+    });
+
+    private void SetAutomationIds()
+    {
         AutomationProperties.SetAutomationId(TextContent, "viewer.content");
         AutomationProperties.SetAutomationId(information, "viewer.status");
         AutomationProperties.SetAutomationId(error, "viewer.error");
@@ -69,6 +77,10 @@ public sealed partial class FileViewer : DiffReaderControl
         AutomationProperties.SetAutomationId(readingStatus, "viewer.reading-status");
         AutomationProperties.SetAutomationId(Progress, "viewer.progress");
         AutomationProperties.SetAutomationId(FileScroll, "viewer.file-scroll");
+    }
+
+    private void ConnectInput()
+    {
         if (IsEmbedded)
         {
             AddHandler(KeyDownEvent, HandleDiffKey, RoutingStrategies.Tunnel);
@@ -90,6 +102,23 @@ public sealed partial class FileViewer : DiffReaderControl
     {
         var layout = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto,Auto,Auto") }.WithFeedbackId("FileViewerWindow.layout");
         layout.Children.Add(BuildTitleBar());
+        AddRow(layout, BuildViewerBody(), 1);
+        AddRow(layout, BuildSearchPanel(), 2);
+        AddRow(layout, error, 3);
+        AddRow(layout, information, 4);
+        statusBar.Child = BuildStatusBar();
+        AddRow(layout, statusBar, 5);
+        return layout;
+    }
+
+    private static void AddRow(Grid layout, Control control, int row)
+    {
+        Grid.SetRow(control, row);
+        layout.Children.Add(control);
+    }
+
+    private Grid BuildViewerBody()
+    {
         ScrollViewer.SetHorizontalScrollBarVisibility(TextContent, ScrollBarVisibility.Auto);
         ScrollViewer.SetVerticalScrollBarVisibility(TextContent, ScrollBarVisibility.Hidden);
         diffOverlay.IsVisible = false;
@@ -99,34 +128,25 @@ public sealed partial class FileViewer : DiffReaderControl
         viewerBody.Children.Add(image);
         Grid.SetColumn(FileScroll, 1);
         viewerBody.Children.Add(FileScroll);
-        Grid.SetRow(viewerBody, 1);
-        layout.Children.Add(viewerBody);
-        if (IsEmbedded)
-        {
-            searchPanel.ColumnDefinitions = new ColumnDefinitions("Auto,*");
-            searchPanel.RowDefinitions = new RowDefinitions("Auto,Auto");
-        }
+        return viewerBody;
+    }
+
+    private Grid BuildSearchPanel()
+    {
         searchPanel.Children.Add(new TextBlock { Text = "Find", VerticalAlignment = VerticalAlignment.Center }.WithFeedbackId("FileViewerWindow.BuildContent"));
         Grid.SetColumn(Search, 1);
         searchPanel.Children.Add(Search);
         if (IsEmbedded)
         {
+            searchPanel.ColumnDefinitions = new ColumnDefinitions("Auto,*");
+            searchPanel.RowDefinitions = new RowDefinitions("Auto,Auto");
             Grid.SetRow(searchStatus, 1);
             Grid.SetColumnSpan(searchStatus, 2);
         }
         else
             Grid.SetColumn(searchStatus, 2);
         searchPanel.Children.Add(searchStatus);
-        Grid.SetRow(searchPanel, 2);
-        layout.Children.Add(searchPanel);
-        Grid.SetRow(error, 3);
-        layout.Children.Add(error);
-        Grid.SetRow(information, 4);
-        layout.Children.Add(information);
-        statusBar.Child = BuildStatusBar();
-        Grid.SetRow(statusBar, 5);
-        layout.Children.Add(statusBar);
-        return layout;
+        return searchPanel;
     }
 
     internal void Stop()

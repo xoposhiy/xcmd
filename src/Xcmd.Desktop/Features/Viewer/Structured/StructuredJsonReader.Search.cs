@@ -13,7 +13,7 @@ internal sealed partial class StructuredJsonReader
             return;
         var cursor = CaptureStructuredCursor();
         var from = direction == 0 ? 0 : direction < 0 ? structuredMatch?.Start ?? cursor.Caret : structuredMatch?.End ?? cursor.Caret;
-        var (start, wrapped) = await Task.Run(() => FindStructured(source.Text, query, from, direction < 0, token), token);
+        var (start, wrapped) = await Task.Run(() => new TextSearch(source.Text, query, token).Find(from, direction < 0), token);
         token.ThrowIfCancellationRequested();
         if (structured != source)
             return;
@@ -74,32 +74,36 @@ internal sealed partial class StructuredJsonReader
         PlaceStructured(cursor, cursor.Caret, StructuredScreenY(cursor.Caret));
     }
 
-    private static (int Start, bool Wrapped) FindStructured(string text, string query, int from, bool backward, CancellationToken token)
+    /// <summary>Finds a query in the structured text without case. Scans in windows so that cancellation stops a long search.</summary>
+    private sealed class TextSearch(string text, string query, CancellationToken token)
     {
-        var position = ScanStructured(text, query, backward ? 0 : from, backward ? from : text.Length, backward, token);
-        if (position >= 0 || from == (backward ? text.Length : 0))
-            return (position, false);
-        return (ScanStructured(text, query, 0, text.Length, backward, token), true);
-    }
-
-    private static int ScanStructured(string text, string query, int start, int end, bool backward, CancellationToken token)
-    {
-        const int window = 32 * 1024;
-        while (end - start >= query.Length)
+        public (int Start, bool Wrapped) Find(int from, bool backward)
         {
-            token.ThrowIfCancellationRequested();
-            var length = Math.Min(end - start, window + query.Length - 1);
-            var offset = backward ? end - length : start;
-            var portion = text.AsSpan(offset, length);
-            var index = backward ? portion.LastIndexOf(query, StringComparison.OrdinalIgnoreCase)
-                : portion.IndexOf(query, StringComparison.OrdinalIgnoreCase);
-            if (index >= 0)
-                return offset + index;
-            if (backward)
-                end -= window;
-            else
-                start += window;
+            var position = Scan(backward ? 0 : from, backward ? from : text.Length, backward);
+            if (position >= 0 || from == (backward ? text.Length : 0))
+                return (position, false);
+            return (Scan(0, text.Length, backward), true);
         }
-        return -1;
+
+        private int Scan(int start, int end, bool backward)
+        {
+            const int window = 32 * 1024;
+            while (end - start >= query.Length)
+            {
+                token.ThrowIfCancellationRequested();
+                var length = Math.Min(end - start, window + query.Length - 1);
+                var offset = backward ? end - length : start;
+                var portion = text.AsSpan(offset, length);
+                var index = backward ? portion.LastIndexOf(query, StringComparison.OrdinalIgnoreCase)
+                    : portion.IndexOf(query, StringComparison.OrdinalIgnoreCase);
+                if (index >= 0)
+                    return offset + index;
+                if (backward)
+                    end -= window;
+                else
+                    start += window;
+            }
+            return -1;
+        }
     }
 }

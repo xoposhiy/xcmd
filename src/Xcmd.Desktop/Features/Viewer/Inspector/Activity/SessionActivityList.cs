@@ -47,10 +47,8 @@ internal sealed class SessionActivityList : UserControl
     private readonly HashSet<string> expanded = [];
     private readonly IReadOnlyDictionary<string, RowActivity> rowActivity;
     private readonly double contextScale;
+    private readonly TraceDragSelection drag;
     private bool updating;
-    private int dragAnchor = -1;
-    private int dragEnd = -1;
-    private Point dragOrigin;
 
     internal string Agent { get; private set; } = SessionTrace.MainAgent;
     internal SessionActivityRow[] Selection => rows.SelectedItems!.OfType<Line>().Select(line => line.Row)
@@ -63,10 +61,32 @@ internal sealed class SessionActivityList : UserControl
         rowActivity = report.Timeline.Concat(report.AgentRows.Values.SelectMany(group => group))
             .ToDictionary(row => row.Key, row => MeasureRow(report, row));
         contextScale = SessionContextGlyph.ScaleFor(rowActivity.Values.Select(row => row.Chart.GetValueOrDefault()));
+        Agent = saved?.ActivityAgent is { } agent && report.AgentRows.ContainsKey(agent) ? agent : SessionTrace.MainAgent;
+        drag = new TraceDragSelection(rows, item => item is Line { Row.Waiting: null }, ChangeSelection, UpdateRowStyles);
+        ConfigureRows();
+        Content = Box("SessionActivity.traceSurface", BuildLayout(), UiPalette.Surface, new Thickness(16, 12));
 
+        var selection = RestoreKeys(saved?.ActivityRows);
+        ExpandToSelection(Agent == SessionTrace.MainAgent ? report.Timeline : report.AgentRows[Agent], selection);
+        Refresh(selection, notify: false);
+    }
+
+    private Grid BuildLayout()
+    {
         var layout = Grid("SessionActivity.timelineLayout", "*", "Auto,Auto,Auto,*");
         layout.RowSpacing = 4;
-        Put(layout, Text("SessionActivity.traceTitle", "Trace", 23, strong: true));
+        Put(layout, Text("SessionActivity.traceTitle", "Trace", 23).Strong());
+        Put(layout, AgentTabs(), 0, 1);
+        Put(layout, ColumnHeadings(), 0, 2);
+        empty.VerticalAlignment = VerticalAlignment.Top;
+        empty.Margin = new Thickness(8);
+        Put(layout, rows, 0, 3);
+        Put(layout, empty, 0, 3);
+        return layout;
+    }
+
+    private TabStrip AgentTabs()
+    {
         var agents = new TabStrip
         {
             ItemsPanel = new FuncTemplate<Panel?>(() => new WrapPanel { Orientation = Orientation.Horizontal }
@@ -78,7 +98,6 @@ internal sealed class SessionActivityList : UserControl
             ToolTip.SetTip(tab, name);
             agents.Items.Add(tab);
         }
-        Agent = saved?.ActivityAgent is { } agent && report.AgentRows.ContainsKey(agent) ? agent : SessionTrace.MainAgent;
         agents.SelectedItem = agents.Items.OfType<TabStripItem>().Single(item => Equals(item.Content, Agent));
         AutomationProperties.SetName(agents, "Agent");
         agents.SelectionChanged += (_, _) =>
@@ -88,8 +107,11 @@ internal sealed class SessionActivityList : UserControl
             Agent = name;
             Refresh([]);
         };
-        Put(layout, agents, 0, 1);
-        Put(layout, ColumnHeadings(), 0, 2);
+        return agents;
+    }
+
+    private void ConfigureRows()
+    {
         rows.ItemTemplate = new FuncDataTemplate<Line>((line, _) => line == null ? null : Row(line));
         rows.Styles.Add(new Style(s => s.OfType<ListBoxItem>().Class("activityScope")
             .Template().OfType<ContentPresenter>().Name("PART_ContentPresenter"))
@@ -97,10 +119,6 @@ internal sealed class SessionActivityList : UserControl
             Setters = { new Setter(ContentPresenter.BackgroundProperty, AccentSurface) }
         });
         rows.SelectionChanged += (_, _) => { if (!updating) SelectionChanged(); };
-        rows.AddHandler(PointerPressedEvent, StartDrag, RoutingStrategies.Tunnel);
-        rows.AddHandler(PointerMovedEvent, MoveDrag, RoutingStrategies.Tunnel);
-        rows.AddHandler(PointerReleasedEvent, EndDrag, RoutingStrategies.Tunnel);
-        rows.PointerCaptureLost += (_, e) => { if (ReferenceEquals(e.Source, rows)) ResetDrag(); };
         rows.ContainerPrepared += (_, e) =>
         {
             if (e.Container is ListBoxItem item && item.Content is Line line)
@@ -111,15 +129,6 @@ internal sealed class SessionActivityList : UserControl
                 MarkScope(item, line, Selection);
             }
         };
-        empty.VerticalAlignment = VerticalAlignment.Top;
-        empty.Margin = new Thickness(8);
-        Put(layout, rows, 0, 3);
-        Put(layout, empty, 0, 3);
-        Content = Box("SessionActivity.traceSurface", layout, UiPalette.Surface, new Thickness(16, 12));
-
-        var selection = RestoreKeys(saved?.ActivityRows);
-        ExpandToSelection(Agent == SessionTrace.MainAgent ? report.Timeline : report.AgentRows[Agent], selection);
-        Refresh(selection, notify: false);
     }
 
     internal bool ClearSelection()
@@ -174,66 +183,17 @@ internal sealed class SessionActivityList : UserControl
 
     private void FitCaption(TextBlock caption, Line line, IReadOnlyList<SessionActivityRow> selection)
     {
-        var single = dragAnchor < 0 && selection.Count == 1 && selection[0].Key == line.Row.Key;
+        var single = !drag.IsPressed && selection.Count == 1 && selection[0].Key == line.Row.Key;
         caption.MaxLines = single ? 3 : 1;
         caption.TextWrapping = single ? TextWrapping.Wrap : TextWrapping.NoWrap;
     }
 
-    private void StartDrag(object? sender, PointerPressedEventArgs e)
+    private void ChangeSelection(Action change)
     {
-        if (e.Pointer.Type != PointerType.Mouse || e.KeyModifiers != KeyModifiers.None ||
-            !e.GetCurrentPoint(rows).Properties.IsLeftButtonPressed || e.Source is not Visual source ||
-            source.FindAncestorOfType<Button>(includeSelf: true) != null)
-            return;
-        dragAnchor = RowIndex(source);
-        dragOrigin = e.GetPosition(rows);
-    }
-
-    private int RowIndex(Visual? source) =>
-        source?.FindAncestorOfType<ListBoxItem>(includeSelf: true) is { Content: Line } item ? rows.IndexFromContainer(item) : -1;
-
-    private void MoveDrag(object? sender, PointerEventArgs e)
-    {
-        if (dragAnchor < 0 || !e.GetCurrentPoint(rows).Properties.IsLeftButtonPressed)
-            return;
-        var point = e.GetPosition(rows);
-        if (dragEnd < 0 && Math.Abs(point.Y - dragOrigin.Y) < 4)
-            return;
-        var end = RowIndex(rows.InputHitTest(point) as Visual);
-        if (end < 0 || end == dragEnd)
-            return;
-        if (dragEnd < 0)
-            e.Pointer.Capture(rows);
-        dragEnd = end;
-        var first = Math.Min(dragAnchor, end);
-        var last = Math.Max(dragAnchor, end);
         updating = true;
-        rows.Selection.Clear();
-        rows.Selection.Select(dragAnchor);
-        for (var index = first; index <= last; index++)
-            if (rows.Items[index] is Line { Row.Waiting: null })
-                rows.Selection.Select(index);
+        change();
         updating = false;
         SelectionChanged();
-        e.Handled = true;
-    }
-
-    private void EndDrag(object? sender, PointerReleasedEventArgs e)
-    {
-        var dragging = dragEnd >= 0;
-        ResetDrag();
-        if (!dragging)
-            return;
-        e.Pointer.Capture(null);
-        e.Handled = true;
-    }
-
-    private void ResetDrag()
-    {
-        var wasPressed = dragAnchor >= 0;
-        dragAnchor = dragEnd = -1;
-        if (wasPressed)
-            UpdateRowStyles();
     }
 
     private static bool InScope(Line line, IReadOnlyList<SessionActivityRow> selection)
@@ -294,40 +254,58 @@ internal sealed class SessionActivityList : UserControl
 
         var activity = rowActivity[row.Key];
         if (activity.Chart is { } chart)
-        {
-            var tooltip = activity.HasUnmeasuredReply ? "Reply text recorded · Added context unavailable" : null;
-            var radius = activity.HasUnmeasuredReply || chart.Other > 0 ? MinimumCircleRadius : 0;
-            Put(layout, new SessionContextGlyph(chart, contextScale, tooltip, minimumCircleRadius: radius)
-                .WithFeedbackId("SessionActivity.turnGlyph"));
-        }
-        var user = row.Message?.IsUser == true;
-        var color = user ? UiPalette.Focus : UiPalette.Text;
-        var caption = Text("SessionActivity.turnCaption", row.Number + "  " + InlineCaption(row.Caption), 17, color, user);
-        FitCaption(caption, line, Selection);
-        var failure = activity.FailedCalls switch
-        {
-            0 => null,
-            1 => "1 failed tool call",
-            _ => $"{activity.FailedCalls:N0} failed tool calls"
-        };
-        var suffix = failure == null ? "" : " · " + failure;
-        ToolTip.SetTip(caption, TooltipText("SessionActivity.fullTurnCaption", row.Number + "  " + row.Caption + suffix, 600));
-        var role = RowIcon("SessionActivity.turnRole", user ? UserIcon : AgentIcon,
-            !user && failure != null ? SessionContextGlyph.Failure : color, (user ? "User prompt" : "Agent reply") + suffix);
-        role.HorizontalAlignment = HorizontalAlignment.Left;
-        Put(layout, role, 2);
-        if (user && failure != null)
-        {
-            var failureIcon = RowIcon("SessionActivity.turnFailure", AgentIcon, SessionContextGlyph.Failure, failure);
-            failureIcon.HorizontalAlignment = HorizontalAlignment.Right;
-            Put(layout, failureIcon, 2);
-        }
-        caption.Margin = new Thickness(5 + line.Depth * 12, 0, 8, 0);
-        Put(layout, caption, 3);
+            Put(layout, ContextGlyph(chart, activity));
+        var failure = FailureText(activity.FailedCalls);
+        AddRoleIcons(layout, row, failure);
+        Put(layout, Caption(line, failure), 3);
         Put(layout, RowCost(row), 4);
         if (row.Children.Count > 0)
             Put(layout, ExpandToggle(line), 1);
         return layout;
+    }
+
+    private SessionContextGlyph ContextGlyph(SessionContextByAction chart, RowActivity activity)
+    {
+        var tooltip = activity.HasUnmeasuredReply ? "Reply text recorded · Added context unavailable" : null;
+        var radius = activity.HasUnmeasuredReply || chart.Other > 0 ? MinimumCircleRadius : 0;
+        return new SessionContextGlyph(chart, contextScale, tooltip, minimumCircleRadius: radius)
+            .WithFeedbackId("SessionActivity.turnGlyph");
+    }
+
+    private static string? FailureText(int failedCalls) => failedCalls switch
+    {
+        0 => null,
+        1 => "1 failed tool call",
+        _ => $"{failedCalls:N0} failed tool calls"
+    };
+
+    private static string FailureSuffix(string? failure) => failure == null ? "" : " · " + failure;
+
+    private TextBlock Caption(Line line, string? failure)
+    {
+        var row = line.Row;
+        var user = row.Message?.IsUser == true;
+        var caption = Text("SessionActivity.turnCaption", row.Number + "  " + InlineCaption(row.Caption), 17, RoleColor(user)).Strong(user);
+        FitCaption(caption, line, Selection);
+        ToolTip.SetTip(caption, TooltipText("SessionActivity.fullTurnCaption", row.Number + "  " + row.Caption + FailureSuffix(failure), 600));
+        caption.Margin = new Thickness(5 + line.Depth * 12, 0, 8, 0);
+        return caption;
+    }
+
+    private static IBrush RoleColor(bool user) => user ? UiPalette.Focus : UiPalette.Text;
+
+    private static void AddRoleIcons(Grid layout, SessionActivityRow row, string? failure)
+    {
+        var user = row.Message?.IsUser == true;
+        var role = RowIcon("SessionActivity.turnRole", user ? UserIcon : AgentIcon,
+            !user && failure != null ? SessionContextGlyph.Failure : RoleColor(user), (user ? "User prompt" : "Agent reply") + FailureSuffix(failure));
+        role.HorizontalAlignment = HorizontalAlignment.Left;
+        Put(layout, role, 2);
+        if (!user || failure == null)
+            return;
+        var failureIcon = RowIcon("SessionActivity.turnFailure", AgentIcon, SessionContextGlyph.Failure, failure);
+        failureIcon.HorizontalAlignment = HorizontalAlignment.Right;
+        Put(layout, failureIcon, 2);
     }
 
     private static void AddWaitingLabel(Grid layout, SessionActivityRow row, double gap)

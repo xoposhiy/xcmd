@@ -1,6 +1,7 @@
 // @implements open-viewers, restore-workspace, release-handoff
 using Avalonia;
 using Xcmd.Core.Reader;
+using Xcmd.Desktop.Features.Viewer.Structured;
 
 namespace Xcmd.Desktop.Features.Viewer.Reading;
 
@@ -19,7 +20,12 @@ public abstract partial class FileReaderControl
         BeginFileLoad();
         await ReadFileAsync(token);
         await RefreshGitAsync(wantDiff: false, reloadText: false, token);
-        var restoreStructured = state.Mode == FileViewMode.Structured;
+        RestoreViewSettings(state);
+        await RestoreViewAsync(state, token);
+    }
+
+    private void RestoreViewSettings(ViewerReadingState state)
+    {
         Mode = state.Mode switch
         {
             FileViewMode.Structured => Mode,
@@ -31,10 +37,14 @@ public abstract partial class FileReaderControl
         wrapLines = state.Wrap;
         selectedEncoding = EncodingChoice.All.FirstOrDefault(choice => choice.CodePage == state.CodePage) ?? EncodingChoice.All[0];
         information.IsVisible = state.InformationVisible;
+    }
+
+    private async Task RestoreViewAsync(ViewerReadingState state, CancellationToken token)
+    {
         var anchor = Math.Clamp(state.FirstByte, 0, FileLength);
-        if (restoreStructured)
+        if (state.Mode == FileViewMode.Structured)
         {
-            await EnterStructuredAsync(anchor, anchor, anchor, token);
+            await EnterStructuredAsync(ByteCursor.At(anchor), token);
             if (structuredReader.IsActive)
                 return;
         }

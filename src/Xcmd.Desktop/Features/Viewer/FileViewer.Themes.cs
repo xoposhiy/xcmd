@@ -53,42 +53,57 @@ public sealed partial class FileViewer
         ThemeChanged?.Invoke(activeTheme.Id);
         TextContent.Focus();
         if (saved != null)
-            RestoreReaderSelection(activeTheme.Id, saved.Text, saved.Caret, saved.Start, saved.End);
+            RestoreReaderSelection(activeTheme.Id, saved);
         menuSelection = null;
     }
 
     internal override void ApplyTheme(string? id)
     {
-        var originalText = TextContent.Text;
-        var caret = TextContent.CaretIndex;
-        var start = TextContent.SelectionStart;
-        var end = TextContent.SelectionEnd;
+        var selection = new ReaderSelection(TextContent.Text, TextContent.CaretIndex, TextContent.SelectionStart, TextContent.SelectionEnd);
         activeTheme = ReaderThemes.Find(id);
-        var background = Brush.Parse(activeTheme.Background);
         var foreground = Brush.Parse(activeTheme.Foreground);
-        var surface = Brush.Parse(activeTheme.Surface);
-        var accent = Brush.Parse(activeTheme.Accent);
         themeScope.RequestedThemeVariant = activeTheme.IsDark ? ThemeVariant.Dark : ThemeVariant.Light;
+        ApplySurfaceColors(foreground);
+        ApplyDiffAppearance();
+        ApplySearchColors(foreground);
+        ApplyTextColors(foreground);
+        foreach (var pair in themeItems)
+            pair.Value.IsChecked = pair.Key == activeTheme.Id;
+        RestoreReaderSelection(activeTheme.Id, selection);
+        structuredReader.ApplyAccent(activeTheme.Accent);
+    }
+
+    private void ApplySurfaceColors(IBrush foreground)
+    {
+        var background = Brush.Parse(activeTheme.Background);
         Background = background;
         Foreground = foreground;
         viewerBody.Background = background;
         TitleBar.Background = background;
         statusBar.BorderBrush = new SolidColorBrush(Color.Parse(activeTheme.Border), 0.5);
-        var selection = Color.Parse(activeTheme.Accent);
-        TextContent.SelectionBrush = new SolidColorBrush(Color.FromArgb(110, selection.R, selection.G, selection.B));
-        TextContent.SelectionForegroundBrush = UiContrast.SelectionText(selection, Color.Parse(activeTheme.Background));
+        var accent = Color.Parse(activeTheme.Accent);
+        TextContent.SelectionBrush = new SolidColorBrush(Color.FromArgb(110, accent.R, accent.G, accent.B));
+        TextContent.SelectionForegroundBrush = UiContrast.SelectionText(accent, Color.Parse(activeTheme.Background));
+    }
+
+    private void ApplySearchColors(IBrush foreground)
+    {
+        var surface = Brush.Parse(activeTheme.Surface);
+        var surfaceColor = Color.Parse(activeTheme.Surface);
         foreach (var state in new[] { "", "Focused", "PointerOver", "Disabled" })
-        {
             Search.Resources["TextControlBackground" + state] = surface;
-        }
-        ApplyDiffAppearance();
         Search.Background = surface;
         Search.Foreground = foreground;
         Search.CaretBrush = foreground;
-        Search.BorderBrush = UiContrast.Ratio(Color.Parse(activeTheme.Border), Color.Parse(activeTheme.Surface)) >= 3
+        Search.BorderBrush = UiContrast.Ratio(Color.Parse(activeTheme.Border), surfaceColor) >= 3
             ? Brush.Parse(activeTheme.Border) : foreground;
-        Search.Resources["TextControlBorderBrushFocused"] = UiContrast.Ratio(selection, Color.Parse(activeTheme.Surface)) >= 3 ? accent : foreground;
+        Search.Resources["TextControlBorderBrushFocused"] = UiContrast.Ratio(Color.Parse(activeTheme.Accent), surfaceColor) >= 3
+            ? Brush.Parse(activeTheme.Accent) : foreground;
         searchPanel.Background = surface;
+    }
+
+    private void ApplyTextColors(IBrush foreground)
+    {
         foreach (var text in new[] { titlePath, Progress, readingStatus, feedbackStatus, searchStatus, information, gitStatus })
             text.Foreground = foreground;
         error.Foreground = Brush.Parse(activeTheme.IsDark ? "#ffb4ab" : "#b42318");
@@ -97,21 +112,17 @@ public sealed partial class FileViewer
             ApplyMenuColor(root, foreground);
         foreach (var button in TitleBar.GetVisualDescendants().OfType<Button>())
             button.Foreground = foreground;
-        foreach (var pair in themeItems)
-            pair.Value.IsChecked = pair.Key == activeTheme.Id;
-        RestoreReaderSelection(activeTheme.Id, originalText, caret, start, end);
-        structuredReader.ApplyAccent(activeTheme.Accent);
     }
 
-    private void RestoreReaderSelection(string themeId, string? text, int caret, int start, int end) => Dispatcher.UIThread.Post(() =>
+    private void RestoreReaderSelection(string themeId, ReaderSelection selection) => Dispatcher.UIThread.Post(() =>
     {
         // A palette change can rebuild the focused template while a menu click is
         // being released. Restore after that input, without overwriting a new file.
-        if (closed || activeTheme.Id != themeId || TextContent.Text != text)
+        if (closed || activeTheme.Id != themeId || TextContent.Text != selection.Text)
             return;
-        TextContent.CaretIndex = caret;
-        TextContent.SelectionStart = start;
-        TextContent.SelectionEnd = end;
+        TextContent.CaretIndex = selection.Caret;
+        TextContent.SelectionStart = selection.Start;
+        TextContent.SelectionEnd = selection.End;
     }, DispatcherPriority.Input);
 
     private static void ApplyMenuColor(MenuItem item, IBrush foreground)

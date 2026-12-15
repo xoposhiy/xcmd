@@ -4,7 +4,6 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Xcmd.Desktop.Features.Viewer.Reading;
 
-
 namespace Xcmd.Desktop.Features.Viewer;
 
 public sealed partial class FileViewer
@@ -14,60 +13,68 @@ public sealed partial class FileViewer
     private MenuItem editItem = null!;
     private MenuItem openItem = null!;
 
-    private MenuItem MenuCommand(string title, string id, Action action, KeyGesture? gesture = null) =>
-        ReaderShortcuts.MenuCommand(this, title, id, action, gesture);
+    private MenuItem MenuCommand(string title, string id, Action action, KeyGesture? gesture = null)
+    {
+        var item = new MenuItem { Header = title, Name = id, InputGesture = gesture }.WithFeedbackId("FileViewerWindow.Menu.item");
+        AutomationProperties.SetAutomationId(item, id);
+        item.Click += (_, _) => action();
+        if (id is "viewer.edit" or "viewer.open")
+        {
+            item.IsEnabled = !IsDocumentReadOnly;
+            ToolTip.SetTip(item, IsDocumentReadOnly ? "This Git view is read-only." : null);
+        }
+        return item;
+    }
 
     internal static partial class ReaderShortcuts
     {
-        internal static MenuItem MenuCommand(FileViewer reader, string title, string id, Action action, KeyGesture? gesture = null)
-        {
-            var item = new MenuItem { Header = title, Name = id, InputGesture = gesture }.WithFeedbackId("FileViewerWindow.Menu.item");
-            AutomationProperties.SetAutomationId(item, id);
-            item.Click += (_, _) => action();
-            if (id is "viewer.edit" or "viewer.open")
-            {
-                item.IsEnabled = !reader.IsDocumentReadOnly;
-                ToolTip.SetTip(item, reader.IsDocumentReadOnly ? "This Git view is read-only." : null);
-            }
-            return item;
-        }
-
         internal static void BuildMenu(FileViewer reader)
         {
-            List<MenuItem> Items(string menu)
-            {
-                var items = new List<MenuItem>();
-                foreach (var command in Shortcuts.Where(c => c.Menu == menu))
-                {
-                    if (command.Key == ReaderKeys.QuickViewFocus && !reader.IsEmbedded || reader.IsEmbedded && (command.Key == ReaderKeys.PreviousFileKey || command.Key == ReaderKeys.NextFileKey))
-                        continue;
-                    var item = MenuCommand(reader, command.Title, "viewer." + command.Id, () => command.Run(reader), command.Key.Gesture);
-                    command.Attach?.Invoke(reader, item);
-                    if (command.TextOnly)
-                        reader.textCommands.Add(item);
-                    items.Add(item);
-                }
-                return items;
-            }
-            var view = Items("View");
+            var view = MenuItems(reader, "View");
             view.Add(reader.BuildThemeMenu());
             view.Add(reader.BuildSyntaxMenu());
             reader.ConfigureTextContextMenu();
+            BuildEncodingItems(reader);
+            reader.Commands.ItemsSource = new MenuItem[]
+            {
+                new MenuItem { Header = "File", ItemsSource = MenuItems(reader, "File") }.WithFeedbackId("FileViewerWindow.Menu.BuildMenu"),
+                new MenuItem { Header = "View", ItemsSource = view }.WithFeedbackId("FileViewerWindow.Menu.BuildMenu.2"),
+                new MenuItem { Header = "Encoding", ItemsSource = reader.encodingItems.Values }.WithFeedbackId("FileViewerWindow.Menu.BuildMenu.3"),
+                new MenuItem { Header = "Search", ItemsSource = MenuItems(reader, "Search") }.WithFeedbackId("FileViewerWindow.Menu.BuildMenu.4"),
+                new MenuItem { Header = "Navigate", ItemsSource = MenuItems(reader, "Navigate") }.WithFeedbackId("FileViewerWindow.Menu.BuildMenu.5")
+            };
+        }
+
+        private static List<MenuItem> MenuItems(FileViewer reader, string menu)
+        {
+            var items = new List<MenuItem>();
+            foreach (var command in Shortcuts.Where(c => c.Menu == menu && IsInMenu(reader, c)))
+            {
+                var item = reader.MenuCommand(command.Title, "viewer." + command.Id, () => command.Run(reader), command.Key.Gesture);
+                command.Attach?.Invoke(reader, item);
+                if (command.TextOnly)
+                    reader.textCommands.Add(item);
+                items.Add(item);
+            }
+            return items;
+        }
+
+        private static bool IsInMenu(FileViewer reader, ViewerCommand command)
+        {
+            if (command.Key == ReaderKeys.QuickViewFocus)
+                return reader.IsEmbedded;
+            return !reader.IsEmbedded || (command.Key != ReaderKeys.PreviousFileKey && command.Key != ReaderKeys.NextFileKey);
+        }
+
+        private static void BuildEncodingItems(FileViewer reader)
+        {
             foreach (var choice in EncodingChoice.All)
             {
-                var item = MenuCommand(reader, choice.Label, "viewer.encoding." + choice.CodePage, () => reader.SelectEncoding(choice));
+                var item = reader.MenuCommand(choice.Label, "viewer.encoding." + choice.CodePage, () => reader.SelectEncoding(choice));
                 item.ToggleType = MenuItemToggleType.Radio;
                 item.GroupName = "encoding";
                 reader.encodingItems[choice.CodePage] = item;
             }
-            reader.Commands.ItemsSource = new MenuItem[]
-            {
-                new MenuItem { Header = "File", ItemsSource = Items("File") }.WithFeedbackId("FileViewerWindow.Menu.BuildMenu"),
-                new MenuItem { Header = "View", ItemsSource = view }.WithFeedbackId("FileViewerWindow.Menu.BuildMenu.2"),
-                new MenuItem { Header = "Encoding", ItemsSource = reader.encodingItems.Values }.WithFeedbackId("FileViewerWindow.Menu.BuildMenu.3"),
-                new MenuItem { Header = "Search", ItemsSource = Items("Search") }.WithFeedbackId("FileViewerWindow.Menu.BuildMenu.4"),
-                new MenuItem { Header = "Navigate", ItemsSource = Items("Navigate") }.WithFeedbackId("FileViewerWindow.Menu.BuildMenu.5")
-            };
         }
     }
 

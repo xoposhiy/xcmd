@@ -38,7 +38,7 @@ public sealed partial class FileViewer
         {
             if (reader.feedback.IsActive)
                 return false;
-            if (Route(reader, ViewerScope.Early, e) || HandleSearchStart(reader, e))
+            if (Route(reader, ViewerScope.Early, e) || reader.StartAltSearch(e))
                 return true;
             if (reader.Commands.IsOpen || reader.Mode == FileViewMode.Structured && reader.TextContent.ContextMenu?.IsOpen == true)
                 return false;

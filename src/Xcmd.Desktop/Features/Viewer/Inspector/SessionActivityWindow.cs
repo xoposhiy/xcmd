@@ -59,43 +59,58 @@ internal sealed class SessionActivityWindow : Window
         WindowHeader.Configure(this);
         AutomationProperties.SetName(this, "Session Inspector");
 
-        var header = Grid("SessionActivity.titleBar", "*,Auto,Auto");
-        header.Height = 40;
-        header.Background = UiPalette.Surface;
-        WindowDecorationProperties.SetElementRole(header, WindowDecorationsElementRole.TitleBar);
-        var title = Text("SessionActivity.title", session.ProjectName + "   /   " + session.DisplayTopic, 16, strong: true);
-        title.Margin = new Thickness(16, 0);
-        ToolTip.SetTip(title, Title);
-        refresh = Action("SessionActivity.refresh", "↻", () => _ = LoadAsync(), "Refresh session (F5)");
-        refresh.FontSize = 19;
-        refresh.Classes.Add("quiet");
-        AutomationProperties.SetName(refresh, "Refresh session");
-        WindowDecorationProperties.SetElementRole(refresh, WindowDecorationsElementRole.User);
-        Put(header, title);
-        Put(header, refresh, 1);
-        Put(header, WindowHeader.CaptionButtons(this, "SessionActivity"), 2);
+        refresh = RefreshButton();
         var layout = Grid("SessionActivity.window", "*", "Auto,*");
-        Put(layout, header);
+        Put(layout, TitleBar());
         Put(layout, body, 0, 1);
         Content = layout;
 
         Opened += async (_, _) => await LoadAsync();
         Closed += (_, _) => { lifetime.Cancel(); lifetime.Dispose(); icons.Dispose(); };
-        AddHandler(KeyDownEvent, (_, e) =>
-        {
-            if (e.Key != Key.F5 || e.KeyModifiers != KeyModifiers.None || feedback.IsPickingIn(this))
-                return;
-            e.Handled = true;
-            _ = LoadAsync();
-        }, RoutingStrategies.Tunnel);
-        AddHandler(KeyDownEvent, (_, e) =>
-        {
-            if (e.Key != Key.Escape || feedback.IsPickingIn(this))
-                return;
-            e.Handled = true;
-            if (body.Content is not SessionActivityPage page || !page.ClearSelection())
-                Close();
-        }, RoutingStrategies.Bubble);
+        AddHandler(KeyDownEvent, RefreshOnF5, RoutingStrategies.Tunnel);
+        AddHandler(KeyDownEvent, ClearOrCloseOnEscape, RoutingStrategies.Bubble);
+    }
+
+    private Grid TitleBar()
+    {
+        var header = Grid("SessionActivity.titleBar", "*,Auto,Auto");
+        header.Height = 40;
+        header.Background = UiPalette.Surface;
+        WindowDecorationProperties.SetElementRole(header, WindowDecorationsElementRole.TitleBar);
+        var title = Text("SessionActivity.title", session.ProjectName + "   /   " + session.DisplayTopic, 16).Strong();
+        title.Margin = new Thickness(16, 0);
+        ToolTip.SetTip(title, Title);
+        Put(header, title);
+        Put(header, refresh, 1);
+        Put(header, WindowHeader.CaptionButtons(this, "SessionActivity"), 2);
+        return header;
+    }
+
+    private Button RefreshButton()
+    {
+        var button = Action("SessionActivity.refresh", "↻", () => _ = LoadAsync(), "Refresh session (F5)");
+        button.FontSize = 19;
+        button.Classes.Add("quiet");
+        AutomationProperties.SetName(button, "Refresh session");
+        WindowDecorationProperties.SetElementRole(button, WindowDecorationsElementRole.User);
+        return button;
+    }
+
+    private void RefreshOnF5(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.F5 || e.KeyModifiers != KeyModifiers.None || feedback.IsPickingIn(this))
+            return;
+        e.Handled = true;
+        _ = LoadAsync();
+    }
+
+    private void ClearOrCloseOnEscape(object? sender, KeyEventArgs e)
+    {
+        if (e.Key != Key.Escape || feedback.IsPickingIn(this))
+            return;
+        e.Handled = true;
+        if (body.Content is not SessionActivityPage page || !page.ClearSelection())
+            Close();
     }
 
     internal void SetFileTypes(FileTypes types)
@@ -153,40 +168,47 @@ internal sealed class SessionActivityWindow : Window
         try
         {
             var report = await source.ReadActivityAsync(session, token);
-            if (token.IsCancellationRequested)
-                return;
-            var prior = body.Content as SessionActivityPage;
-            if (prior != null)
-                restored = Capture();
-            var page = new SessionActivityPage(session, report, ShowCall, useFile, restored, fileTypes, icons)
-                .WithFeedbackId("SessionActivity.overview");
-            if (prior != null)
-                page.DetailTab = prior.DetailTab;
-            body.Content = page;
-            if (IsActive)
-                page.FocusTimeline();
-            var ignored = await Task.Run(() => SessionActivityLocalFiles.ReadIgnoredAsync(session, report, token), token);
             if (!token.IsCancellationRequested)
-                page.SetIgnoredFiles(ignored);
+                await ShowReportAsync(report, token);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
         {
             if (!token.IsCancellationRequested)
-            {
-                if (body.Content is SessionActivityPage)
-                    restored = Capture();
-                SetStatus("Cannot read this session", error.Message);
-            }
+                ShowReadFailure(error.Message);
         }
         finally { if (!token.IsCancellationRequested) refresh.IsEnabled = true; }
+    }
+
+    private async Task ShowReportAsync(SessionActivityReport report, CancellationToken token)
+    {
+        var prior = body.Content as SessionActivityPage;
+        if (prior != null)
+            restored = Capture();
+        var page = new SessionActivityPage(report, ShowCall, new SessionFileServices(session, useFile, fileTypes, icons), restored)
+            .WithFeedbackId("SessionActivity.overview");
+        if (prior != null)
+            page.DetailTab = prior.DetailTab;
+        body.Content = page;
+        if (IsActive)
+            page.FocusTimeline();
+        var ignored = await Task.Run(() => SessionActivityLocalFiles.ReadIgnoredAsync(session, report, token), token);
+        if (!token.IsCancellationRequested)
+            page.SetIgnoredFiles(ignored);
+    }
+
+    private void ShowReadFailure(string message)
+    {
+        if (body.Content is SessionActivityPage)
+            restored = Capture();
+        SetStatus("Cannot read this session", message);
     }
 
     private void SetStatus(string heading, string? error = null)
     {
         var box = Stack("SessionActivity.status", 10);
         box.Margin = UiPalette.FormMargin;
-        box.Children.Add(Text("SessionActivity.statusTitle", heading, 20, strong: true));
+        box.Children.Add(Text("SessionActivity.statusTitle", heading, 20).Strong());
         if (error != null)
         {
             var message = Text("SessionActivity.error", error, 14, UiPalette.Secondary);

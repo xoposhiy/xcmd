@@ -47,20 +47,20 @@ public abstract partial class FileReaderControl
             if (!closed && loading == request)
                 ShowReadFailure(failure.Message);
         }
-        finally
-        {
-            if (loading == request)
-            {
-                loading = null;
-                IsLoading = false;
-                indexingStructured = false;
-                if (!closed)
-                {
-                    UpdateControls();
-                    UpdateReadingPosition();
-                }
-            }
-        }
+        finally { FinishRun(request); }
+    }
+
+    private void FinishRun(CancellationTokenSource request)
+    {
+        if (loading != request)
+            return;
+        loading = null;
+        IsLoading = false;
+        indexingStructured = false;
+        if (closed)
+            return;
+        UpdateControls();
+        UpdateReadingPosition();
     }
 
     internal void ShowReadFailure(string message)
@@ -167,24 +167,33 @@ public abstract partial class FileReaderControl
             return;
         if (mode == FileViewMode.Structured)
         {
-            if (structuredReader.IsActive)
-                return;
-            ClearSearch(focus: false);
-            CaptureByteCursor(out var caret, out var start, out var end);
-            await EnterStructuredAsync(caret, start, end, token);
-            FocusReader();
+            await SwitchToStructuredAsync(token);
             return;
         }
         if (mode == FileViewMode.Image && (!CanUseImage || !await PrepareImageAsync(token)))
             return;
         if (structuredReader.IsActive)
         {
-            CaptureByteCursor(out var caret, out var start, out var end);
+            var cursor = CaptureByteCursor();
             ClearSearch();
-            await LeaveStructuredAsync(mode, caret, start, end, token);
+            await LeaveStructuredAsync(mode, cursor, token);
             FocusReader();
             return;
         }
+        await SwitchPageModeAsync(mode, token);
+    }
+
+    private async Task SwitchToStructuredAsync(CancellationToken token)
+    {
+        if (structuredReader.IsActive)
+            return;
+        ClearSearch(focus: false);
+        await EnterStructuredAsync(CaptureByteCursor(), token);
+        FocusReader();
+    }
+
+    private async Task SwitchPageModeAsync(FileViewMode mode, CancellationToken token)
+    {
         ClearSearch();
         var anchor = FirstVisibleByte;
         if (diff != null)

@@ -73,22 +73,15 @@ internal sealed class ToolCallDialog : Window
         var info = Grid("SessionInspector.toolCallFields", "140,*", "");
         info.ColumnSpacing = 10;
         info.RowSpacing = 4;
-        var caption = new SelectableTextBlock
-        {
-            Text = ToolCallCaption.For(call),
-            TextWrapping = TextWrapping.Wrap,
-            FontSize = 18,
-            FontWeight = FontWeight.SemiBold,
-            Foreground = UiPalette.Text,
-            Margin = new Thickness(0, 0, 0, 4)
-        }.WithFeedbackId("SessionInspector.toolCallCaption");
         info.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-        Avalonia.Controls.Grid.SetColumnSpan(caption, 2);
-        Put(info, caption);
-        Add("SessionInspector.toolCallAgentLabel", "SessionInspector.toolCallAgent", "Agent", call.Agent);
+        Put(info, CallCaption(call));
+        AddRow(info, FieldLabel("SessionInspector.toolCallAgentLabel", "Agent", UiPalette.Secondary),
+            SelectableValue("SessionInspector.toolCallAgent", call.Agent));
         if (!string.IsNullOrWhiteSpace(call.WorkingDirectory))
-            Add("SessionInspector.toolCallDirectoryLabel", "SessionInspector.toolCallDirectory", "Working directory", call.WorkingDirectory);
-        Add("SessionInspector.toolCallUsageLabel", "SessionInspector.toolCallUsage", "API response usage", UsageText(usage));
+            AddRow(info, FieldLabel("SessionInspector.toolCallDirectoryLabel", "Working directory", UiPalette.Secondary),
+                SelectableValue("SessionInspector.toolCallDirectory", call.WorkingDirectory));
+        AddRow(info, FieldLabel("SessionInspector.toolCallUsageLabel", "API response usage", UiPalette.Secondary),
+            SelectableValue("SessionInspector.toolCallUsage", UsageText(usage)));
         return new ScrollViewer
         {
             Content = info,
@@ -98,22 +91,45 @@ internal sealed class ToolCallDialog : Window
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto
         }.WithFeedbackId("SessionInspector.toolCallMetadata");
+    }
 
-        void Add([FeedbackId] string labelId, [FeedbackId] string valueId, string label, string value)
+    private static SelectableTextBlock CallCaption(TraceCall call)
+    {
+        var caption = new SelectableTextBlock
         {
-            var row = info.RowDefinitions.Count;
-            info.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            var heading = Text(labelId, label, 13, UiPalette.Secondary);
-            heading.VerticalAlignment = VerticalAlignment.Top;
-            Put(info, heading, 0, row);
-            Put(info, new SelectableTextBlock
-            {
-                Text = value,
-                FontSize = 13,
-                TextWrapping = TextWrapping.Wrap,
-                Foreground = UiPalette.Text
-            }.WithFeedbackId(valueId), 1, row);
-        }
+            Text = ToolCallCaption.For(call),
+            TextWrapping = TextWrapping.Wrap,
+            FontSize = 18,
+            FontWeight = FontWeight.SemiBold,
+            Foreground = UiPalette.Text,
+            Margin = new Thickness(0, 0, 0, 4)
+        }.WithFeedbackId("SessionInspector.toolCallCaption");
+        Avalonia.Controls.Grid.SetColumnSpan(caption, 2);
+        return caption;
+    }
+
+    private static TextBlock FieldLabel([FeedbackId] string id, string label, IBrush? color = null)
+    {
+        var text = Text(id, label, 13, color);
+        text.VerticalAlignment = VerticalAlignment.Top;
+        return text;
+    }
+
+    private static SelectableTextBlock SelectableValue([FeedbackId] string id, string value) =>
+        new SelectableTextBlock
+        {
+            Text = value,
+            FontSize = 13,
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = UiPalette.Text
+        }.WithFeedbackId(id);
+
+    private static void AddRow(Grid table, Control label, Control value)
+    {
+        var row = table.RowDefinitions.Count;
+        table.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+        Put(table, label, 0, row);
+        Put(table, value, 1, row);
     }
 
     private static string UsageText(ResponseUsage? usage)
@@ -159,20 +175,8 @@ internal sealed class ToolCallDialog : Window
         Put(table, Text("SessionInspector.toolCallFileActionHeading", "Action", 13, UiPalette.Secondary));
         Put(table, Text("SessionInspector.toolCallFilePathHeading", "File", 13, UiPalette.Secondary), 1);
         foreach (var file in files)
-        {
-            var row = table.RowDefinitions.Count;
-            table.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-            var action = Text("SessionInspector.toolCallFileAction", file.DisplayAction, 13);
-            action.VerticalAlignment = VerticalAlignment.Top;
-            Put(table, action, 0, row);
-            Put(table, new SelectableTextBlock
-            {
-                Text = file.Path,
-                TextWrapping = TextWrapping.Wrap,
-                FontSize = 13,
-                Foreground = UiPalette.Text
-            }.WithFeedbackId("SessionInspector.toolCallFilePath"), 1, row);
-        }
+            AddRow(table, FieldLabel("SessionInspector.toolCallFileAction", file.DisplayAction),
+                SelectableValue("SessionInspector.toolCallFilePath", file.Path));
 
         return new ScrollViewer
         {

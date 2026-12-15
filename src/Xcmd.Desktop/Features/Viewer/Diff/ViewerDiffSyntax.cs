@@ -5,10 +5,10 @@ using Xcmd.Infrastructure.Syntax;
 
 namespace Xcmd.Desktop.Features.Viewer.Diff;
 
-internal static class ViewerDiffSyntax
+/// <summary>Highlights the rows of a diff with the syntax of the file versions that the rows come from.</summary>
+internal sealed class ViewerDiffSyntax(ViewerGitComparison comparison, string text, int[] starts)
 {
-    public static SyntaxDocument? Highlight(ViewerGitComparison comparison, string text, int[] starts, SyntaxHighlighter highlighter,
-        string path, string? languageId, CancellationToken token)
+    public SyntaxDocument? Highlight(SyntaxHighlighter highlighter, string path, string? languageId, CancellationToken token)
     {
         var language = languageId == null ? SyntaxHighlighter.Detect(path, Prefix(comparison.WorkingText))
             : SyntaxHighlighter.Languages.FirstOrDefault(item => item.Id == languageId);

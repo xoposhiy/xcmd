@@ -57,64 +57,6 @@ public abstract partial class FileReaderControl
 
     private protected System.Text.Encoding CurrentEncoding() => selectedEncoding.CodePage > 0 ? ViewerText.GetEncoding(selectedEncoding.CodePage) : detected.Encoding;
 
-    private protected void UpdateReadingPosition()
-    {
-        if (slice == null || Mode == FileViewMode.Image || textScroll == null || presenter == null)
-            return;
-        if (structuredReader.IsActive)
-        {
-            UpdateStructuredProgress();
-            return;
-        }
-        if (diff != null)
-        {
-            UpdateDiffReadingPosition();
-            return;
-        }
-        var visible = VisibleCharacters();
-        FirstVisibleByte = ByteAtCharacter(visible.First);
-        VisibleEnd = Math.Clamp(ByteAtCharacter(visible.End), 0, FileLength);
-        var atBottom = textScroll.Offset.Y >= Math.Max(0, textScroll.Extent.Height - textScroll.Viewport.Height) - 1;
-        if (!slice.HasNext && atBottom)
-            VisibleEnd = FileLength;
-        previousPage.IsEnabled = FirstVisibleByte > 0;
-        nextPage.IsEnabled = VisibleEnd < FileLength;
-        var encoding = Mode == FileViewMode.Text ? selectedEncoding.CodePage > 0 ? selectedEncoding.Label + " (Manual)" : detected.Description : "ASCII bytes";
-        readingStatus.Text = $"{(IsArchiveReport ? "Archive report" : Mode.ToString())}{(automaticMode ? " (Auto)" : "")} · {encoding} · Wrap {(Mode == FileViewMode.Text && wrapLines ? "on" : "off")} · {VisibleEnd:N0}/{FileLength:N0} bytes";
-        if (IsFollowing)
-            readingStatus.Text += " · Following";
-        if (Mode == FileViewMode.Text && !IsArchiveReport)
-            readingStatus.Text += " · " + SyntaxStatus;
-        if (indexingStructured)
-            readingStatus.Text += " · Indexing JSON…";
-        ToolTip.SetTip(readingStatus, readingStatus.Text);
-        Progress.Text = $"{ViewedPercent:0.0}%";
-        UpdateFileScrollbar(FirstVisibleByte, Math.Max(1, VisibleEnd - FirstVisibleByte), FileLength);
-    }
-
-    private protected void UpdateFileScrollbar(long firstByte, long visibleBytes, long length)
-    {
-        updatingScroll = true;
-        FileScroll.Maximum = Math.Max(0, length - visibleBytes);
-        FileScroll.ViewportSize = visibleBytes;
-        FileScroll.LargeChange = visibleBytes;
-        FileScroll.SmallChange = Math.Max(1, visibleBytes / 30);
-        FileScroll.Value = Math.Min(FileScroll.Maximum, firstByte);
-        updatingScroll = false;
-    }
-
-    private protected void UpdateStructuredProgress()
-    {
-        if (!structuredReader.TryReadPosition(out var first, out var end, out var previous, out var next))
-            return;
-        FirstVisibleByte = first;
-        VisibleEnd = end;
-        previousPage.IsEnabled = previous;
-        nextPage.IsEnabled = next;
-        Progress.Text = $"{ViewedPercent:0.0}%";
-        UpdateFileScrollbar(FirstVisibleByte, Math.Max(1, VisibleEnd - FirstVisibleByte), FileLength);
-    }
-
     private protected async Task SeekBoundaryAsync(bool end, CancellationToken token)
     {
         PauseFollowing();

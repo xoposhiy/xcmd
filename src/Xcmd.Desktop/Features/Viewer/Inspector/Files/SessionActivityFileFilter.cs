@@ -36,71 +36,60 @@ internal static class SessionActivityFileFilter
             IsChecked = true,
             Margin = new Thickness(0, 0, 5, 5),
             MinHeight = UiPalette.ControlHeight,
-            Template = new FuncControlTemplate<ToggleButton>((toggle, scope) =>
-            {
-                var check = new Path
-                {
-                    Name = "Included",
-                    Data = CheckMark,
-                    Stroke = color,
-                    StrokeThickness = 1.5,
-                    Width = 12,
-                    Height = 12,
-                    VerticalAlignment = VerticalAlignment.Center
-                }.WithFeedbackId("SessionActivity.fileFilterCheck");
-                scope.Register("Included", check);
-
-                var content = InspectorStyle.Grid("SessionActivity.fileFilterContent", "12,Auto");
-                content.ColumnSpacing = 5;
-                content.IsHitTestVisible = false;
-                InspectorStyle.Put(content, check);
-                InspectorStyle.Put(content, InspectorStyle.Text("SessionActivity.fileFilterLabel", title, 15, color), 1);
-                var face = new Border
-                {
-                    Padding = new Thickness(7, 3),
-                    BorderThickness = new Thickness(1),
-                    Child = content
-                }.WithFeedbackId("SessionActivity.fileFilterFace");
-                face.Bind(Border.BackgroundProperty, toggle.GetObservable(TemplatedControl.BackgroundProperty));
-                face.Bind(Border.BorderBrushProperty, toggle.GetObservable(TemplatedControl.BorderBrushProperty));
-                return face;
-            })
+            Template = new FuncControlTemplate<ToggleButton>((toggle, scope) => Face(toggle, scope, title, color))
         }.WithFeedbackId("SessionActivity.fileFilter");
         button.Classes.Add(FilterClass);
         AutomationProperties.SetName(button, title);
         return button;
     }
 
+    private static Border Face(ToggleButton toggle, INameScope scope, string title, IBrush color)
+    {
+        var check = new Path
+        {
+            Name = "Included",
+            Data = CheckMark,
+            Stroke = color,
+            StrokeThickness = 1.5,
+            Width = 12,
+            Height = 12,
+            VerticalAlignment = VerticalAlignment.Center
+        }.WithFeedbackId("SessionActivity.fileFilterCheck");
+        scope.Register("Included", check);
+
+        var content = InspectorStyle.Grid("SessionActivity.fileFilterContent", "12,Auto");
+        content.ColumnSpacing = 5;
+        content.IsHitTestVisible = false;
+        InspectorStyle.Put(content, check);
+        InspectorStyle.Put(content, InspectorStyle.Text("SessionActivity.fileFilterLabel", title, 15, color), 1);
+        var face = new Border
+        {
+            Padding = new Thickness(7, 3),
+            BorderThickness = new Thickness(1),
+            Child = content
+        }.WithFeedbackId("SessionActivity.fileFilterFace");
+        face.Bind(Border.BackgroundProperty, toggle.GetObservable(TemplatedControl.BackgroundProperty));
+        face.Bind(Border.BorderBrushProperty, toggle.GetObservable(TemplatedControl.BorderBrushProperty));
+        return face;
+    }
+
     internal static void AddStyles(WrapPanel panel)
     {
-        panel.Styles.Add(new Style(s => s.OfType<ToggleButton>().Class(FilterClass))
-        {
-            Setters =
-            {
-                new Setter(TemplatedControl.BackgroundProperty, Brushes.Transparent),
-                new Setter(TemplatedControl.BorderBrushProperty, UiPalette.ControlBorder)
-            }
-        });
-        panel.Styles.Add(new Style(s => s.OfType<ToggleButton>().Class(FilterClass).Class(":checked"))
-        {
-            Setters = { new Setter(TemplatedControl.BackgroundProperty, UiPalette.Raised) }
-        });
-        panel.Styles.Add(new Style(s => s.OfType<ToggleButton>().Class(FilterClass)
-            .PropertyEquals(ToggleButton.IsCheckedProperty, false).Template().OfType<Path>().Name("Included"))
-        {
-            Setters = { new Setter(Visual.OpacityProperty, 0d) }
-        });
-        panel.Styles.Add(new Style(s => s.OfType<ToggleButton>().Class(FilterClass).Class(":pointerover"))
-        {
-            Setters = { new Setter(TemplatedControl.BorderBrushProperty, UiPalette.Secondary) }
-        });
-        panel.Styles.Add(new Style(s => s.OfType<ToggleButton>().Class(FilterClass).Class(":focus-visible"))
-        {
-            Setters = { new Setter(TemplatedControl.BorderBrushProperty, UiPalette.Focus) }
-        });
-        panel.Styles.Add(new Style(s => s.OfType<ToggleButton>().Class(FilterClass).Class(":pressed"))
-        {
-            Setters = { new Setter(TemplatedControl.BackgroundProperty, InspectorStyle.Subtle) }
-        });
+        panel.Styles.Add(FilterStyle(s => s, new Setter(TemplatedControl.BackgroundProperty, Brushes.Transparent),
+            new Setter(TemplatedControl.BorderBrushProperty, UiPalette.ControlBorder)));
+        panel.Styles.Add(FilterStyle(s => s.Class(":checked"), new Setter(TemplatedControl.BackgroundProperty, UiPalette.Raised)));
+        panel.Styles.Add(FilterStyle(s => s.PropertyEquals(ToggleButton.IsCheckedProperty, false).Template().OfType<Path>().Name("Included"),
+            new Setter(Visual.OpacityProperty, 0d)));
+        panel.Styles.Add(FilterStyle(s => s.Class(":pointerover"), new Setter(TemplatedControl.BorderBrushProperty, UiPalette.Secondary)));
+        panel.Styles.Add(FilterStyle(s => s.Class(":focus-visible"), new Setter(TemplatedControl.BorderBrushProperty, UiPalette.Focus)));
+        panel.Styles.Add(FilterStyle(s => s.Class(":pressed"), new Setter(TemplatedControl.BackgroundProperty, InspectorStyle.Subtle)));
+    }
+
+    private static Style FilterStyle(Func<Selector, Selector> state, params Setter[] setters)
+    {
+        var style = new Style(s => state(s.OfType<ToggleButton>().Class(FilterClass)));
+        foreach (var setter in setters)
+            style.Setters.Add(setter);
+        return style;
     }
 }

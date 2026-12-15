@@ -12,7 +12,6 @@ namespace Xcmd.Desktop.Features.Viewer.Inspector.Activity;
 
 using Xcmd.Core.Browsing;
 using Xcmd.Core.Sessions;
-using Xcmd.Desktop.Features.Panels.Table;
 using Xcmd.Desktop.Features.Viewer.Inspector.Files;
 using Xcmd.Desktop.Features.Viewer.Inspector.Presentation;
 using Xcmd.Desktop.Features.Viewer.Inspector.Summary;
@@ -35,7 +34,7 @@ internal sealed class SessionActivityDetails : UserControl
     private readonly ListBox calls = new ListBox { Background = Brushes.Transparent }.WithFeedbackId("SessionActivity.calls");
     private readonly Grid callTable = Grid("SessionActivity.callTable", "*", "Auto,*");
     private readonly ContentControl detail = new ContentControl().WithFeedbackId("SessionActivity.detailContent");
-    private readonly TextBlock messageHeading = Text("SessionActivity.messageTitle", "", 18, strong: true);
+    private readonly TextBlock messageHeading = Text("SessionActivity.messageTitle", "", 18).Strong();
     private readonly TextBox messageText = new TextBox
     {
         FontSize = 17,
@@ -49,44 +48,61 @@ internal sealed class SessionActivityDetails : UserControl
     private IReadOnlyList<SessionResponseActivity> current = [];
     private string? messageKey;
 
-    internal SessionActivityDetails(AgentSession session, SessionActivityReport report, Action<TraceCall, ResponseUsage?, Control> showCall,
-        Action<string, SessionFileCommand> useFile, FileTypes fileTypes, FileIconCache icons)
+    internal SessionActivityDetails(SessionActivityReport report, Action<TraceCall, ResponseUsage?, Control> showCall, SessionFileServices fileServices)
     {
         this.report = report;
         callContextScale = SessionContextGlyph.ScaleFor(report.ToolResults.Select(pair =>
             SessionContextByAction.For(pair.Key, pair.Value.Tokens)));
         this.showCall = showCall;
-        files = new SessionActivityFileList(session, useFile, fileTypes, icons).WithFeedbackId("SessionActivity.fileList");
-        var body = Grid("SessionActivity.detailLayout", "*", "Auto,*");
-        body.RowSpacing = 8;
-        Put(body, Text("SessionActivity.detailsTitle", "Details", 23, strong: true));
-        calls.ItemTemplate = new FuncDataTemplate<CallLine>((line, _) => line == null ? null : CallRow(line));
-        ScrollViewer.SetHorizontalScrollBarVisibility(calls, ScrollBarVisibility.Disabled);
-        Put(callTable, CallHeadings());
-        Put(callTable, calls, 0, 1);
+        files = new SessionActivityFileList(fileServices).WithFeedbackId("SessionActivity.fileList");
+        BuildCallTable();
+        BuildMessage();
         AddTab("SessionActivity.messageTab", "Message");
         AddTab("SessionActivity.treeTab", "File tree");
         AddTab("SessionActivity.readOrderTab", "Read order");
         AddTab("SessionActivity.callsTab", "Tool Calls");
+        modes.SelectedIndex = (int)Section.Tree;
+        modes.SelectionChanged += (_, e) => { if (ReferenceEquals(e.Source, modes)) ShowMode(); };
+        panel = Box("SessionActivity.detailSurface", BuildBody(), UiPalette.Surface, new Thickness(16, 12));
+        DismissFileErrorOnInput();
+        Content = panel;
+    }
 
+    private Grid BuildBody()
+    {
+        var body = Grid("SessionActivity.detailLayout", "*", "Auto,*");
+        body.RowSpacing = 8;
+        Put(body, Text("SessionActivity.detailsTitle", "Details", 23).Strong());
+        var layout = Grid("SessionActivity.detailModes", "*", "Auto,*");
+        Put(layout, modes);
+        Put(layout, detail, 0, 1);
+        Put(body, layout, 0, 1);
+        return body;
+    }
+
+    private void BuildCallTable()
+    {
+        calls.ItemTemplate = new FuncDataTemplate<CallLine>((line, _) => line == null ? null : CallRow(line));
+        ScrollViewer.SetHorizontalScrollBarVisibility(calls, ScrollBarVisibility.Disabled);
+        Put(callTable, CallHeadings());
+        Put(callTable, calls, 0, 1);
+    }
+
+    private void BuildMessage()
+    {
         message.RowSpacing = 8;
         message.Margin = new Thickness(0, 4, 0, 0);
         ScrollViewer.SetVerticalScrollBarVisibility(messageText, ScrollBarVisibility.Auto);
         AutomationProperties.SetName(messageText, "Full message text");
         Put(message, messageHeading);
         Put(message, messageText, 0, 1);
+    }
 
-        var layout = Grid("SessionActivity.detailModes", "*", "Auto,*");
-        Put(layout, modes);
-        Put(layout, detail, 0, 1);
-        Put(body, layout, 0, 1);
-        modes.SelectedIndex = (int)Section.Tree;
-        modes.SelectionChanged += (_, e) => { if (ReferenceEquals(e.Source, modes)) ShowMode(); };
-        panel = Box("SessionActivity.detailSurface", body, UiPalette.Surface, new Thickness(16, 12));
+    private void DismissFileErrorOnInput()
+    {
         panel.AddHandler(PointerPressedEvent, (_, _) => files.DismissFileError(), RoutingStrategies.Tunnel);
         panel.AddHandler(PointerWheelChangedEvent, (_, _) => files.DismissFileError(), RoutingStrategies.Tunnel);
         panel.AddHandler(KeyDownEvent, (_, _) => files.DismissFileError(), RoutingStrategies.Tunnel);
-        Content = panel;
     }
 
     private void AddTab([FeedbackId] string id, string title) =>
@@ -175,6 +191,16 @@ internal sealed class SessionActivityDetails : UserControl
 
     private Control CallRow(CallLine line)
     {
+        var row = Grid("SessionActivity.callRow", $"{SessionContextGlyph.GraphWidth},*");
+        if (line.Call.Failed)
+            row.Background = FailedCallSurface;
+        Put(row, CallContext(line.Call));
+        Put(row, CallButton(line), 1);
+        return row;
+    }
+
+    private Button CallButton(CallLine line)
+    {
         var call = line.Call;
         var number = line.Entry.ToolBatchNumber ?? line.Entry.Number;
         var status = call.Completed ? "" : "Pending";
@@ -197,13 +223,7 @@ internal sealed class SessionActivityDetails : UserControl
             AutomationProperties.SetItemStatus(button, "Failed");
         ToolTip.SetTip(button, (call.Failed ? "Failed\n" : "") + actionNames + "\n" + (call.Evidence ?? call.Title));
         button.Click += (_, _) => showCall(call, line.Entry.Response.Cost.Usage, this);
-
-        var row = Grid("SessionActivity.callRow", $"{SessionContextGlyph.GraphWidth},*");
-        if (call.Failed)
-            row.Background = FailedCallSurface;
-        Put(row, CallContext(call));
-        Put(row, button, 1);
-        return row;
+        return button;
     }
 
     private static string CallActions(TraceCall call)

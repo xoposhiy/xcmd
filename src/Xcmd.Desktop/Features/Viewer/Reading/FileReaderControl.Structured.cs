@@ -12,21 +12,15 @@ public abstract partial class FileReaderControl
     private protected bool jsonCandidate;
     private protected bool CanUseStructured => slice != null && !binaryFile && !IsArchiveReport;
 
-    private protected void CaptureByteCursor(out long caret, out long start, out long end)
+    private protected ByteCursor CaptureByteCursor()
     {
-        if (structuredReader.IsActive)
-            structuredReader.CapturePosition(out caret, out start, out end);
-        else if (Mode == FileViewMode.Text)
-        {
-            caret = ByteAtCharacter(TextContent.CaretIndex);
-            start = ByteAtCharacter(TextContent.SelectionStart);
-            end = ByteAtCharacter(TextContent.SelectionEnd);
-        }
-        else
-            caret = start = end = FirstVisibleByte;
-
-        if (start == end && (caret < FirstVisibleByte || caret > VisibleEnd))
-            caret = start = end = FirstVisibleContentByte();
+        var cursor = structuredReader.IsActive ? structuredReader.CapturePosition()
+            : Mode == FileViewMode.Text ? new ByteCursor(ByteAtCharacter(TextContent.CaretIndex),
+                ByteAtCharacter(TextContent.SelectionStart), ByteAtCharacter(TextContent.SelectionEnd))
+            : ByteCursor.At(FirstVisibleByte);
+        if (!cursor.HasSelection && (cursor.Caret < FirstVisibleByte || cursor.Caret > VisibleEnd))
+            return ByteCursor.At(FirstVisibleContentByte());
+        return cursor;
     }
 
     private protected long FirstVisibleContentByte()
@@ -39,7 +33,7 @@ public abstract partial class FileReaderControl
         return first < end ? ByteAtCharacter(first) : FirstVisibleByte;
     }
 
-    private protected async Task EnterStructuredAsync(long caret, long start, long end, CancellationToken token)
+    private protected async Task EnterStructuredAsync(ByteCursor cursor, CancellationToken token)
     {
         if (!CanUseStructured || structuredReader.IsActive)
             return;
@@ -50,7 +44,7 @@ public abstract partial class FileReaderControl
             var encoding = CurrentEncoding();
             BindScrolling();
             structuredReader.AttachViewport(textScroll, presenter);
-            await structuredReader.OpenAsync(CurrentPath, encoding, caret, start, end, token);
+            await structuredReader.OpenAsync(CurrentPath, encoding, cursor, token);
             if (structuredReader.IsActive)
                 information.Text = $"{FileLength:N0} bytes · {encoding.WebName} · Structured JSON";
             UpdateControls();
@@ -74,9 +68,9 @@ public abstract partial class FileReaderControl
         UpdateControls();
     }
 
-    private protected async Task LeaveStructuredAsync(FileViewMode mode, long caret, long start, long end, CancellationToken token)
+    private protected async Task LeaveStructuredAsync(FileViewMode mode, ByteCursor cursor, CancellationToken token)
     {
-        var offset = Math.Max(0, caret - FileSlice.PageSize / 4) / 4 * 4;
+        var offset = Math.Max(0, cursor.Caret - FileSlice.PageSize / 4) / 4 * 4;
         var page = await files.ReadAsync(CurrentPath, offset, token);
         token.ThrowIfCancellationRequested();
         structuredReader.Reset();
@@ -84,11 +78,11 @@ public abstract partial class FileReaderControl
         Mode = mode;
         await RenderPageAsync(token);
         token.ThrowIfCancellationRequested();
-        RestoreTopByte(caret);
-        if (mode == FileViewMode.Text && start != end)
+        RestoreTopByte(cursor.Caret);
+        if (mode == FileViewMode.Text && cursor.HasSelection)
         {
-            TextContent.SelectionStart = CharacterInPage(page, start);
-            TextContent.SelectionEnd = CharacterInPage(page, end);
+            TextContent.SelectionStart = CharacterInPage(page, cursor.Start);
+            TextContent.SelectionEnd = CharacterInPage(page, cursor.End);
         }
     }
 
@@ -104,9 +98,9 @@ public abstract partial class FileReaderControl
             return;
         if (!await structuredReader.HasChangedAsync(CurrentPath, token))
             return;
-        CaptureByteCursor(out var caret, out var start, out var end);
+        var cursor = CaptureByteCursor();
         ClearSearch(focus: false);
-        await LeaveStructuredAsync(FileViewMode.Text, caret, start, end, token);
-        await EnterStructuredAsync(caret, start, end, token);
+        await LeaveStructuredAsync(FileViewMode.Text, cursor, token);
+        await EnterStructuredAsync(cursor, token);
     }
 }

@@ -26,13 +26,10 @@ internal sealed partial class StructuredJsonReader
         if (local == new LocalCursor(local.Caret, local.Caret, local.Caret))
             return structuredCursor = StructuredCursor.At(caret, id);
 
-        var start = ProjectSourceBoundary(page, local.Start, previous.Start, saved.Start, local.Start > local.End);
-        var end = ProjectSourceBoundary(page, local.End, previous.End, saved.End, local.End > local.Start);
+        var start = page.BoundaryToSource(local.Start, previous.Start, saved.Start, local.Start > local.End);
+        var end = page.BoundaryToSource(local.End, previous.End, saved.End, local.End > local.Start);
         return structuredCursor = new(caret, start, end, id);
     }
-
-    private static int ProjectSourceBoundary(StructuredJsonPage page, int position, int previous, int saved, bool trailing) =>
-        position == previous && (saved < page.Start || saved > page.End) ? saved : page.ToSource(position, trailing);
 
     private void PlaceStructured(StructuredCursor cursor, int anchor, double y)
     {

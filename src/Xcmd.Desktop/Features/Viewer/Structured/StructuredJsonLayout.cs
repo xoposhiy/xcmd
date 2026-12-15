@@ -89,7 +89,7 @@ internal sealed class StructuredJsonLayout(StructuredJsonSource source, Structur
                 text.Append(' ');
             var start = text.Length;
             text.Append(source.Text.AsSpan(token.Start, token.End - token.Start));
-            AddSegment(token.Start, token.End, start, token.Syntax);
+            AddSegment(new(token.Start, token.End, start, text.Length), token.Syntax);
             previous = token;
         }
     }
@@ -103,14 +103,14 @@ internal sealed class StructuredJsonLayout(StructuredJsonSource source, Structur
         var unit = element.Kind == JsonElementKind.Object ? "field" : "item";
         var count = element.Children.Count;
         text.Append($"⟪… {count:N0} {unit}{(count == 1 ? "" : "s")}⟫");
-        AddSegment(element.ValueStart + 1, element.End - 1, start, SyntaxKind.Operator, id);
+        AddSegment(new(element.ValueStart + 1, element.End - 1, start, text.Length, id), SyntaxKind.Operator);
     }
 
-    private void AddSegment(int sourceStart, int sourceEnd, int start, SyntaxKind kind, int? fold = null)
+    private void AddSegment(StructuredJsonSegment segment, SyntaxKind kind)
     {
-        segments.Add(new(sourceStart, sourceEnd, start, text.Length, fold));
+        segments.Add(segment);
         if (kind != SyntaxKind.Plain)
-            colors.Add(new(start, text.Length - start, kind, Language.Scope));
+            colors.Add(new(segment.Start, segment.End - segment.Start, kind, Language.Scope));
     }
 
     private int TokenAt(int position)

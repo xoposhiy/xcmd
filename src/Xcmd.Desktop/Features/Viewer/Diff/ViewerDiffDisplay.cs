@@ -59,7 +59,7 @@ internal sealed class ViewerDiffDisplay
 
     public async Task HighlightAsync(SyntaxHighlighter highlighter, string path, string? languageId, CancellationToken token)
     {
-        var document = await Task.Run(() => ViewerDiffSyntax.Highlight(comparison, Text, starts, highlighter, path, languageId, token), token);
+        var document = await Task.Run(() => new ViewerDiffSyntax(comparison, Text, starts).Highlight(highlighter, path, languageId, token), token);
         token.ThrowIfCancellationRequested();
         syntax = document;
     }

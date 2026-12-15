@@ -2,10 +2,8 @@
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
-using Avalonia.Input.Platform;
 using Avalonia.Layout;
 using Avalonia.Media;
-using Avalonia.Threading;
 using Xcmd.Core.Sessions;
 
 namespace Xcmd.Desktop.Features.Viewer.Inspector.Presentation;
@@ -28,16 +26,23 @@ internal static class InspectorStyle
 
     internal static IBrush Color(string target) => TargetColors.GetValueOrDefault(target) ?? TargetColors["unknown"];
 
-    internal static TextBlock Text([FeedbackId] string id, string value, double size = 14, IBrush? color = null, bool strong = false) =>
+    internal static TextBlock Text([FeedbackId] string id, string value, double size = 14, IBrush? color = null) =>
         new TextBlock
         {
             Text = value,
             FontSize = size,
             Foreground = color ?? UiPalette.Text,
-            FontWeight = strong ? FontWeight.SemiBold : FontWeight.Normal,
+            FontWeight = FontWeight.Normal,
             TextTrimming = TextTrimming.CharacterEllipsis,
             VerticalAlignment = VerticalAlignment.Center
         }.WithFeedbackId(id);
+
+    internal static TextBlock Strong(this TextBlock text, bool strong = true)
+    {
+        if (strong)
+            text.FontWeight = FontWeight.SemiBold;
+        return text;
+    }
 
     internal static TextBlock TooltipText([FeedbackId] string id, string value, double maxWidth) =>
         new TextBlock
@@ -65,59 +70,8 @@ internal static class InspectorStyle
         return button;
     }
 
-    internal static Button CopySessionId([FeedbackId] string buttonId, [FeedbackId] string iconId, string sessionId)
-    {
-        const string copyLabel = "Copy session ID";
-        var copyGlyph = Geometry.Parse("M 1,1 H 10 V 2.5 H 2.5 V 11 H 1 Z M 5,4 H 15 V 15 H 5 Z M 6.5,5.5 V 13.5 H 13.5 V 5.5 Z");
-        var copiedGlyph = Geometry.Parse("M 1,7 L 2.5,5.5 L 6,9 L 13,2 L 14.5,3.5 L 6,12 Z");
-        var errorGlyph = Geometry.Parse("M 6,1 H 8 V 10 H 6 Z M 6,12 H 8 V 14 H 6 Z");
-        var icon = new PathIcon { Data = copyGlyph, Width = 14, Height = 14 }.WithFeedbackId(iconId);
-        var copy = new Button
-        {
-            Content = icon,
-            Width = 24,
-            Height = 22,
-            MinHeight = 0,
-            MinWidth = 0,
-            Padding = default,
-            HorizontalContentAlignment = HorizontalAlignment.Center,
-            VerticalContentAlignment = VerticalAlignment.Center
-        }.WithFeedbackId(buttonId);
-        copy.Classes.Add("quiet");
-        AutomationProperties.SetName(copy, copyLabel);
-        ToolTip.SetTip(copy, copyLabel);
-        IDisposable? resetIcon = null;
-        copy.Click += async (_, _) =>
-        {
-            try
-            {
-                var clipboard = TopLevel.GetTopLevel(copy)?.Clipboard ?? throw new InvalidOperationException();
-                await clipboard.SetTextAsync(sessionId);
-                await clipboard.FlushAsync();
-                ShowResult(copiedGlyph, "Session ID copied");
-            }
-            catch (Exception error) when (error is System.Runtime.InteropServices.COMException or InvalidOperationException or NotSupportedException)
-            {
-                ShowResult(errorGlyph, "Could not copy the session ID");
-            }
-        };
-        return copy;
-
-        void ShowResult(Geometry glyph, string message)
-        {
-            icon.Data = glyph;
-            AutomationProperties.SetItemStatus(copy, message);
-            ToolTip.SetTip(copy, message);
-            resetIcon?.Dispose();
-            resetIcon = DispatcherTimer.RunOnce(() =>
-            {
-                resetIcon = null;
-                icon.Data = copyGlyph;
-                AutomationProperties.SetItemStatus(copy, "");
-                ToolTip.SetTip(copy, copyLabel);
-            }, TimeSpan.FromSeconds(1.2));
-        }
-    }
+    internal static Button CopySessionId([FeedbackId] string buttonId, [FeedbackId] string iconId, string sessionId) =>
+        new SessionIdCopyButton(buttonId, iconId, sessionId).Button;
 
     internal static Grid Grid([FeedbackId] string id, string columns, string rows = "*") =>
         new Grid { ColumnDefinitions = new ColumnDefinitions(columns), RowDefinitions = new RowDefinitions(rows) }.WithFeedbackId(id);
