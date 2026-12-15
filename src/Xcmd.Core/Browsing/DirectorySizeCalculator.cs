@@ -14,38 +14,63 @@ public sealed class DirectorySizeCalculator(IFileSystem fileSystem)
         var pending = new Stack<string>();
         pending.Push(root);
         var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        long bytes = 0, files = 0;
-        int links = 0, errors = 0;
+        var tally = new SizeTally();
         while (pending.TryPop(out var path))
         {
             cancellationToken.ThrowIfCancellationRequested();
             if (!visited.Add(path))
                 continue;
-            IReadOnlyList<FileEntry> entries;
-            try
+            if (await TryReadAsync(path, cancellationToken) is not { } entries)
             {
-                entries = await fileSystem.ReadDirectoryAsync(path, cancellationToken);
+                tally.Errors++;
+                continue;
             }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { errors++; continue; }
             foreach (var entry in entries)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (entry.IsParent)
-                    continue;
-                if (entry.IsLink)
-                {
-                    links++;
-                    continue;
-                }
-                if (entry.IsDirectory)
+                if (IsSubdirectory(entry))
                     pending.Push(entry.FullPath);
                 else
-                {
-                    bytes += entry.Size;
-                    files++;
-                }
+                    tally.Add(entry);
             }
         }
-        return new(bytes, files, links, errors);
+        return tally.Size;
+    }
+
+    private async Task<IReadOnlyList<FileEntry>?> TryReadAsync(string path, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await fileSystem.ReadDirectoryAsync(path, cancellationToken);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    // Links are counted but not followed.
+    private static bool IsSubdirectory(FileEntry entry) => entry.IsDirectory && !entry.IsParent && !entry.IsLink;
+
+    private sealed class SizeTally
+    {
+        private long bytes;
+        private long files;
+        private int links;
+        public int Errors
+        {
+            get; set;
+        }
+        public DirectorySize Size => new(bytes, files, links, Errors);
+
+        public void Add(FileEntry entry)
+        {
+            if (entry.IsParent)
+                return;
+            if (entry.IsLink)
+            {
+                links++;
+                return;
+            }
+            bytes += entry.Size;
+            files++;
+        }
     }
 }

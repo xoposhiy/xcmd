@@ -2,6 +2,7 @@
 using System.Text.RegularExpressions;
 using Xcmd.Core.SessionFileActions.Model;
 using Xcmd.Core.SessionFileActions.Shell.Parsing;
+using Xcmd.Core.SessionFileActions.Shell.Scripts.Python;
 
 namespace Xcmd.Core.SessionFileActions.Shell.Scripts;
 
@@ -14,45 +15,47 @@ internal static class EmbeddedScripts
         var scripts = new Dictionary<string, string>(paths.Comparer);
         foreach (var operation in commands)
         {
-            if (operation.Is("cat") && operation.Body is { } body && operation.Args is [">", var target] &&
-                operation.Separator is ";" or "\n" or "&&" &&
-                result.ClassifyWrite(FileAction.WriteFull).HasValue && paths.Resolve(target, operation.Directory) is { } saved)
+            if (SavedScript(operation, result, paths) is { } saved)
             {
-                scripts[saved] = body;
+                scripts[saved.Path] = saved.Body;
                 continue;
             }
-            if (RecognizeScript(operation, result, paths, files, scripts))
+            if (operation.Is("node"))
+                files.AddRange(RecognizeJavaScript(operation, result, paths));
+            if (RecognizePython(operation, result, paths, scripts) is { } found)
+            {
+                files.AddRange(found);
+                // A script that touches a saved script file makes the saved text out of date.
+                foreach (var file in found)
+                    scripts.Remove(file.Path);
                 continue;
+            }
             if (!KeepsSavedScripts(commands, operation))
                 scripts.Clear();
         }
         return files;
     }
 
-    // Adds the files of a Python or Node script to the list. Returns false when the command runs no Python script.
-    // A script that touches a saved script file makes the saved text out of date.
-    private static bool RecognizeScript(ShellCommand c, ShellResult result, RecordedPaths paths, List<RecognizedFile> files,
+    // `cat > tool.py <<'EOF'` saves a script that a later command of the same call can run.
+    private static (string Path, string Body)? SavedScript(ShellCommand operation, ShellResult result, RecordedPaths paths) =>
+        operation.Is("cat") && operation.Body is { } body && operation.Args is [">", var target] &&
+        operation.Separator is ";" or "\n" or "&&" &&
+        result.ClassifyWrite(FileAction.WriteFull).HasValue && paths.Resolve(target, operation.Directory) is { } saved
+            ? (saved, body)
+            : null;
+
+    // Returns null when the command runs no Python script. The script source comes from the command
+    // or from a script file that an earlier command of the same call saved.
+    private static List<RecognizedFile>? RecognizePython(ShellCommand c, ShellResult result, RecordedPaths paths,
         Dictionary<string, string>? scripts = null)
     {
-        if (c.Is("node"))
-            Add(RecognizeJavaScript(c, result, paths));
         if (!c.Is("python", "python3", "py"))
-            return false;
-        var argv = c.Args.SkipWhile(arg => arg is "-u" or "-B" or "-I" or "--").ToArray();
+            return null;
+        var argv = PythonFileActions.ScriptArguments(c);
         var source = c.Body ?? c.FindOptionValue("-c");
         if (source == null && scripts != null && argv.Length > 0 && paths.Resolve(argv[0], c.Directory) is { } script)
             source = scripts.GetValueOrDefault(script);
-        if (source == null)
-            return false;
-        Add(PythonFileActions.Recognize(source, argv, c, result, paths));
-        return true;
-
-        void Add(List<RecognizedFile> found)
-        {
-            files.AddRange(found);
-            foreach (var file in found)
-                scripts?.Remove(file.Path);
-        }
+        return source == null ? null : PythonFileActions.Recognize(source, c, result, paths);
     }
 
     private static bool KeepsSavedScripts(List<ShellCommand> commands, ShellCommand command) => !ShellPipes.HidesOutput(commands, command) &&
@@ -94,7 +97,7 @@ internal static class EmbeddedScripts
                 result.Complete ? FileAction.ReadFull : FileAction.ReadPart);
             var args = iteration.Invocation;
             if (args.Length >= 2)
-                RecognizeScript(new(args[0], args[1..], paths.WorkingDirectory, null, ""), result, paths, files);
+                RecognizeInvocation(new(args[0], args[1..], paths.WorkingDirectory, null, ""));
         }
         return files;
 
@@ -102,6 +105,13 @@ internal static class EmbeddedScripts
         {
             if (paths.ToRecognizedFile(path, action) is { } file)
                 files.Add(file);
+        }
+
+        void RecognizeInvocation(ShellCommand invocation)
+        {
+            if (invocation.Is("node"))
+                files.AddRange(RecognizeJavaScript(invocation, result, paths));
+            files.AddRange(RecognizePython(invocation, result, paths) ?? []);
         }
     }
 }

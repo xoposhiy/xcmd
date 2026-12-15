@@ -99,7 +99,7 @@ internal sealed class SessionActivityTimeline
     private List<SessionResponseActivity>[] GroupResponses(string agent, SessionDialogue[] dialogue, string[] numbers, decimal? inherited)
     {
         var groups = Enumerable.Range(0, dialogue.Length + 1).Select(_ => new List<SessionResponseActivity>()).ToArray();
-        var toolBatches = new int[groups.Length];
+        var toolBatches = new ToolBatches(dialogue, numbers);
         var context = new SessionContextGrowth(inherited);
         var attribution = new SessionContextAttribution(responses[agent].SelectMany(response => response.Calls), dialogue,
             (at, order) => SegmentAt(dialogue, at, order), ToolResults, CallContext);
@@ -114,7 +114,7 @@ internal sealed class SessionActivityTimeline
             }
             var own = SegmentAt(dialogue, response.At, response.Record.EmissionOrder);
             var calls = response.Calls.ToLookup(call => SegmentAt(dialogue, call.Start, call.EmissionOrder));
-            var batch = calls.Count == 0 ? null : ToolBatchNumber(response, calls.Min(group => group.Key), dialogue, numbers, toolBatches);
+            var batch = calls.Count == 0 ? null : toolBatches.Number(response, calls.Min(group => group.Key));
             var growth = response.Record.IsRecorded ? context.Add(response.Cost.Usage) : default;
             var additions = response.Record.IsRecorded ? attribution.For(response, growth, own) : [];
             if (response.Record.IsRecorded)
@@ -143,10 +143,16 @@ internal sealed class SessionActivityTimeline
         return reset;
     }
 
-    private static string ToolBatchNumber(SessionResponse response, int segment, SessionDialogue[] dialogue, string[] numbers, int[] toolBatches)
+    // Numbers the tool call batches of the responses in each dialogue segment.
+    private sealed class ToolBatches(SessionDialogue[] dialogue, string[] numbers)
     {
-        var block = segment == 0 || dialogue[segment - 1].IsUser ? WithNumber(numbers[segment], 0) : numbers[segment];
-        return response.Record.IsRecorded ? WithNumber(block, ++toolBatches[segment]) : block + ".?";
+        private readonly int[] counts = new int[numbers.Length];
+
+        public string Number(SessionResponse response, int segment)
+        {
+            var block = segment == 0 || dialogue[segment - 1].IsUser ? WithNumber(numbers[segment], 0) : numbers[segment];
+            return response.Record.IsRecorded ? WithNumber(block, ++counts[segment]) : block + ".?";
+        }
     }
 
     private static string[] SegmentNumbers(string prefix, IReadOnlyList<SessionDialogue> dialogue)

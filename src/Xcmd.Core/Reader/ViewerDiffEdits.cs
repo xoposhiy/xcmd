@@ -7,10 +7,25 @@ public readonly record struct ViewerDiffEdit(int Start, int Length);
 
 public static class ViewerDiffEdits
 {
+    private const int ComparisonCells = 8_000_000;
+
     public static IReadOnlyDictionary<int, ViewerDiffEdit[]> Find(IReadOnlyList<ViewerDiffRow> rows, CancellationToken token = default)
     {
-        var edits = new Dictionary<int, ViewerDiffEdit[]>();
-        var budget = 8_000_000;
+        var finder = new EditFinder(rows, new ComparisonBudget(ComparisonCells), token);
+        foreach (var block in ChangeBlocks(rows, token))
+        {
+            finder.Pair(block, ViewerDiffKind.StagedDeletion, ViewerDiffKind.StagedAddition);
+            finder.Pair(block, ViewerDiffKind.UnstagedDeletion, ViewerDiffKind.UnstagedAddition);
+            finder.Pair(block, ViewerDiffKind.Deletion, ViewerDiffKind.Addition);
+        }
+        return finder.Edits;
+    }
+
+    // Adjacent changed rows between context rows. End is exclusive.
+    private readonly record struct ChangeBlock(int Start, int End);
+
+    private static IEnumerable<ChangeBlock> ChangeBlocks(IReadOnlyList<ViewerDiffRow> rows, CancellationToken token)
+    {
         for (var start = 0; start < rows.Count;)
         {
             token.ThrowIfCancellationRequested();
@@ -22,57 +37,70 @@ public static class ViewerDiffEdits
             var end = start + 1;
             while (end < rows.Count && rows[end].Kind != ViewerDiffKind.Context)
                 end++;
-            Pair(rows, start, end, ViewerDiffKind.StagedDeletion, ViewerDiffKind.StagedAddition, edits, ref budget, token);
-            Pair(rows, start, end, ViewerDiffKind.UnstagedDeletion, ViewerDiffKind.UnstagedAddition, edits, ref budget, token);
-            Pair(rows, start, end, ViewerDiffKind.Deletion, ViewerDiffKind.Addition, edits, ref budget, token);
+            yield return new(start, end);
             start = end;
         }
-        return edits;
     }
 
-    private static void Pair(IReadOnlyList<ViewerDiffRow> rows, int start, int end, ViewerDiffKind deletion, ViewerDiffKind addition,
-        Dictionary<int, ViewerDiffEdit[]> edits, ref int budget, CancellationToken token)
+    // Limits the total size of the character tables for one diff, so that large diffs stay fast.
+    private sealed class ComparisonBudget(int cells)
     {
-        var additions = new List<int>();
-        for (var row = start; row < end; row++)
-            if (rows[row].Kind == addition)
-                additions.Add(row);
-        var next = 0;
-        for (var row = start; row < end && next < additions.Count; row++)
+        public bool TrySpend(int requested)
         {
-            if (rows[row].Kind != deletion)
-                continue;
-            token.ThrowIfCancellationRequested();
-            var (best, chosen) = FindBestMatch(rows, row, additions, next, ref budget);
-            if (best == null)
-                continue;
-            edits[row] = best.Before;
-            edits[additions[chosen]] = best.After;
-            next = chosen + 1;
+            if (requested > cells)
+                return false;
+            cells -= requested;
+            return true;
         }
     }
 
-    private static (Match? Match, int Index) FindBestMatch(IReadOnlyList<ViewerDiffRow> rows, int row,
-        List<int> additions, int next, ref int budget)
+    private sealed class EditFinder(IReadOnlyList<ViewerDiffRow> rows, ComparisonBudget budget, CancellationToken token)
     {
-        Match? best = null;
-        var chosen = next;
-        for (var candidate = next; candidate < Math.Min(next + 4, additions.Count); candidate++)
+        public Dictionary<int, ViewerDiffEdit[]> Edits { get; } = [];
+
+        // Pairs each deletion with a similar addition that follows the previous pair, in row order.
+        public void Pair(ChangeBlock block, ViewerDiffKind deletion, ViewerDiffKind addition)
         {
-            var match = Compare(rows[row].Text, rows[additions[candidate]].Text, ref budget);
-            if (match == null || match.Score <= (best?.Score ?? 0))
-                continue;
-            best = match;
-            chosen = candidate;
-            if (match.Score == 1)
-                break;
+            var additions = new List<int>();
+            for (var row = block.Start; row < block.End; row++)
+                if (rows[row].Kind == addition)
+                    additions.Add(row);
+            var next = 0;
+            for (var row = block.Start; row < block.End && next < additions.Count; row++)
+            {
+                if (rows[row].Kind != deletion)
+                    continue;
+                token.ThrowIfCancellationRequested();
+                var (best, chosen) = FindBestMatch(rows[row].Text, additions, next);
+                if (best == null)
+                    continue;
+                Edits[row] = best.Before;
+                Edits[additions[chosen]] = best.After;
+                next = chosen + 1;
+            }
         }
-        return (best, chosen);
+
+        private (Match? Match, int Index) FindBestMatch(string deleted, List<int> additions, int next)
+        {
+            Match? best = null;
+            var chosen = next;
+            for (var candidate = next; candidate < Math.Min(next + 4, additions.Count); candidate++)
+            {
+                var match = Compare(deleted, rows[additions[candidate]].Text, budget);
+                if (match == null || match.Score <= (best?.Score ?? 0))
+                    continue;
+                best = match;
+                chosen = candidate;
+                if (match.Score == 1)
+                    break;
+            }
+            return (best, chosen);
+        }
     }
 
     private sealed record Match(double Score, ViewerDiffEdit[] Before, ViewerDiffEdit[] After);
 
-    private static Match? Compare(string before, string after, ref int budget)
+    private static Match? Compare(string before, string after, ComparisonBudget budget)
     {
         var length = Math.Max(before.Length, after.Length);
         if (length == 0 || Math.Min(before.Length, after.Length) < length * 0.6)
@@ -85,7 +113,7 @@ public static class ViewerDiffEdits
         var suffix = Suffix(before.AsSpan(prefix), after.AsSpan(prefix));
         var left = before.AsSpan(prefix, before.Length - prefix - suffix);
         var right = after.AsSpan(prefix, after.Length - prefix - suffix);
-        var pairs = CommonPairs(left, right, ref budget);
+        var pairs = CommonPairs(left, right, budget);
         var shared = prefix + suffix + pairs.Count;
         if (shared < 2 || shared < length * 0.6 || !HasContent(before, prefix, suffix, pairs))
             return null;
@@ -105,26 +133,29 @@ public static class ViewerDiffEdits
         !text.AsSpan(0, prefix).IsWhiteSpace() || !text.AsSpan(text.Length - suffix).IsWhiteSpace() ||
         pairs.Any(pair => !char.IsWhiteSpace(text[prefix + pair.Left]));
 
-    private static List<(int Left, int Right)> CommonPairs(ReadOnlySpan<char> left, ReadOnlySpan<char> right, ref int budget)
+    private static List<(int Left, int Right)> CommonPairs(ReadOnlySpan<char> left, ReadOnlySpan<char> right, ComparisonBudget budget)
     {
         if (left.IsEmpty || right.IsEmpty || left.Length > 256 || right.Length > 256)
             return [];
-        var width = right.Length + 1;
-        var cells = (left.Length + 1) * width;
-        if (cells > budget)
+        var cells = TableCells(left, right);
+        if (!budget.TrySpend(cells))
             return [];
-        budget -= cells;
         var table = ArrayPool<int>.Shared.Rent(cells);
         try
         {
-            FillTable(left, right, table, width, cells);
-            return ReadPairs(left, right, table, width);
+            FillTable(left, right, table);
+            return ReadPairs(left, right, table);
         }
         finally { ArrayPool<int>.Shared.Return(table); }
     }
 
-    private static void FillTable(ReadOnlySpan<char> left, ReadOnlySpan<char> right, int[] table, int width, int cells)
+    // The table has one row per character of left and one column per character of right, plus a zero row and column.
+    private static int TableCells(ReadOnlySpan<char> left, ReadOnlySpan<char> right) => (left.Length + 1) * (right.Length + 1);
+
+    private static void FillTable(ReadOnlySpan<char> left, ReadOnlySpan<char> right, int[] table)
     {
+        var width = right.Length + 1;
+        var cells = TableCells(left, right);
         Array.Clear(table, left.Length * width, width);
         for (var i = cells - width - 1; i >= 0; i--)
         {
@@ -135,8 +166,9 @@ public static class ViewerDiffEdits
         }
     }
 
-    private static List<(int Left, int Right)> ReadPairs(ReadOnlySpan<char> left, ReadOnlySpan<char> right, int[] table, int width)
+    private static List<(int Left, int Right)> ReadPairs(ReadOnlySpan<char> left, ReadOnlySpan<char> right, int[] table)
     {
+        var width = right.Length + 1;
         var pairs = new List<(int Left, int Right)>();
         for (int i = 0, j = 0; i < left.Length && j < right.Length;)
         {

@@ -38,32 +38,31 @@ public sealed class PanelSearchResults(string root, IReadOnlyList<FileSearchResu
         var snapshot = items;
         var updated = new List<FileSearchResult>();
         foreach (var group in snapshot.GroupBy(result => ArchivePath.Parent(result.Entry.FullPath), StringComparer.OrdinalIgnoreCase))
-        {
-            if (group.Key == null)
-            {
-                updated.AddRange(group);
-                continue;
-            }
-            try
-            {
-                var entries = await fileSystem.ReadDirectoryAsync(group.Key, CancellationToken.None);
-                var byPath = entries.ToDictionary(entry => entry.FullPath, StringComparer.OrdinalIgnoreCase);
-                foreach (var result in group)
-                    if (byPath.TryGetValue(result.Entry.FullPath, out var entry))
-                        updated.Add(result with
-                        {
-                            Entry = entry
-                        });
-            }
-            catch (DirectoryNotFoundException) { }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException)
-            {
-                updated.AddRange(group);
-            }
-        }
+            updated.AddRange(group.Key == null ? group : await RefreshDirectoryAsync(fileSystem, group.Key, group));
         if (items != snapshot || !canApply())
             return false;
         items = updated.ToArray();
         return true;
+    }
+
+    // Results that left the directory are dropped. Results in a directory that cannot be read stay unchanged.
+    private static async Task<IEnumerable<FileSearchResult>> RefreshDirectoryAsync(IFileSystem fileSystem, string directory,
+        IEnumerable<FileSearchResult> results)
+    {
+        try
+        {
+            var entries = await fileSystem.ReadDirectoryAsync(directory, CancellationToken.None);
+            var byPath = entries.ToDictionary(entry => entry.FullPath, StringComparer.OrdinalIgnoreCase);
+            return results.Where(result => byPath.ContainsKey(result.Entry.FullPath))
+                .Select(result => result with
+                {
+                    Entry = byPath[result.Entry.FullPath]
+                }).ToArray();
+        }
+        catch (DirectoryNotFoundException) { return []; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return results;
+        }
     }
 }

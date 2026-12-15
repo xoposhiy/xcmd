@@ -13,6 +13,8 @@ public enum ViewerDiffKind
 
 public sealed record ViewerDiffRow(string Text, ViewerDiffKind Kind, int WorkingLine, bool OnDisk = false, int SourceLine = 0);
 public sealed record ViewerDiffRange(int BeforeStart, int BeforeCount, int AfterStart, int AfterCount);
+// The lines of one file in the last commit, in the index and on disk.
+public sealed record ViewerFileVersions(string[] Head, string[] Index, string[] Working);
 
 public static class ViewerDiff
 {
@@ -24,9 +26,10 @@ public static class ViewerDiff
         return text.EndsWith('\n') ? lines[..^1] : lines;
     }
 
-    public static IReadOnlyList<ViewerDiffRow> Merge(string[] head, string[] index, string[] working,
+    public static IReadOnlyList<ViewerDiffRow> Merge(ViewerFileVersions versions,
         IReadOnlyList<ViewerDiffRange> staged, IReadOnlyList<ViewerDiffRange> unstaged, bool twoWay)
     {
+        var (head, index, working) = versions;
         var stagedRemovals = staged.Where(range => range.BeforeCount > 0).ToDictionary(range => range.AfterStart);
         var workingAdditions = unstaged.Where(range => range.AfterCount > 0).ToDictionary(range => range.BeforeStart + range.BeforeCount);
         var stagedAdditions = MarkLines(index.Length, staged.Select(range => (range.AfterStart, range.AfterCount)));

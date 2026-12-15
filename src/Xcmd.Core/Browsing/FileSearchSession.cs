@@ -34,74 +34,122 @@ public sealed class FileSearchSession(FileSearchQuery query, IFileSearchSource s
     {
         if (Interlocked.Exchange(ref running, 1) != 0)
             throw new InvalidOperationException("This search is already running.");
-        var small = Channel.CreateUnbounded<FileEntry>(new()
-        {
-            SingleWriter = false
-        });
-        var large = Channel.CreateUnbounded<FileEntry>(new()
-        {
-            SingleWriter = false
-        });
-        var archiveText = Channel.CreateUnbounded<FileEntry>(new()
-        {
-            SingleWriter = false
-        });
-        var archives = Channel.CreateUnbounded<string>(new()
-        {
-            SingleReader = true,
-            SingleWriter = true
-        });
         try
         {
             query.Validate();
-            var roots = new Queue<string>();
-            var files = new List<SearchCandidate>();
+            var start = new SearchStart();
             if (!started)
-            {
-                if (query.RootIsFile)
-                {
-                    files.Add(await source.ReadFileAsync(query.Root, token).ConfigureAwait(false));
-                    Interlocked.Increment(ref visited);
-                }
-                else
-                    roots.Enqueue(query.Root);
-                started = true;
-            }
+                await AddRootAsync(start, token).ConfigureAwait(false);
             if (includeDeferred)
-                while (deferred.TryDequeue(out var candidate))
-                {
-                    if (candidate.Entry.IsDirectory)
-                    {
-                        EmitName(candidate.Entry);
-                        roots.Enqueue(candidate.Entry.FullPath);
-                    }
-                    else
-                        files.Add(candidate);
-                }
-            var workers = new[] { ConsumeAsync(small.Reader, token), ConsumeAsync(small.Reader, token), ConsumeAsync(large.Reader, token), ConsumeAsync(archiveText.Reader, token) };
-            var archiveWorker = ReadArchivesAsync(archives.Reader, archiveText.Writer, includeDeferred, token);
-            try
-            {
-                foreach (var candidate in files)
-                    Schedule(candidate, small.Writer, large.Writer, archives.Writer);
-                await TraverseAsync(roots, small.Writer, large.Writer, archives.Writer, includeDeferred, token).ConfigureAwait(false);
-            }
-            finally
-            {
-                archives.Writer.TryComplete();
-                try
-                {
-                    await archiveWorker.ConfigureAwait(false);
-                }
-                finally { small.Writer.TryComplete(); large.Writer.TryComplete(); archiveText.Writer.TryComplete(); await Task.WhenAll(workers).ConfigureAwait(false); }
-            }
+                AddDeferred(start);
+            await SearchAsync(start, includeDeferred, token).ConfigureAwait(false);
         }
         catch (OperationCanceledException) when (token.IsCancellationRequested) { Stopped = true; }
         finally { Volatile.Write(ref running, 0); }
     }
 
-    private async Task TraverseAsync(Queue<string> directories, ChannelWriter<FileEntry> small, ChannelWriter<FileEntry> large,
-        ChannelWriter<string>? archives, bool includeDeferred, CancellationToken token)
+    // The directories to traverse and the files to search when a run starts.
+    private sealed class SearchStart
+    {
+        public Queue<string> Directories { get; } = new();
+        public List<SearchCandidate> Files { get; } = [];
+    }
+
+    private async Task AddRootAsync(SearchStart start, CancellationToken token)
+    {
+        if (query.RootIsFile)
+        {
+            start.Files.Add(await source.ReadFileAsync(query.Root, token).ConfigureAwait(false));
+            Interlocked.Increment(ref visited);
+        }
+        else
+            start.Directories.Enqueue(query.Root);
+        started = true;
+    }
+
+    private void AddDeferred(SearchStart start)
+    {
+        while (deferred.TryDequeue(out var candidate))
+        {
+            if (candidate.Entry.IsDirectory)
+            {
+                EmitName(candidate.Entry);
+                start.Directories.Enqueue(candidate.Entry.FullPath);
+            }
+            else
+                start.Files.Add(candidate);
+        }
+    }
+
+    // Text search reads small files on two workers, large files on one worker and files inside archives on one worker.
+    // One more worker traverses the archives that the main traversal finds.
+    private async Task SearchAsync(SearchStart start, bool includeDeferred, CancellationToken token)
+    {
+        var channels = new SearchChannels();
+        var workers = new[]
+        {
+            ConsumeAsync(channels.Small.Reader, token), ConsumeAsync(channels.Small.Reader, token),
+            ConsumeAsync(channels.Large.Reader, token), ConsumeAsync(channels.ArchiveText.Reader, token)
+        };
+        var archiveWorker = ReadArchivesAsync(channels.Archives.Reader, channels.ArchiveText.Writer, includeDeferred, token);
+        try
+        {
+            var lanes = channels.Lanes;
+            foreach (var candidate in start.Files)
+                Schedule(candidate, lanes);
+            await TraverseAsync(start.Directories, lanes, includeDeferred, token).ConfigureAwait(false);
+        }
+        finally
+        {
+            channels.Archives.Writer.TryComplete();
+            try
+            {
+                await archiveWorker.ConfigureAwait(false);
+            }
+            finally
+            {
+                channels.CompleteText();
+                await Task.WhenAll(workers).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private sealed class SearchChannels
+    {
+        public Channel<FileEntry> Small { get; } = TextChannel();
+        public Channel<FileEntry> Large { get; } = TextChannel();
+        public Channel<FileEntry> ArchiveText { get; } = TextChannel();
+        public Channel<string> Archives
+        {
+            get;
+        } = Channel.CreateUnbounded<string>(new()
+        {
+            SingleReader = true,
+            SingleWriter = true
+        });
+        public SearchLanes Lanes => new(Small.Writer, Large.Writer, Archives.Writer);
+
+        public void CompleteText()
+        {
+            Small.Writer.TryComplete();
+            Large.Writer.TryComplete();
+            ArchiveText.Writer.TryComplete();
+        }
+
+        private static Channel<FileEntry> TextChannel() => Channel.CreateUnbounded<FileEntry>(new()
+        {
+            SingleWriter = false
+        });
+    }
+
+    // Where a found file goes: the text search for small or large files, or the archive traversal.
+    // Archives is null inside an archive, because nested archives are not searched.
+    private sealed record SearchLanes(ChannelWriter<FileEntry> Small, ChannelWriter<FileEntry> Large, ChannelWriter<string>? Archives)
+    {
+        public void WriteText(FileEntry entry) => (entry.Size <= 1024 * 1024 ? Small : Large).TryWrite(entry);
+    }
+
+    private async Task TraverseAsync(Queue<string> directories, SearchLanes lanes, bool includeDeferred, CancellationToken token)
     {
         while (directories.TryDequeue(out var directory) && !Limited)
         {
@@ -117,21 +165,18 @@ public sealed class FileSearchSession(FileSearchQuery query, IFileSearchSource s
                         Limited = true;
                         break;
                     }
-                    VisitCandidate(candidate, directories, small, large, archives, includeDeferred);
+                    if (!includeDeferred && FileSearchScope.IsDeferred(candidate))
+                        deferred.Enqueue(candidate);
+                    else
+                        Visit(candidate, directories, lanes);
                 }
             }
             catch (Exception error) when (IsSearchError(error)) { Fail(directory, error.Message, FailureReason(directory, error), true); }
         }
     }
 
-    private void VisitCandidate(SearchCandidate candidate, Queue<string> directories, ChannelWriter<FileEntry> small,
-        ChannelWriter<FileEntry> large, ChannelWriter<string>? archives, bool includeDeferred)
+    private void Visit(SearchCandidate candidate, Queue<string> directories, SearchLanes lanes)
     {
-        if (!includeDeferred && FileSearchScope.IsDeferred(candidate))
-        {
-            deferred.Enqueue(candidate);
-            return;
-        }
         var entry = candidate.Entry;
         if (entry.IsLink)
         {
@@ -144,29 +189,30 @@ public sealed class FileSearchSession(FileSearchQuery query, IFileSearchSource s
             directories.Enqueue(entry.FullPath);
         }
         else
-            Schedule(candidate, small, large, archives);
+            Schedule(candidate, lanes);
     }
 
-    private void Schedule(SearchCandidate candidate, ChannelWriter<FileEntry> small, ChannelWriter<FileEntry> large, ChannelWriter<string>? archives)
+    private void Schedule(SearchCandidate candidate, SearchLanes lanes)
     {
         var entry = candidate.Entry;
         EmitName(entry);
         if (ArchivePath.OpensOnEnter(entry.FullPath))
         {
-            if (archives != null)
-                archives.TryWrite(ArchivePath.Root(entry.FullPath));
+            if (lanes.Archives != null)
+                lanes.Archives.TryWrite(ArchivePath.Root(entry.FullPath));
             else
                 Fail(entry.FullPath, "Nested archive contents are not searched.", "Archive");
         }
         else if (query.Text.Length > 0 && names.Matches(entry, Relative(entry.FullPath)))
-            (entry.Size <= 1024 * 1024 ? small : large).TryWrite(entry);
+            lanes.WriteText(entry);
     }
 
     private async Task ReadArchivesAsync(ChannelReader<string> archives, ChannelWriter<FileEntry> text,
         bool includeDeferred, CancellationToken token)
     {
+        var lanes = new SearchLanes(text, text, null);
         await foreach (var root in archives.ReadAllAsync(token).ConfigureAwait(false))
-            await TraverseAsync(new Queue<string>([root]), text, text, null, includeDeferred, token).ConfigureAwait(false);
+            await TraverseAsync(new Queue<string>([root]), lanes, includeDeferred, token).ConfigureAwait(false);
     }
 
     private async Task ConsumeAsync(ChannelReader<FileEntry> entries, CancellationToken token)

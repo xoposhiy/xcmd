@@ -55,7 +55,7 @@ public sealed record StructuredJsonFolds(ImmutableHashSet<int> Expanded, Immutab
         if (group == null || action == JsonPeerAction.ApplyLayout && !tree[id].IsContainer)
             return new(this, id, 0, false);
 
-        var edits = new FoldEdits(Expanded.ToBuilder(), SearchExpanded.ToBuilder());
+        var edits = new FoldEdits(this, tree, token);
         var skipped = 0;
         var count = tree[group.Container].Children.Count;
         for (var index = 0; index < count; index++)
@@ -63,57 +63,64 @@ public sealed record StructuredJsonFolds(ImmutableHashSet<int> Expanded, Immutab
             token.ThrowIfCancellationRequested();
             if (action == JsonPeerAction.ApplyLayout && index == tree[group.Item].Index)
                 continue;
-            var target = tree.ResolvePeer(group, index);
-            if (target < 0 || !tree[target].IsContainer)
-            {
+            if (!edits.Apply(action, id, tree.ResolvePeer(group, index)))
                 skipped++;
-                continue;
-            }
-            if (action == JsonPeerAction.ApplyLayout)
-            {
-                if (!CopyLayout(tree, id, target, edits, token))
-                    skipped++;
-            }
-            else if (tree[target].CanFold)
-                edits.Set(target, action == JsonPeerAction.Expand);
         }
-        return new(new(edits.Expanded.ToImmutable(), edits.SearchExpanded.ToImmutable()), id, skipped, true);
+        return new(edits.ToFolds(), id, skipped, true);
     }
 
-    private bool CopyLayout(StructuredJsonTree tree, int source, int target, FoldEdits edits, CancellationToken token)
+    // Fold changes for the peers of one container. The changes start from the current folds.
+    private sealed class FoldEdits(StructuredJsonFolds folds, StructuredJsonTree tree, CancellationToken token)
     {
-        var pairs = new Stack<(int Source, int Target)>();
-        pairs.Push((source, target));
-        var complete = true;
-        while (pairs.TryPop(out var pair))
+        private readonly ImmutableHashSet<int>.Builder expanded = folds.Expanded.ToBuilder();
+        private readonly ImmutableHashSet<int>.Builder searchExpanded = folds.SearchExpanded.ToBuilder();
+
+        public StructuredJsonFolds ToFolds() => new(expanded.ToImmutable(), searchExpanded.ToImmutable());
+
+        // Returns false when the target is not a container or its layout differs from the source.
+        public bool Apply(JsonPeerAction action, int source, int target)
         {
-            token.ThrowIfCancellationRequested();
-            if (pair.Target < 0 || tree[pair.Source].Kind != tree[pair.Target].Kind)
-            {
-                complete = false;
-                continue;
-            }
-            if (tree[pair.Target].CanFold)
-                edits.Set(pair.Target, tree[pair.Source].CanFold && IsExpanded(pair.Source));
-            foreach (var child in tree[pair.Source].Children)
+            if (target < 0 || !tree[target].IsContainer)
+                return false;
+            if (action == JsonPeerAction.ApplyLayout)
+                return CopyLayout(source, target);
+            if (tree[target].CanFold)
+                Set(target, action == JsonPeerAction.Expand);
+            return true;
+        }
+
+        private bool CopyLayout(int source, int target)
+        {
+            var pairs = new Stack<(int Source, int Target)>();
+            pairs.Push((source, target));
+            var complete = true;
+            while (pairs.TryPop(out var pair))
             {
                 token.ThrowIfCancellationRequested();
-                if (tree[child].IsContainer)
-                    pairs.Push((child, tree.MatchingChild(pair.Target, child)));
+                if (pair.Target < 0 || tree[pair.Source].Kind != tree[pair.Target].Kind)
+                {
+                    complete = false;
+                    continue;
+                }
+                if (tree[pair.Target].CanFold)
+                    Set(pair.Target, tree[pair.Source].CanFold && folds.IsExpanded(pair.Source));
+                foreach (var child in tree[pair.Source].Children)
+                {
+                    token.ThrowIfCancellationRequested();
+                    if (tree[child].IsContainer)
+                        pairs.Push((child, tree.MatchingChild(pair.Target, child)));
+                }
             }
+            return complete;
         }
-        return complete;
-    }
 
-    private sealed record FoldEdits(ImmutableHashSet<int>.Builder Expanded, ImmutableHashSet<int>.Builder SearchExpanded)
-    {
-        public void Set(int id, bool expanded)
+        private void Set(int id, bool isExpanded)
         {
-            if (expanded)
-                Expanded.Add(id);
+            if (isExpanded)
+                expanded.Add(id);
             else
-                Expanded.Remove(id);
-            SearchExpanded.Remove(id);
+                expanded.Remove(id);
+            searchExpanded.Remove(id);
         }
     }
 }

@@ -24,7 +24,10 @@ internal sealed class CommandFileActions(List<ShellCommand> commands, ShellComma
     private void RecognizeOperands(ShellCommand c, string[] operands, PowerShellVariables variables)
     {
         if (ReadCommands.IsRead(c))
-            files.AddRange(ReadCommands.Recognize(c, operands, commands, result, paths));
+        {
+            foreach (var (path, action) in ReadCommands.Actions(c, operands, commands, result))
+                Record(path, action);
+        }
         else if (SearchCommand.IsSearch(c))
             files.AddRange(new SearchCommand(commands, c, result, paths).Recognize());
         else if (c.Is("set-content", "add-content", "out-file", "tee", "new-item"))

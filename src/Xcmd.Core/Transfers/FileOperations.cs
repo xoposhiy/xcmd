@@ -142,15 +142,25 @@ public sealed class FileOperationJob(int id, FileOperationRequest request)
 
     internal void RecordDirectoryWork(string path, OperationWork work) => countedWork[path] = work;
 
-    internal void Record(FileEntry source, string? destination, FileOutcomeKind kind, string? message = null, bool wholeTree = false)
+    // Records the outcome of an entry whose children have their own outcomes. A directory adds no counted work.
+    internal void Record(FileEntry source, string? destination, FileOutcomeKind kind, string? message = null) =>
+        Record(new(source.FullPath, destination, kind, message, source.IsDirectory), source.IsDirectory ? new(0, 0) : FileWork(source));
+
+    // Records the outcome of an entry together with all entries inside it.
+    internal void RecordTree(FileEntry source, string? destination, FileOutcomeKind kind, string? message = null) =>
+        Record(new(source.FullPath, destination, kind, message, source.IsDirectory),
+            source.IsDirectory ? countedWork.GetValueOrDefault(source.FullPath, new(0, 0)) : FileWork(source));
+
+    private static OperationWork FileWork(FileEntry file) => new(1, file.IsLink ? 0 : file.Size);
+
+    private void Record(FileOutcome outcome, OperationWork work)
     {
-        Outcomes.Add(new(source.FullPath, destination, kind, message, source.IsDirectory));
+        var kind = outcome.Kind;
+        Outcomes.Add(outcome);
         if (kind == FileOutcomeKind.Failed)
             FailedEntries++;
         if (kind is not (FileOutcomeKind.Completed or FileOutcomeKind.Skipped or FileOutcomeKind.Failed))
             return;
-        var work = source.IsDirectory ? wholeTree ? countedWork.GetValueOrDefault(source.FullPath, new(0, 0)) : new(0, 0)
-            : new OperationWork(1, source.IsLink ? 0 : source.Size);
         ProcessedFiles += work.Files;
         ProcessedBytes += work.Bytes;
         TotalFiles = Math.Max(TotalFiles, ProcessedFiles);

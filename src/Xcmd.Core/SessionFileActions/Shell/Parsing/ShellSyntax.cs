@@ -24,60 +24,42 @@ internal static class ShellSyntax
     public static List<ShellCommand> Parse(string script, string cwd, RecordedPaths paths)
     {
         var bodies = new Dictionary<string, string>();
-        string Body(Match match)
+        var reader = new CommandReader(cwd, paths, bodies);
+        foreach (Match token in Tokens.Matches(MarkBodies(script, bodies)))
+            reader.Add(token.Value);
+        reader.Finish("");
+        return reader.Commands;
+    }
+
+    // Replaces each script body that a command reads from standard input with a marker word and adds the body by marker.
+    private static string MarkBodies(string script, Dictionary<string, string> bodies)
+    {
+        string Mark(string body)
         {
             var marker = "__XCMD_BODY_" + bodies.Count;
-            bodies.Add(marker, match.Groups["body"].Value);
-            return " " + match.Groups["suffix"].Value + " " + marker;
+            bodies.Add(marker, body);
+            return marker;
         }
-        script = Regex.Replace(script, """(?ms)^@'\s*\n(.*?)\r?\n'@\s*\|\s*(python3?|py)\b""", m =>
-        {
-            var key = "__XCMD_BODY_" + bodies.Count;
-            bodies.Add(key, m.Groups[1].Value);
-            return m.Groups[2].Value + " - " + key;
-        });
+        script = Regex.Replace(script, """(?ms)^@'\s*\n(.*?)\r?\n'@\s*\|\s*(python3?|py)\b""",
+            m => m.Groups[2].Value + " - " + Mark(m.Groups[1].Value));
         // A PowerShell here-string is one argument even when its text looks like shell commands.
         script = Regex.Replace(script, """(?ms)@(?<quote>['"])[ \t]*\r?\n.*?^\k<quote>@""", _ => " $__xcmd_here_string ");
-        script = HereDocument.Replace(script, Body);
-        var result = new List<ShellCommand>();
-        var words = new List<string>();
-        var stack = new Stack<string>();
+        return HereDocument.Replace(script, match => " " + match.Groups["suffix"].Value + " " + Mark(match.Groups["body"].Value));
+    }
+
+    // Groups the tokens of a script into commands and follows directory changes between them.
+    private sealed class CommandReader(string cwd, RecordedPaths paths, Dictionary<string, string> bodies)
+    {
+        private readonly List<string> words = [];
+        private readonly Stack<string> locations = new();
         // Open braces, true for a statement block and false for a script block argument.
-        var blocks = new Stack<bool>();
-        string? body = null;
-        void Finish(string separator)
+        private readonly Stack<bool> blocks = new();
+        private string directory = cwd;
+        private string? body;
+        public List<ShellCommand> Commands { get; } = [];
+
+        public void Add(string word)
         {
-            if (words.Count == 0)
-                return;
-            var assignment = Regex.Match(words[0], @"^(\$\w+)=(.*)$");
-            if (assignment.Success)
-            {
-                words[0] = assignment.Groups[1].Value;
-                words.Insert(1, "=");
-                if (assignment.Groups[2].Length > 0)
-                    words.Insert(2, assignment.Groups[2].Value);
-            }
-            var name = words[0].ToLowerInvariant();
-            var args = words.Skip(1).ToArray();
-            if (name is "cd" or "set-location" or "push-location" or "pushd")
-            {
-                if (name is "pushd" or "push-location")
-                    stack.Push(cwd);
-                cwd = paths.Resolve(args.LastOrDefault() ?? "~", cwd) ?? "";
-            }
-            else if (name is "popd" or "pop-location")
-            {
-                if (stack.TryPop(out var previous))
-                    cwd = previous;
-            }
-            else
-                result.Add(new(words[0], args, cwd, body, separator));
-            words.Clear();
-            body = null;
-        }
-        foreach (Match token in Tokens.Matches(script))
-        {
-            var word = token.Value;
             if (word is ";" or "|" or "&&" or "||" or "\n" or "&")
                 Finish(word);
             // The braces of a statement block, as in `if (x) { Get-Content a }`, separate commands.
@@ -101,15 +83,52 @@ internal static class ShellSyntax
                 blocks.Push(true);
                 Finish(";");
             }
-            else if (word == ",")
-                continue;
             else if (bodies.TryGetValue(word, out var source))
                 body = source;
-            else
+            else if (word != ",")
                 words.Add(word.Trim('"', '\''));
         }
-        Finish("");
-        return result;
+
+        public void Finish(string separator)
+        {
+            if (words.Count == 0)
+                return;
+            SplitAssignment();
+            var args = words.Skip(1).ToArray();
+            if (!ChangeDirectory(words[0].ToLowerInvariant(), args))
+                Commands.Add(new(words[0], args, directory, body, separator));
+            words.Clear();
+            body = null;
+        }
+
+        // `$name=value` becomes the words `$name`, `=` and `value`.
+        private void SplitAssignment()
+        {
+            var assignment = Regex.Match(words[0], @"^(\$\w+)=(.*)$");
+            if (!assignment.Success)
+                return;
+            words[0] = assignment.Groups[1].Value;
+            words.Insert(1, "=");
+            if (assignment.Groups[2].Length > 0)
+                words.Insert(2, assignment.Groups[2].Value);
+        }
+
+        // Returns false when the command does not change the directory.
+        private bool ChangeDirectory(string name, string[] args)
+        {
+            if (name is "cd" or "set-location" or "push-location" or "pushd")
+            {
+                if (name is "pushd" or "push-location")
+                    locations.Push(directory);
+                directory = paths.Resolve(args.LastOrDefault() ?? "~", directory) ?? "";
+                return true;
+            }
+            if (name is not ("popd" or "pop-location"))
+                return false;
+            if (locations.TryPop(out var previous))
+                directory = previous;
+            return true;
+        }
     }
 
     private static bool OpensStatementBlock(List<string> words) => words.Count == 0 || words[^1].EndsWith(')') ||

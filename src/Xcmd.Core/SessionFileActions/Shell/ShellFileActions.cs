@@ -4,6 +4,7 @@ using Xcmd.Core.SessionFileActions.Shell.Commands;
 using Xcmd.Core.SessionFileActions.Shell.Output;
 using Xcmd.Core.SessionFileActions.Shell.Parsing;
 using Xcmd.Core.SessionFileActions.Shell.Scripts;
+using Xcmd.Core.SessionFileActions.Shell.Scripts.PowerShell;
 
 namespace Xcmd.Core.SessionFileActions.Shell;
 

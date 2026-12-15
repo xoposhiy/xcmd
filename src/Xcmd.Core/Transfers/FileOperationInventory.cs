@@ -7,6 +7,7 @@ public static class FileOperationInventory
 {
     public static async Task CountAsync(FileOperationJob job, IFileOperationStore store, Action changed)
     {
+        var counter = new Counter(job, store, changed);
         foreach (var source in job.Request.Sources)
         {
             job.Token.ThrowIfCancellationRequested();
@@ -18,7 +19,7 @@ public static class FileOperationInventory
                     job.TotalsComplete = false;
                     continue;
                 }
-                await CountEntryAsync(current, job, store, changed);
+                await counter.CountEntryAsync(current);
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException)
             {
@@ -27,11 +28,16 @@ public static class FileOperationInventory
         }
     }
 
-    private static async Task<OperationWork> CountEntryAsync(FileEntry entry, FileOperationJob job, IFileOperationStore store, Action changed)
+    private sealed class Counter(FileOperationJob job, IFileOperationStore store, Action changed)
     {
-        job.Token.ThrowIfCancellationRequested();
-        job.CurrentPath = entry.FullPath;
-        if (!entry.IsDirectory)
+        public async Task<OperationWork> CountEntryAsync(FileEntry entry)
+        {
+            job.Token.ThrowIfCancellationRequested();
+            job.CurrentPath = entry.FullPath;
+            return entry.IsDirectory ? await CountDirectoryAsync(entry) : await CountFileAsync(entry);
+        }
+
+        private async Task<OperationWork> CountFileAsync(FileEntry entry)
         {
             var file = new OperationWork(1, entry.IsLink ? 0 : entry.Size);
             job.TotalFiles++;
@@ -43,14 +49,24 @@ public static class FileOperationInventory
             }
             return file;
         }
-        long files = 0, bytes = 0;
-        if (!entry.IsLink)
+
+        // A link to a directory counts as an empty directory, because operations do not follow links.
+        private async Task<OperationWork> CountDirectoryAsync(FileEntry entry)
         {
+            var total = entry.IsLink ? new OperationWork(0, 0) : await CountChildrenAsync(entry);
+            job.RecordDirectoryWork(entry.FullPath, total);
+            changed();
+            return total;
+        }
+
+        private async Task<OperationWork> CountChildrenAsync(FileEntry directory)
+        {
+            long files = 0, bytes = 0;
             try
             {
-                foreach (var child in await store.ReadDirectoryAsync(entry.FullPath, job.Token))
+                foreach (var child in await store.ReadDirectoryAsync(directory.FullPath, job.Token))
                 {
-                    var work = await CountEntryAsync(child, job, store, changed);
+                    var work = await CountEntryAsync(child);
                     files += work.Files;
                     bytes += work.Bytes;
                 }
@@ -59,10 +75,7 @@ public static class FileOperationInventory
             {
                 job.TotalsComplete = false;
             }
+            return new(files, bytes);
         }
-        var total = new OperationWork(files, bytes);
-        job.RecordDirectoryWork(entry.FullPath, total);
-        changed();
-        return total;
     }
 }

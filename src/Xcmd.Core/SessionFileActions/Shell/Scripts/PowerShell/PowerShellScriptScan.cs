@@ -1,9 +1,10 @@
 // @implements agent-session-file-actions
 using System.Text.RegularExpressions;
 using Xcmd.Core.SessionFileActions.Model;
+using Xcmd.Core.SessionFileActions.Shell.Commands;
 using Xcmd.Core.SessionFileActions.Shell.Parsing;
 
-namespace Xcmd.Core.SessionFileActions.Shell.Commands;
+namespace Xcmd.Core.SessionFileActions.Shell.Scripts.PowerShell;
 
 // Reads a PowerShell script line by line to follow path variables and simple functions.
 internal sealed class PowerShellScriptScan
@@ -17,27 +18,36 @@ internal sealed class PowerShellScriptScan
     // Variables that hold the content of a file, by variable name.
     private readonly Dictionary<string, string> contents = new(StringComparer.OrdinalIgnoreCase);
 
-    private PowerShellScriptScan(PowerShellVariables variables, Dictionary<string, Function> functions, ShellResult result,
-        RecordedPaths paths, List<RecognizedFile> files)
+    private PowerShellScriptScan(ShellResult result, RecordedPaths paths)
     {
-        this.variables = variables;
-        this.functions = functions;
+        variables = new();
+        functions = new(StringComparer.OrdinalIgnoreCase);
         this.result = result;
         this.paths = paths;
-        this.files = files;
+        files = [];
+    }
+
+    // A scan of a function body sees a copy of the caller variables and adds files to the caller list.
+    private PowerShellScriptScan(PowerShellScriptScan caller)
+    {
+        variables = caller.variables.Copy();
+        functions = caller.functions;
+        result = caller.result;
+        paths = caller.paths;
+        files = caller.files;
     }
 
     private string Directory => paths.WorkingDirectory;
 
     public static List<RecognizedFile> Recognize(ShellInput input, ShellResult result, RecordedPaths paths)
     {
-        var files = new List<RecognizedFile>();
         if (!Regex.IsMatch(input.Command, @"Join-Path|\[\s*(?:System\.)?IO\.File\]|\bStart-Process\b|\(Get-Content\b", RegexOptions.IgnoreCase))
-            return files;
+            return [];
         var source = Regex.Replace(input.Command, """(?ms)@(['"])[ \t]*\r?\n.*?^[ \t]*\1@""", "");
         var lines = source.Replace("\r", "").Split('\n');
-        new PowerShellScriptScan(new(), new(StringComparer.OrdinalIgnoreCase), result, paths, files).Scan(lines, allowCalls: true);
-        return files;
+        var scan = new PowerShellScriptScan(result, paths);
+        scan.Scan(lines, allowCalls: true);
+        return scan.files;
     }
 
     private void Scan(string[] lines, bool allowCalls)
@@ -151,7 +161,7 @@ internal sealed class PowerShellScriptScan
         var args = Regex.Matches(arguments, PowerShellVariables.ArgumentPattern).Select(m => variables.Expand(m.Value, Directory)).ToArray();
         if (args.Length != function.Parameters.Length)
             return;
-        var nested = new PowerShellScriptScan(variables.Copy(), functions, result, paths, files);
+        var nested = new PowerShellScriptScan(this);
         for (var p = 0; p < args.Length; p++)
             nested.variables.Set(function.Parameters[p], args[p]);
         nested.Scan(function.Body, allowCalls: false);

@@ -16,20 +16,14 @@ internal static class ReadCommands
     public static bool ReadsWholeFile(ShellCommand c) => PrintsWholeFiles(c) &&
         !c.Args.Intersect(["-head", "-totalcount", "-tail", "-first", "-last"], StringComparer.OrdinalIgnoreCase).Any();
 
-    public static List<RecognizedFile> Recognize(ShellCommand c, string[] operands, List<ShellCommand> commands, ShellResult result,
-        RecordedPaths paths)
+    // The files that the command prints, or edits in place with `sed -i`, and the action on each file.
+    public static IEnumerable<(string Path, FileAction? Action)> Actions(ShellCommand c, string[] operands, List<ShellCommand> commands,
+        ShellResult result)
     {
-        var files = new List<RecognizedFile>();
         var edits = c.Is("sed") && c.Args.Any(arg => arg == "-i" || arg.StartsWith("--in-place"));
         var targets = Targets(c, operands).ToArray();
         var whole = ReadsWholeFile(c) || targets.Length == 1 && DeliveredBelowLineLimit(c, commands, result);
-        foreach (var target in targets)
-        {
-            var action = edits ? result.ClassifyWrite(FileAction.WritePart) : result.ClassifyRead(c, target, whole);
-            if (paths.ToRecognizedFile(target, action, c.Directory) is { } file)
-                files.Add(file);
-        }
-        return files;
+        return targets.Select(target => (target, edits ? result.ClassifyWrite(FileAction.WritePart) : result.ClassifyRead(c, target, whole)));
     }
 
     private static bool PrintsWholeFiles(ShellCommand c) => c.Is("cat", "gc", "get-content", "type");

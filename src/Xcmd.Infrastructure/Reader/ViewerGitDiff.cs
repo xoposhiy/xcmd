@@ -75,8 +75,8 @@ public sealed class ViewerGitDiff
         var working = DiffText.Decode(bytes, codePage, mapOffsets: true);
         var (staged, unstaged) = await CompareTextAsync(head.Text, index.Text, working.Text, token).ConfigureAwait(false);
         token.ThrowIfCancellationRequested();
-        var rows = ViewerDiff.Merge(ViewerDiff.Lines(head.Text), ViewerDiff.Lines(index.Text),
-            ViewerDiff.Lines(working.Text), staged, unstaged, conflict);
+        var rows = ViewerDiff.Merge(new(ViewerDiff.Lines(head.Text), ViewerDiff.Lines(index.Text),
+            ViewerDiff.Lines(working.Text)), staged, unstaged, conflict);
         return new(rows, working.LineOffsets, bytes.LongLength, working.Text.EndsWith('\n'), head.Text, index.Text, working.Text);
     }
 
@@ -99,7 +99,7 @@ public sealed class ViewerGitDiff
             }
             var (_, ranges) = await CompareTextAsync(before, before, snapshot.Text, token).ConfigureAwait(false);
             var previous = ViewerDiff.Lines(before);
-            rows = ViewerDiff.Merge(previous, previous, lines, [], ranges, twoWay: true);
+            rows = ViewerDiff.Merge(new(previous, previous, lines), [], ranges, twoWay: true);
         }
         return new(rows, snapshot.LineOffsets, bytes.LongLength, snapshot.Text.EndsWith('\n'), before, before, snapshot.Text);
     }
