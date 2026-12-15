@@ -32,8 +32,8 @@ Accepted work keeps `main` clean. CI catches what the faster local checks skip.
 2. Commit, when the user accepts the work: add `-RecentCiFailures -StaticChecks`.
    Fix and refactor until the run passes, then commit. Target: a few minutes.
    Documentation-only changes need only the relevant document checks.
-3. CI runs every scenario and check after a push. [Regression work](docs/processes/regression.md)
-   handles failures. Run `-Filter all` locally only on request.
+3. CI runs every scenario and check after a push. Run `-Filter all` locally
+   only on request.
 
 ## Rules for all work
 
@@ -68,5 +68,4 @@ Accepted work keeps `main` clean. CI catches what the faster local checks skip.
 | Build, verify or inspect code health | [Verification](docs/processes/verification.md) |
 | Deliver a behavior change or finalize accepted work | [Delivery](docs/processes/delivery.md) |
 | Change controls, layout or user interaction | [UI work](docs/processes/ui.md) |
-| Handle in-app feedback | [Feedback batches](docs/processes/feedback.md) |
-| Run requested full regression checks or monitor commits | [Regression work](docs/processes/regression.md) |
+| Handle in-app feedback | Use the installed `point-taken` skill |

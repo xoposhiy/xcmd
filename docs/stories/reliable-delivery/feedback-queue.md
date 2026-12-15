@@ -8,4 +8,4 @@ batches.
 
 ### Implementation decisions
 
-- Manage feedback in Point Taken. See the [feedback process](../../processes/feedback.md).
+- Manage feedback in Point Taken.

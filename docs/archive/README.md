@@ -11,7 +11,7 @@ They are not maintained and do not describe the current product by authority.
 - The [ID migration record](product-map/id-migration.json) records the one-time
   move from numbered IDs to semantic IDs. It is not a second story catalogue.
 - The [issue tracker description](issue-tracker.md) preserves the former
-  `issues/README.md`; the active workflow is in `docs/processes/feedback.md`.
+  `issues/README.md`.
 
 The initial LivingDoc migration retained 88 stories, removed implementation-specific
 wording where it obscured a need, and added four developer stories for existing
