@@ -10,15 +10,16 @@ public sealed partial class GitHistoryController
 {
     public void ViewCurrent()
     {
-        var panel = activePanel();
+        var panel = panels.GetActive();
         if (!panel.HasHistory || panel.Current is not { } row)
             return;
-        var directory = panel.Session.DirectoryPath;
-        actions.Start("Opening Git view", token => ViewAsync(panel, directory, row.Entry, token, openInDiff: true), opensViewer: true);
+        var selection = new GitPanelRow(panel.Session.DirectoryPath, row.Entry);
+        actions.Start("Opening Git view", token => ViewAsync(panel, selection, token, openInDiff: true), opensViewer: true);
     }
 
-    private async Task ViewAsync(PanelView panel, string directory, FileEntry entry, CancellationToken token, bool openInDiff = false)
+    private async Task ViewAsync(PanelView panel, GitPanelRow row, CancellationToken token, bool openInDiff = false)
     {
+        var (directory, entry) = row;
         var current = GitPath.Parse(directory);
         if (entry.IsParent && current.Kind == "tree")
         {
@@ -94,7 +95,7 @@ public sealed partial class GitHistoryController
 
     public void DiffCurrent()
     {
-        var panel = activePanel();
+        var panel = panels.GetActive();
         if (panel.Current is not { Entry.IsDirectory: false } row)
         {
             ui.SetError("Select a changed repository file to compare.");
@@ -107,40 +108,47 @@ public sealed partial class GitHistoryController
 
     private async Task DiffAsync(string directory, FileEntry entry, CancellationToken token)
     {
-        string root, path;
-        string? revision = null;
-        GitCommitChange? change = null;
-        if (GitPath.IsEntry(directory))
-        {
-            var location = GitPath.Parse(entry.FullPath);
-            root = location.Repository;
-            path = location.RelativePath;
-            if (location.Revision.Length > 0)
-            {
-                revision = location.Revision;
-                change = (await files.ChangesAsync(directory, token)).FirstOrDefault(item => item.Path == path);
-                if (change == null)
-                {
-                    ui.SetError("This file did not change in the selected commit.");
-                    return;
-                }
-            }
-        }
-        else
-        {
-            if (ArchivePath.IsEntry(entry.FullPath))
-            {
-                ui.SetError("Select a changed repository file to compare.");
-                return;
-            }
-            var scope = await reader.ResolveAsync(entry.FullPath, token);
-            root = scope.Root;
-            path = scope.Path;
-        }
+        var target = GitPath.IsEntry(directory)
+            ? await HistoryDiffTargetAsync(directory, entry, token)
+            : await WorkingDiffTargetAsync(entry, token);
+        if (target == null)
+            return;
+        var (root, path, revision, change) = target;
         var report = await documents.DiffAsync(root, path, revision, change, token);
         token.ThrowIfCancellationRequested();
         viewFile(new(report, "Diff · " + path + " · " + (revision == null ? "HEAD → working tree" : "first parent → " + ShortId(revision)) + " · read-only", IsTemporary: true));
     }
+
+    private async Task<GitDiffTarget?> HistoryDiffTargetAsync(string directory, FileEntry entry, CancellationToken token)
+    {
+        var location = GitPath.Parse(entry.FullPath);
+        if (location.Revision.Length == 0)
+            return new(location.Repository, location.RelativePath, null, null);
+        var change = (await files.ChangesAsync(directory, token)).FirstOrDefault(item => item.Path == location.RelativePath);
+        if (change == null)
+        {
+            ui.SetError("This file did not change in the selected commit.");
+            return null;
+        }
+        return new(location.Repository, location.RelativePath, location.Revision, change);
+    }
+
+    private async Task<GitDiffTarget?> WorkingDiffTargetAsync(FileEntry entry, CancellationToken token)
+    {
+        if (ArchivePath.IsEntry(entry.FullPath))
+        {
+            ui.SetError("Select a changed repository file to compare.");
+            return null;
+        }
+        var scope = await reader.ResolveAsync(entry.FullPath, token);
+        return new(scope.Root, scope.Path, null, null);
+    }
+
+    /// <summary>A file in a repository, compared with its first parent or, without a revision, with HEAD.</summary>
+    private sealed record GitDiffTarget(string Root, string Path, string? Revision, GitCommitChange? Change);
+
+    /// <summary>A row of a Git panel and the panel directory that lists it.</summary>
+    private readonly record struct GitPanelRow(string Directory, FileEntry Entry);
 
     private static string ShortId(string revision) => revision[..Math.Min(10, revision.Length)];
 }

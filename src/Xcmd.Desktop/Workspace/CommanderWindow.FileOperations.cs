@@ -63,7 +63,7 @@ public sealed partial class CommanderWindow
             SetError(ArchivePath.ReadOnlyMessage(targetDirectory, "Archives are read-only. Choose a regular destination folder."));
             return;
         }
-        decisions.ShowTransfer(kind, selected, sourceDirectory, targetDirectory, samePanel);
+        decisions.ShowTransfer(new(kind, selected, sourceDirectory, targetDirectory, samePanel));
     }
 
     private void DeleteSelected(bool permanently)

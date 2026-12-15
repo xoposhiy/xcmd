@@ -24,7 +24,7 @@ public sealed class NameDialog : Window
         var create = new Button { Content = file ? "Create and edit" : "Create", Name = file ? "CreateFile" : "CreateFolder", IsDefault = true, HorizontalAlignment = HorizontalAlignment.Right }.WithFeedbackId("CommanderWindow.create");
         var cancel = new Button { Content = "Cancel", Name = "CancelCreateFolder" }.WithFeedbackId("CommanderWindow.cancel");
         cancel.Click += (_, _) => Close();
-        create.Click += (_, _) => Submitted?.Invoke(Editor.Text ?? "");
+        create.Click += (_, _) => Submit();
         DialogActions.FollowFocus(this, create, cancel);
         Content = new StackPanel
         {
@@ -34,18 +34,21 @@ public sealed class NameDialog : Window
         }.WithFeedbackId("CommanderWindow.content.5");
         AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (feedback?.IsPickingIn(this) == true)
-                return;
-            if (e.Key == Key.Escape)
-            {
-                Close();
+            if (feedback?.IsPickingIn(this) != true && HandleKey(e))
                 e.Handled = true;
-            }
-            else if (e.Key == Key.Enter && Editor.IsKeyboardFocusWithin)
-            {
-                Submitted?.Invoke(Editor.Text ?? "");
-                e.Handled = true;
-            }
         }, RoutingStrategies.Tunnel);
     }
+
+    private bool HandleKey(KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+            Close();
+        else if (e.Key == Key.Enter && Editor.IsKeyboardFocusWithin)
+            Submit();
+        else
+            return false;
+        return true;
+    }
+
+    private void Submit() => Submitted?.Invoke(Editor.Text ?? "");
 }

@@ -105,25 +105,46 @@ public sealed partial class PanelView : Border
         commitMessage = new GitCommitMessageView(id, Activate).WithFeedbackId("PanelView.commitMessageArea");
         shellInput = new PanelShellInput(Table, Selection, () => EditingRow != null, Activate);
 
+        ConfigureFrame();
+        var summary = new TextBlock { FontSize = UiPalette.MetaSize, Foreground = UiPalette.Secondary }.WithFeedbackId("PanelView.summary");
+        footer = new PanelFooter(summary, fileTable.LogPresentation);
+        files = BuildFileContent(id, summary);
+        views.Children.Add(files);
+        Child = views;
+        ConnectParts();
+        fileTable.UpdateSort(Session.SortOrder);
+    }
+
+    private void ConfigureFrame()
+    {
         Background = UiPalette.Surface;
         BorderBrush = UiPalette.Divider;
         BorderThickness = new Thickness(0, 2, 0, 0);
         CornerRadius = new CornerRadius(0);
         ClipToBounds = true;
         DetachedFromVisualTree += (_, _) => Icons.Dispose();
+    }
 
+    private Grid BuildFileContent(string id, TextBlock summary)
+    {
         var content = new Grid { RowDefinitions = new RowDefinitions("34,*,0,Auto") }.WithFeedbackId("PanelView.content");
         content.Children.Add(header.Border);
         Grid.SetRow(Table, 1);
         content.Children.Add(Table);
         commitMessage.Attach(content);
+        var summaryContainer = BuildFooter(id, summary);
+        Grid.SetRow(summaryContainer, 3);
+        content.Children.Add(summaryContainer);
+        return content;
+    }
 
-        var summary = new TextBlock { FontSize = UiPalette.MetaSize, Foreground = UiPalette.Secondary }.WithFeedbackId("PanelView.summary");
-        footer = new PanelFooter(summary, fileTable.LogPresentation);
+    private static Border BuildFooter(string id, TextBlock summary)
+    {
         summary.VerticalAlignment = VerticalAlignment.Center;
         summary.TextTrimming = TextTrimming.CharacterEllipsis;
         summary.HorizontalAlignment = HorizontalAlignment.Right;
-        var summaryContainer = new Border
+        AutomationProperties.SetAutomationId(summary, id + ".summary");
+        return new Border
         {
             Name = id + "Footer",
             MinHeight = 29,
@@ -134,13 +155,10 @@ public sealed partial class PanelView : Border
             BorderThickness = new Thickness(0, 1, 0, 0),
             ClipToBounds = true
         }.WithFeedbackId("PanelView.summaryContainer");
-        AutomationProperties.SetAutomationId(summary, id + ".summary");
-        Grid.SetRow(summaryContainer, 3);
-        content.Children.Add(summaryContainer);
-        files = content;
-        views.Children.Add(files);
-        Child = views;
+    }
 
+    private void ConnectParts()
+    {
         fileTable.Activated += Activate;
         fileTable.RowFocused += rename.CancelOnFocusChange;
         fileTable.OpenRequested += () => { if (EditingRow == null) OpenRequested?.Invoke(this); };
@@ -159,7 +177,6 @@ public sealed partial class PanelView : Border
         loader.DirectoryLoaded += ApplyDirectoryLoad;
         loader.StateChanged += UpdateSummary;
         stateRestore.StateChanged += UpdateSummary;
-        fileTable.UpdateSort(Session.SortOrder);
     }
 
     private void Activate() => Activated?.Invoke(this);
@@ -186,8 +203,12 @@ public sealed partial class PanelView : Border
     public void RestoreScroll(PanelState state) => stateRestore.RestoreScroll(state);
 
     public Task<bool> LoadAsync(string directory, bool preserveSelection = false, string? selectName = null,
-        CancellationToken cancellationToken = default, bool nearestExistingParent = false) =>
-        loader.LoadAsync(directory, preserveSelection, selectName, cancellationToken, nearestExistingParent);
+        CancellationToken cancellationToken = default) =>
+        loader.LoadAsync(directory, new(preserveSelection, selectName), cancellationToken);
+
+    /// <summary>Loads the directory or, when it is missing, its nearest existing parent.</summary>
+    public Task<bool> LoadNearestExistingAsync(string directory) =>
+        loader.LoadAsync(directory, new(NearestExistingParent: true));
 
     public Task<bool> LoadAccessibleAsync(string directory) => loader.LoadAccessibleAsync(directory);
 

@@ -30,14 +30,32 @@ internal sealed class GitBranchDialog : Window
         MinWidth = 360;
         MinHeight = 320;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
-        var current = new TextBlock { Text = "Current: " + status.Branch, TextTrimming = TextTrimming.CharacterEllipsis }
-            .WithFeedbackId("GitBranchDialog.current");
-        ToolTip.SetTip(current, status.Root + "\n" + status.Branch);
         var cancel = new Button
         {
             Content = new AccessText { Text = "_Cancel", ShowAccessKey = true }.WithFeedbackId("GitBranchDialog.cancelLabel"),
             IsCancel = true
         }.WithFeedbackId("GitBranchDialog.cancel");
+        ConfigureBranchList(status, tips, selectedBranch);
+        confirm.Click += (_, _) => RequestSwitch();
+        cancel.Click += (_, _) => Close();
+        Control list = tips.Length > 0 ? branches :
+            new TextBlock { Text = "This repository has no local branches yet." }.WithFeedbackId("GitBranchDialog.help");
+        Content = BuildLayout(CurrentBranchLabel(status), list, cancel);
+        DialogActions.FollowFocus(this, confirm, cancel);
+        Opened += (_, _) => Dispatcher.UIThread.Post(FocusSelection, DispatcherPriority.Input);
+        Closing += (_, e) => { if (switching) e.Cancel = true; };
+    }
+
+    private static TextBlock CurrentBranchLabel(GitStatus status)
+    {
+        var current = new TextBlock { Text = "Current: " + status.Branch, TextTrimming = TextTrimming.CharacterEllipsis }
+            .WithFeedbackId("GitBranchDialog.current");
+        ToolTip.SetTip(current, status.Root + "\n" + status.Branch);
+        return current;
+    }
+
+    private void ConfigureBranchList(GitStatus status, GitBranchTip[] tips, string? selectedBranch)
+    {
         branches.ItemTemplate = new FuncDataTemplate<GitBranchTip>((tip, _) => BranchRow(tip));
         branches.ItemsSource = tips;
         confirm.IsEnabled = false;
@@ -47,7 +65,6 @@ internal sealed class GitBranchDialog : Window
             error.Text = null;
         };
         branches.SelectedItem = tips.FirstOrDefault(tip => tip.Name == (selectedBranch ?? status.Branch));
-        confirm.Click += (_, _) => RequestSwitch();
         branches.AddHandler(KeyDownEvent, (_, e) =>
         {
             if (e.Key != Key.Enter || e.KeyModifiers != KeyModifiers.None)
@@ -55,22 +72,20 @@ internal sealed class GitBranchDialog : Window
             e.Handled = true;
             RequestSwitch();
         }, RoutingStrategies.Tunnel);
-        cancel.Click += (_, _) => Close();
+    }
+
+    private Grid BuildLayout(Control current, Control list, Button cancel)
+    {
         var grid = new Grid { RowDefinitions = new RowDefinitions("Auto,*,Auto,Auto"), RowSpacing = 8, Margin = UiPalette.FormMargin }
             .WithFeedbackId("GitBranchDialog.layout");
         var details = new ScrollViewer { MaxHeight = 110, Content = error }.WithFeedbackId("GitBranchDialog.details");
-        Control list = tips.Length > 0 ? branches :
-            new TextBlock { Text = "This repository has no local branches yet." }.WithFeedbackId("GitBranchDialog.help");
         var rows = new Control[] { current, list, details, UiLayout.Actions(confirm, cancel) };
         for (var i = 0; i < rows.Length; i++)
         {
             Grid.SetRow(rows[i], i);
             grid.Children.Add(rows[i]);
         }
-        Content = grid;
-        DialogActions.FollowFocus(this, confirm, cancel);
-        Opened += (_, _) => Dispatcher.UIThread.Post(FocusSelection, DispatcherPriority.Input);
-        Closing += (_, e) => { if (switching) e.Cancel = true; };
+        return grid;
     }
 
     private static Grid BranchRow(GitBranchTip tip)

@@ -21,20 +21,19 @@ public sealed class ShellInteractionController
     }
     public bool IsDragBusy => fileDragDrop.IsBusy;
     private ShellInteractionContext context = null!;
-    private Func<bool> canOpenMenu = null!;
+    private ShellInputPolicy policy = null!;
     private ZipPackingController packing = null!;
     public bool IsMenuOpen
     {
         get; private set;
     }
 
-    internal void Attach(ShellInteractionContext context, ZipPackingController packing, Func<bool> canOpenMenu,
-        Func<bool> canDrag, Action endPointerDrag)
+    internal void Attach(ShellInteractionContext context, ZipPackingController packing, ShellInputPolicy policy)
     {
         this.context = context;
         this.packing = packing;
-        this.canOpenMenu = canOpenMenu;
-        fileDragDrop.Attach(context, canDrag, endPointerDrag);
+        this.policy = policy;
+        fileDragDrop.Attach(context, policy);
         Win32Properties.AddWndProcHookCallback(context.Window, ShellMessage);
         foreach (var panel in context.Panels)
             panel.ShellMenuRequested += OpenShellMenu;
@@ -61,34 +60,44 @@ public sealed class ShellInteractionController
 
     private void OpenShellMenu(PanelView panel, FileRow row, PixelPoint point, bool extended)
     {
-        if (!canOpenMenu() || IsMenuOpen)
+        if (!policy.CanOpenMenu() || IsMenuOpen)
             return;
         context.Activate(panel);
         context.Ui.Execute(() =>
         {
-            if (!CanUseShell(row))
-                return Task.CompletedTask;
-            var selection = panel.Table.SelectedItems?.OfType<FileRow>().Where(item => !item.Entry.IsParent).ToArray() ?? [];
-            var items = selection.Contains(row) ? new[] { row }.Concat(selection.Where(item => item != row)).ToArray() : [row];
-            if (items.Any(item => !CanUseShell(item)))
-                return Task.CompletedTask;
-            var paths = items.Select(item => item.Entry.FullPath).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-            if (paths.Select(Path.GetDirectoryName).Distinct(StringComparer.OrdinalIgnoreCase).Count() != 1)
-            {
-                context.Ui.SetError("Windows group menus require files from one folder. Select items in the same folder or right-click an unmarked item.");
-                return Task.CompletedTask;
-            }
-            IsMenuOpen = true;
-            ShellMenuAction action;
-            try
-            {
-                action = shellInteraction.ShowContextMenu(paths, context.Window.TryGetPlatformHandle()?.Handle ?? 0, point.X, point.Y, extended);
-            }
-            finally { IsMenuOpen = false; context.RecordActivity(); panel.FocusCurrent(scrollIntoView: false); }
-            if (action == ShellMenuAction.AddToZip)
-                packing.Open(panel, items.Select(item => item.Entry).ToArray());
+            if (MenuItems(panel, row) is { } items)
+                ShowShellMenu(panel, items, point, extended);
             return Task.CompletedTask;
         });
+    }
+
+    /// <summary>Returns the clicked row first, followed by the other marked rows when the clicked row is marked.</summary>
+    private FileRow[]? MenuItems(PanelView panel, FileRow row)
+    {
+        if (!CanUseShell(row))
+            return null;
+        var selection = panel.Table.SelectedItems?.OfType<FileRow>().Where(item => !item.Entry.IsParent).ToArray() ?? [];
+        var items = selection.Contains(row) ? new[] { row }.Concat(selection.Where(item => item != row)).ToArray() : [row];
+        return items.All(CanUseShell) ? items : null;
+    }
+
+    private void ShowShellMenu(PanelView panel, FileRow[] items, PixelPoint point, bool extended)
+    {
+        var paths = items.Select(item => item.Entry.FullPath).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        if (paths.Select(Path.GetDirectoryName).Distinct(StringComparer.OrdinalIgnoreCase).Count() != 1)
+        {
+            context.Ui.SetError("Windows group menus require files from one folder. Select items in the same folder or right-click an unmarked item.");
+            return;
+        }
+        IsMenuOpen = true;
+        ShellMenuAction action;
+        try
+        {
+            action = shellInteraction.ShowContextMenu(paths, context.Window.TryGetPlatformHandle()?.Handle ?? 0, point.X, point.Y, extended);
+        }
+        finally { IsMenuOpen = false; context.RecordActivity(); panel.FocusCurrent(scrollIntoView: false); }
+        if (action == ShellMenuAction.AddToZip)
+            packing.Open(panel, items.Select(item => item.Entry).ToArray());
     }
 
     internal void OpenFileProperties(PanelView panel)
@@ -118,3 +127,6 @@ public sealed class ShellInteractionController
 
 internal sealed record ShellInteractionContext(Window Window, IReadOnlyList<PanelView> Panels,
     Action<PanelView> Activate, UiActions Ui, Action RecordActivity);
+
+/// <summary>When the shell menu and a file drag may start, and how to end the pointer drag of the window.</summary>
+internal sealed record ShellInputPolicy(Func<bool> CanOpenMenu, Func<bool> CanDrag, Action EndPointerDrag);

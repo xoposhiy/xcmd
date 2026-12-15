@@ -22,6 +22,17 @@ internal static class UiLayout
         return text;
     }
 
+    /// <summary>Sets up a dialog that fits its content height, has a fixed width and opens over its owner.</summary>
+    public static void FixedDialog(Window dialog, string title, double width)
+    {
+        dialog.Title = title;
+        dialog.Width = width;
+        dialog.MinWidth = 440;
+        dialog.SizeToContent = SizeToContent.Height;
+        dialog.CanResize = false;
+        dialog.WindowStartupLocation = WindowStartupLocation.CenterOwner;
+    }
+
     public static WrapPanel Actions(params Control[] actions)
     {
         var row = new WrapPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right }.WithFeedbackId("UiLayout.row");

@@ -35,12 +35,7 @@ public sealed class FileErrorDialog : Window
         this.feedback = feedback;
         this.retryRename = retryRename;
         var rename = retryRename != null;
-        Title = rename ? "Rename failed" : "File operation failed";
-        Width = 620;
-        MinWidth = 440;
-        SizeToContent = SizeToContent.Height;
-        CanResize = false;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        UiLayout.FixedDialog(this, rename ? "Rename failed" : "File operation failed", 620);
         retry = Choice(OperationShortcuts.Retry.AccessLabel("Retry"), FileErrorAction.Retry);
         var skip = Choice(OperationShortcuts.SkipError.AccessLabel("Skip"), FileErrorAction.Skip);
         var skipAll = Choice(OperationShortcuts.SkipAll.AccessLabel("Skip similar errors"), FileErrorAction.SkipAll);
@@ -48,6 +43,29 @@ public sealed class FileErrorDialog : Window
         var hasUsers = failure.Users.Length > 0;
         skip.IsVisible = !rename;
         skipAll.IsVisible = !rename && !hasUsers;
+        var content = BuildContent(failure, newName);
+        SetFailure(failure);
+        if (hasUsers && !rename)
+            ShowAsLinks(retry, skip);
+        content.Children.Add(UiLayout.Actions(retry, skip, skipAll, cancel));
+        Content = content;
+        DialogActions.FollowFocus(this, retry, skip, skipAll, cancel);
+        Opened += (_, _) => { retry.Focus(); Users?.StartWatching(); };
+        Closing += (_, e) => { if (retrying) e.Cancel = true; };
+        Closed += (_, _) => { decided = true; lifetime.Cancel(); Users?.CancelActions(); };
+        AttachKeyboard(feedback, skip.IsVisible, skipAll.IsVisible);
+    }
+
+    private Button Choice(string label, FileErrorAction action)
+    {
+        var button = new Button { Content = new AccessText { Text = label, ShowAccessKey = true }.WithFeedbackId("FileErrorDialog.button"), Name = "FileError" + action }.WithFeedbackId("FileErrorDialog.button.2");
+        AutomationProperties.SetAutomationId(button, "file-error." + action.ToString().ToLowerInvariant());
+        button.Click += (_, _) => Decide(action);
+        return button;
+    }
+
+    private StackPanel BuildContent(FileOperationError failure, string? newName)
+    {
         var path = new TextBlock { Text = failure.Source.FullPath, Foreground = UiPalette.Secondary, FontSize = UiPalette.MetaSize, TextTrimming = TextTrimming.LeadingCharacterEllipsis }.WithFeedbackId("FileErrorDialog.path");
         ToolTip.SetTip(path, failure.Source.FullPath);
         var content = new StackPanel
@@ -56,6 +74,7 @@ public sealed class FileErrorDialog : Window
             Spacing = 8,
             Children = { path }
         }.WithFeedbackId("FileErrorDialog.content.2");
+        var rename = retryRename != null;
         if (rename)
         {
             content.Children.Add(new TextBlock
@@ -69,30 +88,18 @@ public sealed class FileErrorDialog : Window
         content.Children.Add(usersHost);
         if (rename)
             content.Children.Add(guidance);
-        SetFailure(failure);
-        if (hasUsers && !rename)
-            foreach (var link in new[] { retry, skip })
-            {
-                link.Background = Brushes.Transparent;
-                link.BorderThickness = new Thickness(0);
-                link.Foreground = UiPalette.Focus;
-            }
-        content.Children.Add(UiLayout.Actions(retry, skip, skipAll, cancel));
-        Content = content;
-        DialogActions.FollowFocus(this, retry, skip, skipAll, cancel);
-        Opened += (_, _) => { retry.Focus(); Users?.StartWatching(); };
-        Closing += (_, e) => { if (retrying) e.Cancel = true; };
-        Closed += (_, _) => { decided = true; lifetime.Cancel(); Users?.CancelActions(); };
-        AttachKeyboard(feedback, skip.IsVisible, skipAll.IsVisible);
+        return content;
+    }
 
-        Button Choice(string label, FileErrorAction action)
+    /// <summary>Shows the actions as links, so the list of programs that use the file stays the main content.</summary>
+    private static void ShowAsLinks(params Button[] buttons)
+    {
+        foreach (var link in buttons)
         {
-            var button = new Button { Content = new AccessText { Text = label, ShowAccessKey = true }.WithFeedbackId("FileErrorDialog.button"), Name = "FileError" + action }.WithFeedbackId("FileErrorDialog.button.2");
-            AutomationProperties.SetAutomationId(button, "file-error." + action.ToString().ToLowerInvariant());
-            button.Click += (_, _) => Decide(action);
-            return button;
+            link.Background = Brushes.Transparent;
+            link.BorderThickness = new Thickness(0);
+            link.Foreground = UiPalette.Focus;
         }
-
     }
 
     private void SetFailure(FileOperationError failure)
@@ -168,12 +175,7 @@ public sealed class FileErrorDialog : Window
 
     private async Task RetryRenameAsync(Func<Task<FileOperationError?>> attempt)
     {
-        retrying = true;
-        retry.IsEnabled = cancel.IsEnabled = false;
-        Users?.CancelActions();
-        usersHost.IsEnabled = false;
-        retryStatus.Text = "Retrying rename…";
-        retryStatus.IsVisible = true;
+        ShowRetryStarted();
         FileOperationError? failure;
         try
         {
@@ -192,11 +194,23 @@ public sealed class FileErrorDialog : Window
             retry.Focus();
         }
         if (failure == null)
-        {
             Close();
-            return;
-        }
+        else
+            ShowRetryFailed(failure);
+    }
 
+    private void ShowRetryStarted()
+    {
+        retrying = true;
+        retry.IsEnabled = cancel.IsEnabled = false;
+        Users?.CancelActions();
+        usersHost.IsEnabled = false;
+        retryStatus.Text = "Retrying rename…";
+        retryStatus.IsVisible = true;
+    }
+
+    private void ShowRetryFailed(FileOperationError failure)
+    {
         retryStatus.Text = "Rename still failed.";
         SetFailure(failure);
         usersHost.IsEnabled = true;

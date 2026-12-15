@@ -18,8 +18,7 @@ namespace Xcmd.Desktop.Features.FileOperations.Shell;
 public sealed class FileDragDropController
 {
     private ShellInteractionContext context = null!;
-    private Func<bool> canDrag = null!;
-    private Action endPointerDrag = null!;
+    private ShellInputPolicy policy = null!;
     private Window Owner => context.Window;
     private readonly IFileDragSource source;
     private readonly DispatcherTimer scrollTimer = new() { Interval = TimeSpan.FromMilliseconds(100) };
@@ -39,11 +38,10 @@ public sealed class FileDragDropController
 
     public FileDragDropController(IFileDragSource? source = null) => this.source = source ?? new WindowsFileDragSource();
 
-    internal void Attach(ShellInteractionContext context, Func<bool> canDrag, Action endPointerDrag)
+    internal void Attach(ShellInteractionContext context, ShellInputPolicy policy)
     {
         this.context = context;
-        this.canDrag = canDrag;
-        this.endPointerDrag = endPointerDrag;
+        this.policy = policy;
         var owner = context.Window;
         owner.Opened += (_, _) => Register();
         owner.Closed += (_, _) => { target?.Dispose(); scrollTimer.Stop(); };
@@ -66,7 +64,7 @@ public sealed class FileDragDropController
         catch (COMException error) { context.Ui.SetError("Windows drag and drop is unavailable: " + error.Message); }
     }
 
-    private bool CanInteract => Owner.IsEnabled && canDrag();
+    private bool CanInteract => Owner.IsEnabled && policy.CanDrag();
     private static bool Physical(string path) => path.Length > 0 && !ArchivePath.IsEntry(path) && !GitPath.IsEntry(path);
 
     private void Pressed(object? sender, PointerPressedEventArgs e)
@@ -111,9 +109,7 @@ public sealed class FileDragDropController
             pressedPanel = null;
             return;
         }
-        var delta = e.GetPosition(Owner) - pressPoint;
-        var size = source.DragSize;
-        if (Math.Abs(delta.X) * Owner.RenderScaling < size.Width && Math.Abs(delta.Y) * Owner.RenderScaling < size.Height)
+        if (!LeftDragThreshold(e))
             return;
         pressedPanel = null;
         pressedRow = null;
@@ -126,6 +122,18 @@ public sealed class FileDragDropController
         panel.CancelShellPress();
         e.Pointer.Capture(null);
         e.Handled = true;
+        SendDrag(panel, rows);
+    }
+
+    private bool LeftDragThreshold(PointerEventArgs e)
+    {
+        var delta = e.GetPosition(Owner) - pressPoint;
+        var size = source.DragSize;
+        return Math.Abs(delta.X) * Owner.RenderScaling >= size.Width || Math.Abs(delta.Y) * Owner.RenderScaling >= size.Height;
+    }
+
+    private void SendDrag(PanelView panel, FileRow[] rows)
+    {
         sending = true;
         try
         {
@@ -141,7 +149,7 @@ public sealed class FileDragDropController
         {
             sending = false;
             deferredSelection = false;
-            endPointerDrag();
+            policy.EndPointerDrag();
             SetReceiving(false);
             panel.FocusCurrent(scrollIntoView: false);
         }

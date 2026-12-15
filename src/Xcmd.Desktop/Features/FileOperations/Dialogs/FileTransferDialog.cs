@@ -21,26 +21,15 @@ public sealed class FileTransferDialog : Window
     }
     public event Action<string>? Submitted;
 
-    public FileTransferDialog(FileOperationKind kind, FileEntry[] sources, string directory, Feedback.FeedbackController feedback, bool copyHere = false)
+    public FileTransferDialog(FileTransferDraft draft, Feedback.FeedbackController feedback)
     {
-        var destination = copyHere && sources.Length == 1 ? Path.Combine(directory, FileOperationNames.CopyName(sources[0]))
-            : Path.TrimEndingDirectorySeparator(directory) + Path.DirectorySeparatorChar;
-        Title = kind == FileOperationKind.Copy ? "Copy" : "Move";
-        Width = 620;
-        MinWidth = 440;
-        SizeToContent = SizeToContent.Height;
-        CanResize = false;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        var destination = draft.InitialDestination;
+        var title = draft.Kind == FileOperationKind.Copy ? "Copy" : "Move";
+        UiLayout.FixedDialog(this, title, 620);
         Destination.Text = destination;
         AutomationProperties.SetAutomationId(Destination, "file-transfer.destination");
-        var source = new TextBlock
-        {
-            Text = $"{Title} {(sources.Length == 1 ? sources[0].Name : $"{sources.Length} items")} to:",
-            TextTrimming = TextTrimming.CharacterEllipsis
-        }.WithFeedbackId("FileTransferDialog.source");
-        ToolTip.SetTip(source, string.Join("\n", sources.Select(entry => entry.FullPath)));
-        var confirmKey = kind == FileOperationKind.Copy ? OperationShortcuts.Copy : OperationShortcuts.Move;
-        var confirm = new Button { Content = new AccessText { Text = confirmKey.AccessLabel(Title), ShowAccessKey = true }.WithFeedbackId("FileTransferDialog.confirmLabel"), Name = "ConfirmFileTransfer", IsDefault = true }.WithFeedbackId("FileTransferDialog.confirm");
+        var confirmKey = draft.Kind == FileOperationKind.Copy ? OperationShortcuts.Copy : OperationShortcuts.Move;
+        var confirm = new Button { Content = new AccessText { Text = confirmKey.AccessLabel(title), ShowAccessKey = true }.WithFeedbackId("FileTransferDialog.confirmLabel"), Name = "ConfirmFileTransfer", IsDefault = true }.WithFeedbackId("FileTransferDialog.confirm");
         var cancel = new Button { Content = new AccessText { Text = OperationShortcuts.Cancel.AccessLabel("Cancel"), ShowAccessKey = true }.WithFeedbackId("FileTransferDialog.cancelLabel"), Name = "CancelFileTransfer", Margin = new Thickness(8, 0, 0, 0) }.WithFeedbackId("FileTransferDialog.cancel");
         confirm.Click += (_, _) => Submit();
         cancel.Click += (_, _) => Close();
@@ -51,41 +40,51 @@ public sealed class FileTransferDialog : Window
             Spacing = 8,
             Children =
             {
-                source, Destination, Error,
+                SourceLabel(draft.Sources), Destination, Error,
                 UiLayout.Actions(confirm, cancel)
             }
         }.WithFeedbackId("FileTransferDialog.content");
-        Opened += (_, _) =>
-        {
-            Destination.Focus();
-            if (Path.EndsInDirectorySeparator(destination))
-                Destination.SelectAll();
-            else
-            {
-                Destination.SelectionStart = destination.Length - Path.GetFileName(destination).Length;
-                Destination.SelectionEnd = destination.Length;
-            }
-        };
+        Opened += (_, _) => FocusDestination(destination);
         AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (feedback.IsPickingIn(this))
-                return;
-            if (OperationShortcuts.Cancel.Matches(e))
-            {
-                Close();
+            if (!feedback.IsPickingIn(this) && HandleKey(e, confirmKey))
                 e.Handled = true;
-            }
-            else if (confirmKey.Matches(e))
-            {
-                Submit();
-                e.Handled = true;
-            }
-            else if (e.Key == Key.Enter && Destination.IsKeyboardFocusWithin)
-            {
-                Submit();
-                e.Handled = true;
-            }
         }, RoutingStrategies.Tunnel);
+    }
+
+    private TextBlock SourceLabel(FileEntry[] sources)
+    {
+        var source = new TextBlock
+        {
+            Text = $"{Title} {(sources.Length == 1 ? sources[0].Name : $"{sources.Length} items")} to:",
+            TextTrimming = TextTrimming.CharacterEllipsis
+        }.WithFeedbackId("FileTransferDialog.source");
+        ToolTip.SetTip(source, string.Join("\n", sources.Select(entry => entry.FullPath)));
+        return source;
+    }
+
+    /// <summary>Selects the whole folder path, or only the file name when the destination names a file.</summary>
+    private void FocusDestination(string destination)
+    {
+        Destination.Focus();
+        if (Path.EndsInDirectorySeparator(destination))
+            Destination.SelectAll();
+        else
+        {
+            Destination.SelectionStart = destination.Length - Path.GetFileName(destination).Length;
+            Destination.SelectionEnd = destination.Length;
+        }
+    }
+
+    private bool HandleKey(KeyEventArgs e, Shortcut confirmKey)
+    {
+        if (OperationShortcuts.Cancel.Matches(e))
+            Close();
+        else if (confirmKey.Matches(e) || e.Key == Key.Enter && Destination.IsKeyboardFocusWithin)
+            Submit();
+        else
+            return false;
+        return true;
     }
 
     private void Submit()
@@ -93,4 +92,13 @@ public sealed class FileTransferDialog : Window
         if (!IsSubmitting)
             Submitted?.Invoke(Destination.Text ?? "");
     }
+}
+
+/// <summary>A copy or move that waits for the user to confirm the destination.</summary>
+/// <param name="SamePanel">The destination is the source directory, so a single entry gets a copy name.</param>
+public sealed record FileTransferDraft(FileOperationKind Kind, FileEntry[] Sources, string SourceDirectory, string TargetDirectory, bool SamePanel)
+{
+    public string InitialDestination => SamePanel && Sources.Length == 1
+        ? Path.Combine(TargetDirectory, FileOperationNames.CopyName(Sources[0]))
+        : Path.TrimEndingDirectorySeparator(TargetDirectory) + Path.DirectorySeparatorChar;
 }

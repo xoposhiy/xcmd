@@ -54,20 +54,13 @@ internal sealed class QueryHistoryPopup
     {
         if (ShowHistory.Matches(e) && editor.IsKeyboardFocusWithin)
         {
-            var entries = history.Capture().Reverse().ToArray();
-            list.ItemsSource = entries;
-            list.SelectedIndex = entries.Length > 0 ? 0 : -1;
-            Popup.Width = Math.Max(260, editor.Bounds.Width);
-            Popup.IsOpen = entries.Length > 0;
+            Open();
             return true;
         }
         if (!Popup.IsOpen)
             return false;
         if (e.Key is Key.Up or Key.Down)
-        {
-            list.SelectedIndex = Math.Clamp(list.SelectedIndex + (e.Key == Key.Down ? 1 : -1), 0, list.ItemCount - 1);
-            list.ScrollIntoView(list.SelectedItem!);
-        }
+            MoveSelection(e.Key == Key.Down ? 1 : -1);
         else if (e.Key == Key.Enter)
             Accept();
         else if (e.Key == Key.Escape)
@@ -81,6 +74,21 @@ internal sealed class QueryHistoryPopup
             return false;
         }
         return true;
+    }
+
+    private void Open()
+    {
+        var entries = history.Capture().Reverse().ToArray();
+        list.ItemsSource = entries;
+        list.SelectedIndex = entries.Length > 0 ? 0 : -1;
+        Popup.Width = Math.Max(260, editor.Bounds.Width);
+        Popup.IsOpen = entries.Length > 0;
+    }
+
+    private void MoveSelection(int step)
+    {
+        list.SelectedIndex = Math.Clamp(list.SelectedIndex + step, 0, list.ItemCount - 1);
+        list.ScrollIntoView(list.SelectedItem!);
     }
 
     private void Accept()

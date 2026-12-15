@@ -34,41 +34,45 @@ internal sealed class PanelContentLoader(PanelSession session, PanelFileTable ta
     public int? BeginRefresh() => navigation == null ? ++revision : null;
     public bool CanRefresh(int request) => request == revision && navigation == null;
 
-    public async Task<bool> LoadAsync(string directory, bool preserveSelection = false, string? selectName = null,
-        CancellationToken cancellationToken = default, bool nearestExistingParent = false, PanelReturnPoint? historyReturn = null)
+    public async Task<bool> LoadAsync(string directory, PanelLoadOptions options, CancellationToken cancellationToken = default)
     {
         var request = ++revision;
         navigation = request;
         try
         {
-            historyReturn ??= GitPath.IsEntry(directory) && !GitPath.IsEntry(session.DirectoryPath) ? captureReturnPoint() : null;
-            PrepareDirectoryLoad(preserveSelection);
-            if (request != revision)
-                return false;
-            var selected = preserveSelection ? table.Selection.SelectedNames() : [];
-            var previousPath = session.DirectoryPath;
-            if (!await session.LoadAsync(directory, cancellationToken, nearestExistingParent))
-            {
-                if (request == revision)
-                    StateChanged?.Invoke();
-                return false;
-            }
-            if (!CanPublish(request, cancellationToken))
-                return false;
-            git.SetDirectory(session.DirectoryPath);
-            await git.DirectoryReady;
-            if (!CanPublish(request, cancellationToken))
-                return false;
-            selectName ??= preserveSelection ? table.Selection.Current?.Name : session.RememberedCursor;
-            returnLocations.ApplyDirectory(session.DirectoryPath, historyReturn);
-            DirectoryLoaded?.Invoke(previousPath, selected, selectName);
-            return true;
+            return await LoadDirectoryAsync(request, directory, options, cancellationToken);
         }
         finally
         {
             if (navigation == request)
                 navigation = null;
         }
+    }
+
+    private async Task<bool> LoadDirectoryAsync(int request, string directory, PanelLoadOptions options, CancellationToken cancellationToken)
+    {
+        var historyReturn = options.HistoryReturn ?? (GitPath.IsEntry(directory) && !GitPath.IsEntry(session.DirectoryPath) ? captureReturnPoint() : null);
+        PrepareDirectoryLoad(options.PreserveSelection);
+        if (request != revision)
+            return false;
+        var selected = options.PreserveSelection ? table.Selection.SelectedNames() : [];
+        var previousPath = session.DirectoryPath;
+        if (!await session.LoadAsync(directory, cancellationToken, options.NearestExistingParent))
+        {
+            if (request == revision)
+                StateChanged?.Invoke();
+            return false;
+        }
+        if (!CanPublish(request, cancellationToken))
+            return false;
+        git.SetDirectory(session.DirectoryPath);
+        await git.DirectoryReady;
+        if (!CanPublish(request, cancellationToken))
+            return false;
+        var selectName = options.SelectName ?? (options.PreserveSelection ? table.Selection.Current?.Name : session.RememberedCursor);
+        returnLocations.ApplyDirectory(session.DirectoryPath, historyReturn);
+        DirectoryLoaded?.Invoke(previousPath, selected, selectName);
+        return true;
     }
 
     private void PrepareDirectoryLoad(bool preserveSelection)
@@ -82,7 +86,7 @@ internal sealed class PanelContentLoader(PanelSession session, PanelFileTable ta
     }
 
     public void ShowRows(string[] selected, string? current) =>
-        table.ReplaceRows(session, CreateRows(), showMeasurements: true, selected, current);
+        table.ReplaceRows(session, CreateRows(), showMeasurements: true, new(selected, current));
 
     private List<FileRow> CreateRows() => session.Entries.Select(entry => new FileRow(entry)).ToList();
 
@@ -93,7 +97,7 @@ internal sealed class PanelContentLoader(PanelSession session, PanelFileTable ta
         while (true)
         {
             var request = revision + 1;
-            if (await LoadAsync(directory))
+            if (await LoadAsync(directory, new()))
                 return true;
             var parent = ArchivePath.Parent(directory);
             if (request != revision || parent == null || session.Error == null)
@@ -109,7 +113,12 @@ internal sealed class PanelContentLoader(PanelSession session, PanelFileTable ta
         var directory = session.DirectoryPath;
         var hadFocus = table.Table.IsKeyboardFocusWithin;
         if (!await session.LoadAsync(directory))
-            return await RecoverDirectoryAsync(request, directory, hadFocus, canApply, canFocus);
+        {
+            var recovered = await RecoverDirectoryAsync(request, directory, canApply);
+            if (recovered && hadFocus && canApply() && canFocus())
+                table.Selection.FocusCurrent();
+            return recovered;
+        }
         if (!CanRefresh(request) || !canApply() || rename.EditingRow != null || session.DirectoryPath != directory)
             return false;
         if (table.Rows.Select(row => row.Entry).SequenceEqual(session.Entries))
@@ -119,13 +128,18 @@ internal sealed class PanelContentLoader(PanelSession session, PanelFileTable ta
         return true;
     }
 
-    private async Task<bool> RecoverDirectoryAsync(int request, string directory, bool hadFocus, Func<bool> canApply, Func<bool> canFocus)
+    private async Task<bool> RecoverDirectoryAsync(int request, string directory, Func<bool> canApply)
     {
         if (!CanRefresh(request) || session.Error == null || session.DirectoryPath != directory || !canApply())
             return false;
-        var loaded = await LoadAccessibleAsync(directory);
-        if (loaded && hadFocus && canApply() && canFocus())
-            table.Selection.FocusCurrent();
-        return loaded;
+        return await LoadAccessibleAsync(directory);
     }
 }
+
+/// <summary>How a panel loads a directory.</summary>
+/// <param name="PreserveSelection">Keep the marked names and the current row.</param>
+/// <param name="SelectName">The row to select after the load; it overrides the kept or remembered cursor.</param>
+/// <param name="NearestExistingParent">Open the nearest existing parent when the directory is missing.</param>
+/// <param name="HistoryReturn">The location to return to when the panel leaves Git history.</param>
+internal readonly record struct PanelLoadOptions(bool PreserveSelection = false, string? SelectName = null,
+    bool NearestExistingParent = false, PanelReturnPoint? HistoryReturn = null);

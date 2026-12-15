@@ -16,50 +16,48 @@ public sealed class ZipNameDialog : Window
 
     public ZipNameDialog(string directory, int count, string name, Feedback.FeedbackController feedback)
     {
-        Title = "Create ZIP";
-        Width = 520;
-        MinWidth = 440;
-        SizeToContent = SizeToContent.Height;
-        CanResize = false;
-        WindowStartupLocation = WindowStartupLocation.CenterOwner;
+        UiLayout.FixedDialog(this, "Create ZIP", 520);
         Editor.Text = name;
         AutomationProperties.SetAutomationId(Editor, "zip.name");
-        var destination = new TextBlock { Text = directory, TextTrimming = TextTrimming.LeadingCharacterEllipsis }.WithFeedbackId("ZipNameDialog.destination");
-        ToolTip.SetTip(destination, directory);
         var create = new Button { Content = new AccessText { Text = OperationShortcuts.Zip.AccessLabel("Create ZIP"), ShowAccessKey = true }.WithFeedbackId("ZipNameDialog.create"), Name = "CreateZip", IsDefault = true }.WithFeedbackId("ZipNameDialog.create.2");
         var cancel = new Button { Content = new AccessText { Text = OperationShortcuts.Cancel.AccessLabel("Cancel"), ShowAccessKey = true }.WithFeedbackId("ZipNameDialog.cancel"), Name = "CancelZip" }.WithFeedbackId("ZipNameDialog.cancel.2");
         AutomationProperties.SetAutomationId(create, "zip.create");
         AutomationProperties.SetAutomationId(cancel, "zip.cancel");
-        create.Click += (_, _) => Submitted?.Invoke(Editor.Text ?? "");
+        create.Click += (_, _) => Submit();
         cancel.Click += (_, _) => Close();
         DialogActions.FollowFocus(this, create, cancel);
         Content = new StackPanel
         {
             Margin = UiPalette.FormMargin,
             Spacing = 8,
-            Children = { new TextBlock { Text = $"Add {count:N0} selected item(s) to a new ZIP in:" }.WithFeedbackId("ZipNameDialog.content"), destination,
+            Children = { new TextBlock { Text = $"Add {count:N0} selected item(s) to a new ZIP in:" }.WithFeedbackId("ZipNameDialog.content"), DestinationLabel(directory),
                 new TextBlock { Text = "Archive name" }.WithFeedbackId("ZipNameDialog.content.2"), Editor, Error, UiLayout.Actions(create, cancel) }
         }.WithFeedbackId("ZipNameDialog.content.3");
         Opened += (_, _) => { Editor.Focus(); Editor.SelectionStart = 0; Editor.SelectionEnd = name.Length - 4; };
         AddHandler(KeyDownEvent, (_, e) =>
         {
-            if (feedback.IsPickingIn(this))
-                return;
-            if (OperationShortcuts.Cancel.Matches(e))
-            {
-                Close();
+            if (!feedback.IsPickingIn(this) && HandleKey(e))
                 e.Handled = true;
-            }
-            else if (OperationShortcuts.Zip.Matches(e))
-            {
-                Submitted?.Invoke(Editor.Text ?? "");
-                e.Handled = true;
-            }
-            else if (e.Key == Key.Enter && Editor.IsKeyboardFocusWithin)
-            {
-                Submitted?.Invoke(Editor.Text ?? "");
-                e.Handled = true;
-            }
         }, RoutingStrategies.Tunnel);
     }
+
+    private static TextBlock DestinationLabel(string directory)
+    {
+        var destination = new TextBlock { Text = directory, TextTrimming = TextTrimming.LeadingCharacterEllipsis }.WithFeedbackId("ZipNameDialog.destination");
+        ToolTip.SetTip(destination, directory);
+        return destination;
+    }
+
+    private bool HandleKey(KeyEventArgs e)
+    {
+        if (OperationShortcuts.Cancel.Matches(e))
+            Close();
+        else if (OperationShortcuts.Zip.Matches(e) || e.Key == Key.Enter && Editor.IsKeyboardFocusWithin)
+            Submit();
+        else
+            return false;
+        return true;
+    }
+
+    private void Submit() => Submitted?.Invoke(Editor.Text ?? "");
 }

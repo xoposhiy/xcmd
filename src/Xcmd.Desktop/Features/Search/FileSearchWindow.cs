@@ -68,6 +68,31 @@ public sealed partial class FileSearchWindow : Window
         this.root = root;
         this.feedback = feedback;
         this.cacheRoot = cacheRoot;
+        ConfigureWindow();
+        RestoreQuery(saved);
+        rootLabel.Text = "Search in  " + ArchivePath.Display(root);
+        nameHistory = new(NameEditor, saved.NameHistory);
+        textHistory = new(TextEditor, saved.TextHistory);
+        ConfigureResultList();
+        ConnectActions();
+        var layout = BuildLayout();
+        Content = layout;
+        SearchTables.Restore(Results, saved.ResultColumns);
+        RestoreSkippedColumns(saved.SkippedColumns);
+        SearchTables.Restore(failureList, saved.FailureColumns);
+        layout.Children.Add(nameHistory.Popup);
+        layout.Children.Add(textHistory.Popup);
+        ConnectQueryChanges();
+        timer.Tick += (_, _) => Flush();
+        timer.Start();
+        Closed += (_, _) => { closed = true; timer.Stop(); nameHistory.Close(); textHistory.Close(); _ = RetireSearchAsync(); };
+        AddHandler(KeyDownEvent, HandleKey, RoutingStrategies.Tunnel);
+        AddHandler(GotFocusEvent, (_, _) => UpdatePrimaryAction());
+        AddHandler(LostFocusEvent, (_, _) => UpdatePrimaryAction());
+    }
+
+    private void ConfigureWindow()
+    {
         Title = "Find files";
         Width = 1040;
         Height = 690;
@@ -75,23 +100,73 @@ public sealed partial class FileSearchWindow : Window
         MinHeight = 480;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         AutomationProperties.SetAutomationId(this, "search.window");
+        foreach (var control in new Control[] { NameEditor, TextEditor, Results, start, stop, expand, view, go, status, details, matchCase, regex, literalName, nameMode })
+            AutomationProperties.SetAutomationId(control, "search." + control.Name);
+        AutomationProperties.SetAutomationId(toPanel, "search.to-panel");
+        AutomationProperties.SetAutomationId(queryError, "search.query-error");
+    }
+
+    private void RestoreQuery(FileSearchState saved)
+    {
         NameEditor.Text = saved.Name;
         TextEditor.Text = saved.Text;
         matchCase.IsChecked = saved.MatchCase;
         regex.IsChecked = saved.Regex;
         literalName.IsChecked = saved.LiteralName;
         nameMode.SelectedIndex = saved.WholeName ? 1 : 0;
-        rootLabel.Text = "Search in  " + ArchivePath.Display(root);
-        nameHistory = new(NameEditor, saved.NameHistory);
-        textHistory = new(TextEditor, saved.TextHistory);
-        foreach (var control in new Control[] { NameEditor, TextEditor, Results, start, stop, expand, view, go, status, details, matchCase, regex, literalName, nameMode })
-            AutomationProperties.SetAutomationId(control, "search." + control.Name);
+    }
+
+    private void ConfigureResultList()
+    {
+        Results.ItemsSource = results;
+        ConfigureResults();
+        Results.SelectionChanged += (_, _) => { view.IsEnabled = Results.SelectedItem is FileSearchResult { Entry.IsDirectory: false }; go.IsEnabled = Results.SelectedItem != null; UpdatePrimaryAction(); };
+        Results.DoubleTapped += (_, e) => { if (e.Source is Control control && control.GetSelfAndVisualAncestors().OfType<TableViewRow>().Any()) Go(); };
+    }
+
+    private void ConnectActions()
+    {
+        start.Click += (_, _) => StartSearch();
+        stop.Click += (_, _) => Stop();
+        expand.Click += (_, _) => Expand();
+        view.Click += (_, _) => View();
+        go.Click += (_, _) => Go();
+        toPanel.Click += (_, _) => SendToPanel();
+        ToolTip.SetTip(expand, $"Include Git-ignored files, dependency folders, environments, caches and version-control data. Keep current results. {ExpandKey.Keys}.");
+        ToolTip.SetTip(toPanel, "Send the results found so far to the file panel. Escape in the panel returns to its previous folder.");
+    }
+
+    private void ConnectQueryChanges()
+    {
+        NameEditor.TextChanged += (_, _) => QueryChanged();
+        TextEditor.TextChanged += (_, _) => QueryChanged();
+        foreach (var option in new[] { matchCase, regex, literalName })
+            option.IsCheckedChanged += (_, _) => QueryChanged();
+        nameMode.SelectionChanged += (_, _) => QueryChanged();
+    }
+
+    private Grid BuildLayout()
+    {
+        var layout = new Grid { Margin = UiPalette.FormMargin, RowDefinitions = new("Auto,Auto,Auto,Auto,*,Auto,Auto,Auto"), RowSpacing = 6 }.WithFeedbackId("FileSearchWindow.layout");
+        Control[] rows = [rootLabel, BuildFields(), BuildQueryActions(),
+            new StackPanel { Spacing = 2, Children = { pendingQuery, queryError } }.WithFeedbackId("FileSearchWindow.rows"), Results, status, BuildCoverageDetails(), BuildResultActions()];
+        for (var index = 0; index < rows.Length; index++)
+        {
+            Grid.SetRow(rows[index], index);
+            layout.Children.Add(rows[index]);
+        }
+        return layout;
+    }
+
+    private Grid BuildFields()
+    {
         var fields = new Grid { ColumnDefinitions = new("Auto,*,Auto"), RowDefinitions = new("Auto,Auto"), ColumnSpacing = 10, RowSpacing = 8 }.WithFeedbackId("FileSearchWindow.fields");
         fields.Children.Add(new AccessText { Text = FileNameKey.AccessLabel("File name"), ShowAccessKey = true, VerticalAlignment = VerticalAlignment.Center }.WithFeedbackId("FileSearchWindow.content"));
         Grid.SetColumn(NameEditor, 1);
         fields.Children.Add(NameEditor);
         Grid.SetColumn(nameMode, 2);
         fields.Children.Add(nameMode);
+        ToolTip.SetTip(nameMode, "Contains: match any part of the name. Whole name: match the complete name. Wildcard masks such as *.cs always match the complete name.");
         var textLabel = new AccessText { Text = "Containing " + TextKey.AccessLabel("text"), ShowAccessKey = true, VerticalAlignment = VerticalAlignment.Center }.WithFeedbackId("FileSearchWindow.textLabel");
         Grid.SetRow(textLabel, 1);
         fields.Children.Add(textLabel);
@@ -99,26 +174,28 @@ public sealed partial class FileSearchWindow : Window
         Grid.SetColumn(TextEditor, 1);
         Grid.SetColumnSpan(TextEditor, 2);
         fields.Children.Add(TextEditor);
+        return fields;
+    }
+
+    private Grid BuildQueryActions()
+    {
         var options = new WrapPanel { Orientation = Orientation.Horizontal, Children = { matchCase, regex, literalName } }.WithFeedbackId("FileSearchWindow.options");
         foreach (var option in options.Children)
             option.Margin = new Thickness(0, 0, 16, 0);
         ToolTip.SetTip(matchCase, "Text search ignores case by default, like grep -i. Enable to match case.");
         ToolTip.SetTip(regex, "Use a regular expression, like grep -E. The search uses .NET regular expressions, one line at a time.");
         ToolTip.SetTip(literalName, "Search for the characters * and ? instead of using them as wildcards. Whole name controls whether the entire name must match.");
-        ToolTip.SetTip(nameMode, "Contains: match any part of the name. Whole name: match the complete name. Wildcard masks such as *.cs always match the complete name.");
-        ToolTip.SetTip(expand, $"Include Git-ignored files, dependency folders, environments, caches and version-control data. Keep current results. {ExpandKey.Keys}.");
-        Results.ItemsSource = results;
-        ConfigureResults();
-        Results.SelectionChanged += (_, _) => { view.IsEnabled = Results.SelectedItem is FileSearchResult { Entry.IsDirectory: false }; go.IsEnabled = Results.SelectedItem != null; UpdatePrimaryAction(); };
-        Results.DoubleTapped += (_, e) => { if (e.Source is Control control && control.GetSelfAndVisualAncestors().OfType<TableViewRow>().Any()) Go(); };
-        start.Click += (_, _) => StartSearch();
-        stop.Click += (_, _) => Stop();
-        expand.Click += (_, _) => Expand();
-        view.Click += (_, _) => View();
-        go.Click += (_, _) => Go();
-        AutomationProperties.SetAutomationId(toPanel, "search.to-panel");
-        ToolTip.SetTip(toPanel, "Send the results found so far to the file panel. Escape in the panel returns to its previous folder.");
-        toPanel.Click += (_, _) => SendToPanel();
+        var queryActions = new Grid { ColumnDefinitions = new("*,Auto,Auto"), ColumnSpacing = 8 }.WithFeedbackId("FileSearchWindow.queryActions");
+        queryActions.Children.Add(options);
+        Grid.SetColumn(start, 1);
+        queryActions.Children.Add(start);
+        Grid.SetColumn(stop, 2);
+        queryActions.Children.Add(stop);
+        return queryActions;
+    }
+
+    private DockPanel BuildResultActions()
+    {
         var close = new Button { Content = "Close", Name = "SearchClose" }.WithFeedbackId("FileSearchWindow.close");
         close.Click += (_, _) => Close();
         var actions = new DockPanel { LastChildFill = false }.WithFeedbackId("FileSearchWindow.actions");
@@ -127,38 +204,7 @@ public sealed partial class FileSearchWindow : Window
         var right = UiLayout.Actions(toPanel, view, go, close);
         DockPanel.SetDock(right, Dock.Right);
         actions.Children.Add(right);
-        var layout = new Grid { Margin = UiPalette.FormMargin, RowDefinitions = new("Auto,Auto,Auto,Auto,*,Auto,Auto,Auto"), RowSpacing = 6 }.WithFeedbackId("FileSearchWindow.layout");
-        var queryActions = new Grid { ColumnDefinitions = new("*,Auto,Auto"), ColumnSpacing = 8 }.WithFeedbackId("FileSearchWindow.queryActions");
-        queryActions.Children.Add(options);
-        Grid.SetColumn(start, 1);
-        queryActions.Children.Add(start);
-        Grid.SetColumn(stop, 2);
-        queryActions.Children.Add(stop);
-        AutomationProperties.SetAutomationId(queryError, "search.query-error");
-        Control[] rows = [rootLabel, fields, queryActions,
-            new StackPanel { Spacing = 2, Children = { pendingQuery, queryError } }.WithFeedbackId("FileSearchWindow.rows"), Results, status, BuildCoverageDetails(), actions];
-        for (var index = 0; index < rows.Length; index++)
-        {
-            Grid.SetRow(rows[index], index);
-            layout.Children.Add(rows[index]);
-        }
-        Content = layout;
-        SearchTables.Restore(Results, saved.ResultColumns);
-        RestoreSkippedColumns(saved.SkippedColumns);
-        SearchTables.Restore(failureList, saved.FailureColumns);
-        layout.Children.Add(nameHistory.Popup);
-        layout.Children.Add(textHistory.Popup);
-        NameEditor.TextChanged += (_, _) => QueryChanged();
-        TextEditor.TextChanged += (_, _) => QueryChanged();
-        foreach (var option in new[] { matchCase, regex, literalName })
-            option.IsCheckedChanged += (_, _) => QueryChanged();
-        nameMode.SelectionChanged += (_, _) => QueryChanged();
-        timer.Tick += (_, _) => Flush();
-        timer.Start();
-        Closed += (_, _) => { closed = true; timer.Stop(); nameHistory.Close(); textHistory.Close(); _ = RetireSearchAsync(); };
-        AddHandler(KeyDownEvent, HandleKey, RoutingStrategies.Tunnel);
-        AddHandler(GotFocusEvent, (_, _) => UpdatePrimaryAction());
-        AddHandler(LostFocusEvent, (_, _) => UpdatePrimaryAction());
+        return actions;
     }
 
     private void UpdatePrimaryAction()
@@ -176,74 +222,6 @@ public sealed partial class FileSearchWindow : Window
     public FileSearchState CaptureState() => new(NameEditor.Text ?? "", TextEditor.Text ?? "", nameHistory.Capture(), textHistory.Capture(),
         matchCase.IsChecked == true, regex.IsChecked == true, literalName.IsChecked == true, nameMode.SelectedIndex == 1,
         SearchTables.Capture(Results), SearchTables.Capture(deferredList), SearchTables.Capture(failureList));
-
-    public void StartSearch()
-    {
-        var query = CaptureQuery();
-        try
-        {
-            query.Validate();
-        }
-        catch (ArgumentException error) { invalidQuery = query; queryError.Text = error.Message; queryError.IsVisible = true; return; }
-        invalidQuery = null;
-        queryError.IsVisible = false;
-        if (IsSearching && query == activeQuery)
-            return;
-        nameHistory.Close();
-        textHistory.Close();
-        nameHistory.Add(query.Name);
-        textHistory.Add(query.Text);
-        activeQuery = query;
-        pendingQuery.IsVisible = false;
-        var previous = RetireSearchAsync();
-        var request = new CancellationTokenSource();
-        cancellation = request;
-        search = null;
-        fatalFailure = null;
-        results.Clear();
-        incoming = new();
-        details.Text = "";
-        expanded = false;
-        expand.IsVisible = false;
-        deferredShown = failuresShown = -1;
-        deferredDetails.IsVisible = failureDetails.IsVisible = false;
-        stop.IsEnabled = true;
-        status.Text = "Searching project files…";
-        Completion = RunSearchAsync(previous, query, request);
-        Results.Focus();
-    }
-
-    private async Task RunSearchAsync(Task previous, FileSearchQuery query, CancellationTokenSource request)
-    {
-        await previous;
-        try
-        {
-            if (request.IsCancellationRequested)
-                return;
-            source = new FileSearchSource(query.Root, cacheRoot);
-            var queue = incoming;
-            var session = new FileSearchSession(query, source, result => { if (!request.IsCancellationRequested) queue.Enqueue(result); });
-            if (cancellation == request)
-                search = session;
-            await Task.Run(() => session.RunAsync(false, request.Token));
-        }
-        catch (OperationCanceledException) when (request.IsCancellationRequested) { }
-        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-        {
-            if (!closed && cancellation == request)
-                fatalFailure = new(query.Root, error.Message, "Read", !query.RootIsFile);
-        }
-        finally
-        {
-            if (!closed && cancellation == request)
-            {
-                Flush();
-                stop.IsEnabled = false;
-                if (request.IsCancellationRequested)
-                    status.Text = $"Stopped · {results.Count:N0} matches · Search is incomplete";
-            }
-        }
-    }
 
     private void QueryChanged()
     {
@@ -267,89 +245,6 @@ public sealed partial class FileSearchWindow : Window
         rootIsFile = file;
         rootLabel.Text = "Search in  " + ArchivePath.Display(path);
         StartSearch();
-    }
-
-    public void Stop()
-    {
-        cancellation?.Cancel();
-        Flush();
-        stop.IsEnabled = false;
-        status.Text = $"Stopped · {results.Count:N0} matches · Search is incomplete";
-    }
-
-    public void Expand()
-    {
-        if (expanded || cancellation == null || search == null)
-            return;
-        expanded = true;
-        expand.IsEnabled = false;
-        status.Text = "Skipped files will be searched after the current files…";
-        Completion = ExpandAsync(Completion, search, cancellation);
-    }
-
-    private async Task ExpandAsync(Task previous, FileSearchSession session, CancellationTokenSource request)
-    {
-        await previous;
-        if (!request.IsCancellationRequested)
-            await Task.Run(() => session.RunAsync(true, request.Token));
-        if (!closed && cancellation == request)
-            Flush();
-    }
-
-    private async Task RetireSearchAsync()
-    {
-        var previous = Completion;
-        var oldSource = source;
-        source = null;
-        var request = cancellation;
-        cancellation = null;
-        request?.Cancel();
-        await previous;
-        if (oldSource != null)
-            await Task.Run(oldSource.Dispose);
-        request?.Dispose();
-    }
-
-    private void Flush()
-    {
-        if (closed)
-            return;
-        for (var index = 0; index < 300 && incoming.TryDequeue(out var result); index++)
-            results.Add(result);
-        if (Results.SelectedIndex < 0 && results.Count > 0)
-            Results.SelectedIndex = 0;
-        toPanel.IsEnabled = results.Count > 0;
-        if (search == null)
-            return;
-        IReadOnlyList<SearchFailure> failures = fatalFailure == null ? search.Failures : search.Failures.Append(fatalFailure).ToArray();
-        UpdateCoverageDetails(failures);
-        var state = SearchStatus(failures.Count);
-        status.Text = ProgressText(state, failures.Count);
-        expand.IsVisible = search.DeferredCount > 0;
-        UpdateDeferredSummary();
-        expand.IsEnabled = !expanded && cancellation?.IsCancellationRequested == false;
-        stop.IsEnabled = search.IsRunning;
-    }
-
-    private string ProgressText(string state, int failures)
-    {
-        var message = $"{state} · {search!.ResultCount:N0} matches · {search.Visited:N0} checked";
-        if (search.DeferredCount > 0)
-            message += $" · {search.DeferredCount:N0} skipped";
-        if (failures > 0)
-            message += $" · {failures:N0} locations could not be searched";
-        return message;
-    }
-
-    private string SearchStatus(int failures)
-    {
-        if (cancellation?.IsCancellationRequested == true || search!.Stopped)
-            return "Stopped · Search is incomplete";
-        if (search.Limited)
-            return "Search limit reached · Narrow the query";
-        if (search.IsRunning)
-            return expanded ? "Searching all files…" : "Searching project files…";
-        return failures > 0 ? "Search finished with incomplete coverage" : "Complete";
     }
 
     private void HandleKey(object? sender, KeyEventArgs e)

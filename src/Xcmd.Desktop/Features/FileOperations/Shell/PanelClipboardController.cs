@@ -31,14 +31,13 @@ public sealed class PanelClipboardController
     public bool IsBusy => busy || completingMoves > 0;
     private IClipboard Clipboard => owner.Clipboard ?? throw new IOException("The clipboard is unavailable.");
 
-    internal PanelClipboardController(Window owner, IFileOperationStore store, FileOperationQueue operations,
-        IReadOnlyList<PanelView> panels, UiActions ui)
+    internal PanelClipboardController(ShellInteractionContext context, IFileOperationStore store, FileOperationQueue operations)
     {
-        this.owner = owner;
+        owner = context.Window;
         this.store = store;
         this.operations = operations;
-        this.panels = panels;
-        this.ui = ui;
+        panels = context.Panels;
+        ui = context.Ui;
         owner.Opened += (_, _) => timer.Start();
         owner.Activated += OnActivated;
         owner.Closed += (_, _) => { closed = true; timer.Stop(); };
@@ -95,37 +94,48 @@ public sealed class PanelClipboardController
             ui.SetError(ArchivePath.ReadOnlyMessage(destination, "Archives are read-only. Choose a regular destination folder."));
             return;
         }
-        ui.Execute(() => RunAsync(async () =>
+        ui.Execute(() => RunAsync(() => PasteAsync(destination)));
+    }
+
+    private async Task PasteAsync(string destination)
+    {
+        var files = await ReadAsync();
+        if (files == null)
         {
-            var files = await ReadAsync();
-            if (files == null)
-            {
-                ui.SetError("There are no files on the clipboard.");
-                return;
-            }
-            if (files.Cut && moves.Count > 0)
-            {
-                ui.SetError("The clipboard move is already in progress.");
-                return;
-            }
-            var sources = new List<FileEntry>();
-            foreach (var path in files.Paths)
-                sources.Add(await store.InspectAsync(path, CancellationToken.None) ?? throw new IOException("The clipboard item is no longer available: " + path));
-            var requests = await ClipboardTransferPlanner.PlanAsync(store, sources.ToArray(), destination, files.Cut, CancellationToken.None);
-            foreach (var request in requests)
-            {
-                var job = operations.Enqueue(request);
-                if (files.Cut)
-                {
-                    if (job.IsFinished)
-                        await CompleteMoveAsync(files);
-                    else
-                        moves.Add(job.Id, files);
-                }
-            }
-            if (requests.Count == 0)
-                ui.SetStatus("The items are already in this folder.");
-        }));
+            ui.SetError("There are no files on the clipboard.");
+            return;
+        }
+        if (files.Cut && moves.Count > 0)
+        {
+            ui.SetError("The clipboard move is already in progress.");
+            return;
+        }
+        var sources = await InspectSourcesAsync(files);
+        var requests = await ClipboardTransferPlanner.PlanAsync(store, sources, destination, files.Cut, CancellationToken.None);
+        foreach (var request in requests)
+            await EnqueueAsync(request, files);
+        if (requests.Count == 0)
+            ui.SetStatus("The items are already in this folder.");
+    }
+
+    private async Task<FileEntry[]> InspectSourcesAsync(ClipboardFiles files)
+    {
+        var sources = new List<FileEntry>();
+        foreach (var path in files.Paths)
+            sources.Add(await store.InspectAsync(path, CancellationToken.None) ?? throw new IOException("The clipboard item is no longer available: " + path));
+        return sources.ToArray();
+    }
+
+    /// <summary>Queues the transfer; a cut is completed after its move finishes.</summary>
+    private async Task EnqueueAsync(FileOperationRequest request, ClipboardFiles files)
+    {
+        var job = operations.Enqueue(request);
+        if (!files.Cut)
+            return;
+        if (job.IsFinished)
+            await CompleteMoveAsync(files);
+        else
+            moves.Add(job.Id, files);
     }
 
     private async Task RunAsync(Func<Task> action)

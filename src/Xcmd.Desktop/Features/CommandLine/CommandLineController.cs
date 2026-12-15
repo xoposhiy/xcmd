@@ -76,44 +76,46 @@ internal sealed class CommandLineController(CommandLineView view, IArchiveConten
         var original = view.Editor.Text;
         if (running || string.IsNullOrWhiteSpace(original))
             return;
-        var text = original;
         var panel = activePanel();
         var directory = ArchivePath.WorkingDirectory(panel.Session.DirectoryPath);
         running = true;
         try
         {
-            var command = Xcmd.Core.Commands.CommandLine.Parse(text);
-            ui.SetStatus(command.ChangesDirectory ? "Opening directory: " + command.Target : "Opening: " + text.Trim());
-            string status;
-            if (command.ChangesDirectory)
-            {
-                status = await ChangeDirectoryAsync(panel, command.Target, directory);
-            }
-            else
-            {
-                var launched = await CommandLayoutRecovery.LaunchAsync(LaunchPlans.RunCommand(command, directory), launch);
-                if (launched.Target != command.Target)
-                    text = Xcmd.Core.Commands.CommandLine.FormatArgument(launched.Target) + (launched.Arguments.Length == 0 ? "" : " " + launched.Arguments);
-                status = "Opened: " + text.Trim();
-            }
+            var command = Xcmd.Core.Commands.CommandLine.Parse(original);
+            ui.SetStatus(command.ChangesDirectory ? "Opening directory: " + command.Target : "Opening: " + original.Trim());
+            var (text, status) = command.ChangesDirectory
+                ? (original, await ChangeDirectoryAsync(panel, command.Target, directory))
+                : await LaunchAsync(command, original, directory);
             view.AddHistory(text.Trim());
             if (view.Editor.Text == original)
-            {
-                view.Clear();
-                if (view.HasKeyboardFocus && canReturnFocus(panel))
-                    panel.FocusCurrent(scrollIntoView: false);
-            }
+                ClearAfterRun(panel);
             ui.SetError(null);
             ui.SetStatus(status);
         }
         finally { running = false; }
     }
 
+    /// <summary>Runs the command and returns the command text as launched, which can differ after layout recovery.</summary>
+    private async Task<(string Text, string Status)> LaunchAsync(CommandLineAction command, string text, string directory)
+    {
+        var launched = await CommandLayoutRecovery.LaunchAsync(LaunchPlans.RunCommand(command, directory), launch);
+        if (launched.Target != command.Target)
+            text = Xcmd.Core.Commands.CommandLine.FormatArgument(launched.Target) + (launched.Arguments.Length == 0 ? "" : " " + launched.Arguments);
+        return (text, "Opened: " + text.Trim());
+    }
+
+    private void ClearAfterRun(PanelView panel)
+    {
+        view.Clear();
+        if (view.HasKeyboardFocus && canReturnFocus(panel))
+            panel.FocusCurrent(scrollIntoView: false);
+    }
+
     private static async Task<string> ChangeDirectoryAsync(PanelView panel, string target, string workingDirectory)
     {
         var requested = Xcmd.Core.Commands.CommandLine.DirectoryPath(target, workingDirectory, PanelView.HomeDirectory);
         var previous = panel.Session.DirectoryPath;
-        if (!await panel.LoadAsync(requested, nearestExistingParent: true))
+        if (!await panel.LoadNearestExistingAsync(requested))
             throw new IOException(panel.Session.Error ?? "The directory could not be opened.");
 
         var opened = panel.Session.DirectoryPath;

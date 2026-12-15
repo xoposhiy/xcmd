@@ -72,10 +72,10 @@ public static class NavigationFeedbackScenarios
             Check(c.Window.ActiveNavigationDialog == null && c.Window.LastError == null, "Successful fallback closes the chooser without an error");
             Check(c.Window.GetVisualDescendants().OfType<TextBlock>().Any(text => text.Text?.StartsWith("Directory no longer exists. Opened ", StringComparison.Ordinal) == true), "The result explains which directory was opened");
             var replaced = Path.Combine(c.LeftPath, "replaced"); await File.WriteAllTextAsync(replaced, "A file replaced this directory");
-            Check(await c.Window.Left.LoadAsync(Path.Combine(replaced, "nested"), nearestExistingParent: true), "A directory replaced by a file also falls back to its parent");
+            Check(await c.Window.Left.LoadNearestExistingAsync(Path.Combine(replaced, "nested")), "A directory replaced by a file also falls back to its parent");
             Equal(c.LeftPath, c.Window.Left.Session.DirectoryPath, "A replacement file is never entered as a directory");
             var denied = Path.Combine(c.LeftPath, "folder1"); c.FileSystem.DenyRead(denied);
-            Check(!await c.Window.Left.LoadAsync(denied, nearestExistingParent: true), "Access errors do not silently navigate elsewhere");
+            Check(!await c.Window.Left.LoadNearestExistingAsync(denied), "Access errors do not silently navigate elsewhere");
         }),
         new("feedback-git-viewer-cursor-and-paths", "F3, PageDown and Escape keep the selected commit and use consistent Windows separators", async c =>
         {

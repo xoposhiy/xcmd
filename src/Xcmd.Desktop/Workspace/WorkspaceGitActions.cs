@@ -16,7 +16,7 @@ internal sealed class WorkspaceGitActions(WorkspaceHost host, OperationDialogHos
     {
         var actions = new WorkspaceGitActions(host, dialogs);
         PanelView[] panels = [host.Panels.Left, host.Panels.Right];
-        GitCommitController.Attach(panels, host.Panels.Activate, restoreFocus, openHistory, host.Ui, launch, claude);
+        new GitCommitController(host.Ui, launch, claude).Attach(panels, host.Panels.Activate, restoreFocus, openHistory);
         foreach (var panel in panels)
         {
             panel.Git.BranchesRequested += root => host.Ui.Execute(() => actions.OpenBranchesAsync(panel, root));

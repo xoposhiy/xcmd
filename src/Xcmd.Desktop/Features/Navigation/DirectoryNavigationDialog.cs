@@ -62,89 +62,127 @@ public sealed partial class DirectoryNavigationDialog : Window
         this.currentDirectory = currentDirectory;
         this.suggestions = suggestions.Select(item => item.Path).ToArray();
         activeList = initial == DirectoryList.Favorites ? Favorites : Directories;
+        ConfigureWindow(Math.Max(history.Count + 1, favorites.Items.Count + suggestions.Count));
+        var lists = new[] { Directories, Favorites };
+        var columns = BuildColumns(lists);
+        Directories.ItemTemplate = new FuncDataTemplate<object>((item, _) => LocationLabel(item));
+        Favorites.ItemTemplate = new FuncDataTemplate<object>((item, _) => FavoriteLabel(item));
+        Directories.ItemsSource = history.Cast<object>().Append(PanelLocation.AllAgentSessions).ToArray();
+        Favorites.ItemsSource = FavoriteLocations();
+        editorRow = BuildEditorRow();
+        open.Click += (_, _) => OpenSelection();
+        cancel.Click += (_, _) => Close();
+        Content = BuildLayout(columns);
+        ActivateList(activeList);
+        AddHandler(GotFocusEvent, (_, _) => UpdateActions(), RoutingStrategies.Bubble);
+        AddHandler(KeyDownEvent, (_, e) => HandleKey(e, comments, lists), RoutingStrategies.Tunnel);
+        AddHandler(TextInputEvent, (_, e) => HandleSearchText(e, comments), RoutingStrategies.Tunnel);
+    }
+
+    private void ConfigureWindow(int rowCount)
+    {
         Title = "Go to directory";
         Width = 960;
         MinWidth = 840;
         MinHeight = 300;
-        Height = Math.Clamp(200 + Math.Max(history.Count + 1, favorites.Items.Count + suggestions.Count) * 30, 320, 600);
+        Height = Math.Clamp(200 + rowCount * 30, 320, 600);
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         AutomationProperties.SetAutomationId(this, "navigation.dialog");
         AutomationProperties.SetAutomationId(Directories, "history.directories");
         AutomationProperties.SetAutomationId(Favorites, "favorites.directories");
         AutomationProperties.SetAutomationId(NameEditor, "favorites.name");
+    }
+
+    private Grid BuildColumns(ListBox[] lists)
+    {
         var columns = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*"), ColumnSpacing = 12 }.WithFeedbackId("DirectoryNavigationDialog.columns");
-        var lists = new[] { Directories, Favorites };
         var headings = new[] { "History", "Favorites" };
         for (var i = 0; i < lists.Length; i++)
         {
-            var list = lists[i];
-            cursors[list] = 0;
-            list.IsTextSearchEnabled = false;
-            KeyboardNavigation.SetTabNavigation(list, KeyboardNavigationMode.Once);
-            list.Styles.Add(new Style(selector => selector.OfType<ListBoxItem>())
-            {
-                Setters = { new Setter(PaddingProperty, UiPalette.CellPadding), new Setter(MinHeightProperty, UiPalette.RowHeight) }
-            });
-            list.GotFocus += (_, _) => ActivateList(list);
-            list.PointerPressed += (_, _) => { ResetNameSearch(); ActivateList(list); };
-            list.SelectionChanged += (_, _) =>
-            {
-                if (list == Favorites)
-                    NameEditor.Text = (list.SelectedItem as FavoriteDirectory)?.Name ?? "";
-                UpdateActions();
-            };
-            list.DoubleTapped += (_, e) =>
-            {
-                if (e.Source is Control source && source.GetSelfAndVisualAncestors().OfType<ListBoxItem>().Any())
-                {
-                    ActivateList(list);
-                    OpenSelection();
-                }
-            };
-            var column = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), RowSpacing = 8 }.WithFeedbackId("DirectoryNavigationDialog.column");
-            var heading = new TextBlock { Text = headings[i], FontWeight = FontWeight.SemiBold }.WithFeedbackId("DirectoryNavigationDialog.heading");
-            if (list == Favorites)
-                ToolTip.SetTip(heading, "Starred favorites stay at the top. Below them are frequent directories, ranked by visits of at least ten active seconds. Directories opened only briefly follow without a score. Roots, archives and Git history are excluded. Weight halves every three days. Type to find a name or path.");
-            column.Children.Add(heading);
-            Grid.SetRow(list, 1);
-            column.Children.Add(list);
+            ConfigureList(lists[i]);
+            var column = BuildColumn(lists[i], headings[i]);
             Grid.SetColumn(column, i);
             columns.Children.Add(column);
         }
-        Directories.ItemTemplate = new FuncDataTemplate<object>((item, _) => LocationLabel(item));
-        Favorites.ItemTemplate = new FuncDataTemplate<object>((item, _) =>
+        return columns;
+    }
+
+    private void ConfigureList(ListBox list)
+    {
+        cursors[list] = 0;
+        list.IsTextSearchEnabled = false;
+        KeyboardNavigation.SetTabNavigation(list, KeyboardNavigationMode.Once);
+        list.Styles.Add(new Style(selector => selector.OfType<ListBoxItem>())
         {
-            if (item is not FavoriteDirectory favorite)
-                return LocationLabel(item, reserveStar: true);
-            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("20,*,2*"), ColumnSpacing = 8 }.WithFeedbackId("DirectoryNavigationDialog.row");
-            row.Children.Add(new TextBlock { Text = "★", Foreground = UiPalette.Mark, VerticalAlignment = VerticalAlignment.Center }.WithFeedbackId("DirectoryNavigationDialog.empty"));
-            var name = new TextBlock { Text = favorite.Name, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center }.WithFeedbackId("DirectoryNavigationDialog.name");
-            Grid.SetColumn(name, 1);
-            row.Children.Add(name);
-            var path = new TextBlock { Text = PathText.Display(favorite.Path), Foreground = UiPalette.Secondary, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.PrefixCharacterEllipsis }.WithFeedbackId("DirectoryNavigationDialog.path");
-            TrackLocation(path, favorite.Path);
-            Grid.SetColumn(path, 2);
-            row.Children.Add(path);
-            ToolTip.SetTip(row, favorite.Name + "\n" + favorite.Path);
-            return row;
+            Setters = { new Setter(PaddingProperty, UiPalette.CellPadding), new Setter(MinHeightProperty, UiPalette.RowHeight) }
         });
-        Directories.ItemsSource = history.Cast<object>().Append(PanelLocation.AllAgentSessions).ToArray();
-        Favorites.ItemsSource = FavoriteLocations();
+        list.GotFocus += (_, _) => ActivateList(list);
+        list.PointerPressed += (_, _) => { ResetNameSearch(); ActivateList(list); };
+        list.SelectionChanged += (_, _) =>
+        {
+            if (list == Favorites)
+                NameEditor.Text = (list.SelectedItem as FavoriteDirectory)?.Name ?? "";
+            UpdateActions();
+        };
+        list.DoubleTapped += (_, e) =>
+        {
+            if (e.Source is Control source && source.GetSelfAndVisualAncestors().OfType<ListBoxItem>().Any())
+            {
+                ActivateList(list);
+                OpenSelection();
+            }
+        };
+    }
+
+    private Grid BuildColumn(ListBox list, string headingText)
+    {
+        var column = new Grid { RowDefinitions = new RowDefinitions("Auto,*"), RowSpacing = 8 }.WithFeedbackId("DirectoryNavigationDialog.column");
+        var heading = new TextBlock { Text = headingText, FontWeight = FontWeight.SemiBold }.WithFeedbackId("DirectoryNavigationDialog.heading");
+        if (list == Favorites)
+            ToolTip.SetTip(heading, "Starred favorites stay at the top. Below them are frequent directories, ranked by visits of at least ten active seconds. Directories opened only briefly follow without a score. Roots, archives and Git history are excluded. Weight halves every three days. Type to find a name or path.");
+        column.Children.Add(heading);
+        Grid.SetRow(list, 1);
+        column.Children.Add(list);
+        return column;
+    }
+
+    private Control FavoriteLabel(object? item)
+    {
+        if (item is not FavoriteDirectory favorite)
+            return LocationLabel(item, reserveStar: true);
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("20,*,2*"), ColumnSpacing = 8 }.WithFeedbackId("DirectoryNavigationDialog.row");
+        row.Children.Add(new TextBlock { Text = "★", Foreground = UiPalette.Mark, VerticalAlignment = VerticalAlignment.Center }.WithFeedbackId("DirectoryNavigationDialog.empty"));
+        var name = new TextBlock { Text = favorite.Name, TextTrimming = TextTrimming.CharacterEllipsis, VerticalAlignment = VerticalAlignment.Center }.WithFeedbackId("DirectoryNavigationDialog.name");
+        Grid.SetColumn(name, 1);
+        row.Children.Add(name);
+        var path = new TextBlock { Text = PathText.Display(favorite.Path), Foreground = UiPalette.Secondary, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.PrefixCharacterEllipsis }.WithFeedbackId("DirectoryNavigationDialog.path");
+        TrackLocation(path, favorite.Path);
+        Grid.SetColumn(path, 2);
+        row.Children.Add(path);
+        ToolTip.SetTip(row, favorite.Name + "\n" + favorite.Path);
+        return row;
+    }
+
+    private Grid BuildEditorRow()
+    {
         NameEditor.TextChanged += (_, _) => UpdateActions();
         ToolTip.SetTip(add, currentDirectory);
         add.Click += (_, _) => AddCurrent();
         rename.Click += (_, _) => RenameSelection();
         remove.Click += (_, _) => RemoveSelection();
-        editorRow = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto,Auto"), ColumnSpacing = 8 }.WithFeedbackId("DirectoryNavigationDialog.content");
-        editorRow.Children.Add(new TextBlock { Text = "Favorite name", VerticalAlignment = VerticalAlignment.Center }.WithFeedbackId("DirectoryNavigationDialog.content.2"));
+        var row = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,*,Auto,Auto,Auto"), ColumnSpacing = 8 }.WithFeedbackId("DirectoryNavigationDialog.content");
+        row.Children.Add(new TextBlock { Text = "Favorite name", VerticalAlignment = VerticalAlignment.Center }.WithFeedbackId("DirectoryNavigationDialog.content.2"));
         var editorControls = new Control[] { NameEditor, rename, add, remove };
         for (var i = 0; i < editorControls.Length; i++)
         {
             Grid.SetColumn(editorControls[i], i + 1);
-            editorRow.Children.Add(editorControls[i]);
+            row.Children.Add(editorControls[i]);
         }
-        open.Click += (_, _) => OpenSelection();
-        cancel.Click += (_, _) => Close();
+        return row;
+    }
+
+    private Grid BuildLayout(Grid columns)
+    {
         var buttons = UiLayout.Actions(open, cancel);
         var layout = new Grid { Margin = UiPalette.FormMargin, RowDefinitions = new RowDefinitions("*,Auto,Auto,Auto,Auto"), RowSpacing = 8 }.WithFeedbackId("DirectoryNavigationDialog.layout");
         layout.Children.Add(columns);
@@ -156,11 +194,7 @@ public sealed partial class DirectoryNavigationDialog : Window
         layout.Children.Add(message);
         Grid.SetRow(buttons, 4);
         layout.Children.Add(buttons);
-        Content = layout;
-        ActivateList(activeList);
-        AddHandler(GotFocusEvent, (_, _) => UpdateActions(), RoutingStrategies.Bubble);
-        AddHandler(KeyDownEvent, (_, e) => HandleKey(e, comments, lists), RoutingStrategies.Tunnel);
-        AddHandler(TextInputEvent, (_, e) => HandleSearchText(e, comments), RoutingStrategies.Tunnel);
+        return layout;
     }
 
     internal static readonly ShortcutGroup Keys = new(ShortcutCategory.History);
@@ -175,46 +209,47 @@ public sealed partial class DirectoryNavigationDialog : Window
         var inList = lists.Any(list => list.IsKeyboardFocusWithin);
         if (Dismiss.Matches(e))
         {
-            if (NameSearchPrefix.Length > 0)
-                ResetNameSearch();
-            else
-                Close();
+            DismissSearchOrClose();
             e.Handled = true;
-            return;
         }
-        if (HandleNavigationShortcut(e))
-        {
+        else if (HandleNavigationShortcut(e))
             e.Handled = true;
-            return;
-        }
-        if (e.Key == Key.Enter)
+        else if (e.Key == Key.Enter)
         {
             if (ConfirmSelection(inList))
                 e.Handled = true;
-            return;
         }
-        if (IsOpening)
-            return;
-        if (inList && (PreviousList.Matches(e) || NextList.Matches(e)))
+        else if (!IsOpening)
+            HandleBrowsingKey(e, inList, lists);
+    }
+
+    private void HandleBrowsingKey(KeyEventArgs e, bool inList, ListBox[] lists)
+    {
+        if (inList && HandleListKey(e, lists))
+            e.Handled = true;
+        else if (Favorites.IsKeyboardFocusWithin)
+            e.Handled = FavoriteKeys.Route(this, e);
+    }
+
+    private void DismissSearchOrClose()
+    {
+        if (NameSearchPrefix.Length > 0)
+            ResetNameSearch();
+        else
+            Close();
+    }
+
+    private bool HandleListKey(KeyEventArgs e, ListBox[] lists)
+    {
+        if (PreviousList.Matches(e) || NextList.Matches(e))
         {
             ResetNameSearch();
-            ActivateList(lists[Math.Clamp(Array.IndexOf(lists, activeList) + (PreviousList.Matches(e) ? -1 : 1), 0, lists.Length - 1)]);
+            var step = PreviousList.Matches(e) ? -1 : 1;
+            ActivateList(lists[Math.Clamp(Array.IndexOf(lists, activeList) + step, 0, lists.Length - 1)]);
             FocusSelection();
-            e.Handled = true;
-            return;
+            return true;
         }
-        if (inList && HandleListMovement(e))
-        {
-            e.Handled = true;
-            return;
-        }
-        if (inList && HandleSearchKey(e))
-        {
-            e.Handled = true;
-            return;
-        }
-        if (Favorites.IsKeyboardFocusWithin)
-            e.Handled = FavoriteKeys.Route(this, e);
+        return HandleListMovement(e) || HandleSearchKey(e);
     }
 
     private bool HandleNavigationShortcut(KeyEventArgs e)

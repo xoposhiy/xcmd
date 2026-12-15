@@ -31,10 +31,7 @@ public sealed partial class DirectoryNavigationDialog
         suppressSearchText = false;
         if (NameSearchPrefix.Length > 0 && e.KeyModifiers == KeyModifiers.None && e.Key is Key.Up or Key.Down)
         {
-            var matches = activeList.Items.Cast<object>().Where(MatchesSearch).ToArray();
-            var index = Array.IndexOf(matches, activeList.SelectedItem);
-            if (matches.Length > 0)
-                SelectSearchResult(matches[(index + (e.Key == Key.Down ? 1 : matches.Length - 1) + matches.Length) % matches.Length]);
+            SelectNextSearchMatch(e.Key == Key.Down);
             return true;
         }
         if (e.KeyModifiers.HasFlag(KeyModifiers.Control) || e.KeyModifiers.HasFlag(KeyModifiers.Meta))
@@ -49,13 +46,27 @@ public sealed partial class DirectoryNavigationDialog
                 ResetNameSearch();
             return false;
         }
-        var text = string.IsNullOrEmpty(e.KeySymbol) ? stroke.Fallback : e.KeySymbol;
+        AppendSearchStroke(stroke, e.KeySymbol);
+        return true;
+    }
+
+    private void SelectNextSearchMatch(bool down)
+    {
+        var matches = activeList.Items.Cast<object>().Where(MatchesSearch).ToArray();
+        if (matches.Length == 0)
+            return;
+        var index = Array.IndexOf(matches, activeList.SelectedItem);
+        SelectSearchResult(matches[(index + (down ? 1 : matches.Length - 1) + matches.Length) % matches.Length]);
+    }
+
+    private void AppendSearchStroke(KeyboardLayouts.Stroke stroke, string? keySymbol)
+    {
+        var text = string.IsNullOrEmpty(keySymbol) ? stroke.Fallback : keySymbol;
         var preview = NameSearchPrefix + text;
         var strokes = searchStrokes.Append(stroke).ToArray();
         if (AppendSearch(text, physicalSearch ? new[] { preview }.Concat(KeyboardLayouts.PhysicalPrefixes(strokes)) : KeyboardLayouts.PrefixCandidates(preview)))
             searchStrokes.Add(stroke);
         suppressSearchText = true;
-        return true;
     }
 
     private void HandleSearchText(TextInputEventArgs e, FeedbackController comments)

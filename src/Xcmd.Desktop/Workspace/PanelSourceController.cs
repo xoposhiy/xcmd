@@ -75,7 +75,7 @@ internal sealed partial class PanelSourceController
         foreach (var drive in drives)
             AddItem(drive, !panel.ShowsSpecialSource && drive == root, () => host.Ui.Execute(async () =>
             {
-                if (!await panel.LoadAsync(panel.Session.DirectoryForDrive(drive), nearestExistingParent: true))
+                if (!await panel.LoadNearestExistingAsync(panel.Session.DirectoryForDrive(drive)))
                 {
                     host.Ui.SetError(panel.Session.Error);
                     return;

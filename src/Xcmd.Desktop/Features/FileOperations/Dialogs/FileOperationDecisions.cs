@@ -13,30 +13,32 @@ internal sealed class FileOperationDecisions(OperationDialogHost host, IFileOper
 {
     public event Action<FileOperationRequest>? Confirmed;
 
-    public void ShowTransfer(FileOperationKind kind, FileEntry[] selected, string sourceDirectory, string targetDirectory, bool samePanel)
+    public void ShowTransfer(FileTransferDraft draft)
     {
-        var dialog = new FileTransferDialog(kind, selected, targetDirectory, host.Feedback, samePanel) { Background = host.Window.Background }.WithFeedbackId("CommanderWindow.FileOperations.dialog");
+        var dialog = new FileTransferDialog(draft, host.Feedback) { Background = host.Window.Background }.WithFeedbackId("CommanderWindow.FileOperations.dialog");
         TrackConfirmation(dialog);
-        dialog.Submitted += text => ui.Execute(async () =>
-        {
-            if (dialog.IsSubmitting)
-                return;
-            dialog.IsSubmitting = true;
-            try
-            {
-                var request = await FileTransferPlanner.PlanAsync(store, kind, selected, sourceDirectory, text, CancellationToken.None);
-                if (!dialog.IsVisible)
-                    return;
-                dialog.Close();
-                Confirmed?.Invoke(request);
-            }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-            {
-                dialog.Error.Text = error.Message;
-            }
-            finally { dialog.IsSubmitting = false; }
-        });
+        dialog.Submitted += text => ui.Execute(() => SubmitTransferAsync(dialog, draft, text));
         _ = dialog.ShowDialog(host.Window);
+    }
+
+    private async Task SubmitTransferAsync(FileTransferDialog dialog, FileTransferDraft draft, string destination)
+    {
+        if (dialog.IsSubmitting)
+            return;
+        dialog.IsSubmitting = true;
+        try
+        {
+            var request = await FileTransferPlanner.PlanAsync(store, draft.Kind, draft.Sources, draft.SourceDirectory, destination, CancellationToken.None);
+            if (!dialog.IsVisible)
+                return;
+            dialog.Close();
+            Confirmed?.Invoke(request);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            dialog.Error.Text = error.Message;
+        }
+        finally { dialog.IsSubmitting = false; }
     }
 
     public void ShowDelete(FileOperationRequest request)

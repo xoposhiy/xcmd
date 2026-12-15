@@ -63,20 +63,9 @@ internal sealed class PanelFileTable
         }.WithFeedbackId("PanelView.Table");
         Selection = new PanelSelection(Table, () => Rows, NotifyStateChanged);
         Table.CurrentIndex = () => Selection.Current is { } row ? Rows.IndexOf(row) : -1;
-        Table.MoveTo = (index, key, extend) =>
-        {
-            var previous = Selection.Current;
-            Selection.MoveTo(index, key, extend);
-            if (previous != Selection.Current || extend && previous is { Entry.IsParent: false })
-                WorkedInDirectory?.Invoke();
-        };
+        Table.MoveTo = MoveCursor;
         AutomationProperties.SetAutomationId(Table, id + ".files");
-        Table.Columns.Add(Column(SortField.Name, "Name", new GridLength(1, GridUnitType.Star), name: true));
-        Table.Columns.Add(Column(SortField.Extension, "Type", new GridLength(64)));
-        Table.Columns.Add(Column(SortField.Size, "Size", new GridLength(88)));
-        Table.Columns.Add(gitColumn);
-        Table.Columns.Add(Column(SortField.Modified, "Modified", new GridLength(145)));
-
+        AddColumns(gitColumn);
         LogPresentation = new GitLogPresentation(Table);
         Columns = new FilePanelColumns(Table, LogPresentation);
         Columns.Reset();
@@ -84,6 +73,29 @@ internal sealed class PanelFileTable
         Table.TemplateApplied += (_, _) => headersConfigured = false;
         Table.LayoutUpdated += (_, _) => { if (!headersConfigured) ConfigureHeaders(); };
         Table.SelectionChanged += (_, _) => NotifyStateChanged();
+        ConnectPointerAndFocus();
+        Table.RowOpened += () => OpenRequested?.Invoke();
+    }
+
+    private void MoveCursor(int index, Key key, bool extend)
+    {
+        var previous = Selection.Current;
+        Selection.MoveTo(index, key, extend);
+        if (previous != Selection.Current || extend && previous is { Entry.IsParent: false })
+            WorkedInDirectory?.Invoke();
+    }
+
+    private void AddColumns(TableViewColumn gitColumn)
+    {
+        Table.Columns.Add(Column(SortField.Name, "Name", new GridLength(1, GridUnitType.Star), name: true));
+        Table.Columns.Add(Column(SortField.Extension, "Type", new GridLength(64)));
+        Table.Columns.Add(Column(SortField.Size, "Size", new GridLength(88)));
+        Table.Columns.Add(gitColumn);
+        Table.Columns.Add(Column(SortField.Modified, "Modified", new GridLength(145)));
+    }
+
+    private void ConnectPointerAndFocus()
+    {
         Table.GotFocus += (_, e) =>
         {
             if (RowAt(e.Source) is { } row)
@@ -108,10 +120,9 @@ internal sealed class PanelFileTable
             if (e.GetCurrentPoint(Table).Properties.IsLeftButtonPressed && RowAt(e.Source) is { Entry.IsParent: false })
                 WorkedInDirectory?.Invoke();
         }, RoutingStrategies.Tunnel);
-        Table.RowOpened += () => OpenRequested?.Invoke();
     }
 
-    public void ReplaceRows(PanelSession session, List<FileRow> rows, bool showMeasurements, string[] selected, string? current)
+    public void ReplaceRows(PanelSession session, List<FileRow> rows, bool showMeasurements, PanelRowSelection selection)
     {
         Selection.ResetRange();
         Columns.ShowLocation(session);
@@ -121,7 +132,7 @@ internal sealed class PanelFileTable
         RowsPublished?.Invoke();
         Columns.UpdateRows(Rows);
         panelRows.RefreshNameMatches();
-        Selection.ApplyRows(selected, current);
+        Selection.ApplyRows(selection.SelectedNames, selection.CurrentName);
         NotifyStateChanged();
     }
 
@@ -133,7 +144,7 @@ internal sealed class PanelFileTable
         var index = current == null ? 0 : Rows.IndexOf(current);
         var focused = Table.IsKeyboardFocusWithin;
         var offset = ScrollOffset;
-        ReplaceRows(session, rows, showMeasurements, selected, current?.Name);
+        ReplaceRows(session, rows, showMeasurements, new(selected, current?.Name));
         Selection.RestoreRefreshCursor(current?.Name, index, selected.Length > 0);
         SetScroll(offset);
         Table.UpdateLayout();

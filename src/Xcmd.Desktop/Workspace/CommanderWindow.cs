@@ -188,8 +188,8 @@ public sealed partial class CommanderWindow : Window
         viewing.ViewerClosed += OnViewerClosed;
         viewing.ThemeChanged += () => Execute(NotifyViewerThemeChangedAsync);
         viewing.MissingAfterRestore += SetUpdateMessage;
-        GitHistory = new GitHistoryController(this, GetActivePanel, () => OppositePanel, Activate, ui,
-            () => LastError != null, CancelPanelLoads, viewing.ViewDocument);
+        GitHistory = new GitHistoryController(new GitHistoryHost(this, ui, () => LastError != null, CancelPanelLoads),
+            new GitPanels(GetActivePanel, () => OppositePanel, Activate), viewing.ViewDocument);
         FileSearch = new FileSearchController(this, Feedback, Trace.Add, archiveCacheRoot);
         FileSearch.OpenRequested += ShowFileSearch;
         operationStore = fileSystem as IFileOperationStore ?? new LocalFileOperations(fileSystem);
@@ -211,7 +211,8 @@ public sealed partial class CommanderWindow : Window
         var sourceActions = new PanelSourceActions(PreparePanelSource, BeginLaunchKey, RouteLocationKey,
             ViewCurrent, ViewLocalFile, LaunchExternalAsync, HideKeyboardHelp);
         panelSources = new PanelSourceController(host, sourceActions, agentSessions, agentSkills);
-        panelClipboard = new PanelClipboardController(this, operationStore, Operations, [Left, Right], ui);
+        var shellContext = new ShellInteractionContext(this, [Left, Right], Activate, ui, RecordActivity);
+        panelClipboard = new PanelClipboardController(shellContext, operationStore, Operations);
         directorySizes = new(SetStatusMessage);
         AttachPanelEvents();
         frame = new CommanderFrame(this, mainMenu = BuildMenu(), status, updateMessage, () => ReleaseCaption, () => UptimeText);
@@ -221,10 +222,9 @@ public sealed partial class CommanderWindow : Window
         root.Children.Add(frame.BuildLayout(Left, Right, OperationsView, CommandLine, viewing.QuickViewControl, keyboardHelp, panelSources.FilterHost));
         Content = root;
         WorkspaceGitActions.Attach(host, operationDialogs, () => GitHistory.Open(selectedItem: false), RestoreFocusAfterGitAction, LaunchExternalAsync, tools.Claude);
-        var shellContext = new ShellInteractionContext(this, [Left, Right], Activate, ui, RecordActivity);
         var packing = new ZipPackingController(operationDialogs, operationStore, Operations, Execute, () => HasOpenDialog);
-        shell.Attach(shellContext, packing, () => !Feedback.IsActive && !HasOpenDialog,
-            () => !Feedback.IsActive && !HasOpenDialog && !IsMenuOpen, EndPointerDrag);
+        shell.Attach(shellContext, packing, new ShellInputPolicy(() => !Feedback.IsActive && !HasOpenDialog,
+            () => !Feedback.IsActive && !HasOpenDialog && !IsMenuOpen, EndPointerDrag));
         AttachWindowEvents();
         Left.SetActive(true);
         RefreshUptime();
@@ -595,7 +595,7 @@ public sealed partial class CommanderWindow : Window
             if (dialog.IsOpening)
                 return;
             dialog.SetOpening(true);
-            var loaded = await panel.LoadAsync(directory, nearestExistingParent: true);
+            var loaded = await panel.LoadNearestExistingAsync(directory);
             dialog.SetOpening(false);
             if (!dialog.IsVisible)
                 return;

@@ -95,10 +95,10 @@ internal sealed class GitCommitMessageView : Border
     public void Update(PanelSession session, FileEntry? entry)
     {
         var directory = GitPath.IsEntry(session.DirectoryPath) ? GitPath.Parse(session.DirectoryPath) : null;
-        var snapshot = directory != null && directory.Revision.Length > 0;
-        var visible = snapshot || directory?.Kind == "log";
+        var snapshot = IsSnapshot(directory);
+        var visible = ShowsMessage(directory);
         UpdateVisibility(visible);
-        var path = MessagePath(session.DirectoryPath, directory, entry, snapshot, visible);
+        var path = MessagePath(session.DirectoryPath, directory, entry);
         if (messagePath == path)
             return;
         messagePath = path;
@@ -107,20 +107,25 @@ internal sealed class GitCommitMessageView : Border
         ToolTip.SetTip(title, null);
         Editor.Foreground = UiPalette.Text;
         if (!visible || path == null || !GitPath.IsEntry(path) || !snapshot && entry?.IsParent == true)
-        {
             ShowNavigationMessage(session, visible);
-            return;
-        }
-        var location = GitPath.Parse(path);
-        if (location.Revision.Length == 0)
-        {
-            title.Text = entry?.Name ?? "Commit message";
-            Editor.Text = location.Kind == "working" ? $"Uncommitted changes in this history scope. Press {PanelShortcuts.ViewKey.Keys} to view the changed files."
-                : "Press Enter to load more commits.";
-            return;
-        }
-        if (session.FileSystem is not GitFileSystem files)
-            return;
+        else if (GitPath.Parse(path) is { Revision.Length: 0 } location)
+            ShowRowWithoutCommit(location, entry);
+        else if (session.FileSystem is GitFileSystem files)
+            ShowCommit(files, path);
+    }
+
+    private static bool IsSnapshot(GitLocation? directory) => directory != null && directory.Revision.Length > 0;
+    private static bool ShowsMessage(GitLocation? directory) => IsSnapshot(directory) || directory?.Kind == "log";
+
+    private void ShowRowWithoutCommit(GitLocation location, FileEntry? entry)
+    {
+        title.Text = entry?.Name ?? "Commit message";
+        Editor.Text = location.Kind == "working" ? $"Uncommitted changes in this history scope. Press {PanelShortcuts.ViewKey.Keys} to view the changed files."
+            : "Press Enter to load more commits.";
+    }
+
+    private void ShowCommit(GitFileSystem files, string path)
+    {
         var commit = files.Commit(path);
         title.Text = commit.ShortId + " · " + commit.Author + " · " + commit.Date.ToLocalTime().ToString("yyyy-MM-dd HH:mm");
         ToolTip.SetTip(title, title.Text);
@@ -140,11 +145,11 @@ internal sealed class GitCommitMessageView : Border
         listRow.MinHeight = visible ? 84 : 0;
     }
 
-    private static string? MessagePath(string path, GitLocation? directory, FileEntry? entry, bool snapshot, bool visible)
+    private static string? MessagePath(string path, GitLocation? directory, FileEntry? entry)
     {
-        if (snapshot)
+        if (IsSnapshot(directory))
             return GitPath.Commit(directory!.Repository, directory.Context, directory.Revision);
-        if (!visible)
+        if (!ShowsMessage(directory))
             return null;
         return entry?.IsParent == true ? path : entry?.FullPath;
     }
@@ -162,12 +167,8 @@ internal sealed class GitCommitMessageView : Border
         try
         {
             var message = await files.CommitMessageAsync(path, next.Token);
-            if (next.IsCancellationRequested || messagePath != path)
-                return;
-            Editor.Text = message;
-            Editor.CaretIndex = 0;
-            Editor.SelectionStart = 0;
-            Editor.SelectionEnd = 0;
+            if (!next.IsCancellationRequested && messagePath == path)
+                ShowMessageFromStart(message);
         }
         catch (OperationCanceledException) when (next.IsCancellationRequested) { }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException)
@@ -187,6 +188,14 @@ internal sealed class GitCommitMessageView : Border
             }
             next.Dispose();
         }
+    }
+
+    private void ShowMessageFromStart(string message)
+    {
+        Editor.Text = message;
+        Editor.CaretIndex = 0;
+        Editor.SelectionStart = 0;
+        Editor.SelectionEnd = 0;
     }
 
     public void HandleKey(KeyEventArgs e, Action focusList)

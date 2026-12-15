@@ -85,12 +85,7 @@ public sealed class GitStatusView : Border
         workflows = new GitWorkflowIndicator(workflowCache).WithFeedbackId("GitStatusView.workflows");
         this.reader = reader ?? new GitStatusReader();
         Name = id + "Git";
-        AutomationProperties.SetAutomationId(this, id + ".git");
-        AutomationProperties.SetAutomationId(branch, id + ".git.branch");
-        AutomationProperties.SetAutomationId(state, id + ".git.status");
-        AutomationProperties.SetAutomationId(remote, id + ".git.remote");
-        AutomationProperties.SetAutomationId(arrow, id + ".git.arrow");
-        AutomationProperties.SetAutomationId(workflows, id + ".git.workflows");
+        SetAutomationIds(id);
         workflows.Click += (_, _) =>
         {
             if (DirectoryReady.IsCompletedSuccessfully && workflows.RunUrl is { } url && Status?.Root is { } root)
@@ -103,6 +98,32 @@ public sealed class GitStatusView : Border
         ClipToBounds = true;
         VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center;
         IsVisible = false;
+        ActionsButton.Content = BuildButtonContent();
+        Child = BuildIndicators();
+        ActionsButton.Name = id + "GitActions";
+        CommitCommand.Name = id + "GitCommit";
+        ToolTip.SetTip(CommitCommand, "Open Claude Code to commit all changes in this repository.");
+        BuildActionsMenu();
+        ActionsButton.Click += (_, _) => { if (Status != null) Actions.Open(ActionsButton); };
+        timer.Tick += (_, _) => Refresh();
+        AttachedToVisualTree += (_, _) => { timer.Start(); Refresh(); };
+        DetachedFromVisualTree += (_, _) => { timer.Stop(); request?.Cancel(); };
+    }
+
+    private void SetAutomationIds(string id)
+    {
+        AutomationProperties.SetAutomationId(this, id + ".git");
+        AutomationProperties.SetAutomationId(branch, id + ".git.branch");
+        AutomationProperties.SetAutomationId(state, id + ".git.status");
+        AutomationProperties.SetAutomationId(remote, id + ".git.remote");
+        AutomationProperties.SetAutomationId(arrow, id + ".git.arrow");
+        AutomationProperties.SetAutomationId(workflows, id + ".git.workflows");
+        AutomationProperties.SetAutomationId(ActionsButton, id + ".git.actions");
+        AutomationProperties.SetAutomationId(CommitCommand, id + ".git.commit");
+    }
+
+    private Grid BuildButtonContent()
+    {
         var grid = new Grid { ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*,Auto"), VerticalAlignment = Avalonia.Layout.VerticalAlignment.Center }.WithFeedbackId("GitStatusView.grid");
         grid.Children.Add(remote);
         Grid.SetColumn(branch, 1);
@@ -111,17 +132,20 @@ public sealed class GitStatusView : Border
         grid.Children.Add(state);
         Grid.SetColumn(arrow, 3);
         grid.Children.Add(arrow);
-        ActionsButton.Content = grid;
+        return grid;
+    }
+
+    private Grid BuildIndicators()
+    {
         var indicators = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto"), HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Left }.WithFeedbackId("GitStatusView.indicators");
         indicators.Children.Add(ActionsButton);
         Grid.SetColumn(workflows, 1);
         indicators.Children.Add(workflows);
-        Child = indicators;
-        ActionsButton.Name = id + "GitActions";
-        AutomationProperties.SetAutomationId(ActionsButton, id + ".git.actions");
-        AutomationProperties.SetAutomationId(CommitCommand, id + ".git.commit");
-        CommitCommand.Name = id + "GitCommit";
-        ToolTip.SetTip(CommitCommand, "Open Claude Code to commit all changes in this repository.");
+        return indicators;
+    }
+
+    private void BuildActionsMenu()
+    {
         var recent = Enumerable.Range(0, GitBranches.RecentBranchLimit).Select(_ => GitBranchMenu.Create(name =>
         {
             if (actionRoot != null && Status?.Root == actionRoot)
@@ -144,11 +168,7 @@ public sealed class GitStatusView : Border
             UpdateRemoteMenu(Status);
             GitBranchMenu.Show(recent, Status);
         };
-        ActionsButton.Click += (_, _) => { if (Status != null) Actions.Open(ActionsButton); };
         CommitCommand.Click += (_, _) => { if (actionDirectory.Length > 0) CommitRequested?.Invoke(actionDirectory); };
-        timer.Tick += (_, _) => Refresh();
-        AttachedToVisualTree += (_, _) => { timer.Start(); Refresh(); };
-        DetachedFromVisualTree += (_, _) => { timer.Stop(); request?.Cancel(); };
     }
 
     private void BindRemoteCommands()
@@ -270,14 +290,22 @@ public sealed class GitStatusView : Border
         state.Inlines!.Clear();
         statusText = "";
         if (value == null)
-        {
-            Actions.Close();
-            branch.Text = "";
-            ToolTip.SetTip(ActionsButton, null);
-            AutomationProperties.SetName(this, "");
-            AutomationProperties.SetName(ActionsButton, "");
-            return;
-        }
+            ShowNoRepository();
+        else
+            ShowRepository(value);
+    }
+
+    private void ShowNoRepository()
+    {
+        Actions.Close();
+        branch.Text = "";
+        ToolTip.SetTip(ActionsButton, null);
+        AutomationProperties.SetName(this, "");
+        AutomationProperties.SetName(ActionsButton, "");
+    }
+
+    private void ShowRepository(GitStatus value)
+    {
         branch.Text = value.Branch;
         var clean = value.Staged + value.Changed + value.Untracked + value.Deleted + value.Conflicts == 0;
         branch.Foreground = clean ? UiPalette.Success : UiPalette.Focus;

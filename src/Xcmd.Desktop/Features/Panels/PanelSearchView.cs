@@ -60,7 +60,7 @@ internal sealed class PanelSearchView(PanelSession session, PanelContentLoader l
     }
 
     public void ShowRows(string[] selected, string? current) =>
-        table.ReplaceRows(session, CreateRows(), showMeasurements: false, selected, current);
+        table.ReplaceRows(session, CreateRows(), showMeasurements: false, new(selected, current));
 
     private List<FileRow> CreateRows() => results!.Sort(session.SortOrder).Select(row => new FileRow(row.Entry, row.Label)).ToList();
 
