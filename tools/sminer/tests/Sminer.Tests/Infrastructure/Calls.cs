@@ -99,6 +99,16 @@ public static class Calls
         },
     }.ToJsonString();
 
+    public static string[] ClaudeNativeWrite(string tool, string result, bool failed = false) =>
+    [
+        $$$"""
+        {"type":"assistant","cwd":"C:/repo","message":{"content":[{"type":"tool_use","id":"toolu_1","name":"{{{tool}}}","input":{"file_path":"notes.txt"}}]}}
+        """,
+        $$$"""
+        {"type":"user","toolUseResult":{{{result}}},"message":{"content":[{"type":"tool_result","tool_use_id":"toolu_1","is_error":{{{(failed ? "true" : "false")}}},"content":"File operation finished."}]}}
+        """,
+    ];
+
     public static string CodexFunctionCall(string callId, string command) => new JsonObject
     {
         ["type"] = "response_item",

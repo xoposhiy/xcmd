@@ -32,29 +32,28 @@ public static class CallLabeler
     {
         var input = new CallLines(call.Input);
         var output = new CallLines(call.Output);
-        var candidatesWithImage = candidates.ToList();
-        var suffixMentions = PathMentions.FindAccessed(call.Input + "\n" + call.Output, candidatesWithImage
+        var available = candidates.ToList();
+        var suffixMentions = PathMentions.FindAccessed(call.Input + "\n" + call.Output, available
             .Where(candidate => candidate.Accesses != AccessKind.None)
             .Select(candidate => (candidate.Path, candidate.Accesses))).ToHashSet(StringComparer.OrdinalIgnoreCase);
-        for (var index = 0; index < candidatesWithImage.Count; index++)
+        for (var index = 0; index < available.Count; index++)
         {
-            var candidate = candidatesWithImage[index];
+            var candidate = available[index];
             if (suffixMentions.Contains(candidate.Path))
-                candidatesWithImage[index] = candidate with
+                available[index] = candidate with
                 {
                     Mentioned = true
                 };
         }
-        var imageRead = ImageReadLabel(call, candidatesWithImage);
-        if (imageRead != null && !candidatesWithImage.Any(candidate => SamePath(candidate.Path, imageRead.Path)))
-            candidatesWithImage.Add(new Candidate(imageRead.Path, AccessKind.None, true, null));
-        var files = candidatesWithImage
+        var imageRead = ToolResultLabel(available, call.DeliveredImagePath, FileAction.ReadFull);
+        var confirmedWrite = call.ConfirmedWrite is { } write ? ToolResultLabel(available, write.Path, write.Action) : null;
+        var files = available
             .Select(candidate => (Candidate: candidate, Lines: candidate.Content is { } content ? new FileLines(content) : null))
             .ToList();
-        var labels = Label(input, output, files, imageRead);
+        var labels = Label(input, output, files, imageRead, confirmedWrite);
         var written = files.Where(file => file.Candidate is { Written: true, Mentioned: true } && file.Lines is { Count: > 0 }).ToList();
         var relevant = files
-            .Where(file => file.Candidate.Mentioned || imageRead != null && SamePath(file.Candidate.Path, imageRead.Path)
+            .Where(file => file.Candidate.Mentioned || MatchesPath(imageRead, file.Candidate) || MatchesPath(confirmedWrite, file.Candidate)
                 || file.Lines is { } lines && (lines.SharesAnyLine(input) || lines.SharesAnyLine(output)
                     || file.Candidate.Read && written.Any(copy => copy.Lines!.SameLines(lines))))
             .Select(file => file.Candidate)
@@ -62,21 +61,30 @@ public static class CallLabeler
         return (labels, relevant);
     }
 
-    private static FileLabel? ImageReadLabel(CallText call, IReadOnlyList<Candidate> candidates)
+    private static FileLabel? ToolResultLabel(List<Candidate> candidates, string? path, FileAction action)
     {
-        if (call.DeliveredImagePath is not { } path)
+        if (path == null)
             return null;
-        var candidate = candidates.FirstOrDefault(file => SamePath(file.Path, path)) ?? new(path, AccessKind.None, true, null);
+        var candidate = candidates.FirstOrDefault(file => SamePath(file.Path, path));
+        if (candidate == null)
+        {
+            candidate = new(path, AccessKind.None, true, null);
+            candidates.Add(candidate);
+        }
         return Labeled(candidate with
         {
             Mentioned = true
-        }, FileAction.ReadFull, Coverage.Empty, LabelBasis.ToolResult);
+        }, action, Coverage.Empty, LabelBasis.ToolResult);
     }
+
+    private static bool MatchesPath(FileLabel? label, Candidate candidate) =>
+        label != null && SamePath(label.Path, candidate.Path);
 
     private static bool SamePath(string first, string second) =>
         string.Equals(first.Replace('\\', '/'), second.Replace('\\', '/'), StringComparison.OrdinalIgnoreCase);
 
-    private static IReadOnlyList<FileLabel> Label(CallLines input, CallLines output, List<(Candidate Candidate, FileLines? Lines)> files, FileLabel? imageRead)
+    private static IReadOnlyList<FileLabel> Label(CallLines input, CallLines output, List<(Candidate Candidate, FileLines? Lines)> files,
+        FileLabel? imageRead, FileLabel? confirmedWrite)
     {
         var reads = ExplainOutput(output, files);
 
@@ -85,7 +93,7 @@ public static class CallLabeler
             labels.Add(imageRead);
         foreach (var (candidate, lines) in files)
         {
-            var found = imageRead != null && SamePath(candidate.Path, imageRead.Path);
+            var found = MatchesPath(imageRead, candidate);
             if (!found && reads.TryGetValue(candidate, out var read))
             {
                 var coverage = read.Coverage(output, MaxSamples);
@@ -93,7 +101,9 @@ public static class CallLabeler
                 labels.Add(Labeled(candidate, action, coverage, LabelBasis.Content));
                 found = true;
             }
-            if (candidate is { Written: true, Mentioned: true } && WriteLabel(candidate, lines, input, files) is { } write)
+            var observedWrite = candidate is { Written: true, Mentioned: true } ? WriteLabel(candidate, lines, input, files) : null;
+            var write = MatchesPath(confirmedWrite, candidate) && observedWrite?.Action != confirmedWrite?.Action ? confirmedWrite : observedWrite;
+            if (write != null)
             {
                 labels.Add(write);
                 found = true;

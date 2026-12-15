@@ -148,8 +148,14 @@ is not mentioned, and a read file goes before a file that was only opened.
 
 ### Writes
 
-A write action needs a written file (`write`, `replace`, or `modified`) that
-the call text mentions.
+Claude Code records a structured result when a native `Edit` or `Write`
+succeeds. The result names the target and confirms the edit or replacement.
+When the target matches the request, the collector labels `Edit` as
+`Write.Part` and `Write` as `Write.Full`. This also works when ETW misses the
+save through a temporary file.
+
+Otherwise, a write action needs a written file (`write`, `replace`, or
+`modified`) that the call text mentions.
 
 | Condition | Label |
 | --- | --- |
@@ -174,9 +180,10 @@ A file can get a read action and a write action in one call. A file that the
 call both reads and writes is compared in the state after the call. This can
 give wrong labels, and the dataset accepts this.
 
-Each label records its basis: `content` for lines in the call text,
-`accesses` for a write that the access kinds decide, and `mention` for a path
-without action.
+Each label records its basis. `content` records lines in the call text,
+`accesses` records a write based on access kinds, and `mention` records a
+path without an action. `toolresult` records an image delivery or a confirmed
+write when the other evidence does not establish the action.
 
 ## Dataset
 

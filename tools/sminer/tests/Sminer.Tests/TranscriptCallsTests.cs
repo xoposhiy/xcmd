@@ -59,6 +59,36 @@ public class TranscriptCallsTests
         Assert.Null(TranscriptCalls.Find([ClaudeToolUse("toolu_1", "cat README.md")], "toolu_1"));
     }
 
+    [Theory]
+    [InlineData("Edit", """{"filePath":"C:/repo/notes.txt","oldString":"previous","newString":"updated"}""", FileAction.WritePart)]
+    [InlineData("Write", """{"filePath":"C:/repo/notes.txt","type":"create","content":""}""", FileAction.WriteFull)]
+    [InlineData("Write", """{"filePath":"C:/repo/notes.txt","type":"update","content":"updated"}""", FileAction.WriteFull)]
+    public void Claude_confirms_a_write_when_the_file_events_are_missing(string tool, string result, FileAction action)
+    {
+        var call = TranscriptCalls.Find(ClaudeNativeWrite(tool, result), "toolu_1");
+
+        Assert.NotNull(call);
+        var label = Assert.Single(CallLabeler.Label(call, []));
+        Assert.Equal(@"C:\repo\notes.txt", label.Path);
+        Assert.Equal(action, label.Action);
+        Assert.Equal(LabelBasis.ToolResult, label.Basis);
+        Assert.Equal(AccessKind.None, label.Accesses);
+    }
+
+    [Theory]
+    [InlineData("Edit", """{"filePath":"C:/repo/notes.txt","oldString":"previous","newString":"updated"}""", true)]
+    [InlineData("Edit", """{"filePath":"C:/repo/other.txt","oldString":"previous","newString":"updated"}""", false)]
+    [InlineData("Edit", """{"filePath":"C:/repo/notes.txt","oldString":"previous","newString":"previous"}""", false)]
+    [InlineData("Edit", "null", false)]
+    [InlineData("Bash", """{"filePath":"C:/repo/notes.txt","oldString":"previous","newString":"updated"}""", false)]
+    public void A_Claude_write_needs_a_matching_successful_result(string tool, string result, bool failed)
+    {
+        var call = TranscriptCalls.Find(ClaudeNativeWrite(tool, result, failed), "toolu_1");
+
+        Assert.NotNull(call);
+        Assert.Empty(CallLabeler.Label(call, []));
+    }
+
     [Fact]
     public void Codex_function_output_is_decoded_from_embedded_json()
     {

@@ -673,7 +673,8 @@ function evidence(labels) {
     if (label.mentioned) sources.push("mention");
     const samples = (label.samples ?? []).map(escapeHtml).join("<br>");
     const size = label.size === 0 ? " · empty file" : label.evidence === 0 && label.size > 0 ? " · no evidence lines in the file" : "";
-    const detail = label.basis === "toolresult" ? "image returned by the tool" : `${label.matched}/${label.evidence} lines${size}`;
+    const toolResult = label.action?.startsWith("Write.") ? "write confirmed by the tool" : "image returned by the tool";
+    const detail = label.basis === "toolresult" ? toolResult : `${label.matched}/${label.evidence} lines${size}`;
     return `<div>${escapeHtml(label.action ?? "Path only")} · ${detail}
        ${sources.length ? " · " + escapeHtml(sources.join(", ")) : ""}</div>
        ${samples ? `<div class="samples">${samples}</div>` : ""}`;

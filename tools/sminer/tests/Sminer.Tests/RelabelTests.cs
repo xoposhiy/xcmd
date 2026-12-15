@@ -11,6 +11,33 @@ namespace Sminer.Tests;
 public sealed class RelabelTests
 {
     [Fact]
+    public void A_confirmed_Claude_edit_recovers_a_write_from_a_path_only_record()
+    {
+        using var directory = new TemporaryDirectory();
+        var store = new DatasetStore(directory.Root, AgentHomes.Current());
+        var path = InRepo("notes.txt");
+        directory.File("sessions/call.jsonl", Lines(ClaudeNativeWrite(
+            "Edit", """{"filePath":"C:/repo/notes.txt","oldString":"previous","newString":"updated"}""")));
+        var snapshot = store.SaveSnapshot("updated");
+        var savedCall = $$$"""
+            {"callId":"toolu_1","cwd":"C:/repo","transcript":"sessions/call.jsonl",
+             "labels":[{"path":"C:\\repo\\notes.txt","action":null}],
+             "candidates":[{"path":"C:\\repo\\notes.txt","accesses":[],"mentioned":true,"snapshot":"{{{snapshot}}}"}]}
+            """;
+        var file = directory.File("calls/saved.jsonl", savedCall.ReplaceLineEndings(""));
+
+        Assert.Equal(0, RelabelCommand.Run(directory.Root));
+
+        var row = JsonNode.Parse(File.ReadAllText(file))!.AsObject();
+        var label = Assert.Single(CallRecords.ReadLabels(row));
+        Assert.Equal(path, label["path"]!.GetValue<string>());
+        Assert.Equal("Write.Part", label["action"]!.GetValue<string>());
+        Assert.Equal("toolresult", label["basis"]!.GetValue<string>());
+        Assert.Equal("updated".Length, label["size"]!.GetValue<int>());
+        Assert.Empty(label["accesses"]!.AsArray());
+    }
+
+    [Fact]
     public void A_relative_suffix_recovers_a_read_from_a_saved_etw_snapshot()
     {
         using var directory = new TemporaryDirectory();

@@ -8,7 +8,7 @@ using Sminer.Labeling;
 namespace Sminer.Transcripts;
 
 /// <summary>
-/// Finds the text and any explicit image delivery for one recorded tool call.
+/// Finds the text and confirmed file actions for one recorded tool call.
 /// </summary>
 public static class TranscriptCalls
 {
@@ -36,37 +36,61 @@ public static class TranscriptCalls
                 Visit(recordObject, callId, call);
         }
         var imagePath = call.ImageReturned && !call.ClaudeResultFailed ? call.RequestedImagePath : null;
-        return call.HasResult ? new CallText(call.Input.ToString(), call.Output.ToString(), imagePath) : null;
+        return call.HasResult ? new CallText(call.Input.ToString(), call.Output.ToString(), imagePath, ConfirmedClaudeWrite(call)) : null;
     }
 
     private static void Visit(JsonObject record, string callId, Collector call)
     {
         if (record["message"]?["content"] is JsonArray blocks)
-            VisitClaude(blocks, JsonStrings.Value(record["cwd"]), callId, call);
+            VisitClaude(blocks, JsonStrings.Value(record["cwd"]), record["toolUseResult"] as JsonObject, callId, call);
         if (record["payload"] is JsonObject payload)
             VisitCodex(payload, callId, call);
     }
 
-    private static void VisitClaude(JsonArray blocks, string? cwd, string callId, Collector call)
+    private static void VisitClaude(JsonArray blocks, string? cwd, JsonObject? result, string callId, Collector call)
     {
         foreach (var block in blocks.OfType<JsonObject>())
         {
             var type = JsonStrings.Value(block["type"]);
             if (type == "tool_use" && JsonStrings.Value(block["id"]) == callId)
-            {
-                JsonStrings.Append(block["input"], call.Input);
-                if (JsonStrings.Value(block["name"]) == "Read" && block["input"] is JsonObject input &&
-                    input["offset"] == null && input["limit"] == null)
-                    call.RequestedImagePath = ResolvePath(JsonStrings.Value(input["file_path"]), cwd);
-            }
+                VisitClaudeInput(block, cwd, call);
             else if (type == "tool_result" && JsonStrings.Value(block["tool_use_id"]) == callId)
             {
                 JsonStrings.Append(block["content"], call.Output);
                 call.HasResult = true;
                 call.ClaudeResultFailed |= block["is_error"] is JsonValue error && error.TryGetValue<bool>(out var failed) && failed;
                 call.ImageReturned |= block["content"] is JsonArray content && content.OfType<JsonObject>().Any(IsImage);
+                call.ClaudeResult ??= result;
             }
         }
+    }
+
+    private static void VisitClaudeInput(JsonObject block, string? cwd, Collector call)
+    {
+        JsonStrings.Append(block["input"], call.Input);
+        if (block["input"] is not JsonObject input)
+            return;
+
+        var tool = JsonStrings.Value(block["name"]);
+        if (tool is not ("Read" or "Edit" or "Write") || ResolvePath(JsonStrings.Value(input["file_path"]), cwd) is not { } path)
+            return;
+
+        if (tool == "Read" && input["offset"] == null && input["limit"] == null)
+            call.RequestedImagePath = path;
+        if (tool is "Edit" or "Write")
+            call.RequestedWrite = new(path, cwd, tool == "Edit" ? FileAction.WritePart : FileAction.WriteFull);
+    }
+
+    private static ConfirmedWrite? ConfirmedClaudeWrite(Collector call)
+    {
+        if (call.ClaudeResultFailed || call.RequestedWrite is not { } request || call.ClaudeResult is not { } result ||
+            !string.Equals(request.Path, ResolvePath(JsonStrings.Value(result["filePath"]), request.WorkingDirectory), StringComparison.OrdinalIgnoreCase))
+            return null;
+
+        var confirmed = request.Action == FileAction.WritePart
+            ? JsonStrings.Value(result["oldString"]) is { } oldText && JsonStrings.Value(result["newString"]) is { } newText && oldText != newText
+            : JsonStrings.Value(result["type"]) is "create" or "update" && JsonStrings.Value(result["content"]) is not null;
+        return confirmed ? new ConfirmedWrite(request.Path, request.Action) : null;
     }
 
     private static bool IsImage(JsonObject block) =>
@@ -128,6 +152,14 @@ public static class TranscriptCalls
         {
             get; set;
         }
+        public ClaudeWriteRequest? RequestedWrite
+        {
+            get; set;
+        }
+        public JsonObject? ClaudeResult
+        {
+            get; set;
+        }
         public bool ImageReturned
         {
             get; set;
@@ -137,4 +169,6 @@ public static class TranscriptCalls
             get; set;
         }
     }
+
+    private sealed record ClaudeWriteRequest(string Path, string? WorkingDirectory, FileAction Action);
 }

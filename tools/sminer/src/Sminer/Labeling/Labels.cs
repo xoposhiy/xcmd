@@ -22,7 +22,10 @@ public static class FileActionNames
 /// <param name="Input">Arguments, script, or patch that the agent sent.</param>
 /// <param name="Output">Result text that the agent saw.</param>
 /// <param name="DeliveredImagePath">The requested file when the tool returned the whole image.</param>
-public sealed record CallText(string Input, string Output, string? DeliveredImagePath = null);
+/// <param name="ConfirmedWrite">A file write confirmed by the native tool result.</param>
+public sealed record CallText(string Input, string Output, string? DeliveredImagePath = null, ConfirmedWrite? ConfirmedWrite = null);
+
+public sealed record ConfirmedWrite(string Path, FileAction Action);
 
 [Flags]
 public enum AccessKind
@@ -70,7 +73,7 @@ public enum LabelBasis
 {
     /// <summary>File lines in the call text.</summary>
     Content,
-    /// <summary>The tool returned the requested image.</summary>
+    /// <summary>The tool returned the requested image or confirmed a file write.</summary>
     ToolResult,
 
     /// <summary>The file accesses of a written file whose new lines the call text does not show.</summary>
