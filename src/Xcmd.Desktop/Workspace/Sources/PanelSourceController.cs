@@ -6,27 +6,88 @@ using Xcmd.Core.Browsing;
 using Xcmd.Core.Commands;
 using Xcmd.Core.Sessions;
 using Xcmd.Core.Skills;
+using Xcmd.Desktop.Features.Feedback;
 using Xcmd.Desktop.Features.Panels;
 using Xcmd.Desktop.Shared.Platform;
-using Xcmd.Desktop.Workspace.Sources;
+using Xcmd.Desktop.Shared.Ui;
 using Xcmd.Infrastructure.AgentSkills;
 using Xcmd.Infrastructure.SessionCatalog;
 
-namespace Xcmd.Desktop.Workspace;
+namespace Xcmd.Desktop.Workspace.Sources;
 
 internal sealed record PanelSourceActions(Action<PanelView> Prepare, Func<Key, bool> BeginLaunchKey,
     Func<KeyEventArgs, bool> RouteLocationKey, Action ViewCurrent, Action<string> ViewLocalFile,
     Func<ExternalLaunch, Task> LaunchExternalAsync, Action HideKeyboardHelp);
 
+internal interface IPanelSourceHost
+{
+    Window Owner
+    {
+        get;
+    }
+    FeedbackController Feedback
+    {
+        get;
+    }
+    IPanelSourcePanels Panels
+    {
+        get;
+    }
+    UiActions Ui
+    {
+        get;
+    }
+    Func<bool> HasOpenDialog
+    {
+        get;
+    }
+    Action RecordActivity
+    {
+        get;
+    }
+    IPanelNameSearch NameSearch
+    {
+        get;
+    }
+}
+
+internal interface IPanelSourcePanels
+{
+    PanelView Left
+    {
+        get;
+    }
+    PanelView Right
+    {
+        get;
+    }
+    PanelView Active
+    {
+        get;
+    }
+    PanelView Other(PanelView panel);
+    void Activate(PanelView panel);
+}
+
+internal interface IPanelNameSearch
+{
+    bool Active
+    {
+        get;
+    }
+    bool HandleKey(KeyEventArgs e);
+    void Reset();
+}
+
 internal sealed partial class PanelSourceController
 {
-    private readonly WorkspaceHost host;
+    private readonly IPanelSourceHost host;
     private readonly PanelSourceActions actions;
     private readonly IAgentSessions agentSessions;
     private readonly IAgentSkills agentSkills;
     private ContextMenu? sourceMenu;
 
-    internal PanelSourceController(WorkspaceHost host, PanelSourceActions actions,
+    internal PanelSourceController(IPanelSourceHost host, PanelSourceActions actions,
         IAgentSessions? source, IAgentSkills? skills)
     {
         this.host = host;

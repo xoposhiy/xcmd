@@ -3,28 +3,30 @@ using Xcmd.Core.Browsing;
 
 namespace Xcmd.Core.Transfers;
 
+public sealed record ClipboardTransferIntent(FileEntry[] Sources, string Destination, bool Cut);
+
 public static class ClipboardTransferPlanner
 {
     // A source that is already in the destination folder gets a copy with a free copy name, and a cut leaves it in place.
     // Other sources go to the destination in one copy or move request.
     public static async Task<IReadOnlyList<FileOperationRequest>> PlanAsync(IFileOperationStore store,
-        FileEntry[] sources, string destination, bool cut, CancellationToken cancellationToken)
+        ClipboardTransferIntent intent, CancellationToken cancellationToken)
     {
-        if (await store.InspectAsync(destination, cancellationToken) is not { IsDirectory: true })
+        if (await store.InspectAsync(intent.Destination, cancellationToken) is not { IsDirectory: true })
             throw new IOException("The destination folder is no longer available.");
         var requests = new List<FileOperationRequest>();
         var transfers = new List<FileEntry>();
-        var names = new CopyNames(store, destination, cancellationToken);
-        foreach (var source in TopLevelSources(sources))
+        var names = new CopyNames(store, intent.Destination, cancellationToken);
+        foreach (var source in TopLevelSources(intent.Sources))
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!source.FullPath.Equals(Path.Combine(destination, source.Name), StringComparison.OrdinalIgnoreCase))
+            if (!source.FullPath.Equals(Path.Combine(intent.Destination, source.Name), StringComparison.OrdinalIgnoreCase))
                 transfers.Add(source);
-            else if (!cut)
-                requests.Add(new(FileOperationKind.Copy, [source], destination, await names.ReserveAsync(source)));
+            else if (!intent.Cut)
+                requests.Add(new(FileOperationKind.Copy, [source], intent.Destination, await names.ReserveAsync(source)));
         }
         if (transfers.Count > 0)
-            requests.Add(new(cut ? FileOperationKind.Move : FileOperationKind.Copy, transfers.ToArray(), destination));
+            requests.Add(new(intent.Cut ? FileOperationKind.Move : FileOperationKind.Copy, transfers.ToArray(), intent.Destination));
         foreach (var request in requests)
             FileOperationRules.ValidateRequest(request);
         return requests;

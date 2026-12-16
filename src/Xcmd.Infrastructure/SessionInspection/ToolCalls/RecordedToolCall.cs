@@ -6,6 +6,8 @@ using Xcmd.Infrastructure.SessionInspection.Json;
 
 namespace Xcmd.Infrastructure.SessionInspection.ToolCalls;
 
+internal sealed record ToolInputRequest(string Name, JsonElement Arguments, string Raw, string? Command = null, string? Shell = null);
+
 internal static class RecordedToolCall
 {
     internal static ToolCall FromTrace(TraceCall call, string project)
@@ -15,16 +17,22 @@ internal static class RecordedToolCall
         var args = TraceJson.Object(raw);
         var directory = Directory(args, call.WorkingDirectory ?? project);
         var sourceName = string.IsNullOrEmpty(call.ToolName) ? tool : call.ToolName;
-        return new(sourceName, directory, call.FileInput ?? Input(tool, args, raw, call.Command, call.Shell),
+        return new(sourceName, directory, call.FileInput ?? Input(new(tool, args, raw, call.Command, call.Shell)),
             call.FileResult ?? (call.Completed ? new(call.Output, call.Failed ? ToolStatus.Failed : null, HasMedia: call.HasMedia) : null));
     }
 
-    internal static ToolInput Input(string tool, JsonElement args, string raw, string? command = null, string? shell = null)
+    internal static ToolInput Input(ToolInputRequest request)
     {
-        var name = tool.Split('.')[^1].ToLowerInvariant();
-        return CodexToolCall.TryReadInput(name, args, raw, command, shell)
-            ?? ClaudeToolCall.TryReadInput(name, args, command, shell)
-            ?? ReadNative(args, Path(args));
+        var name = request.Name.Split('.')[^1].ToLowerInvariant();
+        return CodexToolCall.TryReadInput(request with
+        {
+            Name = name
+        })
+            ?? ClaudeToolCall.TryReadInput(request with
+            {
+                Name = name
+            })
+            ?? ReadNative(request.Arguments, Path(request.Arguments));
     }
 
     internal static NativeInput ReadNative(JsonElement args, string path) =>

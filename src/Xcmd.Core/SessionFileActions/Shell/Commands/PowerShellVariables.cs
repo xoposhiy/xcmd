@@ -58,28 +58,70 @@ internal sealed class PowerShellVariables
     public string? Expand(string text, string directory)
     {
         text = text.Trim();
-        if (Regex.IsMatch(text, @"^\(\s*Get-Location\s*\)(?:\.Path)?$", RegexOptions.IgnoreCase))
-            return directory;
-        if (Regex.IsMatch(text, @"^\(\[(?:System\.)?IO\.Path\]::GetTempPath\(\)\)$", RegexOptions.IgnoreCase))
-            return "%TEMP%";
+        if (TryExpandSpecialExpression(text, directory, out var special))
+            return special;
+        text = UnwrapPathExpression(text);
+        var command = text.StartsWith('(') && text.EndsWith(')');
+        if (command)
+            text = text[1..^1].Trim();
+        if (TryJoinPathExpression(text, directory, out var joined))
+            return joined;
+        if (TryExpandDirectValue(text, command, out var direct))
+            return direct;
+        return ExpandVariables(text.Trim('"'));
+    }
+
+    private static string UnwrapPathExpression(string text)
+    {
         var created = Regex.Match(text, @"^\(New-Item -ItemType Directory -Path (\(Join-Path .+\))\)\.FullName$", RegexOptions.IgnoreCase);
         if (created.Success)
             text = created.Groups[1].Value;
         var resolved = Regex.Match(text, @"^\(\s*(?:Resolve-Path|Convert-Path)\s+(?:-(?:Literal)?Path\s+)?(" + ArgumentPattern + @")\s*\)(?:\.Path)?$", RegexOptions.IgnoreCase);
-        if (resolved.Success)
-            text = resolved.Groups[1].Value;
-        var command = text.StartsWith('(') && text.EndsWith(')');
-        if (command)
-            text = text[1..^1].Trim();
-        var join = Regex.Match(text, @"^Join-Path\s+(.+?)\s+(" + ArgumentPattern + ")$", RegexOptions.IgnoreCase);
-        if (join.Success)
-            return JoinPath(join.Groups[1].Value, join.Groups[2].Value, directory);
+        return resolved.Success ? resolved.Groups[1].Value : text;
+    }
+
+    private static bool TryExpandSpecialExpression(string text, string directory, out string? value)
+    {
+        if (Regex.IsMatch(text, @"^\(\s*Get-Location\s*\)(?:\.Path)?$", RegexOptions.IgnoreCase))
+            value = directory;
+        else if (Regex.IsMatch(text, @"^\(\[(?:System\.)?IO\.Path\]::GetTempPath\(\)\)$", RegexOptions.IgnoreCase))
+            value = "%TEMP%";
+        else
+        {
+            value = null;
+            return false;
+        }
+        return true;
+    }
+
+    private static bool TryExpandDirectValue(string text, bool command, out string? value)
+    {
         if (text.StartsWith('\'') && text.EndsWith('\''))
-            return text.Trim('\'');
-        // Another command or expression in parentheses has an unknown value, such as `(Get-Item x).FullName`.
-        if (command && !text.StartsWith('"') || text.StartsWith('('))
-            return null;
-        text = text.Trim('"');
+            value = text.Trim('\'');
+        else if (command && !text.StartsWith('"') || text.StartsWith('('))
+            value = null;
+        else
+        {
+            value = null;
+            return false;
+        }
+        return true;
+    }
+
+    private bool TryJoinPathExpression(string text, string directory, out string? value)
+    {
+        var join = Regex.Match(text, @"^Join-Path\s+(.+?)\s+(" + ArgumentPattern + ")$", RegexOptions.IgnoreCase);
+        if (!join.Success)
+        {
+            value = null;
+            return false;
+        }
+        value = JoinPath(join.Groups[1].Value, join.Groups[2].Value, directory);
+        return true;
+    }
+
+    private string? ExpandVariables(string text)
+    {
         var result = Regex.Replace(text, @"\$\{([\w:.]+)\}|\$([\w:.]+)", m =>
         {
             var name = m.Groups[1].Success ? m.Groups[1].Value : m.Groups[2].Value;

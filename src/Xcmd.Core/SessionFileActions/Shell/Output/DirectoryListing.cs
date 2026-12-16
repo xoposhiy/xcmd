@@ -24,29 +24,55 @@ internal sealed class DirectoryListing(RecordedPaths paths, ShellCommand[] lists
         var baseDirForLine = list?.Directory ?? fileList?.Directory ?? directory;
         if (list?.Args.FirstOrDefault(IsDirectoryOperand) is { } operand)
             baseDirForLine = paths.Resolve(operand, baseDirForLine) ?? baseDirForLine;
+        if (TryReadHeader(name, list))
+            return [];
+        if (longEntry.Success && list != null)
+            return RecognizeLongEntry(longEntry, header ?? baseDirForLine);
+        if (TryReadTableHeader(name))
+            return [];
+        if (TryRecognizeTableRow(line, baseDirForLine, out var row))
+            return row;
+        return RecognizePlainName(name, onlyCommand, baseDirForLine);
+    }
+
+    private bool TryReadHeader(string name, ShellCommand? list)
+    {
         if (lists.Length != 0 && name.StartsWith("Directory:", StringComparison.OrdinalIgnoreCase))
         {
             header = name[10..].Trim();
-            return [];
+            return true;
         }
         if (lists.Length != 0 && Regex.IsMatch(name, @"^[\w./\\-]+:$"))
         {
             header = paths.Resolve(name[..^1], list!.Directory);
-            return [];
+            return true;
         }
-        if (longEntry.Success && list != null)
-        {
-            var entry = longEntry.Groups[2].Value.Split(" -> ")[0].TrimEnd('*', '/');
-            return longEntry.Groups[1].Value != "d" ? Mention(entry, header ?? baseDirForLine) : [];
-        }
-        if (Regex.IsMatch(name, @"^Name\s+Length$", RegexOptions.IgnoreCase))
-        {
-            table = true;
-            return [];
-        }
+        return false;
+    }
+
+    private bool TryReadTableHeader(string name)
+    {
+        if (!Regex.IsMatch(name, @"^Name\s+Length$", RegexOptions.IgnoreCase))
+            return false;
+        table = true;
+        return true;
+    }
+
+    private List<RecognizedFile> RecognizeLongEntry(Match longEntry, string directory)
+    {
+        var entry = longEntry.Groups[2].Value.Split(" -> ")[0].TrimEnd('*', '/');
+        return longEntry.Groups[1].Value != "d" ? Mention(entry, directory) : [];
+    }
+
+    private bool TryRecognizeTableRow(string line, string baseDirForLine, out List<RecognizedFile> row)
+    {
         if (table && lists.Length > 0 && Regex.Match(line, @"^\s*(.+?)\s+\d+\s*$") is { Success: true } cell)
-            return Mention(cell.Groups[1].Value, header ?? baseDirForLine);
-        return RecognizePlainName(name, onlyCommand, baseDirForLine);
+        {
+            row = Mention(cell.Groups[1].Value, header ?? baseDirForLine);
+            return true;
+        }
+        row = [];
+        return false;
     }
 
     private List<RecognizedFile> Mention(string path, string directory) =>

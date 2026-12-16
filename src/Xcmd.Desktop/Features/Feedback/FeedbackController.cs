@@ -68,11 +68,14 @@ public sealed class FeedbackController
             shortcut = new(PointTakenAdapter.Shortcut());
         }
         catch (Exception error) { actions.Trace("Could not read the Point Taken shortcut: " + error.Message); }
-        adapter = new PointTakenAdapter(
-            async pick => await Dispatcher.UIThread.InvokeAsync(() => StartSelection(pick), DispatcherPriority.Background),
-            async (hwnd, x, y, includeAncestors) => await Dispatcher.UIThread.InvokeAsync(() => PreviewTarget(hwnd, x, y, includeAncestors)),
-            async () => await Dispatcher.UIThread.InvokeAsync(FinishSelection),
-            () => ReleaseId, actions.Trace);
+        adapter = new PointTakenAdapter(new PointTakenAdapterOptions
+        {
+            Begin = async pick => await Dispatcher.UIThread.InvokeAsync(() => StartSelection(pick), DispatcherPriority.Background),
+            Preview = async (hwnd, x, y, includeAncestors) => await Dispatcher.UIThread.InvokeAsync(() => PreviewTarget(hwnd, x, y, includeAncestors)),
+            Finish = async () => await Dispatcher.UIThread.InvokeAsync(FinishSelection),
+            Build = () => ReleaseId,
+            Trace = actions.Trace
+        });
         var opened = Window.WindowOpenedEvent.AddClassHandler<Window>((window, _) =>
         {
             Attach(window);
@@ -84,7 +87,14 @@ public sealed class FeedbackController
 
     private void AttachSurface(Window window, Control root, Action<string> hint, Action<Control?> restoreFocus)
     {
-        var surface = new FeedbackSurface(window, root, ReportKey, hint, restoreFocus);
+        var surface = new FeedbackSurface(new FeedbackSurfaceOptions
+        {
+            Window = window,
+            Root = root,
+            PickShortcut = ReportKey,
+            SetHint = hint,
+            RestoreFocus = restoreFocus
+        });
         surface.PickRequested += () => RequestPick(window);
         surface.TargetSelected += (control, interactions) => SelectTarget(window, control, interactions);
         surface.PickCancelled += () => EndSelection(window);
@@ -140,33 +150,7 @@ public sealed class FeedbackController
             return;
         try
         {
-            var target = FeedbackControl.Describe(control);
-            var snapshot = new
-            {
-                projectId = "xcmd",
-                build = ReleaseId,
-                window = new
-                {
-                    kind = window.GetType().Name,
-                    name = window == owner ? null : window.Title
-                },
-                target = new
-                {
-                    sourceId = target.ElementId,
-                    sourcePath = FeedbackTarget.SourcePath(control),
-                    name = repeatTargets && target.ElementName == target.ElementId ? null : target.ElementName,
-                    kind = control.GetType().Name,
-                    scope = FeedbackTarget.Scope(control),
-                    enabled = control.IsEffectivelyEnabled ? (bool?)null : false,
-                    instance = (control.DataContext as IFeedbackRow)?.Name
-                },
-                actionPath = actionsTaken.Count == 0 ? null : actionsTaken.Select(step => new
-                {
-                    sourceId = step.ElementId,
-                    name = step.ElementName == step.ElementId ? null : step.ElementName
-                }).ToArray(),
-                context = FeedbackTarget.Context(control)
-            };
+            var snapshot = TargetSnapshot(window, control, actionsTaken);
             adapter?.AllowTrackerFocus();
             hasTarget = true;
             selection.Writer.TryWrite(snapshot);
@@ -175,6 +159,37 @@ public sealed class FeedbackController
                 BeginPicking(surfaces[window]);
         }
         catch (Exception error) { selection.Writer.TryComplete(error); }
+    }
+
+    private object TargetSnapshot(Window window, Control control, IReadOnlyList<FeedbackInteraction> actionsTaken)
+    {
+        var target = FeedbackControl.Describe(control);
+        return new
+        {
+            projectId = "xcmd",
+            build = ReleaseId,
+            window = new
+            {
+                kind = window.GetType().Name,
+                name = window == owner ? null : window.Title
+            },
+            target = new
+            {
+                sourceId = target.ElementId,
+                sourcePath = FeedbackTarget.SourcePath(control),
+                name = repeatTargets && target.ElementName == target.ElementId ? null : target.ElementName,
+                kind = control.GetType().Name,
+                scope = FeedbackTarget.Scope(control),
+                enabled = control.IsEffectivelyEnabled ? (bool?)null : false,
+                instance = (control.DataContext as IFeedbackRow)?.Name
+            },
+            actionPath = actionsTaken.Count == 0 ? null : actionsTaken.Select(step => new
+            {
+                sourceId = step.ElementId,
+                name = step.ElementName == step.ElementId ? null : step.ElementName
+            }).ToArray(),
+            context = FeedbackTarget.Context(control)
+        };
     }
     private void EndSelection(Window window)
     {

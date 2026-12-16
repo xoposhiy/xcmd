@@ -62,31 +62,48 @@ public sealed class FileIconCache(Visual owner) : IDisposable
     {
         if (disposed || !OperatingSystem.IsWindows())
             return;
-        var (path, directory, useFileAttributes, dataContext) = binding;
-        var extension = Path.GetExtension(path);
-        var minimumSize = (int)Math.Ceiling(16 * RenderScaling);
-        var pathSpecific = directory || extension.ToLowerInvariant() is ".exe" or ".lnk" or ".ico";
-        var identity = useFileAttributes ? (directory ? "folder" : extension) : pathSpecific ? path : extension;
-        var key = (useFileAttributes ? "type|" : "") + identity + "|" + minimumSize;
-        if (!icons.TryGetValue(key, out var task))
-        {
-            // Keep path-specific shell icons bounded, but never leave later rows blank.
-            if (icons.Count >= 512)
-                task = DefaultAsync(directory, minimumSize);
-            else
-            {
-                task = LoadAsync(path, directory, minimumSize, useFileAttributes);
-                icons[key] = task;
-            }
-        }
-        var bitmap = await task;
-        bitmap ??= await DefaultAsync(directory, minimumSize);
-        if (!disposed && bitmap != null && image.DataContext == dataContext && minimumSize == (int)Math.Ceiling(16 * RenderScaling))
-        {
-            image.Source = bitmap;
-            SizeImage(image);
-        }
+        var request = CreateIconRequest(binding);
+        var bitmap = await LoadIconAsync(request);
+        if (!CanApply(image, binding.Context, request.MinimumSize, bitmap))
+            return;
+        image.Source = bitmap;
+        SizeImage(image);
     }
+
+    private IconRequest CreateIconRequest((string Path, bool Directory, bool UseFileAttributes, object? Context) binding)
+    {
+        var extension = Path.GetExtension(binding.Path);
+        var minimumSize = (int)Math.Ceiling(16 * RenderScaling);
+        var pathSpecific = binding.Directory || extension.ToLowerInvariant() is ".exe" or ".lnk" or ".ico";
+        var identity = binding.UseFileAttributes ? (binding.Directory ? "folder" : extension) : pathSpecific ? binding.Path : extension;
+        var key = (binding.UseFileAttributes ? "type|" : "") + identity + "|" + minimumSize;
+        return new(binding.Path, binding.Directory, binding.UseFileAttributes, key, minimumSize);
+    }
+
+    private async Task<WriteableBitmap?> LoadIconAsync(IconRequest request)
+    {
+        var bitmap = await CachedIconAsync(request);
+        return bitmap ?? await DefaultAsync(request.Directory, request.MinimumSize);
+    }
+
+    private Task<WriteableBitmap?> CachedIconAsync(IconRequest request)
+    {
+        if (icons.TryGetValue(request.Key, out var task))
+            return task;
+
+        // Keep path-specific shell icons bounded, but never leave later rows blank.
+        if (icons.Count >= 512)
+            return DefaultAsync(request.Directory, request.MinimumSize);
+
+        task = LoadAsync(request.Path, request.Directory, request.MinimumSize, request.UseFileAttributes);
+        icons[request.Key] = task;
+        return task;
+    }
+
+    private bool CanApply(Image image, object? dataContext, int minimumSize, WriteableBitmap? bitmap) =>
+        !disposed && bitmap != null && image.DataContext == dataContext && minimumSize == (int)Math.Ceiling(16 * RenderScaling);
+
+    private readonly record struct IconRequest(string Path, bool Directory, bool UseFileAttributes, string Key, int MinimumSize);
 
     private static void SizeImage(Image image)
     {

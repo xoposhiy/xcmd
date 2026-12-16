@@ -8,6 +8,8 @@ namespace Xcmd.Core.SessionFileActions.Shell.Scripts;
 // Bash loops that print a file name and an excerpt, such as echo "$name | $(head -n 3 $f)".
 internal static class ShellExcerptLoopReads
 {
+    private sealed record LoopContext(Match Loop, string Directory);
+    private sealed record ExcerptPlan(Match Format, string Prefix, string Suffix, string Directory);
     private const int MaxFiles = 256;
     private const RegexOptions Options = RegexOptions.IgnorePatternWhitespace | RegexOptions.NonBacktracking;
     private static readonly Regex Loop = new("""
@@ -33,35 +35,47 @@ internal static class ShellExcerptLoopReads
 
     public static List<RecognizedFile> Recognize(ShellInput input, ShellResult result, RecordedPaths paths)
     {
-        if (input.Shell is not (null or ShellKind.Bash) || result.DiagnosticOnly || !ShellSyntax.HasOutput(result.Output))
+        if (ReadLoop(input, result, paths) is not { } context)
             return [];
+        var format = Format.Match(Value(context.Loop, "format"));
+        if (!format.Success || Variable(Value(format, "key")) != Value(context.Loop, "name"))
+            return [];
+        var target = ExcerptTarget(Value(format, "excerpt"), context.Directory, paths);
+        if (target == null || !TryTemplate(target, context.Loop, out var prefix, out var suffix))
+            return [];
+        if (!MatchesTarget(Value(format, "count"), target, context.Directory, paths) ||
+            !MatchesTarget(Value(context.Loop, "prepare"), target, context.Directory, paths))
+            return [];
+
+        return RecognizeRows(result.Output, new(format, prefix, suffix, context.Directory), paths);
+    }
+
+    private static LoopContext? ReadLoop(ShellInput input, ShellResult result, RecordedPaths paths)
+    {
+        if (input.Shell is not (null or ShellKind.Bash) || result.DiagnosticOnly || !ShellSyntax.HasOutput(result.Output))
+            return null;
         var loop = Loop.Match(input.Command);
         if (!loop.Success || Value(loop, "extension") != Value(loop, "suffix") || Value(loop, "item") == Value(loop, "name") ||
             Variable(Value(loop, "argument")) != Value(loop, "item"))
-            return [];
+            return null;
         var directory = paths.WorkingDirectory;
         if (loop.Groups["directory"].Success)
             directory = paths.Resolve(Value(loop, "directory"), directory) ?? "";
-        var format = Format.Match(Value(loop, "format"));
-        if (!format.Success || Variable(Value(format, "key")) != Value(loop, "name"))
-            return [];
-        var target = ExcerptTarget(Value(format, "excerpt"), directory, paths);
-        if (target == null || !TryTemplate(target, loop, out var prefix, out var suffix))
-            return [];
-        if (!MatchesTarget(Value(format, "count"), target, directory, paths) ||
-            !MatchesTarget(Value(loop, "prepare"), target, directory, paths))
-            return [];
+        return new(loop, directory);
+    }
 
-        var unit = Value(format, "unit");
-        var counter = format.Groups["count"].Success ? @"\d+" + unit + @"[ \t]+" : "";
+    private static List<RecognizedFile> RecognizeRows(string output, ExcerptPlan plan, RecordedPaths paths)
+    {
+        var unit = Value(plan.Format, "unit");
+        var counter = plan.Format.Groups["count"].Success ? @"\d+" + unit + @"[ \t]+" : "";
         var row = new Regex(@"\A(?<id>[a-zA-Z0-9][\w.-]*)[ \t]+" + counter + @"\|[ \t]+\S",
             RegexOptions.NonBacktracking);
-        var lines = result.Output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        var lines = output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         // An unrelated output line can mean that the displayed rows came from another command.
         var ids = lines.Select(line => Value(row.Match(line), "id")).Distinct().Take(MaxFiles + 1).ToArray();
         if (ids.Length > MaxFiles || ids.Contains(""))
             return [];
-        return ids.Select(id => paths.ToRecognizedFile(prefix + id + suffix, FileAction.ReadPart, directory))
+        return ids.Select(id => paths.ToRecognizedFile(plan.Prefix + id + plan.Suffix, FileAction.ReadPart, plan.Directory))
             .OfType<RecognizedFile>().ToList();
     }
 

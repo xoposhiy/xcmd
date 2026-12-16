@@ -12,6 +12,7 @@ using Trace;
 internal sealed class ClaudeTraceReader(TraceRecords trace, string agent, string directory, TranscriptStream stream,
     string? forkCall = null)
 {
+    private sealed record AssistantToolContext(JsonElement Result, JsonElement Content, string WorkingDirectory, long At, ResponseKey? Response);
     private readonly Dictionary<string, PendingTool> pending = [];
     private readonly HashSet<string> tools = [];
     private readonly HashSet<(string Id, string Text)> assistantMessages = [];
@@ -41,7 +42,7 @@ internal sealed class ClaudeTraceReader(TraceRecords trace, string agent, string
         if (kind == "user" && !meta)
             User(content, at);
         var response = kind == "assistant" ? Assistant(message, at, line, meta) : null;
-        RecordCalls(record.Field("toolUseResult"), content, cwd, at, response);
+        RecordCalls(new(record.Field("toolUseResult"), content, cwd, at, response));
     }
 
     private ResponseKey? Assistant(JsonElement message, long at, int line, bool meta)
@@ -74,25 +75,25 @@ internal sealed class ClaudeTraceReader(TraceRecords trace, string agent, string
             trace.Dialogue.Add(new(agent, words, false, at, line));
     }
 
-    private void RecordCalls(JsonElement result, JsonElement content, string cwd, long at, ResponseKey? response)
+    private void RecordCalls(AssistantToolContext context)
     {
-        var singleResult = content.Items().Count(part => part.Str("type") == "tool_result") == 1;
-        foreach (var part in content.Items())
+        var singleResult = context.Content.Items().Count(part => part.Str("type") == "tool_result") == 1;
+        foreach (var part in context.Content.Items())
         {
             if (part.Str("type") == "tool_use" && tools.Add(part.Str("id")))
             {
                 var input = part.Field("input");
                 var name = part.Str("name");
-                pending[part.Str("id")] = new(name, input.ToString(), at, cwd)
+                pending[part.Str("id")] = new(name, input.ToString(), context.At, context.WorkingDirectory)
                 {
-                    Response = response,
+                    Response = context.Response,
                     Order = stream.Line,
                     RecordType = "Tool use",
                     Summary = ClaudeToolSummary.FromInput(name, input)
                 };
             }
             if (part.Str("type") == "tool_result" && pending.Remove(part.Str("tool_use_id"), out var tool))
-                Result(part, singleResult ? result : default, tool, at);
+                Result(part, singleResult ? context.Result : default, tool, context.At);
         }
     }
 

@@ -22,29 +22,39 @@ internal sealed class CodexFileResults
         if (name is not ("exec_command" or "shell_command" or "write_stdin" or "apply_patch"))
             return;
         var (result, process) = Parse(output);
-        if (name == "apply_patch")
+        switch (name)
         {
-            results[line] = CodexToolCall.PatchResult(result);
-            return;
+            case "apply_patch":
+                results[line] = CodexToolCall.PatchResult(result);
+                break;
+            case "write_stdin":
+                AppendProcessResult(input, result);
+                break;
+            default:
+                RecordCommandResult(line, result, process);
+                break;
         }
-        if (name == "write_stdin")
+    }
+
+    private void AppendProcessResult(string input, ToolResult result)
+    {
+        var processId = ProcessId(TraceJson.Object(input));
+        if (processId.Length == 0 || !processes.TryGetValue(processId, out var owner))
+            return;
+
+        var old = results[owner];
+        results[owner] = result with
         {
-            var args = TraceJson.Object(input);
-            var id = ProcessId(args);
-            if (id.Length > 0 && processes.TryGetValue(id, out var owner))
-            {
-                var old = results[owner];
-                results[owner] = result with
-                {
-                    Output = old.Output + result.Output,
-                    Status = result.Status ?? old.Status,
-                    Truncated = old.Truncated || result.Truncated
-                };
-                if (result.Status != ToolStatus.Running && result.Status.HasValue)
-                    processes.Remove(id);
-            }
-            return;
-        }
+            Output = old.Output + result.Output,
+            Status = result.Status ?? old.Status,
+            Truncated = old.Truncated || result.Truncated
+        };
+        if (result.Status != ToolStatus.Running && result.Status.HasValue)
+            processes.Remove(processId);
+    }
+
+    private void RecordCommandResult(int line, ToolResult result, string process)
+    {
         results[line] = result;
         if (process.Length > 0 && result.Status == ToolStatus.Running)
             processes[process] = line;

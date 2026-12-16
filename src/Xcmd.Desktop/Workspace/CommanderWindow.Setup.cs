@@ -17,10 +17,12 @@ using Xcmd.Desktop.Features.Search;
 using Xcmd.Desktop.Features.Viewer.Hosting;
 using Xcmd.Desktop.Features.Viewer.Reading;
 using Xcmd.Desktop.Shared.Platform;
+using Xcmd.Desktop.Workspace.Help;
 using Xcmd.Infrastructure.Archives;
 using Xcmd.Infrastructure.ExternalTools;
 using Xcmd.Infrastructure.LocalFiles;
 using Xcmd.Desktop.Workspace.Git;
+using Xcmd.Desktop.Workspace.Sources;
 
 namespace Xcmd.Desktop.Workspace;
 
@@ -175,7 +177,7 @@ public sealed partial class CommanderWindow
         var right = new PanelView("right", fileOperations.FileSystem, fileTypes).WithFeedbackId("CommanderWindow.content.3");
         var panels = new WorkspacePanels(left, right, GetActivePanel, Activate);
         var nameSearch = new PanelNameSearch(panels, SetStatusMessage, () => LastError, RememberDirectory);
-        var host = new WorkspaceHost(this, panels, application.Ui, application.Feedback, () => HasOpenDialog, RecordActivity, nameSearch);
+        var host = new WorkspaceHost(this, application.Feedback, panels, application.Ui, () => HasOpenDialog, RecordActivity, nameSearch);
         var sourceActions = new PanelSourceActions(PreparePanelSource, BeginLaunchKey, RouteLocationKey,
             ViewCurrent, ViewLocalFile, LaunchExternalAsync, HideKeyboardHelp);
         var sources = new PanelSourceController(host, sourceActions, options.AgentSessions, options.AgentSkills);

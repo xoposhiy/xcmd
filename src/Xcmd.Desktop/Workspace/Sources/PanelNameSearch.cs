@@ -4,10 +4,10 @@ using Xcmd.Core.Browsing;
 using Xcmd.Desktop.Features.Panels;
 using Xcmd.Infrastructure.Commands;
 
-namespace Xcmd.Desktop.Workspace;
+namespace Xcmd.Desktop.Workspace.Sources;
 
-internal sealed class PanelNameSearch(WorkspacePanels panels, Action<string> setStatus,
-    Func<string?> lastError, Action<PanelView> rememberDirectory)
+internal sealed class PanelNameSearch(IPanelSourcePanels panels, Action<string> setStatus,
+    Func<string?> lastError, Action<PanelView> rememberDirectory) : IPanelNameSearch
 {
     internal bool HandleKey(KeyEventArgs e)
     {
@@ -108,4 +108,8 @@ internal sealed class PanelNameSearch(WorkspacePanels panels, Action<string> set
                 physicalPrefix = false;
         }
     }
+
+    bool IPanelNameSearch.Active => Active;
+    bool IPanelNameSearch.HandleKey(KeyEventArgs e) => HandleKey(e);
+    void IPanelNameSearch.Reset() => Reset();
 }

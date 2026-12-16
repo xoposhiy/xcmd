@@ -21,10 +21,10 @@ internal sealed class OperationDetailsView : Grid
         Margin = new Thickness(8, 0, 0, 0);
         UiLayout.Table(outcomes);
         AutomationProperties.SetAutomationId(outcomes, "file-operations.outcomes");
-        outcomes.Columns.Add(SearchTables.Column<FileOutcome>("Result", new(100), 70, item => Cell(item?.Kind.ToString())));
-        outcomes.Columns.Add(SearchTables.Column<FileOutcome>("Source", new(2, GridUnitType.Star), 90, item => Cell(item?.Source)));
-        outcomes.Columns.Add(SearchTables.Column<FileOutcome>("Destination", new(2, GridUnitType.Star), 90, item => Cell(item?.Destination)));
-        outcomes.Columns.Add(SearchTables.Column<FileOutcome>("Explanation", new(2, GridUnitType.Star), 90, item => Cell(item?.Message)));
+        outcomes.Columns.Add(SearchTables.Column<FileOutcome>(new("Result", new(100), 70, item => Cell(item?.Kind.ToString()))));
+        outcomes.Columns.Add(SearchTables.Column<FileOutcome>(new("Source", new(2, GridUnitType.Star), 90, item => Cell(item?.Source))));
+        outcomes.Columns.Add(SearchTables.Column<FileOutcome>(new("Destination", new(2, GridUnitType.Star), 90, item => Cell(item?.Destination))));
+        outcomes.Columns.Add(SearchTables.Column<FileOutcome>(new("Explanation", new(2, GridUnitType.Star), 90, item => Cell(item?.Message))));
         Children.Add(summary);
         Grid.SetRow(outcomes, 1);
         Children.Add(outcomes);

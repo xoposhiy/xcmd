@@ -28,7 +28,8 @@ internal sealed class FileOperationDecisions(OperationDialogHost host, IFileOper
         dialog.IsSubmitting = true;
         try
         {
-            var request = await FileTransferPlanner.PlanAsync(store, draft.Kind, draft.Sources, draft.SourceDirectory, destination, CancellationToken.None);
+            var intent = new FileTransferIntent(draft.Kind, draft.Sources, draft.SourceDirectory, destination);
+            var request = await FileTransferPlanner.PlanAsync(store, intent, CancellationToken.None);
             if (!dialog.IsVisible)
                 return;
             dialog.Close();

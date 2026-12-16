@@ -92,37 +92,50 @@ internal sealed class GitFileActions
     public bool TryRecognizeLine(string line, ShellCommand git, ShellCommand? statusCommand, out List<RecognizedFile> files)
     {
         var found = files = [];
+        return TryRecognizePatchHeader(line, found) ||
+            TryRecognizeStatusLine(line, statusCommand, found) ||
+            TryRecognizeChangeMessage(line, git, found);
+    }
+
+    private bool TryRecognizePatchHeader(string line, List<RecognizedFile> found)
+    {
         var header = Regex.Match(line, """^(?:--- a/|\+\+\+ b/)(.+)$""");
-        if (header.Success)
-        {
-            var file = header.Groups[1].Value.Split('\t')[0];
-            var targets = patches.SelectMany(command => HeaderPaths(command, file))
-                .DistinctBy(RecordedPaths.ComparisonKey).Take(2).ToArray();
-            if (targets is [var path])
-                Record(path, FileAction.ReadPart, null);
-            return true;
-        }
+        if (!header.Success)
+            return false;
+        var file = header.Groups[1].Value.Split('\t')[0];
+        var targets = patches.SelectMany(command => HeaderPaths(command, file))
+            .DistinctBy(RecordedPaths.ComparisonKey).Take(2).ToArray();
+        if (targets is [var path])
+            Record(found, path, FileAction.ReadPart, null);
+        return true;
+    }
+
+    private bool TryRecognizeStatusLine(string line, ShellCommand? statusCommand, List<RecognizedFile> found)
+    {
         var status = Regex.Match(line, @"^(?:[MADRCUT ][MADRCUT ]|\?\?|!!) (.+)$");
-        if (statusCommand != null && status.Success && line[..2].Trim().Length > 0)
-        {
-            var directory = statusCommand.Args.Any(a => a.StartsWith("--porcelain")) ? HeaderBase(statusCommand) : WorkingDirectory(statusCommand);
-            if (directory != null)
-                foreach (var file in status.Groups[1].Value.Split(" -> ").Where(s => !s.EndsWith('/')))
-                    Record(file, null, directory);
-            return true;
-        }
+        if (statusCommand == null || !status.Success || line[..2].Trim().Length == 0)
+            return false;
+        var directory = statusCommand.Args.Any(a => a.StartsWith("--porcelain")) ? HeaderBase(statusCommand) : WorkingDirectory(statusCommand);
+        if (directory != null)
+            foreach (var file in status.Groups[1].Value.Split(" -> ").Where(s => !s.EndsWith('/')))
+                Record(found, file, null, directory);
+        return true;
+    }
+
+    private bool TryRecognizeChangeMessage(string line, ShellCommand git, List<RecognizedFile> found)
+    {
         var message = Regex.Match(line, @"in the working copy of '([^']+)'|^\s*(?:create|delete) mode \d+ (.+)$");
         if (!message.Success)
             return false;
         if (HeaderBase(git) is { } root)
-            Record(message.Groups.Cast<Group>().Skip(1).First(g => g.Success).Value, null, root);
+            Record(found, message.Groups.Cast<Group>().Skip(1).First(g => g.Success).Value, null, root);
         return true;
+    }
 
-        void Record(string path, FileAction? action, string? directory)
-        {
-            if (paths.ToRecognizedFile(path.Trim(), action, directory) is { } file)
-                found.Add(file);
-        }
+    private void Record(List<RecognizedFile> found, string path, FileAction? action, string? directory)
+    {
+        if (paths.ToRecognizedFile(path.Trim(), action, directory) is { } file)
+            found.Add(file);
     }
 
     private IEnumerable<string> HeaderPaths(ShellCommand git, string file)

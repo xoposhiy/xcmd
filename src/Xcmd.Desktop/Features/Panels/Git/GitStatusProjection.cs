@@ -18,15 +18,26 @@ internal sealed class GitStatusProjection
             return;
         root = Normalize(status.Root);
         ignored.Add(Absolute(".git"));
+        IndexIgnoredPaths(status);
+        IndexTrackedIgnoredPaths(status);
+        IndexChanges(status);
+    }
+
+    private void IndexIgnoredPaths(GitStatus status)
+    {
         foreach (var path in status.IgnoredPaths)
             ignored.Add(Absolute(path));
+    }
+
+    private void IndexTrackedIgnoredPaths(GitStatus status)
+    {
         foreach (var relative in status.TrackedIgnoredPaths)
-            for (var path = Absolute(relative); UnderRoot(path); path = Path.GetDirectoryName(path)!)
-            {
+            foreach (var path in AncestorsWithinRoot(Absolute(relative)))
                 trackedIgnored.Add(path);
-                if (path.Equals(root, StringComparison.OrdinalIgnoreCase))
-                    break;
-            }
+    }
+
+    private void IndexChanges(GitStatus status)
+    {
         foreach (var entry in status.Paths)
         {
             if (entry.Unstaged.HasFlag(GitChange.Untracked) && entry.Path.EndsWith('/'))
@@ -40,14 +51,14 @@ internal sealed class GitStatusProjection
     public bool Contains(string path)
     {
         var fullPath = Normalize(path);
-        for (var current = fullPath; UnderRoot(current); current = Path.GetDirectoryName(current)!)
+        if (!IsWithinRoot(fullPath))
+            return false;
+        foreach (var current in AncestorsWithinRoot(fullPath))
         {
             if (ignored.Contains(current))
                 return changes.ContainsKey(fullPath) || trackedIgnored.Contains(fullPath);
-            if (current.Equals(root, StringComparison.OrdinalIgnoreCase))
-                return true;
         }
-        return false;
+        return true;
     }
 
     public GitRowStatus For(string path)
@@ -62,41 +73,49 @@ internal sealed class GitStatusProjection
             {
                 Ignored = true
             };
-        for (var current = fullPath; UnderRoot(current); current = Path.GetDirectoryName(current)!)
+        foreach (var current in AncestorsWithinRoot(fullPath))
         {
             if (untrackedTrees.Contains(current))
                 return status with
                 {
                     Unstaged = status.Unstaged | GitChange.Untracked
                 };
-            if (current.Equals(root, StringComparison.OrdinalIgnoreCase))
-                break;
         }
         return status;
     }
+
     private bool IsIgnored(string path)
     {
-        for (var current = path; UnderRoot(current); current = Path.GetDirectoryName(current)!)
-        {
-            if (ignored.Contains(current))
-                return true;
-            if (current.Equals(root, StringComparison.OrdinalIgnoreCase))
-                break;
-        }
-        return false;
+        return AncestorsWithinRoot(path).Any(ignored.Contains);
     }
+
     private static string Normalize(string path) => Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
     private string Absolute(string path) => Normalize(Path.Combine(root!, path.Replace('/', Path.DirectorySeparatorChar)));
-    private bool UnderRoot(string? path) => root != null && path != null && (path.Equals(root, StringComparison.OrdinalIgnoreCase) || path.StartsWith(Path.EndsInDirectorySeparator(root) ? root : root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
+
+    private IEnumerable<string> AncestorsWithinRoot(string path)
+    {
+        for (var current = path; IsWithinRoot(current);)
+        {
+            yield return current;
+            if (current.Equals(root, StringComparison.OrdinalIgnoreCase))
+                yield break;
+            var parent = Path.GetDirectoryName(current);
+            if (parent == null || parent.Equals(current, StringComparison.OrdinalIgnoreCase))
+                yield break;
+            current = parent;
+        }
+    }
+
+    private bool IsWithinRoot(string? path) => root != null && path != null &&
+        (path.Equals(root, StringComparison.OrdinalIgnoreCase) ||
+         path.StartsWith(Path.EndsInDirectorySeparator(root) ? root : root + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase));
 
     private void Add(string relativePath, GitChange staged, GitChange unstaged)
     {
-        for (var path = Absolute(relativePath); UnderRoot(path); path = Path.GetDirectoryName(path)!)
+        foreach (var path in AncestorsWithinRoot(Absolute(relativePath)))
         {
             var prior = changes.GetValueOrDefault(path) ?? GitRowStatus.Empty;
             changes[path] = new(prior.Staged | staged, prior.Unstaged | unstaged);
-            if (path.Equals(root, StringComparison.OrdinalIgnoreCase))
-                break;
         }
     }
 }

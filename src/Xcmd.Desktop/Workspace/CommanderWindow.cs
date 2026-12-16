@@ -16,7 +16,9 @@ using Xcmd.Desktop.Features.Panels;
 using Xcmd.Desktop.Features.Search;
 using Xcmd.Desktop.Features.Viewer.Hosting;
 using Xcmd.Desktop.Features.Viewer.Reading;
+using Xcmd.Desktop.Workspace.Help;
 using Xcmd.Desktop.Workspace.Shortcuts;
+using Xcmd.Desktop.Workspace.Sources;
 using Xcmd.Infrastructure.Archives;
 using Xcmd.Infrastructure.ExternalTools;
 

@@ -111,7 +111,8 @@ public sealed class PanelClipboardController
             return;
         }
         var sources = await InspectSourcesAsync(files);
-        var requests = await ClipboardTransferPlanner.PlanAsync(store, sources, destination, files.Cut, CancellationToken.None);
+        var intent = new ClipboardTransferIntent(sources, destination, files.Cut);
+        var requests = await ClipboardTransferPlanner.PlanAsync(store, intent, CancellationToken.None);
         foreach (var request in requests)
             await EnqueueAsync(request, files);
         if (requests.Count == 0)

@@ -28,7 +28,7 @@ internal sealed record CodexStructuredCall(TraceCall Call, TraceCall? Raw, Pendi
                 return null;
             var originalInput = Raw?.FileInput;
             if (originalInput == null && Pending != null)
-                originalInput = RecordedToolCall.Input(Pending.Name, TraceJson.Object(Pending.Input), Pending.Input);
+                originalInput = RecordedToolCall.Input(new(Pending.Name, TraceJson.Object(Pending.Input), Pending.Input));
             return originalInput == null ? Call.FileInput : CodexToolCall.MergeInput(Call.FileInput, originalInput);
         }
     }

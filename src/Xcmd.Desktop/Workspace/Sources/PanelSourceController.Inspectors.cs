@@ -8,7 +8,7 @@ using Xcmd.Desktop.Features.Viewer.Inspector;
 using Xcmd.Desktop.Features.Viewer.Inspector.Files;
 using Xcmd.Desktop.Shared.Platform;
 
-namespace Xcmd.Desktop.Workspace;
+namespace Xcmd.Desktop.Workspace.Sources;
 
 internal sealed partial class PanelSourceController
 {
@@ -28,7 +28,14 @@ internal sealed partial class PanelSourceController
 
     internal void OpenInspector(AgentSession session, InspectorHandoff? saved = null)
     {
-        var viewer = new SessionActivityWindow(session, agentSessions, host.Feedback, UseSessionFile, host.Panels.Left.FileTypes)
+        var viewer = new SessionActivityWindow(new SessionActivityWindowOptions
+        {
+            Session = session,
+            Source = agentSessions,
+            Feedback = host.Feedback,
+            UseFile = UseSessionFile,
+            FileTypes = host.Panels.Left.FileTypes
+        })
             .WithFeedbackId("PanelSource.activityInspector");
         TrackInspector(viewer);
         viewer.OpenFor(host.Owner, saved);

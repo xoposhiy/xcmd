@@ -22,15 +22,15 @@ public sealed partial class FileSearchWindow
     private void ConfigureResults()
     {
         SearchTables.Configure(Results);
-        Results.Columns.Add(SearchTables.Column<FileSearchResult>("Path", new(3, GridUnitType.Star), 120, result =>
+        Results.Columns.Add(SearchTables.Column<FileSearchResult>(new("Path", new(3, GridUnitType.Star), 120, result =>
         {
             var text = SearchTables.Text(result?.RelativePath + (result?.Entry.IsDirectory == true ? " /" : ""), "SearchResultPath");
             ToolTip.SetTip(text, result == null ? null : ArchivePath.Display(result.Entry.FullPath));
             return text;
-        }));
-        Results.Columns.Add(SearchTables.Column<FileSearchResult>("Line", new(64), 40,
-            result => SearchTables.Text(result?.Match?.Line.ToString(System.Globalization.CultureInfo.InvariantCulture)), HorizontalAlignment.Right));
-        Results.Columns.Add(SearchTables.Column<FileSearchResult>("Preview", new(2, GridUnitType.Star), 100, result =>
+        })));
+        Results.Columns.Add(SearchTables.Column<FileSearchResult>(new("Line", new(64), 40,
+            result => SearchTables.Text(result?.Match?.Line.ToString(System.Globalization.CultureInfo.InvariantCulture)), HorizontalAlignment.Right)));
+        Results.Columns.Add(SearchTables.Column<FileSearchResult>(new("Preview", new(2, GridUnitType.Star), 100, result =>
         {
             var text = SearchTables.Text(result?.Match?.Excerpt, "SearchResultPreview");
             text.FontSize = UiPalette.MetaSize;
@@ -39,18 +39,18 @@ public sealed partial class FileSearchWindow
             text.TextTrimming = TextTrimming.CharacterEllipsis;
             ToolTip.SetTip(text, result?.Match?.Excerpt);
             return text;
-        }));
+        })));
     }
 
     private Control BuildCoverageDetails()
     {
         SearchTables.Configure(deferredList);
-        deferredList.Columns.Add(SearchTables.Column<DeferredSearchLocation>("Reason", new(112), 70,
-            location => SearchTables.Text(SkippedReason(location))));
-        deferredList.Columns.Add(SearchTables.Column<DeferredSearchLocation>("Path", new(3, GridUnitType.Star), 120,
-            location => LocationCell(location?.Path)));
-        deferredList.Columns.Add(SearchTables.Column<DeferredSearchLocation>("Rule / source", new(2, GridUnitType.Star), 120,
-            location => DetailCell(location?.Rule ?? location?.Reason)));
+        deferredList.Columns.Add(SearchTables.Column<DeferredSearchLocation>(new("Reason", new(112), 70,
+            location => SearchTables.Text(SkippedReason(location)))));
+        deferredList.Columns.Add(SearchTables.Column<DeferredSearchLocation>(new("Path", new(3, GridUnitType.Star), 120,
+            location => LocationCell(location?.Path))));
+        deferredList.Columns.Add(SearchTables.Column<DeferredSearchLocation>(new("Rule / source", new(2, GridUnitType.Star), 120,
+            location => DetailCell(location?.Rule ?? location?.Reason))));
         ConfigureFailureTable();
         ToolTip.SetTip(deferredList, LocationSearchHint);
         ToolTip.SetTip(failureList, LocationSearchHint);
@@ -98,12 +98,12 @@ public sealed partial class FileSearchWindow
     private void ConfigureFailureTable()
     {
         SearchTables.Configure(failureList);
-        failureList.Columns.Add(SearchTables.Column<SearchFailure>("Reason", new(112), 70,
-            failure => SearchTables.Text(failure?.Reason)));
-        failureList.Columns.Add(SearchTables.Column<SearchFailure>("Path", new(3, GridUnitType.Star), 120,
-            failure => LocationCell(failure?.Path)));
-        failureList.Columns.Add(SearchTables.Column<SearchFailure>("Explanation", new(2, GridUnitType.Star), 120,
-            failure => DetailCell(failure?.Message)));
+        failureList.Columns.Add(SearchTables.Column<SearchFailure>(new("Reason", new(112), 70,
+            failure => SearchTables.Text(failure?.Reason))));
+        failureList.Columns.Add(SearchTables.Column<SearchFailure>(new("Path", new(3, GridUnitType.Star), 120,
+            failure => LocationCell(failure?.Path))));
+        failureList.Columns.Add(SearchTables.Column<SearchFailure>(new("Explanation", new(2, GridUnitType.Star), 120,
+            failure => DetailCell(failure?.Message))));
     }
 
     private void RestoreSkippedColumns(ColumnState[]? saved)

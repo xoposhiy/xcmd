@@ -38,40 +38,55 @@ internal static class PathMentions
         var files = new List<RecognizedFile>();
         if (string.IsNullOrEmpty(output))
             return files;
-        var readFolders = recognized.Where(file => file.Action is FileAction.ReadFull or FileAction.ReadPart)
+        var directory = ReadDirectory(recognized, paths);
+        var plainOutput = Link.Replace(output, " ");
+        AddAbsoluteMentions(files, plainOutput, paths);
+        AddWorkingDirectoryMentions(files, plainOutput, paths);
+        AddLinkTargets(files, output, directory, paths);
+        return files;
+    }
+
+    private static string? ReadDirectory(IReadOnlyList<RecognizedFile> recognized, RecordedPaths paths)
+    {
+        var folders = recognized.Where(file => file.Action is FileAction.ReadFull or FileAction.ReadPart)
             .Select(file => ParentDirectory(file.Path)).DistinctBy(RecordedPaths.ComparisonKey).Take(2).ToArray();
-        var directory = readFolders.Length switch
+        return folders.Length switch
         {
             0 => paths.WorkingDirectory,
-            1 => readFolders[0],
+            1 => folders[0],
             _ => null
         };
-        var plainOutput = Link.Replace(output, " ");
-        foreach (var path in FindAbsoluteMentions(plainOutput))
-            Record(path, null);
-        // A plain `./x` mention is usually printed by a command such as find or a script, which names paths from the working directory.
-        foreach (var mention in FindMentions(plainOutput))
+    }
+
+    private static void AddAbsoluteMentions(List<RecognizedFile> files, string output, RecordedPaths paths)
+    {
+        foreach (var path in FindAbsoluteMentions(output))
+            AddRecognizedFile(files, paths, path, null);
+    }
+
+    // A plain `./x` mention is usually printed by a command such as find or a script, which names paths from the working directory.
+    private static void AddWorkingDirectoryMentions(List<RecognizedFile> files, string output, RecordedPaths paths)
+    {
+        foreach (var mention in FindMentions(output))
             if (mention.StartsWith('.') || mention.StartsWith("~/"))
-                RecordFrom(mention, paths.WorkingDirectory);
+                AddRecognizedFile(files, paths, mention, paths.WorkingDirectory);
+    }
+
+    private static void AddLinkTargets(List<RecognizedFile> files, string output, string? directory, RecordedPaths paths)
+    {
         foreach (Match link in Link.Matches(output))
         {
             var target = link.Groups["target"].Value.Split('#', '?')[0];
             if (target.Length > 0)
-                RecordFrom(Uri.UnescapeDataString(target), directory);
+                AddRecognizedFile(files, paths, Uri.UnescapeDataString(target), directory);
         }
-        return files;
+    }
 
-        void RecordFrom(string target, string? baseDirectory)
-        {
-            if (baseDirectory != null || RecordedPaths.IsAbsolute(target.Replace('\\', '/')))
-                Record(target, baseDirectory);
-        }
-
-        void Record(string target, string? baseDirectory)
-        {
-            if (paths.ToRecognizedFile(target, null, baseDirectory) is { } file)
-                files.Add(file);
-        }
+    private static void AddRecognizedFile(List<RecognizedFile> files, RecordedPaths paths, string target, string? directory)
+    {
+        if ((directory != null || RecordedPaths.IsAbsolute(target.Replace('\\', '/'))) &&
+            paths.ToRecognizedFile(target, null, directory) is { } file)
+            files.Add(file);
     }
 
     private static IEnumerable<string> FindMentions(string text) => Quoted.Matches(text).Select(match => match.Groups[1].Value)

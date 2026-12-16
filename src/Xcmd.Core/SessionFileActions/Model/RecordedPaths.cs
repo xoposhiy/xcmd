@@ -53,26 +53,32 @@ public sealed class RecordedPaths
 
     private static string Normalize(string path)
     {
-        var prefix = "";
-        var protectedParts = 0;
+        var prefix = GetPrefix(path);
+        var parts = NormalizeParts(path[prefix.RemainderStart..], prefix);
+        var result = prefix.Value + string.Join('/', parts);
+        return result.Length == 0 ? "." : result;
+    }
+
+    private readonly record struct PathPrefix(string Value, int ProtectedParts, int RemainderStart);
+
+    private static PathPrefix GetPrefix(string path)
+    {
         if (Drive(path))
-        {
-            prefix = path[..3];
-            path = path[3..];
-        }
-        else if (path.StartsWith("//"))
-        {
-            prefix = "//";
-            protectedParts = 2;
-        }
-        else if (path.StartsWith('/'))
-            prefix = "/";
-        else if (path.StartsWith("~/") || Regex.IsMatch(path, @"^%\w+%/"))
+            return new(path[..3], 0, 3);
+        if (path.StartsWith("//"))
+            return new("//", 2, 0);
+        if (path.StartsWith('/'))
+            return new("/", 0, 0);
+        if (path.StartsWith("~/") || Regex.IsMatch(path, @"^%\w+%/"))
         {
             var end = path.IndexOf('/') + 1;
-            prefix = path[..end];
-            path = path[end..];
+            return new(path[..end], 0, end);
         }
+        return new("", 0, 0);
+    }
+
+    private static List<string> NormalizeParts(string path, PathPrefix prefix)
+    {
         var parts = new List<string>();
         foreach (var part in path.Split('/', StringSplitOptions.RemoveEmptyEntries))
         {
@@ -80,13 +86,12 @@ public sealed class RecordedPaths
                 continue;
             if (part != "..")
                 parts.Add(part);
-            else if (parts.Count > protectedParts && parts[^1] != "..")
+            else if (parts.Count > prefix.ProtectedParts && parts[^1] != "..")
                 parts.RemoveAt(parts.Count - 1);
-            else if (prefix == "")
+            else if (prefix.Value == "")
                 parts.Add(part);
         }
-        var result = prefix + string.Join('/', parts);
-        return result.Length == 0 ? "." : result;
+        return parts;
     }
 
     internal static bool LooksLikeFileOrUri(string path) => LooksLikeFile(path) || path.StartsWith("file:///");

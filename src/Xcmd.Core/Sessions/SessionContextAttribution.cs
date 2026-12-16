@@ -29,6 +29,7 @@ internal sealed class SessionContextAttribution(IEnumerable<TraceCall> calls, IE
     Dictionary<TraceCall, SessionContextByAction> callContext)
 {
     private readonly record struct Weight(int Segment, decimal Size, TraceCall? Call = null);
+    private readonly record struct OwnRemainder(decimal StartupInput, decimal ReasoningOutput, bool Complete);
 
     private readonly Queue<TraceCall> results = new(calls.Where(call => call.Completed &&
         (call.DeliveredResult != null || call.HasMedia || !string.IsNullOrEmpty(call.Output))).OrderBy(Delivery));
@@ -43,17 +44,37 @@ internal sealed class SessionContextAttribution(IEnumerable<TraceCall> calls, IE
         var input = InputWeights(response, addition);
         firstResponse = false;
 
+        var output = OutputWeights(response, owner);
+        var reasoning = Math.Clamp((decimal)(response.Cost.Usage?.Reasoning ?? 0), 0, addition.Output);
+        var allocations = AllocateInput(input, addition.Input - startup, owner);
+        AddOutputAllocations(allocations, output, addition.Output - reasoning, owner);
+        AddOwnRemainder(allocations, owner, new(startup, reasoning, addition.Complete));
+        return allocations;
+    }
+
+    private List<Weight> OutputWeights(SessionResponse response, int owner)
+    {
         var output = new List<Weight> { new(owner, response.Record.Message?.Length ?? 0) };
         foreach (var call in response.Calls)
             output.Add(ForCall(call, call.Input?.Length ?? 0));
-        var reasoning = Math.Clamp((decimal)(response.Cost.Usage?.Reasoning ?? 0), 0, addition.Output);
+        return output;
+    }
+
+    private Dictionary<int, SessionContextAddition> AllocateInput(List<Weight> input, decimal budget, int owner)
+    {
         var allocations = new Dictionary<int, SessionContextAddition>();
-        foreach (var (segment, tokens) in Allocate(input, addition.Input - startup, owner))
+        foreach (var (segment, tokens) in Allocate(input, budget, owner))
             allocations[segment] = new(tokens.Total, 0, false)
             {
                 ByAction = tokens
             };
-        foreach (var (segment, tokens) in Allocate(output, addition.Output - reasoning, owner))
+        return allocations;
+    }
+
+    private void AddOutputAllocations(Dictionary<int, SessionContextAddition> allocations, List<Weight> output,
+        decimal budget, int owner)
+    {
+        foreach (var (segment, tokens) in Allocate(output, budget, owner))
         {
             var current = allocations.GetValueOrDefault(segment);
             allocations[segment] = current with
@@ -62,16 +83,19 @@ internal sealed class SessionContextAttribution(IEnumerable<TraceCall> calls, IE
                 ByAction = current.ByAction + tokens
             };
         }
+    }
+
+    private static void AddOwnRemainder(Dictionary<int, SessionContextAddition> allocations, int owner, OwnRemainder remainder)
+    {
         var own = allocations.GetValueOrDefault(owner);
         allocations[owner] = own with
         {
-            Input = own.Input + startup,
-            StartupInput = startup,
-            Output = own.Output + reasoning,
-            ByAction = own.ByAction + new SessionContextByAction { Other = reasoning },
-            Complete = addition.Complete
+            Input = own.Input + remainder.StartupInput,
+            StartupInput = remainder.StartupInput,
+            Output = own.Output + remainder.ReasoningOutput,
+            ByAction = own.ByAction + new SessionContextByAction { Other = remainder.ReasoningOutput },
+            Complete = remainder.Complete
         };
-        return allocations;
     }
 
     private List<Weight> InputWeights(SessionResponse response, SessionContextAddition addition)

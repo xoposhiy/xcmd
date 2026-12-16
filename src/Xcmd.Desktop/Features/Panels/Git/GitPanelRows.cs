@@ -33,31 +33,51 @@ internal sealed class GitPanelRows
     private bool Apply(IReadOnlyList<FileRow> rows, GitStatusView git, string directory, bool searchResults)
     {
         if (GitPath.IsEntry(directory))
-        {
-            var commit = GitPath.HasRevision(directory);
-            foreach (var row in rows)
-                row.SetGitStatus(row.Entry.GitStatus is { } status
+            return ApplySnapshotRows(rows, directory);
+
+        return ApplyWorkingTreeRows(rows, git, directory, searchResults);
+    }
+
+    private static bool ApplySnapshotRows(IReadOnlyList<FileRow> rows, string directory)
+    {
+        var commit = GitPath.HasRevision(directory);
+        foreach (var row in rows)
+            row.SetGitStatus(row.Entry.GitStatus is { } status
                 ? GitRowStatus.FromEntry(status, commit) : GitRowStatus.Empty);
-            return true;
-        }
+        return true;
+    }
+
+    private bool ApplyWorkingTreeRows(IReadOnlyList<FileRow> rows, GitStatusView git, string directory, bool searchResults)
+    {
         if (!ReferenceEquals(projectedStatus, git.Status))
         {
             projectedStatus = git.Status;
             projection = new(projectedStatus);
         }
         var showColumn = !searchResults && !ArchivePath.IsEntry(directory) && directory.Length > 0;
-        var repositories = git.ChildRepositories.Where(status => status.Root != null)
-            .ToDictionary(status => status.Root!, status => new GitStatusProjection(status).For(status.Root!) with { Repository = status }, StringComparer.OrdinalIgnoreCase);
+        var repositories = ChildRepositoryStatuses(git);
         foreach (var row in rows)
-        {
-            var status = GitRowStatus.Empty;
-            if (showColumn && !row.Entry.IsParent)
-                status = projectedStatus == null || projection.Contains(row.Entry.FullPath)
-                    ? repositories.GetValueOrDefault(row.Entry.FullPath) ?? projection.For(row.Entry.FullPath)
-                    : projection.For(row.Entry.FullPath);
-            row.SetGitStatus(status);
-        }
+            ApplyWorkingTreeStatus(row, showColumn, repositories);
         return showColumn;
+    }
+
+    private static Dictionary<string, GitRowStatus> ChildRepositoryStatuses(GitStatusView git) => git.ChildRepositories
+        .Where(status => status.Root != null)
+        .ToDictionary(status => status.Root!, status => new GitStatusProjection(status).For(status.Root!) with { Repository = status }, StringComparer.OrdinalIgnoreCase);
+
+    private void ApplyWorkingTreeStatus(FileRow row, bool showColumn, IReadOnlyDictionary<string, GitRowStatus> repositories)
+    {
+        if (!showColumn || row.Entry.IsParent)
+        {
+            row.SetGitStatus(GitRowStatus.Empty);
+            return;
+        }
+
+        var path = row.Entry.FullPath;
+        var status = projectedStatus == null || projection.Contains(path)
+            ? repositories.GetValueOrDefault(path) ?? projection.For(path)
+            : projection.For(path);
+        row.SetGitStatus(status);
     }
 
     private static TableViewColumn CreateColumn()

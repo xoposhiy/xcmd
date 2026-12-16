@@ -1,4 +1,5 @@
 // @implements jump-to-name, recent-locations, browse-agentic-skills
+using Xcmd.Desktop.Workspace.Sources;
 
 namespace Xcmd.Desktop.Workspace;
 

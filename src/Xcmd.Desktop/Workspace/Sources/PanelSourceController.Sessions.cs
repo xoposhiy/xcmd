@@ -4,7 +4,7 @@ using Xcmd.Core.Sessions;
 using Xcmd.Desktop.Features.Panels;
 using Xcmd.Desktop.Features.Panels.Table;
 
-namespace Xcmd.Desktop.Workspace;
+namespace Xcmd.Desktop.Workspace.Sources;
 
 internal sealed partial class PanelSourceController
 {

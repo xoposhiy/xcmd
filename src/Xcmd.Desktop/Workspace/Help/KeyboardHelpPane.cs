@@ -9,13 +9,13 @@ using Avalonia.Media;
 using Xcmd.Core.Browsing;
 using Xcmd.Desktop.Features.CommandLine;
 using Xcmd.Desktop.Features.Panels.Table;
-using Xcmd.Desktop.Workspace.Help;
+using Xcmd.Desktop.Workspace.Sources;
 
-namespace Xcmd.Desktop.Workspace;
+namespace Xcmd.Desktop.Workspace.Help;
 
 internal sealed class KeyboardHelpPane : Border
 {
-    private readonly WorkspacePanels panels;
+    private readonly IPanelSourcePanels panels;
     private readonly ShortcutTopic[] catalogue;
     private Control? previousFocus;
     private readonly TextBox search = new TextBox { Name = "HelpSearch", PlaceholderText = "Search shortcuts, actions or topics" }.WithFeedbackId("KeyboardHelp.search");
@@ -28,7 +28,7 @@ internal sealed class KeyboardHelpPane : Border
         VerticalScrollBarVisibility = ScrollBarVisibility.Auto
     }.WithFeedbackId("KeyboardHelp.scroll");
 
-    public KeyboardHelpPane(WorkspacePanels panels, ShortcutTopic[] catalogue)
+    public KeyboardHelpPane(IPanelSourcePanels panels, ShortcutTopic[] catalogue)
     {
         this.panels = panels;
         this.catalogue = catalogue;

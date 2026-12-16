@@ -16,39 +16,53 @@ internal sealed class SessionReaderLease(Func<ProcessStartInfo> startInfo, TimeS
         await gate.WaitAsync(caller).ConfigureAwait(false);
         try
         {
-            shutdown.Token.ThrowIfCancellationRequested();
-            caller.ThrowIfCancellationRequested();
-            CancelExpiry();
-            var first = process == null || process.HasExited;
-            if (first)
-            {
-                process?.Dispose();
-                process = null;
-                diagnostic = null;
-                process = Process.Start(startInfo()) ?? throw new IOException("Cannot start the session reader.");
-                process.ErrorDataReceived += (_, e) => { if (!string.IsNullOrWhiteSpace(e.Data)) Volatile.Write(ref diagnostic, e.Data); };
-                process.BeginErrorReadLine();
-            }
-            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(shutdown.Token);
-            timeout.CancelAfter(TimeSpan.FromMinutes(2));
-            try
-            {
-                await read(process!, first, timeout.Token).ConfigureAwait(false);
-            }
-            catch (Exception error)
-            {
-                await StopAsync().ConfigureAwait(false);
-                if (error is OperationCanceledException && !shutdown.IsCancellationRequested)
-                    throw new IOException("The session reader timed out.", error);
-                if (error is IOException && Volatile.Read(ref diagnostic) is { } message)
-                    throw new IOException(message, error);
-                throw;
-            }
-            idle = new CancellationTokenSource();
-            _ = ExpireAsync(idle);
-            caller.ThrowIfCancellationRequested();
+            await UseWhileLockedAsync(read, caller).ConfigureAwait(false);
         }
         finally { gate.Release(); }
+    }
+
+    private async Task UseWhileLockedAsync(Func<Process, bool, CancellationToken, Task> read, CancellationToken caller)
+    {
+        shutdown.Token.ThrowIfCancellationRequested();
+        caller.ThrowIfCancellationRequested();
+        CancelExpiry();
+        var first = StartReaderIfNeeded();
+        await ReadWithTimeoutAsync(read, first).ConfigureAwait(false);
+        idle = new CancellationTokenSource();
+        _ = ExpireAsync(idle);
+        caller.ThrowIfCancellationRequested();
+    }
+
+    private bool StartReaderIfNeeded()
+    {
+        if (process != null && !process.HasExited)
+            return false;
+        process?.Dispose();
+        process = null;
+        diagnostic = null;
+        process = Process.Start(startInfo()) ?? throw new IOException("Cannot start the session reader.");
+        process.ErrorDataReceived += (_, e) => { if (!string.IsNullOrWhiteSpace(e.Data)) Volatile.Write(ref diagnostic, e.Data); };
+        process.BeginErrorReadLine();
+        return true;
+    }
+
+    private async Task ReadWithTimeoutAsync(Func<Process, bool, CancellationToken, Task> read, bool first)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(shutdown.Token);
+        timeout.CancelAfter(TimeSpan.FromMinutes(2));
+        try
+        {
+            await read(process!, first, timeout.Token).ConfigureAwait(false);
+        }
+        catch (Exception error)
+        {
+            await StopAsync().ConfigureAwait(false);
+            if (error is OperationCanceledException && !shutdown.IsCancellationRequested)
+                throw new IOException("The session reader timed out.", error);
+            if (error is IOException && Volatile.Read(ref diagnostic) is { } message)
+                throw new IOException(message, error);
+            throw;
+        }
     }
 
     private void CancelExpiry()

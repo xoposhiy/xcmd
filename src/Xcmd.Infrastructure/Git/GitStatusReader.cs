@@ -89,8 +89,14 @@ public sealed class GitStatusReader : IGitStatusReader
         var remotes = await RunAsync(root, ["remote", "-v"], token).ConfigureAwait(false);
         var records = output.Split('\0');
         var status = new StatusParser().Parse(records, out var detached);
-        var workflow = await GitHubWorkflows.TargetAsync(remotes ?? "", status.Branch, status.Upstream, detached,
-            trackingRef => RunAsync(root, ["rev-parse", "--verify", "--quiet", trackingRef], token)).ConfigureAwait(false);
+        var workflow = await GitHubWorkflows.TargetAsync(new WorkflowTargetRequest
+        {
+            Remotes = remotes ?? "",
+            Branch = status.Branch,
+            Upstream = status.Upstream,
+            DetachedCommit = detached,
+            ReadTrackingCommit = trackingRef => RunAsync(root, ["rev-parse", "--verify", "--quiet", trackingRef], token)
+        }).ConfigureAwait(false);
         var paths = GitStatusPaths.Parse(records);
         var trackedIgnored = await RunAsync(root, ["ls-files", "--cached", "--ignored", "--exclude-standard", "-z"], token).ConfigureAwait(false);
         return status with

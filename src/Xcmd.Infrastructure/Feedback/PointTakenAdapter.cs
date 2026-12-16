@@ -15,6 +15,30 @@ public sealed record PointTakenPick(long Hwnd, bool Repeat, (int X, int Y)? Poin
 public sealed record PointTakenBounds(int X, int Y, int Width, int Height);
 public sealed record PointTakenTarget(string SourceId, PointTakenBounds Bounds);
 
+public sealed record PointTakenAdapterOptions
+{
+    public required Func<PointTakenPick, Task<ChannelReader<object?>?>> Begin
+    {
+        get; init;
+    }
+    public required Func<long, int, int, bool, Task<PointTakenTarget[]>> Preview
+    {
+        get; init;
+    }
+    public required Func<Task> Finish
+    {
+        get; init;
+    }
+    public required Func<string> Build
+    {
+        get; init;
+    }
+    public required Action<string> Trace
+    {
+        get; init;
+    }
+}
+
 public sealed class PointTakenAdapter : IDisposable
 {
     private readonly CancellationTokenSource lifetime = new();
@@ -29,14 +53,13 @@ public sealed class PointTakenAdapter : IDisposable
         get;
     }
 
-    public PointTakenAdapter(Func<PointTakenPick, Task<ChannelReader<object?>?>> begin,
-        Func<long, int, int, bool, Task<PointTakenTarget[]>> preview, Func<Task> finish, Func<string> build, Action<string> trace)
+    public PointTakenAdapter(PointTakenAdapterOptions options)
     {
-        this.begin = begin;
-        this.preview = preview;
-        this.finish = finish;
-        this.build = build;
-        this.trace = trace;
+        begin = options.Begin;
+        preview = options.Preview;
+        finish = options.Finish;
+        build = options.Build;
+        trace = options.Trace;
         Completion = Task.WhenAll(ListenAsync(false), ListenAsync(true));
     }
 

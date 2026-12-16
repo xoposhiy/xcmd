@@ -26,32 +26,38 @@ internal sealed class StructuredJsonParser(string source, bool allowComments, bo
         var parent = elements[container.Id];
         var isObject = parent.Kind == JsonElementKind.Object;
         var closing = isObject ? JsonLexemeKind.ObjectEnd : JsonLexemeKind.ArrayEnd;
-        var next = Read(property: isObject);
+        var next = ReadNextChildToken(container, isObject, closing);
         if (next == closing)
         {
             Close(parent, container.Id);
             return;
         }
-        if (container.Children.Count > 0)
-        {
-            Expect(next, JsonLexemeKind.Comma, "Expected a comma or a closing delimiter");
-            next = Read(property: isObject);
-            if (next == closing && allowTrailingComma)
-            {
-                Close(parent, container.Id);
-                return;
-            }
-        }
         var start = lexer.Start;
         JsonMember? member = null;
         if (isObject)
-        {
-            Expect(next, JsonLexemeKind.String, "Expected an object member name");
-            member = container.Member(lexer.MemberName());
-            Expect(Read(), JsonLexemeKind.Colon, "Expected a colon after the member name");
-            next = Read();
-        }
+            member = ReadObjectMember(container, next, out next);
         ReadValue(next, container, member, start);
+    }
+
+    private JsonLexemeKind ReadNextChildToken(Container container, bool isObject, JsonLexemeKind closing)
+    {
+        var next = Read(property: isObject);
+        if (next == closing || container.Children.Count == 0)
+            return next;
+        Expect(next, JsonLexemeKind.Comma, "Expected a comma or a closing delimiter");
+        next = Read(property: isObject);
+        if (next == closing && !allowTrailingComma)
+            throw lexer.Error(isObject ? "Expected an object member name" : "Expected a JSON value");
+        return next;
+    }
+
+    private JsonMember ReadObjectMember(Container container, JsonLexemeKind nameToken, out JsonLexemeKind value)
+    {
+        Expect(nameToken, JsonLexemeKind.String, "Expected an object member name");
+        var member = container.Member(lexer.MemberName());
+        Expect(Read(), JsonLexemeKind.Colon, "Expected a colon after the member name");
+        value = Read();
+        return member;
     }
 
     private void ReadValue(JsonLexemeKind tokenKind, Container? parent, JsonMember? member, int start)

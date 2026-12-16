@@ -25,7 +25,15 @@ internal sealed class PanelLocationHeader
     public PanelLocationHeader(string id, GitStatusView git)
     {
         this.git = git;
-        var historyButton = new Button
+        var historyButton = CreateHistoryButton(id);
+        var pathHeader = CreatePathHeader(id, historyButton);
+        path.VerticalAlignment = VerticalAlignment.Center;
+        Border = new Border { Padding = new Thickness(8, 0), Child = pathHeader, VerticalAlignment = VerticalAlignment.Center }.WithFeedbackId("PanelView.pathContainer");
+    }
+
+    private Button CreateHistoryButton(string id)
+    {
+        var button = new Button
         {
             Content = "History",
             Name = id + "History",
@@ -36,10 +44,15 @@ internal sealed class PanelLocationHeader
             Padding = new Thickness(3, 4),
             Margin = new Thickness(8, 0, 0, 0)
         }.WithFeedbackId("PanelView.historyButton");
-        historyButton.Classes.Add("quiet");
-        AutomationProperties.SetAutomationId(historyButton, id + ".history");
-        ToolTip.SetTip(historyButton, $"Directory history ({LocationShortcuts.History.Gesture})");
-        historyButton.Click += (_, _) => HistoryRequested?.Invoke();
+        button.Classes.Add("quiet");
+        AutomationProperties.SetAutomationId(button, id + ".history");
+        ToolTip.SetTip(button, $"Directory history ({LocationShortcuts.History.Gesture})");
+        button.Click += (_, _) => HistoryRequested?.Invoke();
+        return button;
+    }
+
+    private Grid CreatePathHeader(string id, Button historyButton)
+    {
         var pathHeader = new Grid { Name = id + "LocationHeader", ColumnDefinitions = new ColumnDefinitions("Auto,Auto,*,Auto"), ColumnSpacing = 8 }.WithFeedbackId("PanelView.pathHeader");
         pathHeader.Children.Add(path);
         Grid.SetColumn(git, 1);
@@ -53,8 +66,7 @@ internal sealed class PanelLocationHeader
         }
         pathHeader.SizeChanged += (_, _) => FitLocationHeader();
         git.SizeChanged += (_, _) => FitLocationHeader();
-        path.VerticalAlignment = VerticalAlignment.Center;
-        Border = new Border { Padding = new Thickness(8, 0), Child = pathHeader, VerticalAlignment = VerticalAlignment.Center }.WithFeedbackId("PanelView.pathContainer");
+        return pathHeader;
     }
 
     public static string DisplayPath(PanelSession session) =>

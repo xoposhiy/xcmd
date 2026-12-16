@@ -19,7 +19,7 @@ internal sealed partial class CodexTraceReader(TraceRecords trace, string agent,
     private readonly List<ToolEnvelope> envelopes = [];
     private readonly CodexFileResults fileResults = new();
     private readonly CodexResponses responses = new(trace, agent, thread);
-    private readonly CodexDialogue dialogue = new(trace, agent);
+    private readonly CodexDialogue dialogue = new(trace);
     private string cwd = directory;
     private int copiedHistoryEnd;
     private readonly Dictionary<string, string> spawnedThreads = [];
@@ -92,10 +92,10 @@ internal sealed partial class CodexTraceReader(TraceRecords trace, string agent,
                 break;
             case "user_message":
                 responses.Boundary(at, line);
-                dialogue.Add(p.Str("message"), true, at, line, DialogueSource.Event);
+                dialogue.Add(new(agent, p.Str("message"), true, at, line), DialogueSource.Event);
                 break;
             case "agent_message" when p.Str("phase") != "analysis":
-                dialogue.Add(p.Str("message"), false, at, line, DialogueSource.Event);
+                dialogue.Add(new(agent, p.Str("message"), false, at, line), DialogueSource.Event);
                 break;
         }
     }
@@ -112,7 +112,7 @@ internal sealed partial class CodexTraceReader(TraceRecords trace, string agent,
                 break;
             case "message" when p.Str("role") == "user":
                 responses.Boundary(at, stream.Line);
-                dialogue.Add(p.Field("content").Words(), true, at, stream.Line, DialogueSource.Response);
+                dialogue.Add(new(agent, p.Field("content").Words(), true, at, stream.Line), DialogueSource.Response);
                 break;
             case "message" when p.Str("role") == "assistant":
                 AssistantMessage(p, at);
@@ -157,7 +157,7 @@ internal sealed partial class CodexTraceReader(TraceRecords trace, string agent,
         var title = p.Field("content").Words();
         responses.Output(at, stream.Line, title);
         if (p.Str("phase") != "analysis")
-            dialogue.Add(title, false, at, stream.Line, DialogueSource.Response);
+            dialogue.Add(new(agent, title, false, at, stream.Line), DialogueSource.Response);
     }
 
     private void Result(string id, PendingTool tool, string output, long at)
@@ -175,7 +175,7 @@ internal sealed partial class CodexTraceReader(TraceRecords trace, string agent,
         {
             Id = stream.Line,
             DeliveredResult = (at, stream.Line),
-            FileInput = RecordedToolCall.Input(tool.Name, args, tool.Input, command, tool.Shell),
+            FileInput = RecordedToolCall.Input(new(tool.Name, args, tool.Input, command, tool.Shell)),
             LinkedAgents = spawnedId.Length > 0 ? [spawnedId] : []
         }));
     }
@@ -223,7 +223,7 @@ internal sealed partial class CodexTraceReader(TraceRecords trace, string agent,
         var user = item.Str("type") == "UserMessage";
         var words = item.Field("content").Words();
         if (item.Str("phase") != "analysis")
-            dialogue.Add(words, user, end, stream.Line, DialogueSource.Item);
+            dialogue.Add(new(agent, words, user, end, stream.Line), DialogueSource.Item);
         if (user)
             responses.Boundary(end, stream.Line);
         else

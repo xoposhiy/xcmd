@@ -13,20 +13,7 @@ internal sealed class CodexSessionList(Process process, CancellationToken token)
     internal async Task ReadAsync(bool newProcess, SessionListScope scope, Func<IReadOnlyList<AgentSession>, Task> showPage, CancellationToken caller)
     {
         if (newProcess)
-        {
-            await RequestAsync("initialize", new
-            {
-                clientInfo = new
-                {
-                    name = "xcmd",
-                    version = "1"
-                }
-            }).ConfigureAwait(false);
-            await SendAsync(new
-            {
-                method = "initialized"
-            }).ConfigureAwait(false);
-        }
+            await InitializeAsync().ConfigureAwait(false);
         var active = await ReadPageAsync(false, null, 20, showPage).ConfigureAwait(false);
         if (caller.IsCancellationRequested)
             return;
@@ -40,6 +27,22 @@ internal sealed class CodexSessionList(Process process, CancellationToken token)
             if (archived != null)
                 archived = await ReadPageAsync(true, archived, 100, showPage).ConfigureAwait(false);
         }
+    }
+
+    private async Task InitializeAsync()
+    {
+        await RequestAsync("initialize", new
+        {
+            clientInfo = new
+            {
+                name = "xcmd",
+                version = "1"
+            }
+        }).ConfigureAwait(false);
+        await SendAsync(new
+        {
+            method = "initialized"
+        }).ConfigureAwait(false);
     }
 
     private async Task<string?> ReadPageAsync(bool archived, string? cursor, int limit, Func<IReadOnlyList<AgentSession>, Task> showPage)

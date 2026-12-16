@@ -30,30 +30,38 @@ internal sealed class GitLogPresentation(TableView table)
             return;
         IsLog = log;
         if (log)
+            ShowLogColumns();
+        else
+            RestoreFileColumns();
+    }
+
+    private void ShowLogColumns()
+    {
+        fileColumns = table.Columns.Select(column => new ColumnState(column.Header, column.CellTemplate, column.Width,
+            column.MinWidth, column.MaxWidth, column.HorizontalContentAlignment)).ToArray();
+        SetColumn(0, "Commit", 104, 104);
+        SetColumn(1, "Subject", 0, 90);
+        SetColumn(2, "Author", 110, 85);
+        SetColumn(4, "Date", 145, 130);
+        table.Columns[^1].CanUserResize = false;
+        table.Columns[3].IsVisible = false;
+    }
+
+    private void RestoreFileColumns()
+    {
+        if (fileColumns == null)
+            return;
+        table.Columns[^1].CanUserResize = true;
+        for (var index = 0; index < table.Columns.Count; index++)
         {
-            fileColumns = table.Columns.Select(column => new ColumnState(column.Header, column.CellTemplate, column.Width,
-                column.MinWidth, column.MaxWidth, column.HorizontalContentAlignment)).ToArray();
-            SetColumn(0, "Commit", 104, 104);
-            SetColumn(1, "Subject", 0, 90);
-            SetColumn(2, "Author", 110, 85);
-            SetColumn(4, "Date", 145, 130);
-            table.Columns[^1].CanUserResize = false;
-            table.Columns[3].IsVisible = false;
-        }
-        else if (fileColumns != null)
-        {
-            table.Columns[^1].CanUserResize = true;
-            for (var index = 0; index < table.Columns.Count; index++)
-            {
-                var column = table.Columns[index];
-                var saved = fileColumns[index];
-                column.Header = saved.Header;
-                column.CellTemplate = saved.Template;
-                column.Width = saved.Width;
-                column.MinWidth = saved.MinWidth;
-                column.MaxWidth = saved.MaxWidth;
-                column.HorizontalContentAlignment = saved.Alignment;
-            }
+            var column = table.Columns[index];
+            var saved = fileColumns[index];
+            column.Header = saved.Header;
+            column.CellTemplate = saved.Template;
+            column.Width = saved.Width;
+            column.MinWidth = saved.MinWidth;
+            column.MaxWidth = saved.MaxWidth;
+            column.HorizontalContentAlignment = saved.Alignment;
         }
     }
 

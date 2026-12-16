@@ -13,6 +13,17 @@ internal static class UiStyles
 {
     public static void Install(Application app)
     {
+        AddWindowStyles(app);
+        AddControlStyles(app);
+        AddListStyles(app);
+        AddPrimary(app, s => s.OfType<Button>().PropertyEquals(Button.IsDefaultProperty, true));
+        AddPrimary(app, s => s.OfType<Button>().Class("primary"));
+        AddQuiet(app);
+        AddResources(app);
+    }
+
+    private static void AddWindowStyles(Application app)
+    {
         app.Styles.Add(new Style(s => s.Is<Window>())
         {
             Setters =
@@ -28,6 +39,10 @@ internal static class UiStyles
         {
             Setters = { new Setter(TextBlock.BackgroundProperty, Brushes.Transparent) }
         });
+    }
+
+    private static void AddControlStyles(Application app)
+    {
         app.Styles.Add(new Style(s => s.Is<TemplatedControl>())
         {
             Setters = { new Setter(TemplatedControl.CornerRadiusProperty, new CornerRadius(0)) }
@@ -54,6 +69,10 @@ internal static class UiStyles
                     new Setter(TemplatedControl.BorderBrushProperty, UiPalette.ControlBorder)
                 }
             });
+    }
+
+    private static void AddListStyles(Application app)
+    {
         app.Styles.Add(new Style(s => s.OfType<ListBox>())
         {
             Setters =
@@ -72,11 +91,7 @@ internal static class UiStyles
                 new Setter(ContentControl.VerticalContentAlignmentProperty, VerticalAlignment.Center)
             }
         });
-        AddPrimary(app, s => s.OfType<Button>().PropertyEquals(Button.IsDefaultProperty, true));
-        AddPrimary(app, s => s.OfType<Button>().Class("primary"));
-        AddQuiet(app);
         AddListRows(app);
-        AddResources(app);
     }
 
     private static void AddListRows(Application app)

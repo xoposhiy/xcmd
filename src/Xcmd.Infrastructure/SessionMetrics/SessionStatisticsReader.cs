@@ -12,20 +12,28 @@ public static class SessionStatisticsReader
 
     private static SessionStatistics? Read(AgentSession session, CancellationToken token)
     {
-        var path = session.TranscriptPath;
-        if (path == null && session.Agent == SessionAgent.ClaudeCode)
-        {
-            var home = Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude");
-            var projects = Path.Combine(home, "projects");
-            if (!Directory.Exists(projects))
-                return null;
-            path = Directory.EnumerateDirectories(projects).Select(dir => Path.Combine(dir, session.Id + ".jsonl")).FirstOrDefault(File.Exists);
-        }
+        var path = TranscriptPath(session);
         if (path == null)
             return null;
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 65536, FileOptions.SequentialScan);
         using var reader = new StreamReader(stream);
         TranscriptStatistics stats = session.Agent == SessionAgent.Codex ? new CodexStatistics(session.Id) : new ClaudeStatistics();
+        return ReadRecords(reader, stats, token);
+    }
+
+    private static string? TranscriptPath(AgentSession session)
+    {
+        if (session.TranscriptPath != null || session.Agent != SessionAgent.ClaudeCode)
+            return session.TranscriptPath;
+        var home = Environment.GetEnvironmentVariable("CLAUDE_CONFIG_DIR") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".claude");
+        var projects = Path.Combine(home, "projects");
+        return Directory.Exists(projects)
+            ? Directory.EnumerateDirectories(projects).Select(dir => Path.Combine(dir, session.Id + ".jsonl")).FirstOrDefault(File.Exists)
+            : null;
+    }
+
+    private static SessionStatistics? ReadRecords(StreamReader reader, TranscriptStatistics stats, CancellationToken token)
+    {
         var hasRecords = false;
         while (reader.ReadLine() is { } line)
         {

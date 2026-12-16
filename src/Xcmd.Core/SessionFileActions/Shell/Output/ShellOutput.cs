@@ -31,10 +31,21 @@ internal sealed class ShellOutput(RecordedPaths paths, List<ShellCommand> comman
 
     public List<RecognizedFile> Recognize()
     {
-        foreach (var command in commands.Where(c => c.Is("git")))
-            files.AddRange(gitFiles.RecognizeShowArguments(command, result));
+        AddGitShowFiles();
         if (output.Length == 0)
             return files;
+        RecognizeOutput();
+        return files;
+    }
+
+    private void AddGitShowFiles()
+    {
+        foreach (var command in commands.Where(c => c.Is("git")))
+            files.AddRange(gitFiles.RecognizeShowArguments(command, result));
+    }
+
+    private void RecognizeOutput()
+    {
         var (git, searches, lists, fileList, statusCommand) = FindSourceCommands(commands);
         if (fileList?.Is("git") == true)
         {
@@ -60,7 +71,6 @@ internal sealed class ShellOutput(RecordedPaths paths, List<ShellCommand> comman
             else if (lists.Length != 0 || fileList != null)
                 files.AddRange(directoryListing.RecognizeLine(line, commands.Count == 1));
         }
-        return files;
     }
 
     private List<RecognizedFile> Mention(string path, string? directory) =>

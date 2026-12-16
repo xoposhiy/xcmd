@@ -60,35 +60,42 @@ public sealed class AgentSessions : IAgentSessions, IAsyncDisposable
         try
         {
             var lease = agent == SessionAgent.Codex ? codex : claude;
-            var projects = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            Task Publish(IReadOnlyList<AgentSession> rows) => token.IsCancellationRequested ? Task.CompletedTask : showPage(rows.Select(WithProject).ToArray());
-            AgentSession WithProject(AgentSession row)
-            {
-                if (!projects.TryGetValue(row.Directory, out var project))
-                {
-                    project = Path.IsPathFullyQualified(row.Directory) ? GitStatusReader.WorkTreeRoot(row.Directory, token) : null;
-                    projects[row.Directory] = project ??= row.Directory;
-                }
-                return row with
-                {
-                    ProjectDirectory = project,
-                    Activity = agent == SessionAgent.ClaudeCode && activity != null ? activity.For(row.Id) : row.Activity
-                };
-            }
+            var publish = PagePublisher(agent, showPage, token);
             await Task.Run(() => lease.UseAsync((process, firstRequest, transport) => agent == SessionAgent.Codex
-                ? new CodexSessionList(process, transport).ReadAsync(firstRequest, scope, Publish, token)
+                ? new CodexSessionList(process, transport).ReadAsync(firstRequest, scope, publish, token)
                 : ReadClaudeAsync(process, transport), token), token).ConfigureAwait(false);
 
             async Task ReadClaudeAsync(Process process, CancellationToken transport)
             {
                 if (activity != null)
                     await activity.RefreshAsync(transport).ConfigureAwait(false);
-                await ClaudeSessionReader.ReadAsync(process, scope, Publish, transport).ConfigureAwait(false);
+                await ClaudeSessionReader.ReadAsync(process, scope, publish, transport).ConfigureAwait(false);
             }
         }
         catch (Exception error) when (error is Win32Exception or JsonException or FormatException or InvalidOperationException or KeyNotFoundException)
         {
             throw new IOException("Cannot read the session list: " + error.Message, error);
+        }
+    }
+
+    private Func<IReadOnlyList<AgentSession>, Task> PagePublisher(SessionAgent agent,
+        Func<IReadOnlyList<AgentSession>, Task> showPage, CancellationToken token)
+    {
+        var projects = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        return rows => token.IsCancellationRequested ? Task.CompletedTask : showPage(rows.Select(WithProject).ToArray());
+
+        AgentSession WithProject(AgentSession row)
+        {
+            if (!projects.TryGetValue(row.Directory, out var project))
+            {
+                project = Path.IsPathFullyQualified(row.Directory) ? GitStatusReader.WorkTreeRoot(row.Directory, token) : null;
+                projects[row.Directory] = project ??= row.Directory;
+            }
+            return row with
+            {
+                ProjectDirectory = project,
+                Activity = agent == SessionAgent.ClaudeCode && activity != null ? activity.For(row.Id) : row.Activity
+            };
         }
     }
 

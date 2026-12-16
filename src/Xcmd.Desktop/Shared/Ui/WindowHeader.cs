@@ -11,6 +11,7 @@ namespace Xcmd.Desktop.Shared.Ui;
 
 internal static class WindowHeader
 {
+    private sealed record ButtonCaption(string Symbol, string Label, string Name);
     public static void Configure(Window window)
     {
         window.WindowDecorations = WindowDecorations.BorderOnly;
@@ -21,19 +22,19 @@ internal static class WindowHeader
     public static StackPanel CaptionButtons(Window window, string prefix)
     {
         var buttons = new StackPanel { Orientation = Orientation.Horizontal }.WithFeedbackId("WindowHeader.buttons");
-        buttons.Children.Add(Button("WindowHeader.minimize", "—", "Minimize", prefix + "Minimize", WindowDecorationsElementRole.MinimizeButton, () => window.WindowState = WindowState.Minimized));
-        buttons.Children.Add(Button("WindowHeader.maximizeRestore", "□", "Maximize or restore", prefix + "Maximize", WindowDecorationsElementRole.MaximizeButton,
+        buttons.Children.Add(Button("WindowHeader.minimize", new("—", "Minimize", prefix + "Minimize"), WindowDecorationsElementRole.MinimizeButton, () => window.WindowState = WindowState.Minimized));
+        buttons.Children.Add(Button("WindowHeader.maximizeRestore", new("□", "Maximize or restore", prefix + "Maximize"), WindowDecorationsElementRole.MaximizeButton,
             () => window.WindowState = window.WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized));
-        buttons.Children.Add(Button("WindowHeader.close", "×", "Close", prefix + "CloseWindow", WindowDecorationsElementRole.CloseButton, window.Close));
+        buttons.Children.Add(Button("WindowHeader.close", new("×", "Close", prefix + "CloseWindow"), WindowDecorationsElementRole.CloseButton, window.Close));
         return buttons;
     }
 
-    private static Button Button([FeedbackId] string id, string symbol, string label, string name, WindowDecorationsElementRole role, Action action)
+    private static Button Button([FeedbackId] string id, ButtonCaption caption, WindowDecorationsElementRole role, Action action)
     {
         var button = new Button
         {
-            Content = symbol,
-            Name = name,
+            Content = caption.Symbol,
+            Name = caption.Name,
             Width = 36,
             Height = 32,
             MinWidth = 0,
@@ -46,9 +47,9 @@ internal static class WindowHeader
             FontSize = 16,
             Focusable = false
         }.WithFeedbackId(id);
-        AutomationProperties.SetAutomationId(button, name);
-        AutomationProperties.SetName(button, label);
-        ToolTip.SetTip(button, label);
+        AutomationProperties.SetAutomationId(button, caption.Name);
+        AutomationProperties.SetName(button, caption.Label);
+        ToolTip.SetTip(button, caption.Label);
         WindowDecorationProperties.SetElementRole(button, role);
         button.Click += (_, _) => action();
         return button;

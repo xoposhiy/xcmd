@@ -71,7 +71,15 @@ public sealed partial class FileViewer
         SyntaxDocument syntax;
         try
         {
-            syntax = await highlighter.ReadAsync(files, CurrentPath, slice, CurrentEncoding(), syntaxLanguage, token);
+            syntax = await highlighter.ReadAsync(new SyntaxReadRequest
+            {
+                Files = files,
+                Path = CurrentPath,
+                Page = slice,
+                Encoding = CurrentEncoding(),
+                LanguageId = syntaxLanguage,
+                CancellationToken = token
+            });
         }
         catch (Exception failure) when (failure is IOException or UnauthorizedAccessException)
         {

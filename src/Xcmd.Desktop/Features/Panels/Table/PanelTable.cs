@@ -25,6 +25,16 @@ internal sealed class PanelTable : TableView
 
     internal PanelTable(bool fileRows = false)
     {
+        ConfigureScrolling();
+        ItemContainerTheme = PanelRowTheme.Create(fileRows);
+        AddRowStyles(fileRows);
+        CurrentIndex = () => SelectedIndex;
+        MoveTo = (index, _, _) => { SelectedIndex = index; FocusRow(index); };
+        RegisterRowOpened();
+    }
+
+    private void ConfigureScrolling()
+    {
         Focusable = true;
         IsTextSearchEnabled = false;
         AutoScrollToSelectedItem = false;
@@ -32,24 +42,28 @@ internal sealed class PanelTable : TableView
         ScrollViewer.SetBringIntoViewOnFocusChange(this, false);
         ScrollViewer.SetHorizontalScrollBarVisibility(this, ScrollBarVisibility.Auto);
         UiLayout.Table(this, panel: true);
-        ItemContainerTheme = PanelRowTheme.Create(fileRows);
-        if (!fileRows)
+    }
+
+    private void AddRowStyles(bool fileRows)
+    {
+        if (fileRows)
+            return;
+        Styles.Add(new Style(s => s.OfType<TableViewRow>())
         {
-            Styles.Add(new Style(s => s.OfType<TableViewRow>())
-            {
-                Setters = { new Setter(TemplatedControl.BackgroundProperty, Brushes.Transparent) }
-            });
-            Styles.Add(new Style(s => s.OfType<TableViewRow>().Class(":selected"))
-            {
-                Setters = { new Setter(TemplatedControl.BackgroundProperty, UiPalette.InactiveCursor) }
-            });
-            Styles.Add(new Style(s => s.OfType<TableView>().Class("active-panel").Descendant().OfType<TableViewRow>().Class(":selected"))
-            {
-                Setters = { new Setter(TemplatedControl.BackgroundProperty, UiPalette.Cursor) }
-            });
-        }
-        CurrentIndex = () => SelectedIndex;
-        MoveTo = (index, _, _) => { SelectedIndex = index; FocusRow(index); };
+            Setters = { new Setter(TemplatedControl.BackgroundProperty, Brushes.Transparent) }
+        });
+        Styles.Add(new Style(s => s.OfType<TableViewRow>().Class(":selected"))
+        {
+            Setters = { new Setter(TemplatedControl.BackgroundProperty, UiPalette.InactiveCursor) }
+        });
+        Styles.Add(new Style(s => s.OfType<TableView>().Class("active-panel").Descendant().OfType<TableViewRow>().Class(":selected"))
+        {
+            Setters = { new Setter(TemplatedControl.BackgroundProperty, UiPalette.Cursor) }
+        });
+    }
+
+    private void RegisterRowOpened()
+    {
         DoubleTapped += (_, e) =>
         {
             if ((e.Source as Control)?.FindAncestorOfType<TableViewRow>(includeSelf: true) != null)

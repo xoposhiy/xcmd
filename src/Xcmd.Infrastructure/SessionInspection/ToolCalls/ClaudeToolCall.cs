@@ -7,10 +7,10 @@ namespace Xcmd.Infrastructure.SessionInspection.ToolCalls;
 
 internal static class ClaudeToolCall
 {
-    internal static ToolInput? TryReadInput(string name, JsonElement args, string? command, string? shell) => name switch
+    internal static ToolInput? TryReadInput(ToolInputRequest request) => request.Name switch
     {
-        "bash" => RecordedToolCall.ReadShell(args, command, shell, ShellKind.Bash),
-        "powershell" => RecordedToolCall.ReadShell(args, command, shell, ShellKind.PowerShell),
+        "bash" => RecordedToolCall.ReadShell(request.Arguments, request.Command, request.Shell, ShellKind.Bash),
+        "powershell" => RecordedToolCall.ReadShell(request.Arguments, request.Command, request.Shell, ShellKind.PowerShell),
         _ => null
     };
 

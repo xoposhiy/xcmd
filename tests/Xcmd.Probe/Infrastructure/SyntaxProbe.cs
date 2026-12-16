@@ -87,7 +87,14 @@ public static class SyntaxProbe
         await File.WriteAllTextAsync(path, sample.Text, encoding ?? new UTF8Encoding(false));
         var files = new ViewerFiles();
         var page = await files.ReadAsync(path, offset, CancellationToken.None);
-        var result = await new SyntaxHighlighter().ReadAsync(files, path, page, encoding ?? Encoding.UTF8, null, CancellationToken.None);
+        var result = await new SyntaxHighlighter().ReadAsync(new SyntaxReadRequest
+        {
+            Files = files,
+            Path = path,
+            Page = page,
+            Encoding = encoding ?? Encoding.UTF8,
+            CancellationToken = CancellationToken.None
+        });
         await File.WriteAllTextAsync(Path.Combine(c.FixturePath, sample.File.Replace('.', '_') + "-tokens.json"), JsonSerializer.Serialize(result));
         return result;
     }

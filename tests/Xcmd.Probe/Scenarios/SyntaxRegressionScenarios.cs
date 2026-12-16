@@ -111,7 +111,14 @@ public static class SyntaxRegressionScenarios
             var materialized = await documents.FileAsync(c.LeftPath, "HEAD", "stored.cs", CancellationToken.None);
             var files = new ViewerFiles();
             var page = await files.ReadAsync(materialized, 0, CancellationToken.None);
-            var highlighted = await new SyntaxHighlighter().ReadAsync(files, materialized, page, Encoding.UTF8, null, CancellationToken.None);
+            var highlighted = await new SyntaxHighlighter().ReadAsync(new SyntaxReadRequest
+            {
+                Files = files,
+                Path = materialized,
+                Page = page,
+                Encoding = Encoding.UTF8,
+                CancellationToken = CancellationToken.None
+            });
             Equal(source, highlighted.Text, "The Git adapter highlights the committed source instead of working text");
             SyntaxProbe.CheckMarker(highlighted, "public", SyntaxKind.Keyword);
         }),

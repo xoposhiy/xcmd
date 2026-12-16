@@ -6,17 +6,19 @@ using Xcmd.Core.Browsing;
 
 namespace Xcmd.Desktop.Shared.Ui;
 
+internal sealed record SearchTableColumn<T>(string Header, GridLength Width, double MinimumWidth, Func<T?, Control> Cell,
+    HorizontalAlignment Alignment = HorizontalAlignment.Left) where T : class;
+
 internal static class SearchTables
 {
-    public static TableViewColumn Column<T>(string header, GridLength width, double minimumWidth, Func<T?, Control> cell,
-        HorizontalAlignment alignment = HorizontalAlignment.Left) where T : class => new()
-        {
-            Header = header,
-            Width = width,
-            MinWidth = minimumWidth,
-            HorizontalContentAlignment = alignment,
-            CellTemplate = new FuncDataTemplate<T>((item, _) => cell(item))
-        };
+    public static TableViewColumn Column<T>(SearchTableColumn<T> column) where T : class => new()
+    {
+        Header = column.Header,
+        Width = column.Width,
+        MinWidth = column.MinimumWidth,
+        HorizontalContentAlignment = column.Alignment,
+        CellTemplate = new FuncDataTemplate<T>((item, _) => column.Cell(item))
+    };
 
     public static void Configure(TableView table)
     {

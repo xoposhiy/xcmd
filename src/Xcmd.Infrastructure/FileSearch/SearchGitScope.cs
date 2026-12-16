@@ -40,30 +40,39 @@ internal sealed class SearchGitScope
         try
         {
             if (!tracked.TryGetValue(root, out var known))
-            {
-                var output = await RunAsync(root, ["ls-files", "--cached", "--full-name", "-z"], null, token).ConfigureAwait(false);
-                known = new(StringComparer.OrdinalIgnoreCase);
-                foreach (var name in output.Split('\0', StringSplitOptions.RemoveEmptyEntries))
-                {
-                    var path = Path.GetFullPath(name, root);
-                    known.Add(path);
-                    while (Path.GetDirectoryName(path) is { } parent && parent.Length >= root.Length)
-                    {
-                        known.Add(parent);
-                        path = parent;
-                    }
-                }
-                tracked[root] = known;
-            }
+                known = await ReadTrackedPathsAsync(root, token).ConfigureAwait(false);
             var ignored = paths.Length == 0 ? "" : await RunAsync(root, ["check-ignore", "--verbose", "--stdin", "-z"], string.Join('\0', paths) + '\0', token).ConfigureAwait(false);
-            var fields = ignored.Split('\0');
-            var rules = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            for (var offset = 0; offset + 3 < fields.Length; offset += 4)
-                if (!fields[offset + 2].StartsWith('!'))
-                    rules[fields[offset + 3]] = Path.GetFullPath(fields[offset], root) + ":" + fields[offset + 1] + " · " + fields[offset + 2];
-            return (rules, known);
+            return (IgnoredRules(root, ignored), known);
         }
         catch (Win32Exception error) { throw new IOException("Git ignore rules could not be read. Install Git or search ignored files too. " + error.Message, error); }
+    }
+
+    private async Task<HashSet<string>> ReadTrackedPathsAsync(string root, CancellationToken token)
+    {
+        var output = await RunAsync(root, ["ls-files", "--cached", "--full-name", "-z"], null, token).ConfigureAwait(false);
+        var known = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var name in output.Split('\0', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var path = Path.GetFullPath(name, root);
+            known.Add(path);
+            while (Path.GetDirectoryName(path) is { } parent && parent.Length >= root.Length)
+            {
+                known.Add(parent);
+                path = parent;
+            }
+        }
+        tracked[root] = known;
+        return known;
+    }
+
+    private static Dictionary<string, string> IgnoredRules(string root, string output)
+    {
+        var fields = output.Split('\0');
+        var rules = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        for (var offset = 0; offset + 3 < fields.Length; offset += 4)
+            if (!fields[offset + 2].StartsWith('!'))
+                rules[fields[offset + 3]] = Path.GetFullPath(fields[offset], root) + ":" + fields[offset + 1] + " · " + fields[offset + 2];
+        return rules;
     }
 
     private string? FindRoot(string directory)
@@ -84,23 +93,7 @@ internal sealed class SearchGitScope
 
     private static async Task<string> RunAsync(string root, string[] arguments, string? input, CancellationToken token)
     {
-        var start = new ProcessStartInfo("git")
-        {
-            WorkingDirectory = root,
-            UseShellExecute = false,
-            CreateNoWindow = true,
-            RedirectStandardInput = true,
-            RedirectStandardOutput = true,
-            RedirectStandardError = true,
-            StandardOutputEncoding = Encoding.UTF8,
-            StandardErrorEncoding = Encoding.UTF8,
-            StandardInputEncoding = new UTF8Encoding(false)
-        };
-        start.Environment["GIT_OPTIONAL_LOCKS"] = "0";
-        start.Environment["GIT_TERMINAL_PROMPT"] = "0";
-        foreach (var argument in arguments)
-            start.ArgumentList.Add(argument);
-        using var process = Process.Start(start) ?? throw new IOException("Git could not be started.");
+        using var process = StartProcess(root, arguments);
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
         deadline.CancelAfter(TimeSpan.FromSeconds(10));
         using var cancellation = deadline.Token.Register(() => { try { process.Kill(entireProcessTree: true); } catch (InvalidOperationException) { } });
@@ -119,5 +112,26 @@ internal sealed class SearchGitScope
             return result;
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested) { throw new IOException("Reading Git ignore rules timed out."); }
+    }
+
+    private static Process StartProcess(string root, string[] arguments)
+    {
+        var start = new ProcessStartInfo("git")
+        {
+            WorkingDirectory = root,
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardInput = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
+            StandardInputEncoding = new UTF8Encoding(false)
+        };
+        start.Environment["GIT_OPTIONAL_LOCKS"] = "0";
+        start.Environment["GIT_TERMINAL_PROMPT"] = "0";
+        foreach (var argument in arguments)
+            start.ArgumentList.Add(argument);
+        return Process.Start(start) ?? throw new IOException("Git could not be started.");
     }
 }

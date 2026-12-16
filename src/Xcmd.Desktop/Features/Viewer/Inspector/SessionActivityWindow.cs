@@ -20,6 +20,30 @@ using Xcmd.Desktop.Features.Viewer.Inspector.Files;
 using Xcmd.Infrastructure.SessionInspection;
 using static Xcmd.Desktop.Features.Viewer.Inspector.Presentation.InspectorStyle;
 
+internal sealed record SessionActivityWindowOptions
+{
+    public required AgentSession Session
+    {
+        get; init;
+    }
+    public required IAgentSessions Source
+    {
+        get; init;
+    }
+    public required FeedbackController Feedback
+    {
+        get; init;
+    }
+    public required Action<string, SessionFileCommand> UseFile
+    {
+        get; init;
+    }
+    public required FileTypes FileTypes
+    {
+        get; init;
+    }
+}
+
 internal sealed class SessionActivityWindow : Window
 {
     internal static readonly ShortcutHelp RefreshHelp = new(ShortcutCategory.Sessions, "F5", "Refresh the session inspector");
@@ -40,14 +64,13 @@ internal sealed class SessionActivityWindow : Window
     }.WithFeedbackId("SessionActivity.body");
     private InspectorHandoff? restored;
 
-    internal SessionActivityWindow(AgentSession session, IAgentSessions source, FeedbackController feedback,
-        Action<string, SessionFileCommand> useFile, FileTypes fileTypes)
+    internal SessionActivityWindow(SessionActivityWindowOptions options)
     {
-        this.session = session;
-        this.source = source;
-        this.feedback = feedback;
-        this.useFile = useFile;
-        this.fileTypes = fileTypes;
+        session = options.Session;
+        source = options.Source;
+        feedback = options.Feedback;
+        useFile = options.UseFile;
+        fileTypes = options.FileTypes;
         icons = new(this);
         placement = new(this);
         Title = session.DisplayTopic + " — Session Inspector";

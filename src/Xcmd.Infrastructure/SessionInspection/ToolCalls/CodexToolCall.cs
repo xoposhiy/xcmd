@@ -8,12 +8,12 @@ namespace Xcmd.Infrastructure.SessionInspection.ToolCalls;
 
 internal static class CodexToolCall
 {
-    internal static ToolInput? TryReadInput(string name, JsonElement args, string raw, string? command, string? shell) => name switch
+    internal static ToolInput? TryReadInput(ToolInputRequest request) => request.Name switch
     {
-        "apply_patch" => new FileChangesInput(Patch(raw)),
-        "filechange" => new FileChangesInput(Changes(args)),
-        "commandexecution" or "exec_command" or "shell_command" => RecordedToolCall.ReadShell(args, command, shell),
-        "imageview" => RecordedToolCall.ReadNative(args, raw),
+        "apply_patch" => new FileChangesInput(Patch(request.Raw)),
+        "filechange" => new FileChangesInput(Changes(request.Arguments)),
+        "commandexecution" or "exec_command" or "shell_command" => RecordedToolCall.ReadShell(request.Arguments, request.Command, request.Shell),
+        "imageview" => RecordedToolCall.ReadNative(request.Arguments, request.Raw),
         _ => null
     };
 

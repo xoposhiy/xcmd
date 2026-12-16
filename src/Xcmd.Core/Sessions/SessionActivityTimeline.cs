@@ -6,6 +6,110 @@ namespace Xcmd.Core.Sessions;
 internal sealed class SessionActivityTimeline
 {
     private sealed record AgentActivity(IReadOnlyList<SessionActivityRow> Rows, IReadOnlyList<SessionResponseActivity> Entries);
+    private sealed record AgentGroupInput(string Agent, SessionDialogue[] Dialogue, string[] Numbers,
+        List<SessionResponseActivity>[] Groups);
+
+    private sealed class AgentGroupBuilder(SessionActivityTimeline timeline, AgentGroupInput input)
+    {
+        private readonly List<SessionActivityRow> rows = [];
+        private readonly List<SessionResponseActivity> aggregate = [];
+
+        public AgentActivity Build()
+        {
+            for (var slot = 0; slot < input.Groups.Length; slot++)
+            {
+                timeline.token.ThrowIfCancellationRequested();
+                AddGroup(slot);
+            }
+            return new(rows, aggregate);
+        }
+
+        private void AddGroup(int slot)
+        {
+            var group = input.Groups[slot];
+            var index = slot - 1;
+            var number = input.Numbers[slot];
+            var childPrefix = index >= 0 && input.Dialogue[index].IsUser ? WithNumber(number, 0) : number;
+            var agents = timeline.LinkedAgents(group).ToArray();
+            var children = agents.Select((child, childIndex) => timeline.BuildAgent(child.Agent,
+                agents.Length == 1 ? childPrefix : WithNumber(childPrefix, childIndex + 1), child.Spawn)).ToArray();
+            var selected = group.Concat(children.SelectMany(child => child.Entries)).ToArray();
+            timeline.entries.AddRange(group);
+            aggregate.AddRange(selected);
+            if (index < 0)
+                return;
+            var message = input.Dialogue[index];
+            var end = group.Where(entry => entry.HasActivity).Select(entry => entry.End).Append(message.At).Max();
+            if (index + 1 < input.Dialogue.Length && !input.Dialogue[index + 1].IsUser)
+                end = Math.Max(end, input.Dialogue[index + 1].At);
+            rows.Add(new($"message/{input.Agent}/{message.Order}", number, message.Text, message, selected,
+                selected.Aggregate(default(SessionActionCounts), (sum, entry) => sum + entry.Counts))
+            {
+                Children = children.SelectMany(child => child.Rows).ToArray(),
+                ActiveUntil = end
+            });
+        }
+    }
+
+    private sealed record ResponseGroupInput(string Agent, SessionDialogue[] Dialogue, string[] Numbers, decimal? Inherited);
+
+    private sealed class ResponseGroupBuilder
+    {
+        private readonly SessionActivityTimeline timeline;
+        private readonly ResponseGroupInput input;
+        private readonly List<SessionResponseActivity>[] groups;
+        private readonly ToolBatches toolBatches;
+        private readonly SessionContextGrowth context;
+        private readonly SessionContextAttribution attribution;
+        private readonly Queue<SessionContextReset> pendingResets;
+
+        public ResponseGroupBuilder(SessionActivityTimeline timeline, ResponseGroupInput input)
+        {
+            this.timeline = timeline;
+            this.input = input;
+            groups = Enumerable.Range(0, input.Dialogue.Length + 1).Select(_ => new List<SessionResponseActivity>()).ToArray();
+            toolBatches = new(input.Dialogue, input.Numbers);
+            context = new(input.Inherited);
+            attribution = new(timeline.responses[input.Agent].SelectMany(response => response.Calls), input.Dialogue,
+                (at, order) => SegmentAt(input.Dialogue, at, order), timeline.ToolResults, timeline.CallContext);
+            pendingResets = new(timeline.resets[input.Agent].OrderBy(reset => reset.At).ThenBy(reset => reset.Order));
+        }
+
+        public List<SessionResponseActivity>[] Build()
+        {
+            foreach (var response in timeline.responses[input.Agent].OrderBy(response => response.At).ThenBy(response => response.Record.EmissionOrder))
+            {
+                timeline.token.ThrowIfCancellationRequested();
+                AddResponse(response);
+            }
+            return groups;
+        }
+
+        private void AddResponse(SessionResponse response)
+        {
+            if (response.Record.IsRecorded && StartsNewHistory(pendingResets, response))
+            {
+                context.Reset();
+                attribution.Reset();
+            }
+            var own = SegmentAt(input.Dialogue, response.At, response.Record.EmissionOrder);
+            var calls = response.Calls.ToLookup(call => SegmentAt(input.Dialogue, call.Start, call.EmissionOrder));
+            var batch = calls.Count == 0 ? null : toolBatches.Number(response, calls.Min(group => group.Key));
+            var growth = response.Record.IsRecorded ? context.Add(response.Cost.Usage) : default;
+            var additions = response.Record.IsRecorded ? attribution.For(response, growth, own) : [];
+            if (response.Record.IsRecorded)
+                timeline.contextAfter[response] = context.Size;
+            foreach (var segment in additions.Keys.Concat(calls.Select(group => group.Key)).Append(own).Distinct())
+            {
+                var operations = calls[segment].ToArray();
+                var counts = operations.Aggregate(default(SessionActionCounts), (sum, call) => sum + SessionActionCounts.For(call));
+                groups[segment].Add(new(response, input.Numbers[segment], counts, operations, segment == own, additions.GetValueOrDefault(segment))
+                {
+                    ToolBatchNumber = batch
+                });
+            }
+        }
+    }
 
     private readonly Dictionary<string, IReadOnlyList<SessionActivityRow>> byAgent = [];
     private readonly List<SessionResponseActivity> entries = [];
@@ -57,80 +161,19 @@ internal sealed class SessionActivityTimeline
         linked.Add(agent);
         var dialogue = messages[agent].OrderBy(message => message.At).ThenBy(message => message.Order).ToArray();
         var numbers = SegmentNumbers(prefix, dialogue);
-        var rows = new List<SessionActivityRow>();
-        var aggregate = new List<SessionResponseActivity>();
         var groups = GroupResponses(agent, dialogue, numbers, InheritedContext(agent, spawn));
-        for (var slot = 0; slot < groups.Length; slot++)
-        {
-            token.ThrowIfCancellationRequested();
-            var group = groups[slot];
-            var index = slot - 1;
-            var number = numbers[slot];
-            var startsOnPrompt = index >= 0 && dialogue[index].IsUser;
-            var childPrefix = startsOnPrompt ? WithNumber(number, 0) : number;
-            var agents = LinkedAgents(group).ToArray();
-            var children = agents.Select((child, childIndex) => BuildAgent(child.Agent,
-                agents.Length == 1 ? childPrefix : WithNumber(childPrefix, childIndex + 1), child.Spawn)).ToArray();
-            var selected = group.Concat(children.SelectMany(child => child.Entries)).ToArray();
-            entries.AddRange(group);
-            aggregate.AddRange(selected);
-            if (index < 0)
-                continue;
-            var message = dialogue[index];
-            var end = group.Where(entry => entry.HasActivity).Select(entry => entry.End).Append(message.At).Max();
-            if (index + 1 < dialogue.Length && !dialogue[index + 1].IsUser)
-                end = Math.Max(end, dialogue[index + 1].At);
-            rows.Add(new($"message/{agent}/{message.Order}", number, message.Text, message, selected,
-                selected.Aggregate(default(SessionActionCounts), (sum, entry) => sum + entry.Counts))
-            {
-                Children = children.SelectMany(child => child.Rows).ToArray(),
-                ActiveUntil = end
-            });
-        }
+        var activity = new AgentGroupBuilder(this, new(agent, dialogue, numbers, groups)).Build();
         if (agent != SessionTrace.MainAgent)
-            byAgent.Add(agent, rows);
-        return new(rows, aggregate);
+            byAgent.Add(agent, activity.Rows);
+        return activity;
     }
 
     // A fork's history starts as the parent's history after the spawning response, which the parent already counted.
     private decimal? InheritedContext(string agent, SessionResponse? spawn) =>
         !forks.Contains(agent) ? 0 : spawn != null ? contextAfter.GetValueOrDefault(spawn) : null;
 
-    private List<SessionResponseActivity>[] GroupResponses(string agent, SessionDialogue[] dialogue, string[] numbers, decimal? inherited)
-    {
-        var groups = Enumerable.Range(0, dialogue.Length + 1).Select(_ => new List<SessionResponseActivity>()).ToArray();
-        var toolBatches = new ToolBatches(dialogue, numbers);
-        var context = new SessionContextGrowth(inherited);
-        var attribution = new SessionContextAttribution(responses[agent].SelectMany(response => response.Calls), dialogue,
-            (at, order) => SegmentAt(dialogue, at, order), ToolResults, CallContext);
-        var pendingResets = new Queue<SessionContextReset>(resets[agent].OrderBy(reset => reset.At).ThenBy(reset => reset.Order));
-        foreach (var response in responses[agent].OrderBy(response => response.At).ThenBy(response => response.Record.EmissionOrder))
-        {
-            token.ThrowIfCancellationRequested();
-            if (response.Record.IsRecorded && StartsNewHistory(pendingResets, response))
-            {
-                context.Reset();
-                attribution.Reset();
-            }
-            var own = SegmentAt(dialogue, response.At, response.Record.EmissionOrder);
-            var calls = response.Calls.ToLookup(call => SegmentAt(dialogue, call.Start, call.EmissionOrder));
-            var batch = calls.Count == 0 ? null : toolBatches.Number(response, calls.Min(group => group.Key));
-            var growth = response.Record.IsRecorded ? context.Add(response.Cost.Usage) : default;
-            var additions = response.Record.IsRecorded ? attribution.For(response, growth, own) : [];
-            if (response.Record.IsRecorded)
-                contextAfter[response] = context.Size;
-            foreach (var segment in additions.Keys.Concat(calls.Select(group => group.Key)).Append(own).Distinct())
-            {
-                var operations = calls[segment].ToArray();
-                var counts = operations.Aggregate(default(SessionActionCounts), (sum, call) => sum + SessionActionCounts.For(call));
-                groups[segment].Add(new(response, numbers[segment], counts, operations, segment == own, additions.GetValueOrDefault(segment))
-                {
-                    ToolBatchNumber = batch
-                });
-            }
-        }
-        return groups;
-    }
+    private List<SessionResponseActivity>[] GroupResponses(string agent, SessionDialogue[] dialogue, string[] numbers, decimal? inherited) =>
+        new ResponseGroupBuilder(this, new(agent, dialogue, numbers, inherited)).Build();
 
     private static bool StartsNewHistory(Queue<SessionContextReset> pending, SessionResponse response)
     {

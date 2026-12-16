@@ -112,7 +112,7 @@ public sealed record FileActionTranscript(IReadOnlyList<TranscriptToolCall> Call
                 "CommandExecution" => item,
                 _ => item.Field("arguments")
             };
-            var input = RecordedToolCall.Input(name, args, type == "ImageView" ? item.Str("path") : args.Words());
+            var input = RecordedToolCall.Input(new(name, args, type == "ImageView" ? item.Str("path") : args.Words()));
             var status = CodexToolCall.Status(item);
             var output = item.Field("aggregated_output");
             var result = new ToolResult(output.ValueKind == JsonValueKind.String ? output.GetString() : null, status,
@@ -130,32 +130,41 @@ public sealed record FileActionTranscript(IReadOnlyList<TranscriptToolCall> Call
             var id = p.Str("call_id");
             if (type is "function_call" or "custom_tool_call")
             {
-                var name = p.Str("name");
-                var text = p.Str("arguments") is { Length: > 0 } args ? args : p.Str("input");
-                var json = TraceJson.Object(text);
-                pending[id] = new(line, line, new(name, RecordedToolCall.Directory(json, cwd), RecordedToolCall.Input(name, json, text)))
-                {
-                    Id = id
-                };
-            }
-            else if (type is "function_call_output" or "custom_tool_call_output" && pending.Remove(id, out var request))
-            {
-                var body = p.Field("output").Words();
-                var input = p.Str("input");
-                if (input.Length == 0)
-                    input = requests.GetValueOrDefault(request.Line, "");
-                results.Record(request.Call.Tool, input, body, request.Line);
-                raw.Add((id, request with
-                {
-                    End = line,
-                    Call = request.Call with
-                    {
-                        Result = new(body)
-                    }
-                }));
-            }
-            if (type is "function_call" or "custom_tool_call")
+                AddRawRequest(p, line, id);
                 requests[line] = p.Str("arguments");
+            }
+            else if (type is "function_call_output" or "custom_tool_call_output")
+                AddRawOutput(p, line, id);
+        }
+
+        private void AddRawRequest(JsonElement p, int line, string id)
+        {
+            var name = p.Str("name");
+            var text = p.Str("arguments") is { Length: > 0 } args ? args : p.Str("input");
+            var json = TraceJson.Object(text);
+            pending[id] = new(line, line, new(name, RecordedToolCall.Directory(json, cwd), RecordedToolCall.Input(new(name, json, text))))
+            {
+                Id = id
+            };
+        }
+
+        private void AddRawOutput(JsonElement p, int line, string id)
+        {
+            if (!pending.Remove(id, out var request))
+                return;
+            var body = p.Field("output").Words();
+            var input = p.Str("input");
+            if (input.Length == 0)
+                input = requests.GetValueOrDefault(request.Line, "");
+            results.Record(request.Call.Tool, input, body, request.Line);
+            raw.Add((id, request with
+            {
+                End = line,
+                Call = request.Call with
+                {
+                    Result = new(body)
+                }
+            }));
         }
 
         private readonly Dictionary<int, string> requests = [];
@@ -170,28 +179,34 @@ public sealed record FileActionTranscript(IReadOnlyList<TranscriptToolCall> Call
             {
                 var type = part.Str("type");
                 if (type == "tool_use")
-                {
-                    var args = part.Field("input");
-                    var name = part.Str("name");
-                    var id = part.Str("id");
-                    pending[id] = new(line, line, new(name, cwd, RecordedToolCall.Input(name, args, args.Words())))
-                    {
-                        Id = id
-                    };
-                }
+                    AddClaudeRequest(part, line);
                 else if (type == "tool_result" && pending.Remove(part.Str("tool_use_id"), out var request))
-                {
-                    var result = ClaudeToolCall.ReadResult(part, nativeResult);
-                    claude.Add(request with
-                    {
-                        End = line,
-                        Call = request.Call with
-                        {
-                            Result = result
-                        }
-                    });
-                }
+                    AddClaudeResult(part, line, nativeResult, request);
             }
+        }
+
+        private void AddClaudeRequest(JsonElement part, int line)
+        {
+            var args = part.Field("input");
+            var name = part.Str("name");
+            var id = part.Str("id");
+            pending[id] = new(line, line, new(name, cwd, RecordedToolCall.Input(new(name, args, args.Words()))))
+            {
+                Id = id
+            };
+        }
+
+        private void AddClaudeResult(JsonElement part, int line, JsonElement nativeResult, TranscriptToolCall request)
+        {
+            var result = ClaudeToolCall.ReadResult(part, nativeResult);
+            claude.Add(request with
+            {
+                End = line,
+                Call = request.Call with
+                {
+                    Result = result
+                }
+            });
         }
     }
 }

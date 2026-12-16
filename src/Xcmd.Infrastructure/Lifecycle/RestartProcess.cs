@@ -10,6 +10,13 @@ public sealed class RestartProcess(string? hostArgument = null)
     public async Task PrepareAsync(ReleaseInfo release, string sessionPath, string handoffPath, CancellationToken cancellationToken)
     {
         Directory.CreateDirectory(handoffPath);
+        using var process = Process.Start(StartInfo(release, sessionPath, handoffPath))
+            ?? throw new IOException("The new release could not be started.");
+        await WaitForReadyAsync(process, handoffPath, cancellationToken);
+    }
+
+    private ProcessStartInfo StartInfo(ReleaseInfo release, string sessionPath, string handoffPath)
+    {
         var start = new ProcessStartInfo(release.Executable)
         {
             UseShellExecute = false,
@@ -20,7 +27,11 @@ public sealed class RestartProcess(string? hostArgument = null)
             start.ArgumentList.Add(hostArgument);
         foreach (var argument in new[] { "--session", sessionPath, "--handoff", handoffPath, "--wait-for", Environment.ProcessId.ToString() })
             start.ArgumentList.Add(argument);
-        using var process = Process.Start(start) ?? throw new IOException("The new release could not be started.");
+        return start;
+    }
+
+    private static async Task WaitForReadyAsync(Process process, string handoffPath, CancellationToken cancellationToken)
+    {
         var ready = System.IO.Path.Combine(handoffPath, "ready");
         try
         {

@@ -8,6 +8,34 @@ using Xcmd.Infrastructure.Text;
 
 namespace Xcmd.Infrastructure.Syntax;
 
+public sealed record SyntaxReadRequest
+{
+    public required IViewerFiles Files
+    {
+        get; init;
+    }
+    public required string Path
+    {
+        get; init;
+    }
+    public required FileSlice Page
+    {
+        get; init;
+    }
+    public required Encoding Encoding
+    {
+        get; init;
+    }
+    public string? LanguageId
+    {
+        get; init;
+    }
+    public CancellationToken CancellationToken
+    {
+        get; init;
+    }
+}
+
 public sealed class SyntaxHighlighter
 {
     public const int MaximumContextBytes = 1024 * 1024;
@@ -21,21 +49,20 @@ public sealed class SyntaxHighlighter
 
     public static SyntaxLanguage? Detect(string path, string text) => Catalog.Value.Detect(path, text);
 
-    public async Task<SyntaxDocument> ReadAsync(IViewerFiles files, string path, FileSlice page, Encoding encoding,
-        string? languageId, CancellationToken cancellationToken)
+    public async Task<SyntaxDocument> ReadAsync(SyntaxReadRequest request)
     {
-        var source = new ViewedPage(files, path, page, encoding);
-        var text = ViewerText.Decode(page, encoding);
-        if (languageId == "plain")
+        var source = new ViewedPage(request.Files, request.Path, request.Page, request.Encoding);
+        var text = ViewerText.Decode(request.Page, request.Encoding);
+        if (request.LanguageId == "plain")
             return new(text, null, []);
-        var first = await source.ReadFirstPageAsync(cancellationToken);
-        var language = languageId == null ? Detect(path, ViewerText.Decode(first, encoding)) : Catalog.Value.Find(languageId);
+        var first = await source.ReadFirstPageAsync(request.CancellationToken);
+        var language = request.LanguageId == null ? Detect(request.Path, ViewerText.Decode(first, request.Encoding)) : Catalog.Value.Find(request.LanguageId);
         if (language == null)
             return new(text, null, []);
-        if (page.Offset + page.Count > MaximumContextBytes)
+        if (request.Page.Offset + request.Page.Count > MaximumContextBytes)
             return new(text, language, [], "Plain text: syntax context exceeds 1 MiB");
-        var prefix = await source.ReadPrefixAsync(first, cancellationToken);
-        return await Task.Run(() => Highlight(prefix + text, language, cancellationToken).Select(prefix.Length, text.Length), cancellationToken);
+        var prefix = await source.ReadPrefixAsync(first, request.CancellationToken);
+        return await Task.Run(() => Highlight(prefix + text, language, request.CancellationToken).Select(prefix.Length, text.Length), request.CancellationToken);
     }
 
     private sealed record ViewedPage(IViewerFiles Files, string Path, FileSlice Page, Encoding Encoding)

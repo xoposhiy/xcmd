@@ -29,8 +29,8 @@ internal static class CodexToolItem
         if (type is "" or "Reasoning" or "AgentMessage" or "UserMessage" or "SubAgentActivity" or "ContextCompaction")
             return null;
         var fields = Fields(item, type);
-        var fileInput = RecordedToolCall.Input(type == "McpToolCall" ? fields.Name : type, FileArguments(item, type, fields.Input), fields.Input,
-            type == "CommandExecution" ? fields.Command : null, fields.Shell);
+        var fileInput = RecordedToolCall.Input(new(type == "McpToolCall" ? fields.Name : type,
+            FileArguments(item, type, fields.Input), fields.Input, type == "CommandExecution" ? fields.Command : null, fields.Shell));
         var status = CodexToolCall.Status(item);
         var failed = status == ToolStatus.Failed;
         var hasMedia = type == "ImageView" && !failed;

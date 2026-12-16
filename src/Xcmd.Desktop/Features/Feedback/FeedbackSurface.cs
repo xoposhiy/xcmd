@@ -9,6 +9,30 @@ using Xcmd.Infrastructure.Feedback;
 
 namespace Xcmd.Desktop.Features.Feedback;
 
+internal sealed record FeedbackSurfaceOptions
+{
+    public required Window Window
+    {
+        get; init;
+    }
+    public required Control Root
+    {
+        get; init;
+    }
+    public required Shortcut PickShortcut
+    {
+        get; init;
+    }
+    public required Action<string> SetHint
+    {
+        get; init;
+    }
+    public required Action<Control?> RestoreFocus
+    {
+        get; init;
+    }
+}
+
 internal sealed class FeedbackSurface
 {
     internal static readonly ShortcutHelp UseControlHelp = new(ShortcutCategory.Help, "Ctrl+click / Alt+click", "Use a control while choosing a feedback target");
@@ -56,14 +80,13 @@ internal sealed class FeedbackSurface
         routedEvent.AddClassHandler<InputElement>((source, e) => ForSource(source, e)?.OnPointerEvent(e), RoutingStrategies.Tunnel);
     }
 
-    public FeedbackSurface(Window window, Control root, Shortcut pickShortcut, Action<string> setHint,
-        Action<Control?> restoreFocus)
+    public FeedbackSurface(FeedbackSurfaceOptions options)
     {
-        this.pickShortcut = pickShortcut;
-        this.window = window;
-        path = new(window, root);
-        this.setHint = setHint;
-        RestoreFocus = restoreFocus;
+        pickShortcut = options.PickShortcut;
+        window = options.Window;
+        path = new(window, options.Root);
+        setHint = options.SetHint;
+        RestoreFocus = options.RestoreFocus;
         window.SetValue(SurfaceProperty, this);
         window.PointerExited += (_, _) => { pointerPosition = null; path.Clear(); };
         window.Closed += (_, _) => Cancel();
@@ -108,6 +131,11 @@ internal sealed class FeedbackSurface
         if (!IsPicking)
             return;
         lastPointerEvent = e;
+        HandlePickingPointer(e);
+    }
+
+    private void HandlePickingPointer(PointerEventArgs e)
+    {
         switch (e)
         {
             case PointerPressedEventArgs pressed:
@@ -117,11 +145,11 @@ internal sealed class FeedbackSurface
                 OnPointerReleased(released);
                 break;
             case PointerWheelEventArgs wheel:
-                UpdateTarget(pointerPosition.Value, Math.Sign(wheel.Delta.Y));
+                UpdateTarget(pointerPosition!.Value, Math.Sign(wheel.Delta.Y));
                 e.Handled = true;
                 break;
             default:
-                UpdateTarget(pointerPosition.Value);
+                UpdateTarget(pointerPosition!.Value);
                 break;
         }
     }

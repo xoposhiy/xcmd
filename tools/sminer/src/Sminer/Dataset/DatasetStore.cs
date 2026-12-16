@@ -120,35 +120,50 @@ public sealed class DatasetStore(string root, AgentHomes homes)
             dirty.Clear();
         }
         foreach (var entry in files)
-        {
-            var separator = entry.IndexOf('|');
-            var agent = Enum.Parse<Agent>(entry[..separator]);
-            var source = entry[(separator + 1)..];
-            try
-            {
-                var info = new FileInfo(source);
-                if (!info.Exists)
-                    continue;
-                var state = (info.Length, info.LastWriteTimeUtc);
-                lock (gate)
-                    if (copied.TryGetValue(source, out var last) && last == state)
-                        continue;
+            CopySession(entry);
+    }
 
-                var target = Path.Combine(Root, CopyPath(agent, source));
-                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                using (var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
-                using (var output = new FileStream(target, FileMode.Create, FileAccess.Write))
-                    input.CopyTo(output);
-                lock (gate)
-                    copied[source] = state;
-            }
-            catch (IOException exception)
-            {
-                Log($"copy failed {source}: {exception.Message}");
-                lock (gate)
-                    dirty.Add(entry);
-            }
+    private void CopySession(string entry)
+    {
+        var separator = entry.IndexOf('|');
+        var agent = Enum.Parse<Agent>(entry[..separator]);
+        var source = entry[(separator + 1)..];
+        try
+        {
+            if (!ChangedState(source, out var state))
+                return;
+            CopySessionFile(agent, source);
+            lock (gate)
+                copied[source] = state;
         }
+        catch (IOException exception)
+        {
+            Log($"copy failed {source}: {exception.Message}");
+            lock (gate)
+                dirty.Add(entry);
+        }
+    }
+
+    private bool ChangedState(string source, out (long Length, DateTime Modified) state)
+    {
+        var info = new FileInfo(source);
+        if (!info.Exists)
+        {
+            state = default;
+            return false;
+        }
+        state = (info.Length, info.LastWriteTimeUtc);
+        lock (gate)
+            return !copied.TryGetValue(source, out var last) || last != state;
+    }
+
+    private void CopySessionFile(Agent agent, string source)
+    {
+        var target = Path.Combine(Root, CopyPath(agent, source));
+        Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+        using var input = new FileStream(source, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var output = new FileStream(target, FileMode.Create, FileAccess.Write);
+        input.CopyTo(output);
     }
 
     private void Append(string file, JsonObject record)
